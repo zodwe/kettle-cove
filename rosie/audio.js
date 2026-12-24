@@ -1323,15 +1323,82 @@ const Sound = (() => {
   }
 
   const ready = () => c && O.on && c.state === 'running';
+  // The switch on the side of an iPhone or iPad silences sound made in a page, but not a player that is playing.
+  // So a player loops one second of nothing while the game is on, and the switch leaves the game alone.
+  const APPLE = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+  let hush = null,
+    loudly = true; // the player's choice: also in silent mode
+  function keepOpen(on) {
+    if (!APPLE) return;
+    if (!on || !loudly) return void hush?.pause();
+    if (!hush) {
+      const n = 8000, // one second, 8 bits, so 128 is silence
+        b = new Uint8Array(44 + n).fill(128),
+        v = new DataView(b.buffer),
+        word = (at, s) => [...s].forEach((q, i) => (b[at + i] = q.charCodeAt(0)));
+      word(0, 'RIFF');
+      v.setUint32(4, 36 + n, true);
+      word(8, 'WAVEfmt ');
+      v.setUint32(16, 16, true);
+      v.setUint16(20, 1, true);
+      v.setUint16(22, 1, true);
+      v.setUint32(24, n, true);
+      v.setUint32(28, n, true);
+      v.setUint16(32, 1, true);
+      v.setUint16(34, 8, true);
+      word(36, 'data');
+      v.setUint32(40, n, true);
+      hush = document.createElement('audio');
+      hush.loop = true;
+      hush.preload = 'auto';
+      hush.setAttribute('playsinline', '');
+      hush.setAttribute('x-webkit-airplay', 'deny');
+      hush.src = URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+    }
+    if (hush.paused) hush.play()?.catch(() => {});
+  }
+  let stuck = 0; // since when taps have not brought the sound back
   const lastFx = {};
   Object.assign(O, {
+    apple: APPLE,
+    // may the game be heard while an iPhone is in silent mode?
+    silent(may) {
+      loudly = may;
+      try {
+        if (navigator.audioSession) navigator.audioSession.type = may ? 'playback' : 'ambient';
+      } catch {}
+      if (c) keepOpen(may && O.on);
+    },
     // after a tap: a browser only lets sound begin then
     start() {
       if (!O.on) return;
-      if (c) return void (c.state !== 'running' && !document.hidden && c.resume?.().catch(() => {}));
+      if (document.hidden && c) return;
       try {
-        if (navigator.audioSession) navigator.audioSession.type = 'ambient'; // somebody's own music may go on playing
+        if (navigator.audioSession) navigator.audioSession.type = loudly ? 'playback' : 'ambient'; // where a page may choose, this alone would do
       } catch {}
+      try {
+        keepOpen(true);
+      } catch {}
+      if (c) {
+        if (c.state === 'running') return void (stuck = 0);
+        const t = performance.now();
+        if (c.state !== 'closed' && (!stuck || t - stuck < 1500)) {
+          stuck ||= t;
+          return void c.resume?.().catch(() => {});
+        }
+        // a phone call or another app can leave it dead for good: begin again with a fresh one
+        const old = c;
+        stuck = 0;
+        try {
+          desk(new (window.AudioContext || window.webkitAudioContext)());
+          c.resume?.().catch(() => {});
+          next = c.currentTime + 0.5;
+          old.close?.().catch(() => {});
+        } catch {
+          c = O.ctx = old;
+        }
+        return;
+      }
       try {
         desk(new (window.AudioContext || window.webkitAudioContext)());
         c.resume?.().catch(() => {});
@@ -1360,9 +1427,10 @@ const Sound = (() => {
     rest(on) {
       if (!c) return;
       clearInterval(timer);
-      if (on) c.suspend?.();
+      stuck = 0;
+      if (on) c.suspend?.(), keepOpen(false);
       else {
-        if (O.on) c.resume?.().catch(() => {});
+        if (O.on) c.resume?.().catch(() => {}), keepOpen(true);
         timer = setInterval(() => ready() && (pump(), music()), 130);
       }
     },
@@ -1410,7 +1478,7 @@ const Sound = (() => {
         const t = c.currentTime;
         if (!moving) for (const g of [songs.gain, songs.far.gain]) g.setTargetAtTime(O.music ** 2, t, 0.15);
         for (const g of [fxOut.gain, placeOut.gain]) g.setTargetAtTime(O.fx ** 2 * (g === fxOut.gain ? 0.82 : 1), t, 0.1);
-        if (!O.on) setTimeout(() => !O.on && c.suspend?.(), 700);
+        if (!O.on) setTimeout(() => !O.on && (c.suspend?.(), keepOpen(false)), 700);
       }
       O.start();
       return O.on;
