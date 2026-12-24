@@ -503,6 +503,11 @@ const Decorate = (() => {
     if (!on) return;
     if (grid?.parent !== R.group) helpers(); // the room was built anew
     if (sel && !R.parts.includes(sel)) sel = null;
+    if (G.table !== undefined) {
+      // the table that has just been bought is the one you have in hand
+      const p = R.parts.find((p) => !p.id && p.table === G.table);
+      if (p) (sel = p), (p.pop = 0), (want = pan = p.x), (G.table = undefined);
+    }
     const k = G.calm ? 1 : 1 - Math.exp(-dt * 16);
     if (held?.far && (lim.side > 0 || lim.back > 0)) {
       // at the edge of the screen the room comes along
