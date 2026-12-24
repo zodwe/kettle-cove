@@ -223,7 +223,13 @@
     if (oneStove) equip(o);
     if (o.own.table7) o.own.room2 ||= 1; // tables that were bought before there was a room
     if (o.own.table6) o.own.room3 ||= 1;
-    for (const k of ['bag', 'tool', 'care', 'nest']) o[k] = { ...f[k], ...o[k] };
+    // what a later version added, and numbers that were lost (JSON writes them as null)
+    for (const k of ['bag', 'tool', 'care', 'nest', 'ecl', 'gig', 'snap', 'metal', 'dug', 'fountain', 'gift', 'lamps', 'bank', 'oom', 'gran', 'next', 'guest', 'dawn']) {
+      o[k] = { ...f[k], ...o[k] };
+      for (const q in f[k]) if (f[k][q] !== null && (o[k][q] === null || typeof o[k][q] !== typeof f[k][q])) o[k][q] = f[k][q];
+    }
+    for (const k in f) if (typeof f[k] === 'number' ? !Number.isFinite(o[k]) : f[k] && typeof f[k] === 'object' && (typeof o[k] !== 'object' || Array.isArray(f[k]) !== Array.isArray(o[k]))) o[k] = f[k];
+    o.coins = Math.max(0, Math.round(o.coins));
     if (arranged) {
       // a cafe that somebody has set out stays exactly as it is
       const at = Room.WERE[UPGRADES.filter((u) => u.room && o.own[u.id]).length],
@@ -249,8 +255,17 @@
     return o;
   };
   try {
-    const x = JSON.parse(localStorage.getItem(KEY));
-    if (x?.v === 1 && current(x)) S = merge(x);
+    const raw = localStorage.getItem(KEY);
+    try {
+      const x = JSON.parse(raw);
+      if (x?.v === 1 && current(x)) S = merge(x);
+    } catch {
+      // a save that cannot be read: put it aside, and go on from the newest copy
+      S = fresh();
+      localStorage.setItem(KEY + '-unread', raw);
+      const c = JSON.parse(localStorage.getItem(KEY + '-copies'))?.map((c) => JSON.parse(c.save)).filter((x) => x?.v === 1 && current(x)).sort((a, b) => b.last - a.last)[0];
+      if (c) S = merge(c);
+    }
   } catch {}
   lastSeen = S.last;
   function save(now) {
@@ -1061,18 +1076,19 @@
       open = phase === 'open',
       // whoever is in the cafe comes along, then friends
       crowd = [...new Set([...folk.map((c) => c.look), ...REGULARS.filter((r) => S.here[r.id]).sort((a, b) => (b.id === 'olive') - (a.id === 'olive') || (S.pts[b.id] || 0) - (S.pts[a.id] || 0)).map((r) => r.id), ...KEEPERS.filter((k) => S.here[k.id] && k.id !== 'finlo').map((k) => k.look)])].slice(0, 10);
-    S.ecl.day = S.total;
-    S.ecl.n++;
     if (!open) walk = false;
     dest = null;
     near = null;
     hint();
     veil(() => {
       if (!open) Town.showPals(false);
-      $('hud').hidden = $('nav').hidden = $('main').hidden = $('act').hidden = $('catch').hidden = true;
+      $('hud').hidden = $('nav').hidden = $('main').hidden = $('act').hidden = $('catch').hidden = $('tags').hidden = true;
       Eclipse.start({
         crowd,
         then() {
+          S.ecl.day = S.total; // only now: whoever closes the game halfway sees it again
+          S.ecl.n++;
+          $('tags').hidden = false;
           [y.x, y.z, y.ry] = back;
           y.y = World.y(y.x, y.z);
           y.path = [];
@@ -7406,7 +7422,7 @@ let n = 0;
     buzz(10);
     dest = null;
     view.close = T + 1.4;
-    if (n.at) y.ry = Math.atan2(n.at.x - y.x, n.at.z - y.z);
+    if (Number.isFinite(n.at?.x)) y.ry = Math.atan2(n.at.x - y.x, n.at.z - y.z);
     n.fn();
   };
   $('act').addEventListener('pointerup', (e) => {

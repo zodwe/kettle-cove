@@ -4273,3 +4273,7 @@ body.shoot :is(#tags, #hud, #tag, #hint, #guide, #crave, #act, #nav, #sweep, #sn
 body:has(#tray:not([hidden])) #catch {
   bottom: calc(196px + var(--sb));
 }
+/* at home the Decorate button has that place, so the camera sits above it */
+body:has(#deco:not([hidden])) #snap {
+  bottom: calc(168px + var(--sb));
+}

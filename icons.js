@@ -521,7 +521,8 @@ function icon(kind, id, size = 44, extra) {
   g.scale((size * d) / 44, (size * d) / 44);
   g.translate(22, 22);
   if (kind === 'wall' || kind === 'floor') return Pics.swatch(g, kind, id), c;
-  ({ find: FIND, icon: ICON })[kind][id](g, extra);
+  const draw = ({ find: FIND, icon: ICON })[kind][id];
+  draw ? draw(g, extra) : console.error('no picture', kind, id); // a missing picture never stops a page
   return c;
 }
 const RUGS = {
