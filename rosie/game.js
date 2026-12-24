@@ -1961,7 +1961,24 @@ let n = 0;
   }
   // moving the furniture, in the closed cafe or in your own house: decorate.js. The clock stands still (passTime knows no such phase).
   let leaveDecor = () => {};
-  function decorate(home = Nest.here(Town.you.x)) {
+  // a table you have just bought: into the cafe to choose its place, and when that is done back to where you were
+  function placeTable(i, then) {
+    const y = Town.you,
+      at = { x: y.x, y: y.y, z: y.z, ry: y.ry };
+    veil(() => {
+      decorate(false, {
+        table: i,
+        back() {
+          if (!inside(at.x)) return;
+          Object.assign(y, at, { path: [] });
+          y.R.g.position.set(y.x, y.y, y.z);
+        },
+        then,
+      });
+      if (phase === 'decor') toast('Drag it to where you’d like it!', 'icon:u-table2');
+    });
+  }
+  function decorate(home = Nest.here(Town.you.x), o = {}) {
     if (phase === 'open') return toast('After closing!', 'icon:cup');
     if (!['morning', 'evening'].includes(phase)) return;
     const was = phase;
@@ -1976,7 +1993,7 @@ let n = 0;
     else Town.toCounter();
     const spot = [Town.you.x, Town.you.z];
     Decorate.open({
-      room: home ? Nest : Room, toast, icons, calm,
+      room: home ? Nest : Room, toast, icons, calm, table: o.table,
       // what is yours and does not stand in the other place
       mine: () => (home ? [...HOMEWARE.filter((x) => !x.lv || S.things[x.id]), ...DECOR.filter((x) => S.things[x.id] && !S.decor.some((p) => p.id === x.id))] : DECOR.filter((x) => S.things[x.id] && !S.nest.put.some((p) => p.id === x.id))),
       more: () => sheet(home ? 'house' : 'decor'),
@@ -1999,6 +2016,7 @@ let n = 0;
           outdoors();
           Town.showPals(true);
           Town.spawnLoot();
+          o.back?.();
         }
         $('hud').hidden = false;
         stroll();
@@ -2006,6 +2024,7 @@ let n = 0;
         dawn();
         save();
         leaveDecor = () => {};
+        o.then?.();
       }),
     });
     $('hud').hidden = $('act').hidden = true;
@@ -4362,9 +4381,13 @@ let n = 0;
       if (!pay(u.cost)) return;
       xpPart(XP_PART.buy);
       if (u.out) S.places[tables()] = Room.YARDS.map(([x, z]) => [x, Room.d + z]).find(([x, z]) => !Room.now.T.some((t) => Math.hypot(t.x - x, t.z - z) < 1)); // it goes straight out onto the terrace
+      const i = tables();
       S.own[u.id] = 1;
+      if (u.table) {
+        save();
+        return placeTable(i, () => u.id === 'table2' && later(0.6, () => toast('Now open up!', 'icon:cup')));
+      }
       toast(`${u.name}: built!`, 'icon:u-' + u.id);
-      if (u.id === 'table2') later(0.9, () => (page === 'shelf' && shelfOn === 'tables' && closeSheet(), toast('Now open up!', 'icon:cup')));
       repaint();
     } else if (d.thing) {
       const x = Decor.BY[d.thing];
