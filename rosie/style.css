@@ -2652,6 +2652,41 @@ input {
   padding: 0 18px;
   background: var(--coral);
 }
+/* looking round the room while you move things: arrows at both sides, closer and further off above the tray */
+#look button {
+  position: fixed;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: var(--lift);
+}
+#look button[hidden] {
+  display: none;
+}
+#look button:disabled {
+  opacity: 0.45;
+}
+#look [data-left],
+#look [data-right] {
+  top: 42%;
+}
+#look [data-left] {
+  left: 8px;
+}
+#look [data-right] {
+  right: 8px;
+}
+#look [data-in],
+#look [data-out] {
+  right: 8px;
+  bottom: calc(118px + var(--sb));
+}
+#look [data-out] {
+  right: 68px;
+}
 #hold {
   position: fixed;
   left: 0;

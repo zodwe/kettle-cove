@@ -1472,6 +1472,7 @@
   // walk up to a stand and look at what is on it
   function toStand(id) {
     const s = Shops.stands.find((s) => s.id === id);
+    if (s && !Shops.theme.seat && Shops.here(Town.you.x)) return (dest = onArrive = null), toSection(id); // what is for sale opens at once
     if (s) reach(Shops.OX + s.at[0], s.at[1], 0.25, () => (Shops.theme.seat ? salon(id) : sheet('shelf', id)), null, [Shops.OX + s.x, s.z]);
   }
   // the first visit to Burl is about one thing: your second table
@@ -1480,7 +1481,7 @@
   let sidestep = null;
   function toSection(id) {
     const s = Shops.stands.find((s) => s.id === id);
-    if (!s || id === shelfOn) return;
+    if (!s || (sheetOn && page === 'shelf' && id === shelfOn)) return;
     Sound.play('tap');
     sidestep = s;
     sheet('shelf', id);
@@ -2912,7 +2913,7 @@ let n = 0;
     ].sort(() => Math.random() - 0.5);
     if (!S.met[r.id]) {
       S.met[r.id] = 1;
-      if (r.hi) say(c.b, rnd(r.hi)); // only the first time; after that their habits do the talking
+      if (r.hi) say(c.b, rnd(timely(r.hi, clock / DAY_LEN))); // only the first time; after that their habits do the talking
     }
     gesture(c.b, 'wave');
     if (S.total < 2 || o.length < 2) (c.dish = fav), (c.right = true), (c.st = 'order'); // guessing what somebody fancies starts on day three
@@ -5117,7 +5118,10 @@ let n = 0;
       if (!r) {
         gesture(b, rnd(['wave', 'bow', 'look']));
         emote(b, rnd(['note', 'spark', 'star']));
-        return say(b, b.v[1 + (b.said = b.said ? 0 : 1)]);
+        {
+          const L = timely(b.v.slice(1), clock / DAY_LEN);
+          return say(b, L[(b.said = b.said ? 0 : 1) % L.length]);
+        }
       }
       if (r.id === 'finlo' && S.finlo < 3) {
         if (S.finlo === 2) return lesson(b);
@@ -5129,7 +5133,7 @@ let n = 0;
       const own = TALK[r.id];
       // sooner or later they let slip what they like
       const hint = S.here.truffle && !Object.values(bondOf(r.id).knows).includes(3) && Math.random() < (bondOf(r.id).heard ? 0.12 : 0.4);
-      let line = hint ? own.taste : Math.random() < 0.25 ? own.season[S.season] : rnd(CHAT[r.id]);
+      let line = hint ? own.taste : isNight() && Math.random() < 0.5 ? EVENING[r.id] : Math.random() < 0.25 && fitsNow(own.season[S.season], clock / DAY_LEN) ? own.season[S.season] : rnd(timely(CHAT[r.id], clock / DAY_LEN));
       if (E && !E.done && E.who === r.id) {
         if ((S.bag[E.item] || 0) >= E.n) {
           S.bag[E.item] -= E.n;
@@ -5398,7 +5402,7 @@ let n = 0;
       view.t = 0;
       return World.aim(...Bond.view(a), snap ? 1 : 1 - Math.exp(-2.6 * dt));
     }
-    if (Nest.here(y.x) && $('card').hidden) {
+    if (Nest.here(y.x) && $('card').hidden && phase !== 'decor') {
       // your house: the whole wall in a wide window, a slice that follows you on a phone; a little lower than in the cafe, to see along the shelves
       const near = smooth(3.6, 1.8, y.z), // closer in front of the shelves
         D = Math.max(9.4 - near * 2.2, Math.min(Nest.W + 1, 9.6 - near * 1.6) / (0.933 * a)) * (a < 1 ? 0.8 : 1),
@@ -5554,6 +5558,17 @@ let n = 0;
     }
   }
   const tags = new Map();
+  // one press of a bubble counts once, whichever event brought the news that the finger is gone
+  function press(e) {
+    e.used = true;
+    e.fn?.();
+  }
+  // still on the bubble, or just beside it: a thumb rolls while it presses
+  function onTag(e, x, y) {
+    const r = e.getBoundingClientRect(),
+      m = 18;
+    return x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m;
+  }
   function tag(key, x, y, cls, html, fn, style) {
     if (Room.here(Town.you?.x ?? 0) && x > -70 && x < World.w + 70) x = clamp(x, 30, World.w - 30); // a table by the wall keeps its bubble on the screen
     let e = tags.get(key);
@@ -5563,12 +5578,13 @@ let n = 0;
         v.preventDefault();
         v.stopPropagation();
         Sound.start();
-        if (sheetOn || talkOn) return;
-        if (canWalk()) fishPress() || hold(v, e); // a drag that starts on a bubble still walks
-        else e.fn?.();
+        if (sheetOn || talkOn) return (e.used = true);
+        e.used = false;
+        if (canWalk()) fishPress() ? (e.used = true) : hold(v, e); // a drag that starts on a bubble and leaves it still walks
+        else press(e);
       });
       e.addEventListener('click', (v) => {
-        if (!v.detail && !sheetOn && !talkOn) e.fn?.();
+        if ((!v.detail || !e.used) && !sheetOn && !talkOn) press(e);
       });
       tags.set(key, e);
       $('tags').append(e);
@@ -5740,7 +5756,8 @@ let n = 0;
         // the way out: it stays on the screen, also when the door itself is behind the buttons
         const R = Shops.here(you.x) ? Shops : Nest,
           [ox, oy] = World.project(R.OX, 0.1, R.D + 0.7);
-        if (Math.hypot(you.x - R.OX, you.z - R.D + 0.9) > 1.2) tag('exit', clamp(ox + (R === Nest && World.w < 700 ? 46 : 0), 70, World.w - 70), Math.min(oy, World.h - (World.w < 700 ? 118 : 40)), 'shelf exit', '<i data-i="icon:house:26"></i>Go out', goOut);
+        // the big button often says it already, and a pointing hand needs the room
+        if (Math.hypot(you.x - R.OX, you.z - R.D + 0.9) > 1.2 && near?.word !== 'Go out' && !['again', 'open', 'bed'].includes(Guide.on)) tag('exit', clamp(ox + (R === Nest && World.w < 700 ? 46 : 0), 70, World.w - 70), Math.min(oy, World.h - (World.w < 700 ? 118 : 40)), 'shelf exit', '<i data-i="icon:house:26"></i>Go out', goOut);
         // labels keep clear of each other and of the owner's heart
         const taken = [],
           room = (x, y, w) => {
@@ -7036,6 +7053,10 @@ let n = 0;
       dy = e.clientY - joy.y,
       L = Math.hypot(dx, dy);
     joy.far = Math.max(joy.far || 0, L);
+    if (joy.src && !joy.on) {
+      if (onTag(joy.src, e.clientX, e.clientY)) return; // a slow or slipping press is no walk
+      joy.src.used = true;
+    }
     if (L > DEAD + 5) joy.on = true;
     if (joy.mouse) return void ((joy.mx = e.clientX), (joy.my = e.clientY));
     if (L > STICK) {
@@ -7069,12 +7090,13 @@ let n = 0;
     if (joy?.id !== e.pointerId) return;
     const j = joy;
     joy = null;
-    if (e.type !== 'pointerup' || !canWalk()) return;
+    if (!canWalk()) return;
+    if (j.src && !j.on) return buzz(6), press(j.src);
+    if (e.type !== 'pointerup') return;
     // a tap that slipped a little is still a tap; only a real drag was steering
     if (j.on && (performance.now() - j.t > 260 || j.far > 30)) return;
     buzz(6);
-    if (j.src) j.src.fn?.();
-    else tapAt(e.clientX, e.clientY);
+    if (!j.src) tapAt(e.clientX, e.clientY);
   };
   // with a mouse, the pointer shows what a click would do
   let hoverT = 0;
@@ -7090,7 +7112,10 @@ let n = 0;
   cv.addEventListener('pointercancel', lift);
   for (const t of ['touchend', 'touchcancel']) addEventListener(t, (e) => {
       const j = joy;
-      if (j && !j.mouse && !e.touches.length) setTimeout(() => joy === j && (joy = null), 300); // no finger is left, so nothing steers
+      if (!j || j.mouse || e.touches.length) return;
+      // no finger is left, so nothing steers; if nobody said so, the press itself still counts
+      const q = e.changedTouches[0];
+      setTimeout(() => joy === j && lift({ pointerId: j.id, type: t === 'touchend' ? 'pointerup' : 'pointercancel', clientX: q ? q.clientX : j.x, clientY: q ? q.clientY : j.y }), 60);
     }, { passive: true, capture: true });
   // The big button works on pointerup, because a second finger never makes a click while the first one steers.
   const use = () => {
