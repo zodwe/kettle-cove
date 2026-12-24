@@ -262,7 +262,7 @@ const Gran = (() => {
     on.g.R.g.scale.setScalar(1.08);
     on.k = G.body('you', ...on.at);
     if (!now) on.k.R.g.scale.setScalar(0.7);
-    on.todo = SCENES[i]();
+    on.todo = SCENES[i]().sort((a, b) => a[0] - b[0]);
     on.dog = Benji.come(on.g, on.g.x + (now ? -0.9 : 0.5), on.g.z + (now ? 0.7 : 1), now ? 1 : 0.7);
     if (tin) tin.visible = false;
     Gather.hush(true);

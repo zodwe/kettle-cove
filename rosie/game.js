@@ -1185,6 +1185,7 @@
     const go = () => (fn(), camera(1), v.classList.remove('on'));
     calm || location.hash === '#test' ? go() : setTimeout(go, 260);
   }
+  let homing = false;
   function granScene(i, then) {
     const y = Town.you;
     walk = false;
@@ -1192,6 +1193,7 @@
     near = null;
     card();
     hint();
+    if (sheetOn) closeSheet();
     veil(() => {
       Town.showPals(false);
       y.R.g.visible = false;
@@ -1234,8 +1236,10 @@
     );
   }
   function granHome() {
-    S.gran.home = 1;
+    if (homing) return;
+    homing = true;
     granScene(4, () => {
+      S.gran.home = 1; // only now: somebody who leaves in the middle sees him come home next time
       S.clothes.granapron = 1;
       card(`<div class="post recipe"><i data-i="wear:granapron:170"></i><h2>Uncle Zak’s apron</h2><p>Wear it whenever you miss me!</p><em>Love, Uncle Zak</em><small>It hangs in your wardrobe at home.</small></div><button class="go">Thank you, Uncle Zak!</button>`);
       nav();
@@ -7411,7 +7415,7 @@ let n = 0;
   document.addEventListener(
     'touchmove',
     (e) => {
-      if (e.cancelable && (e.touches.length > 1 || !e.target.closest?.('#sheet, #card, #title, #tray'))) e.preventDefault();
+      if (e.cancelable && (e.touches.length > 1 || !e.target.closest?.('#sheet, #card, #title, #tray, #me .opts, #night, #lens'))) e.preventDefault();
     },
     { passive: false },
   );
