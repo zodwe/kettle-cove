@@ -63,7 +63,7 @@ const Xmas = (() => {
     k.k('#d8344a', [0, 0.24, 0], 0.27, 0.52);
     k.s('#fffaf0', [0, 0.52, 0], 0.095);
     const m = k.mesh('folk');
-    m.position.set(0, b.R.tall + (b.look === 'gran' ? 0.1 : -0.06), 0);
+    m.position.set(0, b.R.tall + (b.look === 'gran' ? -0.13 : -0.06), 0);
     m.rotation.z = -0.14;
     b.R.inner.add(m);
     b.hat = m;
@@ -76,12 +76,13 @@ const Xmas = (() => {
     for (const [who, x, z, ry, at] of WHO) {
       const b = G.body(who, x, z, ry);
       b.ry = b.R.g.rotation.y = ry;
-      if (who === 'gran') b.R.g.scale.setScalar(1.12);
+      if (who === 'gran') b.R.g.scale.setScalar(1.1);
       hat(b);
       on.folk.push(Object.assign(b, { at }));
     }
     const zak = on.folk.find((b) => b.look === 'gran');
     on.dog = Benji.come(zak, zak.x - 0.95, zak.z + 0.75, 0.3);
+    Benji.antlers(on.dog);
     const y = World.y(...TREE);
     on.fly = [curve([[-25, 19, 30], [-13, 12, 25], [-6.5, 7.5, 18.5], [-4.2, y + 4.4, 15.6]]), curve([[-6, 0, -16], [-3, 1.5, -10], [-3.4, 2.5, -4], [-4.1, y + 3.1, 0]])];
     const e = document.getElementById('gift');
@@ -103,9 +104,11 @@ const Xmas = (() => {
     if (at(0.8)) e.classList.add('one');
     if (at(4.6)) e.classList.add('two');
     if (at(9.3)) e.classList.add('out');
-    for (const b of on.folk) if (at(b.at) || at(b.at + 3.6)) gesture(b, b.at < 2 ? 'wave' : 'cheer', 1.8);
-    if (at(3.2)) Benji.then(on.dog, 'spin', 'hop');
-    if (at(6.6)) Benji.then(on.dog, 'beg');
+    const zak = on.folk.find((b) => b.look === 'gran');
+    for (const b of on.folk) if (at(b.at) || (b !== zak && at(b.at + 3.6))) gesture(b, b.at < 2 ? 'wave' : 'cheer', 1.8);
+    if (at(1.6)) Benji.then(on.dog, 'woof');
+    if (at(3)) gesture(zak, 'twirl', 2), Benji.then(on.dog, 'spin', 'hop');
+    if (at(5.4)) gesture(zak, 'treat', 2), Benji.then(on.dog, 'beg');
     Benji.tick(on.dog, dt);
     if (at(7.4)) for (const b of on.folk) gesture(b, 'cheer', 2);
     on.tree.blink.forEach((m, i) => (m.visible = G.calm || Math.floor(on.t * 1.7) % 2 === i || on.t % 3.5 > 2.4));

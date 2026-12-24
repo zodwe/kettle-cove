@@ -49,8 +49,6 @@ const Gran = (() => {
     Moves.NOW.shut += 1;
     Moves.NOW.sq -= 0.05;
   };
-  // the big laugh, on purpose
-  Moves.ACTS.laugh = (u) => HABITS.laugh[1](u);
   const BEAT = 3.4;
   let G = null,
     on = null, // the scene that plays: { i, at, t, beat, g: Gran, k: you when small, props, then }
@@ -118,7 +116,7 @@ const Gran = (() => {
   }
   // in front of the tummy, in both hands
   function carry(b, o, s = 1) {
-    o.position.set(0, 0.8, 0.52);
+    o.position.set(0, b.look === 'gran' ? 0.86 : 0.8, b.look === 'gran' ? 0.56 : 0.52);
     o.scale.setScalar(s);
     b.R.inner.add(o);
     on.props.push(o);
@@ -151,7 +149,8 @@ const Gran = (() => {
         [BEAT + 1.2, () => gesture(g, 'laugh', 3)],
         [BEAT + 1.8, () => b.apples.scale.setScalar(0.001)],
         [BEAT * 2, () => (carry(g, food3('crumble'), 1.25), (g.ry = 0.35), (k.ry = -0.5), gesture(k, 'cheer', 2.2), G.emote(k, 'heart', 2))],
-        [BEAT * 3, () => ((g.ry = 0.5), (k.ry = -0.2), Benji.then(on.dog, 'beg', 'spin', 'roll', 'hop'))],
+        [BEAT * 3, () => ((g.ry = 0.5), (k.ry = -0.2), g.R.inner.remove(on.props[1]), gesture(g, 'treat', 2.4), Benji.then(on.dog, { to: spot(0.3, 1.45), v: 3 }, { face: 0.2 }, 'beg', 'spin', 'paw'))],
+        [BEAT * 3 + 2.5, () => gesture(g, 'twirl', 2)],
         [BEAT * 3 + 0.8, () => gesture(k, 'cheer', 1.5)],
         [BEAT * 3 + 2, () => gesture(k, 'clap', 2)],
       ];
@@ -171,8 +170,8 @@ const Gran = (() => {
         [BEAT, () => (carry(g, food3('buns'), 1.3), on.more.forEach((b) => gesture(b, 'gasp', 1.5)))],
         [BEAT * 2, () => (g.R.inner.remove(on.props[0]), carry(k, on.props[0], 1.2), (k.ry = 0.9), on.more.forEach((b) => (gesture(b, 'cheer', 2.6), G.emote(b, 'heart', 2))))],
         [BEAT * 2 + 1.3, () => (k.ry = -0.8)],
-        [BEAT * 3 - 1.6, () => Benji.then(on.dog, { to: spot(1.15, 1.3), v: 3 }, { face: 1.1 }, 'toot')],
-        [BEAT * 3 + 1.1, () => ((g.ry = 0.4), gesture(g, 'pew', 3), say(g, 'Peeeyoooo, Benji!', 2.6))],
+        [BEAT * 3 - 1.9, () => Benji.then(on.dog, { to: spot(1.15, 1.3), v: 3.4 }, { face: 1.1 }, 'toot')],
+        [BEAT * 3 + 1.1, () => ((g.ry = 0.4), gesture(g, 'pew', 3.4), say(g, 'Peeeyoooo, Benji!', 2.6))],
         [BEAT * 3 + 1.4, () => ((k.ry = 0.5), k.R.inner.remove(on.props[0]), gesture(k, 'pew', 2.6), on.more.forEach((b) => gesture(b, 'gasp', 2)))],
       ];
     },
@@ -260,7 +259,7 @@ const Gran = (() => {
     const now = i > 3;
     on = { i, now, at: now ? [0.2, 1.3] : api.at || Walk.near(...PAGES[i].at), t: 0, beat: 0, props: [], more: [], then, lines: now ? HOME : PAGES[i].lines };
     on.g = G.body('gran', ...on.at);
-    on.g.R.g.scale.setScalar(1.1);
+    on.g.R.g.scale.setScalar(1.08);
     on.k = G.body('you', ...on.at);
     if (!now) on.k.R.g.scale.setScalar(0.7);
     on.todo = SCENES[i]();

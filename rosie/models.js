@@ -3,7 +3,7 @@
 // however many joints and faces it has. Index 0 is always the character's own right side (-x), 1 the left.
 const DARK = '#3a2f42';
 // Everything about people lives in here; only the last line gets out. HABITS is for the picture tool.
-const { FOLK3, critter, person3, animate, HABITS, Moves, HEAD } = (() => {
+const { FOLK3, critter, person3, animate, HABITS, Moves, HEAD, folk: folk3, arcGeo: arc3 } = (() => {
 MAT.skin = patch(new THREE.MeshLambertMaterial({ vertexColors: true }), { paint: 'felt', skin: 1 });
 const arcGeo = (tube, arc) =>
   G3('arc' + tube + arc, () => new THREE.TorusGeometry(1, tube, 4, 8, arc).rotateZ((Math.PI - arc) / 2)); // a rainbow; turn it over for a smile
@@ -109,6 +109,10 @@ class Doll {
     this.parts.push({ k, n, soft, abs });
     return k;
   }
+  // a finished skin from sculpt.js; its places are measured from the ground
+  wear(raw) {
+    this.parts.push({ raw });
+  }
   geometry() {
     const p = [],
       n = [],
@@ -117,7 +121,14 @@ class Doll {
       si = [],
       sw = [],
       ix = [];
-    for (const { k, n: name, soft, abs } of this.parts) {
+    for (const { k, n: name, soft, abs, raw } of this.parts) {
+      if (raw) {
+        const base = p.length / 3;
+        for (const [to, from] of [[p, raw.p], [n, raw.n], [c, raw.c], [paint, raw.t], [sw, raw.w]]) for (const v of from) to.push(v);
+        for (const b of raw.bones) si.push(b ? this.B[b].i : 0);
+        for (const i of raw.ix) ix.push(base + i);
+        continue;
+      }
       const b = this.B[name],
         o = abs ? [0, 0, 0] : b.w,
         to = soft && this.B[soft.to].i;
@@ -886,18 +897,18 @@ function smoothBallLock() {
 }
 const FOLK3 = {
   you(o = {}) {
-    const { hat: A, top: T, feet, back, face, me: who, uncle } = { ...LOOK, uncle: '', ...o },
+    const { hat: A, top: T, feet, back, face, me: who } = { ...LOOK, ...o },
       me = Me.colours(who),
       X = Wear.top[T], // clothes.js
       F = Wear.feet[feet];
-    return folk(['you', T, A, feet, back, face, who, uncle].join(), (D) => {
+    return folk(['you', T, A, feet, back, face, who].join(), (D) => {
       const { skin: sk, hair, dark } = me,
         c = { teal: '#4aa3a8', jumper: '#e8913f', coat: '#d94f5f', dress: '#ffc4d3', sailor: '#ffffff', moon: '#46569f' }[T] || X?.c || '#4aa3a8',
         long = T === 'dress' || T === 'moon' || X?.long,
         H = { s: [0.47, 0.44, 0.43], chub: 0.1 },
         b = joints(D, {
           hy: 1.17,
-          habit: uncle ? 'laugh' : 'you',
+          habit: 'you',
           arm: { x: 0.25, y: 0.8, len: 0.27, r: 0.085, c, hand: sk, cuff: { coat: '#ffffff', sailor: '#4f86cf', jumper: '#fff1c9', moon: '#ffe58f', dress: '#ffffff' }[T] || X?.cuff || '#fff6e2' },
           leg: { len: 0.2, r: 0.1, c: T === 'dress' || X?.leg === 0 ? sk : X?.leg || '#4b5a7a', foot: (feet === 'sandals' ? sk : F?.c) || '#9a5f46', fs: F?.fs || [0.12, 0.085, 0.17], more: (k, s, y, d) => F ? F.paint(k, s) : k.add(GEO.sph(7, 5), '#fff1dc', [0, -0.215, d * 0.33], [0.124, 0.03, 0.172], [0, s * 0.18, 0]) },
         });
@@ -933,15 +944,9 @@ const FOLK3 = {
       else Me.wild(D, me.ears, hair, dark);
       if (me.tail !== 'none') Me.tail(D, me.tail, hair, dark);
       Me.hair(h, me.style, hair, dark, A); // mirror.js
-      faceOn(D, H, { yaw: 0.4, pit: 0.0, r: 1.04, eye: { type: me.eyeType, iris: me.eyes, skin: sk, lash: me.marks.includes('l') }, blush: me.blush, brow: me.brow, browUp: 0.37, my: -0.36, mw: 1, ...(uncle && { mouth: 0 }) });
+      faceOn(D, H, { yaw: 0.4, pit: 0.0, r: 1.04, eye: { type: me.eyeType, iris: me.eyes, skin: sk, lash: me.marks.includes('l') }, blush: me.blush, brow: me.brow, browUp: 0.37, my: -0.36, mw: 1 });
       h.add(GEO.sph(7, 5), me.nose, [0, -0.07, 0.435], [0.032, 0.025, 0.026], [0, 0, 0], 'lit', 0);
       Me.marks(h, H, me);
-      if (uncle) {
-        // the beard goes all the way up to the hair, round a grin with teeth in it
-        for (const [y, p, r] of [[1.06, -0.08, 0.075], [0.98, -0.24, 0.08], [0.72, -0.44, 0.095], [0.4, -0.56, 0.1], [0.15, -0.66, 0.11]]) for (const s of [-1, 1]) h.s(me.dark, onHead(H, s * y, p, -0.02).p, [r, r, r * 0.8]);
-        h.s('#7a2f40', [0, -0.205, 0.425], [0.098, 0.062, 0.035], [0.35, 0, 0]);
-        h.s('#fffaf0', [0, -0.18, 0.449], [0.08, 0.024, 0.02], [0.35, 0, 0]);
-      }
       if (A === 'straw') h.push(0, 0, -0.05, 0, [1.27, 1.12, 1.27]); // over all that hair
       hatKit(h, A, { beret: '#b8436a', straw: '#4aa3a8' }[A] || '#ff7d6b', 0.3);
       if (A === 'straw') h.pop();
@@ -2049,8 +2054,6 @@ const FOLK3 = {
       return D;
     }),
 };
-// Uncle Zak, who stands where Gran May stands in Kettle Cove: a big afro, a full beard, a red jumper under his apron, always laughing
-FOLK3.gran = () => FOLK3.you({ hat: null, top: 'granapron', feet: 'clogs', back: null, face: null, me: '4.cloud.1.0.none.rbt.round.none', uncle: 1 });
 const person3 = (who) => (typeof who === 'string' ? FOLK3[who]({}) : critter(who));
 
 /* ---------- movement ---------- */
@@ -2121,6 +2124,19 @@ const sweeping = (t, k) => {
   M.by += s * 0.1 * k;
 };
 const GAIT = {
+  stroll(t, w) {
+    // Uncle Zak: long easy steps, tummy first, swinging arms, a nod with every stride
+    const st = t * 7.6;
+    step(st, w, 0.62, 0.62, 0.02);
+    swing(st, w, 0.62, 0.35);
+    bounce(st, w, 0.05, 0.045);
+    M.rz += Math.sin(st) * 0.055 * w;
+    M.by += Math.sin(st) * 0.13 * w;
+    M.bx -= 0.05 * w;
+    M.hy -= Math.sin(st) * 0.08 * w;
+    M.hx += Math.cos(st * 2) * 0.035 * w;
+    M.hz -= Math.sin(st) * 0.05 * w;
+  },
   march(t, w) {
     // knees up, chin up, arms like a clockwork soldier
     const st = t * 10;
@@ -3161,6 +3177,7 @@ function animate(R, t, o = NO) {
     M.joy = f > 0.4 ? 1 : 0;
     M.wide += f > 0.4 && f < 0.85 ? Math.sin(t * 17) * 0.14 : 0;
   }
+  ALSO[R.habit]?.(o, R);
   // turn towards something: the eyes lead, the body helps
   if (R.lookAt !== null && !M.still) {
     let d = R.lookAt - R.g.rotation.y - M.ry;
@@ -3249,6 +3266,7 @@ function animate(R, t, o = NO) {
   OWN[R.habit]?.(b, S, t, ht, R);
   R.mesh.geometry.userData.used.add(R.mesh.skeleton);
 }
+const ALSO = {}; // what somebody adds to every pose (zak.js)
 // Moving parts only one character has. S is the eased pose, u the time into the habit (or -1).
 const OWN = {
   you(b, S, t) {
@@ -3350,5 +3368,5 @@ const OWN = {
     b.tape.scale.set(p < 0.05 ? 0.001 : 0.35 + p * 0.95, p < 0.05 ? 0.001 : 1, p < 0.05 ? 0.001 : 1);
   },
 };
-return { HEAD: { hatKit, HAIR_CAP, lock, ears, onHead, smoothBall }, FOLK3, critter, person3, animate, HABITS: HABIT, Moves: { ACTS: ACT, NOW: M, arm, env, hump } };
+return { HEAD: { hatKit, HAIR_CAP, lock, ears, onHead, smoothBall }, FOLK3, critter, person3, animate, HABITS: HABIT, folk, arcGeo, Moves: { ACTS: ACT, ALSO, NOW: M, arm, env, hump } };
 })();
