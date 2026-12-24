@@ -3484,7 +3484,7 @@ let n = 0;
       { id: 'shop', text: 'Burl’s workshop', when: () => free() && S.here.burl && S.total > 0 && !S.own.table2 && !inside(Town.you.x), at: () => around({ x: World.PLACES.work[0], z: World.PLACES.work[1] + 1.6, y: World.y(World.PLACES.work[0], World.PLACES.work[1] + 2) }, 1) || [innerWidth / 2, innerHeight + 300] /* behind you */, done: () => Shops.here(Town.you?.x ?? 0) },
       { id: 'stand', text: 'Tap the tables', when: () => free() && !sheetOn && !S.own.table2 && Shops.here(Town.you.x) && Shops.id === 'work', at: () => World.project(Shops.OX - 3.1, 0.8, 1.5), done: () => sheetOn && page === 'shelf' },
       { id: 'table', text: 'Your second table', when: () => sheetOn && $('sheet').querySelector('[data-up=table2]'), at: () => $('sheet').querySelector('[data-up=table2]'), done: () => !!S.own.table2 },
-      { id: 'again', text: 'Open your cafe', when: () => free() && S.total === 1 && phase === 'morning' && S.own.table2, at: () => $('main'), done: () => phase === 'open' && S.total > 0 },
+      { id: 'again', text: 'Open your cafe', when: () => free() && S.total === 1 && phase === 'morning' && S.own.table2 && !inside(Town.you.x), at: () => $('main'), done: () => phase === 'open' && S.total > 0 },
       { id: 'bed', text: 'Time for bed', when: () => free() && phase === 'evening' && !S.total, at: () => $('main'), done: () => !!Night.on || S.total > 0 },
       { id: 'box', text: 'A parcel for you!', when: () => $('box'), at: () => $('box'), done: () => !!$('card').querySelector('.win') },
       { id: 'buy', text: () => (sheetOn ? '' : 'Something new!'), when: () => (free() || sheetOn) && phase !== 'open' && S.total > 0 && (S.own.table2 || !S.here.burl) && goalNow().done && (sheetOn || !$('toast').classList.contains('on')) && (!sheetOn || $('sheet').querySelector('main .buy:not(.no)')), at: () => (sheetOn ? $('sheet').querySelector('main .buy:not(.no)') : $('goal')), done: bought },
@@ -7047,7 +7047,7 @@ let n = 0;
     if (Care.game.on) return Care.press();
     if (canWalk() && !fishPress()) hold(e);
   });
-  cv.addEventListener('pointermove', (e) => {
+  addEventListener('pointermove', (e) => {
     if (joy?.id !== e.pointerId) return;
     let dx = e.clientX - joy.x,
       dy = e.clientY - joy.y,
@@ -7108,8 +7108,9 @@ let n = 0;
     cv.style.cursor = (phase === 'open' ? inner(e.clientX, e.clientY) : g?.fn) ? 'pointer' : '';
   });
   cv.addEventListener('mouseleave', () => (lit = null));
-  cv.addEventListener('pointerup', lift);
-  cv.addEventListener('pointercancel', lift);
+  // on the window, not on the scene: a touch that began on a label may also end there
+  addEventListener('pointerup', lift);
+  addEventListener('pointercancel', lift);
   for (const t of ['touchend', 'touchcancel']) addEventListener(t, (e) => {
       const j = joy;
       if (!j || j.mouse || e.touches.length) return;
