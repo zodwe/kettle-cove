@@ -1,0 +1,82 @@
+// Teaching by pointing: a small hand and at most five words, one thing at a time, each thing once and never again.
+// Nothing here stops the player. game.js hands over the steps; the first one that fits the moment is shown.
+// A step: { id, when() -> it fits now, at() -> element, [x, y] on the screen or null, done() -> learned, text, mode, secs }
+const Guide = (() => {
+  const HAND =
+    '<svg width="62" height="66" viewBox="0 0 62 66" fill="#fffdf6" stroke="#1f4657" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 8c0-7 10-7 10 0v18c3-3 8-2 9 1 4-2 7 0 8 3 4-1 7 1 7 5v9c0 11-7 18-18 18-9 0-14-4-18-11L8 37c-3-6 4-10 8-5l6 7z"/><path d="M41 28v8M49 31v6" fill="none" stroke-width="2.4"/><path d="M27 5.500v5" stroke="#ffb7a8" stroke-width="4"/></svg>';
+  const ARROW = '<svg width="44" height="44" viewBox="0 0 44 44" fill="#ffd24d" stroke="#1f4657" stroke-width="3" stroke-linejoin="round"><path d="M8 4l32 18L8 40l5-18z"/></svg>';
+  let steps = [],
+    seen = null,
+    on = null,
+    since = 0,
+    wait = 0,
+    was = '',
+    e = null,
+    x = 0,
+    y = 0;
+  function show(s, dt) {
+    const a = s.at();
+    if (!a) return hide(), false;
+    const W = innerWidth,
+      H = innerHeight,
+      r = a.getBoundingClientRect?.();
+    if (r && !r.width) return hide(), false;
+    const X = r ? r.x + r.width / 2 : a[0],
+      below = r && r.bottom > H - 90, // near the bottom edge the hand points down from above
+      Y = r ? r.y + r.height * (below ? 0.12 : 0.62) : a[1];
+    // something out of sight: an arrow waits at the edge of the screen on that side
+    const tx = Math.max(34, Math.min(W - 60, X)),
+      ty = r ? Y : Math.max(118, Math.min(H - 190, Y)), // clear of the buttons down there
+      k = e.hidden ? 1 : 1 - Math.exp(-14 * dt);
+    const far = !r && (Math.abs(X - tx) > 30 || Math.abs(Y - ty) > 60);
+    x += (tx - x) * k;
+    y += (ty - y) * k;
+    e.hidden = false;
+    const text = typeof s.text === 'function' ? s.text() : s.text,
+      mode = typeof s.mode === 'function' ? s.mode() : s.mode || 'tap',
+      key = text + mode + far;
+    if (key !== was) {
+      was = key;
+      e.className = far ? 'far' : mode;
+      e.innerHTML = far ? `<u>${ARROW}</u><b></b>` : `<i></i>${HAND}<b></b>`;
+      e.lastChild.textContent = text;
+      e.lastChild.hidden = !text;
+    }
+    if (far) e.firstChild.style.rotate = Math.atan2(Y - ty, X - tx).toFixed(2) + 'rad';
+    e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+    // the words sit over the hand's target, or under the hand when there is no room above
+    const w = e.lastChild.offsetWidth / 2 + 10;
+    e.lastChild.style.left = Math.max(w - x, Math.min(W - w - x, 0)).toFixed(0) + 'px';
+    e.classList.toggle('low', y < 210);
+    e.classList.toggle('down', !!below);
+    return true;
+  }
+  function hide() {
+    if (e) e.hidden = true;
+  }
+  return {
+    init(list, el) {
+      steps = list;
+      e = el;
+    },
+    get on() {
+      return on?.id;
+    },
+    tick(dt, done) {
+      if (!e || done.all) return; // old players have seen it all
+      seen = done;
+      wait -= dt;
+      for (const s of steps)
+        if (!seen[s.id] && s.done?.()) {
+          seen[s.id] = 1;
+          if (on === s) wait = 0.5; // a breath before the next thing
+        }
+      const s = wait > 0 ? null : steps.find((s) => !seen[s.id] && s.when());
+      if (s !== on) since = 0;
+      on = s || null;
+      if (!s) return hide();
+      if (since > (s.secs || 1e9)) return void (seen[s.id] = 1);
+      if (show(s, dt)) since += dt;
+    },
+  };
+})();

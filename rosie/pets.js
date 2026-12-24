@@ -1,0 +1,941 @@
+/* Pets. Those who come along roam around you, each in its own place, and now and then do something of their own: ACTS, below.
+   Those told to stay (S.stay) laze about at the cafe. Bought in game.js (S.pets, S.pet), listed in data.js (PETS). A few small meshes each: body, head, tail, legs. */
+const Pets = (() => {
+  const DARK = '#33303f',
+    // big shiny eyes, a blush
+    face = (k, x, y, z, r = 0.05, blush = '#ff9f9f') => {
+      for (const s of [-1, 1]) {
+        k.s(DARK, [s * x, y, z], [r, r * 1.2, r * 0.6], undefined, undefined, 0);
+        k.e('#ffffff', [s * x + r * 0.3, y + r * 0.45, z + r * 0.5], r * 0.34, undefined, undefined, 0);
+        if (blush) k.e(blush, [s * (x + r * 1.5), y - r * 1.5, z - r * 0.5], [r * 0.9, r * 0.55, r * 0.35], undefined, undefined, 0);
+      }
+    },
+    leg = (k, x, z, h, r, c, paw = c) => {
+      k.c(c, [x, -h / 2, z], r, h, 0.95);
+      k.s(paw, [x, -h + r * 0.55, z + r * 0.35], [r * 1.12, r * 0.62, r * 1.35]);
+    },
+    // hip: how high the legs hang from. neck: where the head sits. rump: where the tail starts. sit: how far the body leans back to sit
+    MAKE = {
+      duck: {
+        hip: 0.13, neck: [0, 0.4, 0.1], rump: [0, 0.29, -0.24], sit: 0, tall: 0.75, waddle: 1,
+        body(k) {
+          k.s('#ffd95e', [0, 0.26, 0], [0.22, 0.19, 0.25]);
+          k.s('#ffe98f', [0, 0.23, 0.1], [0.17, 0.14, 0.17]);
+          for (const s of [-1, 1]) {
+            k.s('#f7c23f', [s * 0.2, 0.27, -0.03], [0.055, 0.1, 0.16], [0.25, 0, s * 0.12]);
+            k.e('#f7c23f', [s * 0.21, 0.31, -0.17], [0.035, 0.05, 0.07], [0.6, 0, 0]);
+          }
+          k.t('#5aa7d8', [0, 0.4, 0.07], 0.12, 0.24, TAU, [1.45, 0, 0]);
+          k.e('#5aa7d8', [0.09, 0.37, 0.19], [0.06, 0.05, 0.03], [0, 0, 0.6]);
+          k.e('#5aa7d8', [0.03, 0.34, 0.21], [0.035, 0.07, 0.025], [0, 0, -0.3]);
+        },
+        head(k) {
+          k.s('#ffd95e', [0, 0.17, 0.02], [0.2, 0.185, 0.185]);
+          k.s('#ff9a3d', [0, 0.135, 0.215], [0.085, 0.032, 0.075], [0.08, 0, 0]);
+          k.s('#ee7f2a', [0, 0.112, 0.2], [0.065, 0.02, 0.055]);
+          face(k, 0.095, 0.19, 0.17, 0.034);
+          for (const [x, a] of [[-0.02, 0.5], [0.02, -0.2], [0.05, -0.8]]) k.e('#ffe98f', [x, 0.37, -0.01], [0.018, 0.06, 0.018], [-0.3, 0, a]);
+        },
+        tail(k) {
+          k.k('#f7c23f', [0, 0.03, -0.05], 0.075, 0.16, [-1.1, 0, 0]);
+        },
+        legs(k, s) {
+          k.c('#ff9a3d', [s * 0.09, -0.06, 0.02], 0.022, 0.12);
+          k.s('#ff9a3d', [s * 0.09, -0.115, 0.06], [0.06, 0.016, 0.075]);
+        },
+      },
+      pup: {
+        hip: 0.19, neck: [0, 0.44, 0.24], rump: [0, 0.4, -0.29], sit: 0.62, tall: 0.95,
+        body(k) {
+          k.s('#e59a4f', [0, 0.31, -0.02], [0.18, 0.17, 0.32]);
+          k.s('#fff6e6', [0, 0.27, 0.16], [0.15, 0.16, 0.16]);
+          k.s('#fff6e6', [0, 0.22, -0.05], [0.12, 0.1, 0.24]);
+          k.s('#e59a4f', [0, 0.33, -0.2], [0.185, 0.165, 0.15]);
+          k.t('#e8566f', [0, 0.41, 0.19], 0.125, 0.2, TAU, [1.0, 0, 0]);
+          k.e('#ffd24d', [0, 0.32, 0.315], [0.035, 0.04, 0.02]);
+        },
+        head(k) {
+          k.s('#e59a4f', [0, 0.15, 0], [0.215, 0.19, 0.19]);
+          k.s('#fff6e6', [0, 0.08, 0.12], [0.125, 0.095, 0.13]);
+          k.s('#fff6e6', [0, 0.2, 0.13], [0.04, 0.11, 0.07], [-0.35, 0, 0]);
+          k.s(DARK, [0, 0.125, 0.245], [0.036, 0.026, 0.022]);
+          k.s('#ff8f9c', [0.015, 0.02, 0.215], [0.035, 0.045, 0.018], [0.5, 0, 0]);
+          face(k, 0.105, 0.17, 0.16, 0.036);
+          for (const s of [-1, 1]) {
+            k.k('#d5853c', [s * 0.145, 0.36, -0.02], 0.085, 0.21, [-0.1, 0, s * -0.3]);
+            k.k('#ffc2b8', [s * 0.14, 0.345, 0.022], 0.05, 0.14, [-0.1, 0, s * -0.3]);
+          }
+        },
+        tail(k) {
+          k.s('#e59a4f', [0, 0.06, -0.03], [0.055, 0.09, 0.055], [-0.5, 0, 0]);
+          k.s('#fff6e6', [0, 0.13, -0.05], [0.045, 0.055, 0.045]);
+        },
+        four: [[0.1, 0.17], [0.1, -0.2]], // where the fore and the hind legs hang: x, z
+        fore: (k) => leg(k, 0, 0, 0.19, 0.052, '#fff6e6'),
+        hind: (k, s) => leg(k, 0, 0, 0.19, 0.055, '#e59a4f', '#fff6e6'),
+      },
+      kitten: {
+        hip: 0.2, neck: [0, 0.42, 0.21], rump: [0, 0.36, -0.24], sit: 0.75, tall: 0.95,
+        body(k) {
+          k.s('#fffaf2', [0, 0.31, 0], [0.145, 0.145, 0.27]);
+          k.s('#f2a35c', [0.05, 0.38, -0.08], [0.11, 0.09, 0.13]);
+          k.s('#5d5a6b', [-0.06, 0.37, 0.09], [0.095, 0.085, 0.09]);
+          k.t('#4aa3a8', [0, 0.4, 0.17], 0.1, 0.17, TAU, [1.05, 0, 0]);
+          k.e('#ffd24d', [0, 0.33, 0.26], 0.033);
+        },
+        head(k) {
+          k.s('#fffaf2', [0, 0.15, 0.01], [0.21, 0.18, 0.175]);
+          k.s('#f2a35c', [0.1, 0.24, -0.01], [0.12, 0.1, 0.14]);
+          k.s('#5d5a6b', [-0.11, 0.24, -0.02], [0.11, 0.095, 0.135]);
+          k.s('#ffffff', [0, 0.085, 0.15], [0.075, 0.05, 0.05]);
+          k.e('#ff8f9c', [0, 0.115, 0.197], [0.02, 0.014, 0.012], undefined, undefined, 0);
+          face(k, 0.095, 0.155, 0.16, 0.04);
+          for (const s of [-1, 1]) {
+            const c = s > 0 ? '#f2a35c' : '#5d5a6b';
+            k.k(c, [s * 0.125, 0.335, -0.01], 0.08, 0.16, [0, 0, s * -0.28]);
+            k.k('#ffc2c4', [s * 0.122, 0.325, 0.025], 0.045, 0.1, [0, 0, s * -0.28]);
+          }
+        },
+        tail(k) {
+          k.tube('#5d5a6b', [[0, 0, 0.02], [0, 0.03, -0.1], [0, 0.14, -0.16], [0.02, 0.26, -0.13]], 0.034);
+          k.e('#fffaf2', [0.022, 0.28, -0.125], [0.04, 0.05, 0.04]);
+        },
+        four: [[0.075, 0.16], [0.08, -0.17]], // where the fore and the hind legs hang: x, z
+        fore: (k) => leg(k, 0, 0, 0.2, 0.04, '#fffaf2'),
+        hind: (k, s) => leg(k, 0, 0, 0.2, 0.043, s > 0 ? '#fffaf2' : '#f2a35c', '#fffaf2'),
+      },
+      panda: {
+        hip: 0.18, neck: [0, 0.42, 0.22], rump: [0, 0.34, -0.26], sit: 0.7, tall: 0.95,
+        body(k) {
+          k.s('#c8623a', [0, 0.31, -0.01], [0.175, 0.17, 0.29]);
+          k.s('#4a3238', [0, 0.23, 0.02], [0.14, 0.11, 0.25]);
+          k.t('#8fc46a', [0, 0.41, 0.17], 0.115, 0.22, TAU, [1.0, 0, 0]);
+          k.s('#a9dd80', [0.06, 0.37, 0.27], [0.06, 0.03, 0.045], [0.6, 0.3, 0.7]);
+        },
+        head(k) {
+          k.s('#d06f42', [0, 0.15, 0], [0.225, 0.185, 0.18]);
+          k.s('#fff3e2', [0, 0.075, 0.13], [0.095, 0.065, 0.085]);
+          for (const s of [-1, 1]) {
+            k.s('#fff3e2', [s * 0.15, 0.1, 0.1], [0.07, 0.075, 0.06]);
+            k.s('#fff3e2', [s * 0.1, 0.235, 0.135], [0.045, 0.028, 0.025], [0, 0, s * 0.3]);
+            k.s('#8f3f2c', [s * 0.11, 0.09, 0.155], [0.024, 0.06, 0.03], [0, 0, s * 0.35]);
+            k.s('#fff3e2', [s * 0.17, 0.31, -0.02], [0.082, 0.085, 0.04]);
+            k.s('#8f3f2c', [s * 0.17, 0.3, 0.012], [0.05, 0.052, 0.025]);
+          }
+          k.s(DARK, [0, 0.105, 0.212], [0.032, 0.022, 0.018]);
+          face(k, 0.095, 0.17, 0.16, 0.038, '');
+        },
+        tail(k) {
+          for (let i = 0; i < 6; i++) k.s(i % 2 ? '#f0b07c' : i === 5 ? '#6f3a30' : '#c8623a', [0, 0.02 + i * i * 0.009, -0.05 - i * 0.062], [0.09 - Math.abs(i - 2) * 0.008, 0.09 - Math.abs(i - 2) * 0.008, 0.055]);
+        },
+        four: [[0.1, 0.15], [0.1, -0.17]], // where the fore and the hind legs hang: x, z
+        fore: (k) => leg(k, 0, 0, 0.18, 0.05, '#4a3238'),
+        hind: (k, s) => leg(k, 0, 0, 0.18, 0.054, '#4a3238'),
+      },
+      penguin: {
+        hip: 0.07, neck: [0, 0.42, 0], rump: [0, 0.13, -0.18], sit: 0, tall: 0.95, waddle: 1.3,
+        body(k) {
+          k.s('#5b7fa8', [0, 0.27, -0.01], [0.21, 0.25, 0.19]);
+          k.s('#fffdf6', [0, 0.24, 0.06], [0.165, 0.2, 0.145]);
+          for (const s of [-1, 1]) k.s('#4a6b92', [s * 0.215, 0.27, 0], [0.035, 0.14, 0.075], [0.15, 0, s * 0.35]);
+          k.t('#e8566f', [0, 0.43, 0.005], 0.145, 0.24, TAU, [Math.PI / 2, 0, 0]);
+          k.lo('#e8566f', [0.085, 0.35, 0.165], 0.07, 0.17, 0.035, 0.015, [-0.15, 0, 0.12]);
+          k.lo('#fff3e0', [0.092, 0.285, 0.176], 0.072, 0.03, 0.036, 0.01, [-0.15, 0, 0.12]);
+        },
+        head(k) {
+          k.s('#5b7fa8', [0, 0.16, 0], [0.205, 0.185, 0.185]);
+          for (const s of [-1, 1]) k.s('#fffdf6', [s * 0.07, 0.13, 0.085], [0.105, 0.115, 0.115]);
+          k.k('#ffb03c', [0, 0.115, 0.225], 0.04, 0.085, [Math.PI / 2, 0, 0]);
+          face(k, 0.085, 0.16, 0.18, 0.034);
+          k.e('#4a6b92', [0.01, 0.36, -0.02], [0.02, 0.055, 0.02], [-0.4, 0, -0.3]);
+          k.e('#4a6b92', [-0.02, 0.35, -0.02], [0.018, 0.045, 0.018], [-0.4, 0, 0.4]);
+        },
+        tail(k) {
+          k.k('#4a6b92', [0, 0, -0.03], 0.06, 0.1, [-1.9, 0, 0]);
+        },
+        legs(k, s) {
+          k.s('#ffb03c', [s * 0.09, -0.045, 0.07], [0.07, 0.028, 0.095]);
+        },
+      },
+      turtle: {
+        hip: 0.13, neck: [0, 0.19, 0.29], rump: [0, 0.14, -0.33], sit: 0, tall: 0.8, slow: 1,
+        body(k) {
+          k.s('#e8d9a0', [0, 0.17, 0], [0.27, 0.09, 0.33]);
+          k.add(G3('shell', () => new THREE.SphereGeometry(1, 16, 7, 0, TAU, 0, 1.7)), '#8a6a4e', [0, 0.18, 0], [0.3, 0.24, 0.355]);
+          // a small garden on its back
+          k.add(G3('moss', () => new THREE.SphereGeometry(1, 14, 5, 0, TAU, 0, 1.05)), '#86bd5c', [0, 0.2, 0], [0.31, 0.25, 0.365]);
+          for (let i = 0; i < 7; i++) k.e(i % 2 ? '#74ab4e' : '#9ccc6c', [Math.cos(i * 0.9) * 0.22, 0.33, Math.sin(i * 0.9) * 0.27], [0.06, 0.035, 0.06]);
+          k.c('#8a5c3e', [-0.03, 0.52, -0.05], 0.022, 0.17, 0.7);
+          for (const [x, y, z, r] of [[-0.03, 0.66, -0.05, 0.12], [0.06, 0.6, -0.02, 0.075], [-0.11, 0.61, -0.07, 0.07]]) k.s('#6fb35a', [x, y, z], [r, r * 0.85, r]);
+          for (const [x, z, c] of [[0.13, 0.1, '#ff9fbd'], [-0.12, 0.14, '#ffe27a'], [0.12, -0.16, '#ffffff'], [0.02, 0.2, '#b99af0']]) {
+            k.c('#5da552', [x, 0.42, z], 0.008, 0.08);
+            for (let i = 0; i < 5; i++) k.e(c, [x + Math.cos(i * 1.257) * 0.026, 0.465, z + Math.sin(i * 1.257) * 0.026], [0.02, 0.012, 0.02]);
+            k.e('#ffcf4a', [x, 0.472, z], 0.014);
+          }
+        },
+        head(k) {
+          k.s('#a8cf7e', [0, 0.04, -0.07], [0.075, 0.075, 0.13], [-0.4, 0, 0]);
+          k.s('#a8cf7e', [0, 0.13, 0.07], [0.145, 0.125, 0.135]);
+          face(k, 0.085, 0.15, 0.175, 0.032);
+          k.e('#8db865', [0, 0.115, 0.205], [0.012, 0.006, 0.006]);
+        },
+        tail(k) {
+          k.k('#a8cf7e', [0, 0, -0.03], 0.035, 0.1, [-1.75, 0, 0]);
+        },
+        legs(k, s) {
+          leg(k, s * 0.2, 0.19, 0.13, 0.065, '#a8cf7e');
+          leg(k, -s * 0.2, -0.2, 0.13, 0.065, '#a8cf7e');
+        },
+      },
+      jelly: {
+        hip: 0.62, neck: [0, 0.62, 0], rump: [0, 0.6, 0], sit: 0, tall: 1.35, float: 1,
+        body(k) {
+          const bell = G3('bell', () => new THREE.SphereGeometry(1, 18, 9, 0, TAU, 0, 1.75));
+          k.add(bell, '#c9c4ff', [0, 0.6, 0], [0.27, 0.27, 0.27], undefined, undefined, 0);
+          k.add(bell, '#e9e4ff', [0, 0.655, -0.01], [0.22, 0.235, 0.22], undefined, undefined, 0);
+          for (let i = 0; i < 10; i++) k.e('#ffd6ea', [Math.cos(i * 0.628) * 0.255, 0.555, Math.sin(i * 0.628) * 0.255], [0.075, 0.045, 0.075], undefined, undefined, 0);
+          for (const [x, z] of [[-0.09, -0.12], [0.11, -0.09], [0, 0.02]]) k.s('#fff3b0', [x, 0.845, z], [0.035, 0.02, 0.035], undefined, 'glow', 0);
+        },
+        head(k) {
+          // only the face; the bell is the head
+          k.push(0, 0.03, 0.06);
+          face(k, 0.09, 0, 0.19, 0.034, '#ff9fc4');
+          k.e('#7a6bb0', [0, -0.045, 0.2], [0.022, 0.01, 0.01], undefined, undefined, 0);
+          k.pop();
+        },
+        tail(k) {
+          for (const [x, z] of [[-0.05, 0], [0.05, 0.03]]) k.tube('#ffd6ea', [[x, -0.05, z], [x * 2, -0.16, z], [x, -0.27, z - 0.04], [x * 1.8, -0.36, z - 0.06]], 0.026);
+        },
+        legs(k, s) {
+          for (const [x, z] of [[s * 0.15, 0.09], [-s * 0.13, -0.12]]) k.tube('#bfb8ff', [[x, -0.02, z], [x * 1.3, -0.13, z], [x, -0.24, z], [x * 1.25, -0.33, z]], 0.018);
+        },
+      },
+    };
+  const kept = {};
+  function part(id, name, arg) {
+    const key = id + name + (arg || '');
+    return (kept[key] ||= (() => {
+      const k = new Kit();
+      MAKE[id][name](k, arg);
+      return k.mesh('folk');
+    })()).clone();
+  }
+  function model(id) {
+    const m = MAKE[id],
+      g = new THREE.Group(),
+      all = new THREE.Group(), // everything above the ground: hops, leans, squashes
+      hang = (name, at, arg) => {
+        const p = part(id, name, arg);
+        p.position.set(...at);
+        p.rotation.order = 'YXZ';
+        all.add(p);
+        return p;
+      };
+    g.add(all);
+    all.rotation.order = 'YXZ';
+    const o = { id, m, g, all, body: hang('body', [0, 0, 0]), head: hang('head', m.neck), tail: hang('tail', m.rump), legs: [] };
+    if (m.four) for (const [i, n] of ['fore', 'hind'].entries()) for (const s of [1, -1]) o.legs.push(hang(n, [0, m.hip, 0], s));
+    else o.legs.push(hang('legs', [0, m.hip, 0], 1), hang('legs', [0, m.hip, 0], -1));
+    o.R = { g, tall: m.tall }; // what bubbles need to know
+    return o;
+  }
+
+  /* ---------- how they move ---------- */
+  // o: x, y, z, ry, mv (metres a second), sit 0..1, nap 0..1, hop (seconds left), look (turn of the head)
+  function pose(o, t) {
+    const m = o.m,
+      w = Math.min(1, o.mv / 1.2),
+      sit = o.sit,
+      nap = o.nap,
+      ph = o.ph,
+      s = Math.sin(ph),
+      up = o.hop > 0 ? Math.sin((1 - o.hop / 0.55) * Math.PI) : 0,
+      breath = Math.sin(t * (nap ? 1.5 : 2.6) + o.n) * 0.014,
+      run = clamp((o.mv - 2.6) / 2, 0, 1);
+    o.g.position.set(o.x, o.y, o.z);
+    o.g.rotation.y = o.ry;
+    o.all.position.y = Math.abs(s) * w * (0.03 + run * 0.09) + up * 0.34 + (m.float ? 0.1 + Math.sin(t * 1.7 + o.n) * 0.07 - nap * 0.3 : 0);
+    o.all.rotation.z = (m.waddle || 0) * s * 0.15 * w + (o.shake > 0 ? Math.sin(t * 38) * 0.2 * Math.min(1, o.shake * 3) : 0);
+    o.all.rotation.x = m.float ? w * 0.2 : run * s * 0.1;
+    // what the acts add: tilt turns the whole body about its middle, lift raises it, spin turns it round
+    const tilt = o.tilt || 0,
+      mid = m.tall * 0.38;
+    o.all.rotation.x += tilt;
+    o.all.rotation.y = o.spin || 0;
+    o.all.position.y += mid * (1 - Math.cos(tilt)) + (o.lift || 0);
+    o.all.position.z = -mid * Math.sin(tilt);
+    if (o.big) o.g.scale.setScalar(o.big);
+    o.all.scale.set(1 + breath * 0.5 - up * 0.06, 1 - breath - nap * (m.float ? 0 : 0.08) + up * 0.1, 1 + breath * 0.5 - up * 0.06);
+    // sitting: the front stays up, the back goes down
+    const lean = m.sit * sit * (1 - nap),
+      low = m.hip * nap * (m.float ? 0 : 0.92);
+    o.body.rotation.x = -lean;
+    o.body.position.y = -lean * 0.12 - low;
+    o.body.position.z = -lean * 0.03;
+    const c = Math.cos(lean),
+      q = Math.sin(lean),
+      put = (e, [x, y, z]) => e.position.set(x, y * c + z * q + o.body.position.y, z * c - y * q + o.body.position.z);
+    put(o.head, m.neck);
+    put(o.tail, m.rump);
+    o.head.scale.setScalar(1 - 0.75 * (o.hide || 0));
+    o.head.position.z -= 0.22 * (o.hide || 0);
+    o.head.position.y -= nap * (m.float ? 0 : Math.max(0, m.neck[1] - 0.2 - m.hip) * 0.75);
+    o.head.rotation.set(Math.sin(t * 0.9 + o.n) * 0.05 + nap * 0.16 - up * 0.25 + s * s * 0.05 * w, o.look * (1 - nap), Math.sin(t * 0.55 + o.n * 2) * 0.09 * (1 - w) + nap * 0.12);
+    const wag = o.glad > 0 ? 16 : w ? 9 : 2.2;
+    o.tail.rotation.set(lean * 0.5, Math.sin(t * wag) * (o.glad > 0 ? 0.55 : 0.25) * (1 - nap), 0);
+    const k = 0.62 * w + run * 0.25,
+      down = m.float ? 0 : m.hip * 0.6 * nap;
+    o.legs.forEach((e, i) => {
+      if (!m.four) {
+        e.rotation.x = m.float ? Math.sin(t * 2.1 + i * 1.6) * 0.16 + w * 0.5 : i ? -s * k : s * k;
+        e.position.y = m.hip - down;
+        return;
+      }
+      const hind = i > 1,
+        [x, z] = m.four[hind ? 1 : 0],
+        side = i % 2 ? -1 : 1,
+        fold = sit * (1 - nap);
+      if (hind) {
+        // sitting: the hind legs lie forward beside the tummy
+        e.position.set(side * (x + fold * 0.05), lerp(m.hip - down, 0.055, fold), lerp(z, z + 0.05, fold));
+        e.rotation.x = -fold * 1.5 - side * s * k;
+      } else {
+        put(e, [side * x, m.hip, z]);
+        e.position.y += low - down;
+        e.rotation.x = side * s * k;
+      }
+    });
+  }
+
+  /* ---------- where they are ---------- */
+  // places to laze about by the cafe: x, z, which way, asleep?
+  const SPOTS = [
+    [-4.6, 3.1, 0.5, 0],
+    [4.9, 2.6, -0.4, 1],
+    [-6.9, 1.4, 0.9, 1],
+    [3.3, 4.3, -0.3, 0],
+    [-3.0, 5.0, 0.2, 1],
+    [6.6, 4.4, -0.7, 0],
+  ];
+  const DOOR = [0.9, 4.9];
+  const out = []; // everybody in the world
+  let mate = null, // the one you look after just now (S.pet)
+    petted = 0;
+  const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  function add(id) {
+    const o = model(id);
+    Object.assign(o, { x: 0, y: 0, z: 0, ry: 0, mv: 0, ph: 0, sit: 0, nap: 0, hop: 0, glad: 0, look: 0, rest: 0, still: 0, n: out.length * 1.7, spot: null });
+    World.scene.add(o.g);
+    out.push(o);
+    return o;
+  }
+  // which pets there are, which one you look after, and who was told to stay
+  function set(owned, active, stay = {}) {
+    for (let i = out.length - 1; i >= 0; i--)
+      if (!owned[out[i].id]) {
+        World.scene.remove(out[i].g);
+        out.splice(i, 1);
+      }
+    let n = 0;
+    mate = null;
+    for (const p of PETS) {
+      if (!owned[p.id]) continue;
+      const was = out.find((o) => o.id === p.id),
+        o = was || add(p.id);
+      if (p.id === active) mate = o;
+      const along = !stay[p.id];
+      if (along) {
+        if (!was || !o.along) o.fetch = 1;
+        o.spot = null;
+      } else {
+        const s = (o.spot = SPOTS[n % SPOTS.length]);
+        if (o.along !== false) {
+          [o.x, o.z] = World.collide(s[0] + (n >= SPOTS.length ? 1.2 : 0), s[1]);
+          o.y = World.y(o.x, o.z);
+          o.ry = s[2];
+          still(o);
+        }
+        n++;
+      }
+      o.along = along;
+    }
+  }
+  // each has its own side of you
+  const SIDE = [0.75, -0.75, 1.5, -1.5, 0.1, 2.3, -2.3];
+  function beside(o, u) {
+    const i = out.indexOf(o),
+      a = u.ry + Math.PI + SIDE[i % 7],
+      r = 1.2 + (i % 3) * 0.45;
+    [o.x, o.z] = World.collide(u.x + Math.sin(a) * r, u.z + Math.cos(a) * r);
+    o.y = World.y(o.x, o.z);
+    o.ry = u.ry;
+    still(o);
+  }
+  function still(o) {
+    o.act = o.route = o.goal = null;
+    o.tilt = o.lift = o.spin = o.hide = o.shake = 0;
+    o.stuck = 0;
+    o.pause = 1 + Math.random() * 2;
+  }
+  const face3 = (o, a, k) => {
+    const d = Math.atan2(Math.sin(a - o.ry), Math.cos(a - o.ry));
+    o.ry += d * Math.min(1, k);
+    return d;
+  };
+  // one step towards a place; true once it is there. free: through water and up trees, where nobody can walk
+  function step(o, x, z, v, dt, free) {
+    const d = Math.hypot(x - o.x, z - o.z);
+    if (d < 0.08) return ((o.mv = 0), true);
+    const a = Math.atan2(x - o.x, z - o.z),
+      off = Math.abs(face3(o, a, dt * 9)),
+      go = Math.min(d, v * dt * clamp(1.5 - off, 0.25, 1)),
+      px = o.x,
+      pz = o.z;
+    let nx = o.x + Math.sin(a) * go,
+      nz = o.z + Math.cos(a) * go;
+    if (!free) {
+      // they do not walk through each other either
+      for (const q of out)
+        if (q !== o && q.g.visible && !q.act) {
+          const w = Math.hypot(nx - q.x, nz - q.z);
+          if (w < 0.62 && w > 0.01) {
+            nx += ((nx - q.x) / w) * Math.min(0.62 - w, dt * 2);
+            nz += ((nz - q.z) / w) * Math.min(0.62 - w, dt * 2);
+          }
+        }
+      [nx, nz] = World.collide(nx, nz, 0.24);
+    }
+    o.x = nx;
+    o.z = nz;
+    const went = Math.hypot(nx - px, nz - pz);
+    o.mv = v;
+    o.stuck = went < go * 0.35 ? (o.stuck || 0) + dt : 0;
+    return d - go < 0.08;
+  }
+  // round corners: along a proper way, when straight on does not work
+  function travel(o, x, z, v, dt) {
+    if (o.route) {
+      const p = o.route[0];
+      if (!p) o.route = null;
+      else {
+        if (step(o, p[0], p[1], v, dt)) o.route.shift();
+        if (o.stuck > 0.8) still(o);
+        return false;
+      }
+    }
+    const done = step(o, x, z, v, dt);
+    if (o.stuck > 0.3) {
+      o.stuck = 0;
+      o.route = World.y(x, z) > -5 ? Walk.path(o.x, o.z, x, z) : null;
+    }
+    return done;
+  }
+  const near2 = (x, z, r, but) => out.some((q) => q !== but && q.g.visible && Math.hypot((q.goal?.[0] ?? q.x) - x, (q.goal?.[1] ?? q.z) - z) < r);
+  // u: you, or the spot by the cafe where it stays. R: how far it strays
+  function roam(o, u, dt, R) {
+    const d = far(o, u);
+    if (o.along && (o.fetch || d > 14)) {
+      o.fetch = 0;
+      beside(o, u);
+      return;
+    }
+    if (o.wait > 0) {
+      // you are on your way to it
+      o.wait -= dt;
+      o.mv = 0;
+      o.route = o.goal = null;
+      face3(o, Math.atan2(u.x - o.x, u.z - o.z), dt * 6);
+      o.sit += (1 - o.sit) * Math.min(1, dt * 6);
+      return;
+    }
+    const i = out.indexOf(o),
+      moving = u.mv > 0,
+      size = o.m.slow ? 0.85 : 1;
+    if (moving || d > R + 1.6) {
+      // trot along on its own side of you
+      const a = (u.ry || 0) + Math.PI + SIDE[i % 7],
+        r = 1.25 + (i % 3) * 0.5,
+        x = u.x + Math.sin(a) * r,
+        z = u.z + Math.cos(a) * r,
+        g = Math.hypot(x - o.x, z - o.z);
+      o.goal = null;
+      o.rest = 0;
+      o.pause = 0.6 + Math.random() * 1.6;
+      if (o.route && d < 2.2) o.route = null;
+      if (g > 0.35) travel(o, x, z, clamp(g * 2.3, 1.2, 8.2) * size, dt);
+      else o.mv = 0;
+    } else if (o.goal) {
+      o.rest += dt * 0.5;
+      if (travel(o, ...o.goal, (o.quick ? 3 : 1.35) * size, dt) || (o.long -= dt) < 0) {
+        o.goal = o.route = null;
+        o.mv = 0;
+        o.pause = 2.5 + Math.random() * 6;
+        o.eye = Math.random() < 0.5; // looks at you, or around
+      }
+    } else {
+      o.mv = 0;
+      o.rest += dt;
+      if (o.eye) face3(o, Math.atan2(u.x - o.x, u.z - o.z), dt * 4);
+      if ((o.pause -= dt) < 0 && o.rest < 45) {
+        // somewhere else around you, not on top of anybody
+        for (let n = 0; n < 9; n++) {
+          const a = Math.random() * TAU,
+            r = 1.2 + Math.random() * (R - 1.2),
+            x = u.x + Math.sin(a) * r,
+            z = u.z + Math.cos(a) * r;
+          if (!World.stands(x, z, 0.05) || World.wet(x, z) || Math.abs(World.y(x, z) - World.y(o.x, o.z)) > 0.6 || near2(x, z, 1.15, o)) continue;
+          o.goal = [x, z];
+          o.quick = Math.random() < 0.25;
+          o.long = 7;
+          break;
+        }
+        o.pause = 1;
+      }
+    }
+    o.sit += ((!o.mv && !moving && o.pause > 0.5 && o.rest > 1.2 && (o.n * 7) % 3 > 0.8 ? 1 : 0) - o.sit) * Math.min(1, dt * 6);
+    o.nap += ((o.rest > 45 && !o.mv ? 1 : 0) - o.nap) * Math.min(1, dt * 2);
+    o.want = o.eye ? 0 : Math.sin(performance.now() / 1700 + o.n) * 0.55;
+    o.look += (o.want - o.look) * Math.min(1, dt * 4);
+  }
+
+  /* ---------- things of their own ---------- */
+  // the closest water to splash in: { x, z, y: its surface, shore: [x, z] }
+  function water(x, z) {
+    for (let r = 1; r < 6.6; r += 0.8)
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * TAU,
+          p = x + Math.sin(a) * r,
+          q = z + Math.cos(a) * r,
+          pond = World.pondD(p, q) < -0.95,
+          sea = !pond && z < -8 && World.shoreD(p, q) < -0.9 && World.shoreD(p, q) > -2.2 && Math.abs(World.y(p, q)) < 1;
+        if (!pond && !sea) continue;
+        const shore = World.collide(p, q, 0.3);
+        if (Math.hypot(shore[0] - p, shore[1] - q) > 3.2 || [0.7, -0.7].some((e) => World.stands(p + e, q, 0.05))) continue;
+        return { x: p, z: q, y: pond ? 0.34 : 0.02, shore };
+      }
+    return null;
+  }
+  const treeBy = (x, z) => World.trees.find((t) => ['apple', 'cherry', 'camphor'].includes(t.k) && t.s > 0.7 && !t.off && Math.hypot(t.x - x, t.z - z) < 6.5 && World.stands(t.x, t.z + 0.9, 0.35));
+  const face4 = (o, q, dt) => face3(o, Math.atan2(q.x - o.x, q.z - o.z), dt * 7);
+  const splash = (o, y, k) => (Life.splash(o.x, y, o.z, k), hear(o, 'splash', 0.5));
+  let ears = null; // you, for how loud things are
+  const hear = (o, what) => ears && far(o, ears) < 9 && Sound.play(what);
+  /* ACTS: ok(o, e) finds what it needs, or nothing; go(o, a, dt, t, e) runs each frame until it returns true. a.t counts the seconds, a.k the stage. */
+  const ACTS = {
+    // the duck, the penguin and the turtle bathe
+    swim: {
+      ids: ['duck', 'penguin', 'turtle'], rest: 38, eager: 1,
+      ok: (o, e) => water(e.you.x, e.you.z),
+      go(o, a, dt, t) {
+        const w = a.with;
+        if (!a.k) {
+          if (step(o, ...w.shore, 3, dt) || o.stuck > 0.7) (a.k = 1), (a.t = 0), (o.hop = 0.55);
+          if (a.t > 6) return true;
+        } else if (a.k === 1) {
+          if (step(o, w.x, w.z, 2.6, dt, 1) || a.t > 2.5) (a.k = 2), (a.t = 0);
+          if (!a.in && World.collide(o.x, o.z, 0.1).some((v, i) => Math.abs(v - (i ? o.z : o.x)) > 0.25)) (a.in = 1), splash(o, w.y, 1.1);
+        } else if (a.k === 2) {
+          // little rounds, bottoms up, a flap that sprays
+          const q = a.t * 0.9;
+          step(o, w.x + Math.sin(q) * 0.55, w.z + Math.cos(q * 1.3) * 0.4, 0.75, dt, 1);
+          const dip = Math.max(0, Math.sin(a.t * 1.15 - 0.6));
+          o.tilt = o.id === 'turtle' ? 0 : 1.25 * smooth(0.75, 1, dip);
+          o.spin = a.t > 6.2 && a.t < 7.4 ? smooth(6.2, 7.4, a.t) * TAU : 0;
+          if ((a.drip = (a.drip || 0) - dt) < 0) {
+            a.drip = o.spin ? 0.25 : 1.3;
+            Life.splash(o.x, w.y, o.z, o.spin ? 1.2 : 0.55);
+            if (o.spin && !a.sung) (a.sung = 1), emote(o, 'note'), hear(o, 'splash');
+          }
+          if (a.t > 9.5) (a.k = 3), (a.t = 0), (o.tilt = o.spin = 0);
+        } else if (a.k === 3) {
+          if (step(o, ...w.shore, 2.4, dt, 1) || a.t > 3) (a.k = 4), (a.t = 0), (o.shake = 1.1), Life.splash(o.x, o.y + 0.2, o.z, 0.8);
+        } else {
+          o.mv = 0;
+          if (a.t > 1.2) return (o.glad = 2), true;
+        }
+        a.y = a.in && a.k < 4 && !(a.k === 3 && World.stands(o.x, o.z, 0.2)) ? w.y - 0.17 + Math.sin(t * 2.4 + o.n) * 0.02 : null;
+      },
+    },
+    // the kitten and the panda climb, look about, and jump down again
+    climb: {
+      ids: ['kitten', 'panda'], rest: 42, eager: 1,
+      ok: (o, e) => treeBy(e.you.x, e.you.z),
+      go(o, a, dt) {
+        const T = a.with,
+          s = T.s,
+          foot = [T.x, T.z + (T.k === 'camphor' ? 0.42 : 0.26) * s],
+          top = T.y + (T.k === 'camphor' ? 3.05 : 2.85) * s,
+          out = (T.k === 'camphor' ? 1.25 : 1.0) * s;
+        if (!a.k) {
+          if (step(o, T.x, T.z + 0.85 * s + 0.2, 3, dt) || o.stuck > 0.7) (a.k = 1), (a.t = 0), (o.hop = 0.4), (a.from = [o.x, o.z, o.y]);
+          if (a.t > 6 || (a.k && Math.hypot(o.x - T.x, o.z - T.z) > 2)) return true;
+        } else if (a.k === 1) {
+          // up the trunk, belly to the bark
+          const u = Math.min(1, a.t / 1.7),
+            j = smooth(0, 0.14, u);
+          o.x = lerp(a.from[0], foot[0], j);
+          o.z = lerp(a.from[1], foot[1] + 0.16, j);
+          face3(o, Math.PI, dt * 14);
+          o.tilt = -1.45 * j;
+          o.mv = 2.4;
+          a.y = lerp(a.from[2], top - 0.75 * s, u);
+          if (u >= 1) (a.k = 2), (a.t = 0), (a.at = [o.x, a.y, o.z]);
+        } else if (a.k === 2) {
+          // out of the leaves at the front, and sits there
+          const u = smooth(0, 0.55, a.t);
+          o.x = a.at[0];
+          o.z = lerp(a.at[2], T.z + out, u);
+          a.y = lerp(a.at[1], top, u);
+          o.tilt = -1.45 * (1 - u);
+          face3(o, 0.15 * Math.sin(a.t), dt * 10);
+          o.mv = 0;
+          o.sit = u;
+          o.look = Math.sin(a.t * 0.9) * 0.7;
+          if (a.t > 1.4 && !a.sung) (a.sung = 1), emote(o, 'note'), ears && far(o, ears) < 9 && Sound.voice?.('cat', 'happy');
+          if (a.t > 8) (a.k = 3), (a.t = 0), (a.at = [o.x, a.y, o.z]), (a.to = World.collide(T.x + 0.5, T.z + out + 1.5));
+        } else {
+          const u = Math.min(1, a.t / 0.6);
+          o.sit = 0;
+          o.x = lerp(a.at[0], a.to[0], u);
+          o.z = lerp(a.at[2], a.to[1], u);
+          a.y = lerp(a.at[1], World.y(...a.to), u * u) + Math.sin(u * Math.PI) * 0.35;
+          o.tilt = 0.5 * Math.sin(u * Math.PI);
+          if (u >= 1) return (o.hop = 0.3), (o.glad = 2), true;
+        }
+      },
+    },
+    // two of them race round in a ring
+    chase: {
+      two: 1, rest: 30,
+      go(o, a, dt, t) {
+        const q = a.with;
+        a.at ||= [(o.x + q.x) / 2, (o.z + q.z) / 2, Math.atan2(o.x - q.x, o.z - q.z)];
+        const w = a.at[2] + a.t * 2.1 * (a.back || 1);
+        for (const [i, p] of [o, q].entries()) step(p, a.at[0] + Math.sin(w - i * 1.5) * 1.5, a.at[1] + Math.cos(w - i * 1.5) * 1.5, 4.4, dt);
+        o.sit = q.sit = 0;
+        if (a.t > 5.2) {
+          o.mv = q.mv = 0;
+          o.hop = 0.55;
+          q.hop = 0.5;
+          o.glad = q.glad = 2;
+          emote(Math.random() < 0.5 ? o : q, 'note');
+          return true;
+        }
+      },
+    },
+    // nose to nose
+    nuzzle: {
+      two: 1, rest: 34,
+      go(o, a, dt, t) {
+        const q = a.with;
+        q.mv = 0;
+        face4(q, o, dt);
+        if (!a.k) {
+          const d = far(o, q);
+          face4(o, q, dt);
+          if (d > 0.74) step(o, q.x + ((o.x - q.x) / d) * 0.7, q.z + ((o.z - q.z) / d) * 0.7, 1.6, dt, 1);
+          if (d <= 0.76 || a.t > 5) (a.k = 1), (a.t = 0), (o.mv = 0);
+        } else {
+          face4(o, q, dt);
+          o.mv = 0;
+          o.sit = q.sit = Math.min(1, a.t * 3);
+          o.look = Math.sin(a.t * 4) * 0.35;
+          q.look = -o.look;
+          if (a.t > 0.9 && !a.sung) (a.sung = 1), emote(q, 'heart'), (o.glad = q.glad = 2.5);
+          return a.t > 3;
+        }
+      },
+    },
+    // says hello to a neighbour, who is delighted
+    greet: {
+      rest: 45,
+      ok: (o, e) => e.still2 ? null : e.pals?.find((b) => !b.act && !(b.wait > 0) && !b.sit && b.R.g.visible && far(o, b) < 6 && far(b, e.you) > 1.8 && Math.abs(b.y - o.y) < 0.6),
+      go(o, a, dt) {
+        const b = a.with;
+        if (!a.k) {
+          const d = far(o, b);
+          step(o, b.x + ((o.x - b.x) / d) * 0.95, b.z + ((o.z - b.z) / d) * 0.95, 2.6, dt);
+          if (d < 1.15) {
+            a.k = 1;
+            a.t = 0;
+            b.wait = Math.max(b.wait || 0, 3.6);
+            o.hop = 0.5;
+          } else if (a.t > 5 || o.stuck > 0.6) return true;
+        } else {
+          o.mv = 0;
+          face4(o, b, dt);
+          o.sit = Math.min(1, a.t * 3);
+          o.glad = 1;
+          if (a.t > 0.5 && !a.sung) {
+            a.sung = 1;
+            if (!b.act) gesture(b, 'pick', 1.1);
+            b.ry = Math.atan2(o.x - b.x, o.z - b.z);
+          }
+          if (a.t > 1.3 && a.sung === 1) (a.sung = 2), emote(b, 'heart');
+          return a.t > 3.2;
+        }
+      },
+    },
+    // up on the bench beside you, until you stand up (rest.js)
+    bench: {
+      rest: 1e9,
+      go(o, a, dt) {
+        const w = a.with;
+        if (!a.k) {
+          if (step(o, ...w.front, 3, dt) || o.stuck > 0.6 || a.t > 5) (a.k = 1), (a.t = 0), (o.hop = 0.5), (a.from = [o.x, o.z, o.y]);
+        } else {
+          const u = Math.min(1, a.t / 0.42);
+          o.x = lerp(a.from[0], w.x, u);
+          o.z = lerp(a.from[1], w.z, u);
+          a.y = lerp(a.from[2], w.y, u);
+          o.mv = 0;
+          if (u >= 1) {
+            face3(o, w.ry + 0.25, dt * 6);
+            o.seated = 1;
+            o.sit = Math.min(1, o.sit + dt * 3);
+          }
+        }
+      },
+    },
+    // what only this one does
+    trick: {
+      rest: 20,
+      go(o, a, dt, t) {
+        const T = a.t;
+        o.mv = 0;
+        o.sit = 0;
+        const run = (v) => {
+          const [x, z] = World.collide(o.x + Math.sin(o.ry) * v * dt, o.z + Math.cos(o.ry) * v * dt, 0.24);
+          o.x = x;
+          o.z = z;
+        };
+        if (o.id === 'pup') {
+          // digs, looks, digs
+          const dig = T < 1.5 || (T > 2.2 && T < 3.6);
+          o.tilt = lerp(o.tilt || 0, dig ? 0.5 : 0, Math.min(1, dt * 8));
+          o.ph += dig ? dt * 24 : 0;
+          o.mv = dig ? 0.7 : 0;
+          if (dig && (a.drip = (a.drip || 0) - dt) < 0) (a.drip = 0.16), Life.puff('drop', o.x + Math.sin(o.ry) * 0.3, o.y + 0.1, o.z + Math.cos(o.ry) * 0.3, -Math.sin(o.ry) * 1.6 + Math.random() - 0.5, 2, -Math.cos(o.ry) * 1.6 + Math.random() - 0.5, 0.07, 0.6, '#9a6b4a', 6);
+          return T > 4;
+        }
+        if (o.id === 'kitten') {
+          // creeps, wiggles, pounces
+          o.tilt = T < 1.3 ? 0.12 : 0;
+          o.spin = T < 1.3 ? Math.sin(t * 16) * 0.13 : 0;
+          if (T > 1.3 && !a.sung) (a.sung = 1), (o.hop = 0.55);
+          if (T > 1.3 && T < 1.8) run(3.2);
+          return T > 2.4;
+        }
+        if (o.id === 'panda') {
+          // head over heels
+          o.tilt = smooth(0.2, 1.3, T) * TAU;
+          if (T > 0.2 && T < 1.3) run(1.5);
+          if (T > 1.5) (o.tilt = 0), (o.sit = 1);
+          return T > 2.8;
+        }
+        if (o.id === 'penguin') {
+          // slides on its tummy
+          o.tilt = 1.35 * smooth(0, 0.3, T) * (1 - smooth(1.7, 2.1, T));
+          if (T < 1.8) run(3.4 * (1 - T / 1.9));
+          return T > 2.4;
+        }
+        if (o.id === 'turtle') {
+          o.hide = smooth(0, 0.4, T) * (1 - smooth(2.6, 2.8, T));
+          if (T > 2.7 && !a.sung) (a.sung = 1), emote(o, 'spark');
+          return T > 3.3;
+        }
+        // the duckling and the jellyfish twirl
+        o.spin = smooth(0.2, 1.6, T) * TAU * 2;
+        o.lift = Math.sin(clamp(T / 1.8, 0, 1) * Math.PI) * (o.m.float ? 0.55 : 0.2);
+        if (T > 0.7 && !a.sung) (a.sung = 1), emote(o, o.m.float ? 'spark' : 'note');
+        return T > 2;
+      },
+    },
+  };
+  let calmFor = 5, // seconds until somebody may do something again
+    bigAt = 0; // and until the next bath or climb
+  const idle = (o) => o.g.visible && !o.act && !o.tied && !(o.wait > 0) && o.nap < 0.3 && !o.dress;
+  function begin(o, k, e, now) {
+    const A = ACTS[k];
+    let w = null;
+    if (A.ids && !A.ids.includes(o.id)) return false;
+    if (A.two) {
+      w = out.find((q) => q !== o && idle(q) && far(o, q) < 5 && Math.abs(q.y - o.y) < 0.4 && !q.route);
+      if (!w) return false;
+    } else if (A.ok && !(w = A.ok(o, e))) return false;
+    still(o);
+    if (A.two) still(w), (w.tied = o);
+    o.act = { k: 0, t: 0, id: k, with: w };
+    (o.did ||= {})[k] = now;
+    o.rest = 0;
+    return true;
+  }
+  function settle(o, w) {
+    if (w) {
+      still(o);
+      o.seated = 0;
+      o.act = { k: 0, t: 0, id: 'bench', with: w };
+    } else if (o.act?.id === 'bench') {
+      const f = o.act.with.front;
+      o.seated = 0;
+      still(o);
+      [o.x, o.z] = World.collide(...f);
+      o.hop = 0.4;
+    }
+  }
+  function end(o) {
+    if (ACTS[o.act?.id]?.two) (o.act.with.tied = null), still(o.act.with);
+    still(o);
+  }
+  // not too much: one at a time, and a good pause in between
+  function stir(e, t, dt) {
+    if (e.quiet || out.some((o) => o.act) || (calmFor -= dt) > 0) return;
+    calmFor = 1.2;
+    const can = (o, k) => idle(o) && far(o, e.you) < 7 && t - (o.did?.[k] ?? -99) > ACTS[k].rest,
+      L = out.filter((o) => idle(o)).sort(() => Math.random() - 0.5);
+    if (e.you.mv > 0) return;
+    // water or a tree beside you comes first
+    if (t > bigAt) for (const k of ['swim', 'climb']) for (const o of L) if (o.along && can(o, k) && begin(o, k, e, t)) {
+        bigAt = t + 40;
+        calmFor = 9 + Math.random() * 8;
+        return;
+      }
+    for (const k of ['chase', 'nuzzle', 'greet', 'trick'].sort(() => Math.random() - 0.5)) for (const o of L) if (can(o, k) && begin(o, k, e, t)) return void (calmFor = 10 + Math.random() * 12);
+  }
+  function toBed(o, [x, z], dt) {
+    const d = Math.hypot(x - o.x, z - o.z);
+    o.mv = 0;
+    if (d > 0.08) {
+      face3(o, Math.atan2(x - o.x, z - o.z), dt * 9);
+      const v = Math.min(2.6 * dt, d);
+      o.x += ((x - o.x) / d) * v;
+      o.z += ((z - o.z) / d) * v;
+      o.mv = 2.6;
+      o.lie = 0;
+    } else {
+      o.lie = Math.min(1, (o.lie || 0) + dt * 2);
+      face3(o, -0.4, dt * 4);
+    }
+    o.sit += (0 - o.sit) * Math.min(1, dt * 6);
+    o.awake = Math.max(0, (o.awake || 0) - dt);
+    o.nap += ((d < 0.1 && !(o.awake > 0) ? 1 : 0) - o.nap) * Math.min(1, dt * 2);
+  }
+  function laze(o, u, dt, night) {
+    o.mv = 0;
+    const d = far(o, u),
+      up = d < 2.6 && o.nap < 0.5;
+    o.sit += (1 - o.sit) * Math.min(1, dt * 6);
+    const sleepy = (o.spot?.[3] || night > 0.5) && !(o.awake > 0);
+    o.awake = Math.max(0, (o.awake || 0) - dt);
+    o.nap += ((sleepy ? 1 : 0) - o.nap) * Math.min(1, dt * 2);
+    o.want = up ? clamp(Math.atan2(Math.sin(Math.atan2(u.x - o.x, u.z - o.z) - o.ry), Math.cos(Math.atan2(u.x - o.x, u.z - o.z) - o.ry)), -0.9, 0.9) : Math.sin(performance.now() / 2300 + o.n) * 0.4;
+    o.look += (o.want - o.look) * Math.min(1, dt * 4);
+  }
+  // e: you, show (are pets about at all), still (the cafe is open and you stand at the stove), night
+  // bed: [x, z] where your own one sleeps at home
+  // quiet: nobody starts anything (indoors, at night, while you talk)
+  function tick(e, t, dt) {
+    ears = e.you;
+    stir(e, t, dt);
+    for (const o of out) {
+      const a = o.act,
+        care = o === Care.game.pet,
+        bed = e.bed && !e.still && o === mate;
+      if (a && (care || bed || e.still || o.wait > 0 || (o.along && far(o, e.you) > 10) || (a.k < 2 && a.id !== 'climb' && e.you.mv && far(o, e.you) > 6))) {
+        const lost = o.act.y != null;
+        end(o);
+        if (lost) beside(o, e.you);
+      }
+      if (o.tied && !o.tied.act) o.tied = null;
+      let y = null;
+      if (care) {
+        // care.js moves it while you play
+      } else if (bed) toBed(o, e.bed, dt);
+      else if (e.still) {
+        // the cafe is open: a few of them lie about inside, your own one closest to the counter
+        if (!o.inside) {
+          o.inside = 1;
+          o.home = [o.x, o.z, o.ry];
+          still(o);
+          const n = o === mate ? 0 : 1 + out.filter((q) => q !== mate).indexOf(o),
+            s = n ? 1 : -1;
+          o.inn = n < 4;
+          [o.x, o.z] = World.collide(...[[Room.OX - Room.w / 2 + 0.75, 4.3], [Room.OX - Room.w / 2 + 1.35, Room.d - 0.7], [Room.OX + Room.w / 2 - 1.35, Room.d - 0.7], [Room.OX + Room.w / 2 - 0.7, 5.2]][Math.min(3, n)]);
+          o.y = 0;
+          o.ry = -s * 0.5;
+        }
+        if (o === mate) o.awake = 9;
+        laze(o, e.you, dt, 0);
+      } else if (o.inside) {
+        o.inside = 0;
+        if (o.along) o.fetch = 1;
+        else {
+          [o.x, o.z, o.ry] = o.home;
+          o.y = World.y(o.x, o.z);
+        }
+      } else if (o.act) {
+        o.act.t += dt;
+        o.nap = 0;
+        o.goal = null;
+        if (ACTS[o.act.id].go(o, o.act, dt, t, e)) end(o);
+        else if (o.act.y != null) y = o.act.y;
+      } else if (o.tied) {
+        // the other one leads
+      } else if (o.along) roam(o, e.you, dt, Nest.here(e.you.x) ? 2.4 : 3.9);
+      else if (e.night > 0.5 || (o.spot[3] && !(o.awake > 0)) || o.wait > 0) laze(o, e.you, dt, e.night), (o.wait = Math.max(0, (o.wait || 0) - dt));
+      else (o.awake = Math.max(0, (o.awake || 0) - dt)), roam(o, { x: o.spot[0], z: o.spot[1], ry: 0, mv: 0 }, dt, 2.6);
+      o.shake = Math.max(0, (o.shake || 0) - dt);
+      if (y !== null) o.y = lerp(o.y, y, Math.min(1, dt * 16));
+      else o.y += (World.y(o.x, o.z) + (bed ? 0.22 * (o.lie || 0) : 0) - o.y) * Math.min(1, dt * (o.mv ? 14 : 30));
+      o.ph += dt * (o.m.slow ? 7 : 5.5) * Math.sqrt(o.mv) * 1.35;
+      o.hop = Math.max(0, o.hop - dt);
+      o.glad = Math.max(0, o.glad - dt);
+      if (o.nap > 0.8 && Math.random() < dt * 0.09 && far(o, e.you) < 12) emote(o, 'sleep');
+      o.g.visible = e.show && (!e.still || o.inn) && Math.abs(o.x - e.you.x) < 20 && Math.abs(o.z - e.you.z) < 24;
+      if (o.g.visible) pose(o, t);
+    }
+  }
+  // stroked: a hop, a heart, a wagging tail
+  function pat(o) {
+    o.hop = 0.55;
+    o.glad = 3;
+    o.awake = 9;
+    o.rest = Math.min(o.rest, 1);
+    emote(o, ++petted % 4 === 0 ? 'note' : 'heart');
+    Sound.voice?.(o.id === 'kitten' ? 'cat' : o.id === 'turtle' ? 'thimble' : 'nim', 'happy');
+  }
+  return {
+    model(id) {
+      // for its portrait: standing, looking a little to the side
+      const o = model(id);
+      Object.assign(o, { x: 0, y: 0, z: 0, ry: 0.35, mv: 0, ph: 0, sit: 0, nap: 0, hop: 0, glad: 0, look: -0.25, n: 0 });
+      pose(o, 0.4);
+      const h = o.m.tall;
+      return { o: o.g, look: [h * (o.m.float ? 0.58 : 0.47), h * 0.35, 2.75 + (h > 1 ? 0.35 : 0)] };
+    },
+    make: model,
+    pose,
+    set,
+    settle,
+    // for the tests: let one of them do something now
+    act: (id, k, e, t = 0) => begin(out.find((o) => o.id === id), k, e, t),
+    tick,
+    pat,
+    // a plate served just right: a little hop
+    cheer() {
+      if (!mate || mate.hop) return;
+      mate.hop = 0.55;
+      mate.glad = 1.5;
+    },
+    // the new friend jumps for joy
+    greet() {
+      if (mate) setTimeout(() => mate && pat(mate), 500);
+    },
+    get all() {
+      return out;
+    },
+    get mate() {
+      return mate;
+    },
+  };
+})();
