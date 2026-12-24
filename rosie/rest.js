@@ -60,7 +60,7 @@ const Rest = (() => {
     hum: { start: () => (gesture(you(), 'hum', 4.4), emote(you(), 'note', 2)), go: (u) => (u > 2 && !now.two && ((now.two = 1), emote(you(), 'note', 2)), u > 4.4) },
     kick: { start: () => gesture(you(), 'kick', 3.6), go: (u) => u > 3.6 },
     stretch: { start: () => gesture(you(), 'stretch', 2.8), go: (u) => u > 2.8 },
-    sip: { start: () => (gesture(you(), 'sip', 4), emote(you(), 'icon:cup', 1.6)), go: (u) => (u > 3 && !now.two && ((now.two = 1), emote(you(), 'heart', 1.4)), u > 4.2) },
+    sip: { start: () => (gesture(you(), 'eat-cup', 4), emote(you(), 'icon:cup', 1.6)), go: (u) => (u > 3 && !now.two && ((now.two = 1), emote(you(), 'heart', 1.4)), u > 4.2) },
     nod: { ok: () => t > 30 && Math.random() < 0.4, start: () => (gesture(you(), 'sleep', 6), emote(you(), 'sleep', 3)), go: (u) => (u > 6 && !now.two && ((now.two = 1), emote(you(), 'bang', 0.9)), u > 6.8) },
     look: { ok: () => api.night > 0.5, start: () => (gesture(you(), 'look', 3), emote(you(), 'star', 2.4)), go: (u) => u > 3 },
     snow: {

@@ -3065,6 +3065,7 @@ function animate(R, t, o = NO) {
   R.last = t;
   for (let i = 0; i < POSE.length; i++) M[POSE[i]] = 0;
   M.big = 0; // surprise: eyes wide
+  M.puff = 0; // full cheeks
   M.still = 0;
   M.e0 = M.e1 = M.smile = 1;
   M.a0z = M.a1z = R.armZ;
@@ -3193,6 +3194,7 @@ function animate(R, t, o = NO) {
     k2 = snap ? 1 : 1 - Math.exp(-dt * 34);
   if (S.big === undefined) S.big = 0;
   S.big += (M.big - S.big) * k2;
+  S.puff = (S.puff || 0) + (M.puff - (S.puff || 0)) * k2;
   // a full turn is the same as none: forget whole spins instead of unwinding them
   if (Math.abs((S.ry || 0) - M.ry) > 5) S.ry -= Math.round((S.ry - M.ry) / TAU) * TAU;
   for (let i = 0; i < POSE.length; i++) {
@@ -3209,6 +3211,7 @@ function animate(R, t, o = NO) {
   b.head.rotation.set(S.hx, S.hy, S.hz);
   const hr = b.head.rest;
   b.head.position.set(hr[0], hr[1] + S.hu, hr[2] + S.hf);
+  if (S.puff > 0.004 || R.puffed) b.head.scale.set(1 + S.puff * 0.28, 1 - S.puff * 0.03, 1 + S.puff * 0.05), (R.puffed = S.puff > 0.004);
   if (b.arm0) {
     b.arm0.rotation.set(S.a0x, 0, -S.a0z);
     b.arm1.rotation.set(S.a1x, 0, S.a1z);

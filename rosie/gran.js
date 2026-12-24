@@ -144,7 +144,7 @@ const Gran = (() => {
       return [
         [0.2, () => (gesture(g, 'shake', 1.3), Sound.play('shake'))],
         [1.4, () => (gesture(k, 'cheer', 1.5), Life.puff('puff', b.position.x, b.position.y + 0.7, b.position.z, 0, 0.5, 0, 0.2, 0.7, '#ffe27a'))],
-        [BEAT, () => (gesture(k, 'gobble', 3), G.emote(k, 'food:crumble', 0.01))],
+        [BEAT, () => (gesture(k, 'eat-rabbit', 3), G.emote(k, 'food:crumble', 0.01))],
         [BEAT + 0.6, () => b.apples.scale.setScalar(0.8)],
         [BEAT + 1.2, () => gesture(g, 'laugh', 3)],
         [BEAT + 1.8, () => b.apples.scale.setScalar(0.001)],

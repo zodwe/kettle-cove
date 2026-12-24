@@ -2518,9 +2518,9 @@ let n = 0;
           if (c.reg) blame(c, 2);
           b.path = Room.goOut(c.tb);
         }
-      } else if (c.st === 'eat' && c.t > 4.3 && !c.said && lastWord(c)) {
+      } else if (c.st === 'eat' && c.t > Service.STAY && !c.said && lastWord(c)) {
         c.said = c.t; // stays in the chair until you have read it
-      } else if (c.st === 'eat' && c.t > (c.said || 0) + 4.3) {
+      } else if (c.st === 'eat' && c.t > (c.said ? c.said + 4.3 : Service.STAY)) {
         if (c.reg?.id === 'finlo' && S.finlo === 1) {
           S.finlo = 2;
           later(1, () => toast('Meet Finlo by the quay!', 'folk:finlo'));
