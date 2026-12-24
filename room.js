@@ -1,0 +1,978 @@
+// The inside of the cafe, seen like a doll's house: a kitchen along the back wall, tables in front, no roof and a low front wall.
+// It stands far away from the cove (OX), so both can live in one scene. game.js runs the day; this file only builds, draws and finds the way.
+const Room = (() => {
+  const { rod, low, vary, door } = Houses.parts,
+    OX = 300,
+    FLAT = [Math.PI / 2, 0, 0],
+    WOOD = '#a9714f',
+    DARK = '#7d5040',
+    PALE = '#e0b588',
+    CREAM = '#fff3dc',
+    TEAL = '#3f9aa0',
+    // every bigger room: width, depth, and how many tables fit
+    SIZES = [
+      [8.4, 8.6, 6],
+      [9.8, 10.4, 10],
+      [11.8, 10.8, 14],
+      [13.8, 13, 20],
+    ],
+    // where tables stand in each of them until you move them; the kitchen takes the first three metres
+    FIRST = [[-2.4, 5], [2.4, 5], [0, 6.9]],
+    SPOTS = [
+      [...FIRST, [-2.9, 7.2], [2.9, 7.2], [0, 4.7]],
+      [[-1.4, 7.1], [1.4, 7.1], [-4, 5.2], [4, 5.2], [-4, 7.3], [4, 7.3], [-1.4, 4.9], [1.4, 4.9], [-3.6, 9.3], [3.6, 9.3]],
+      [...FIRST, [-2.6, 7.4], [2.6, 7.4], [0, 4.7], [-4.8, 6.2], [4.8, 6.2], [-3.2, 9.7], [3.2, 9.7], [-4.9, 8.4], [4.9, 8.4], [-4.7, 4], [4.7, 4]],
+      [...FIRST, [-2.6, 7.4], [2.6, 7.4], [0, 4.7], [-5, 6.2], [5, 6.2], [-5.2, 8.6], [5.2, 8.6], [0, 9.4], [-2.6, 9.8], [2.6, 9.8], [-5.2, 11], [5.2, 11], [-4.7, 4], [4.7, 4], [-3.3, 11.8], [3.3, 11.8], [0, 11.4]],
+    ],
+    COUNTER = { w: 3.15, z: 2.2, d: 0.44, top: 1.0 },
+    RING = (i) => [-2.55 + i * 1.02, COUNTER.z],
+    PASS = (i) => [1.62 + i * 0.6, COUNTER.z + 0.05],
+    CHEF = 1.25, // where whoever cooks stands
+    BLOOMS = [['#ffb52e', '#e0705a', '#ffe08a'], ['#e23d4b', '#ffffff', '#e23d4b'], ['#ff9fbd', '#ffffff', '#ffd24d'], ['#ffd24d', '#ff8b5a', '#ffffff']],
+    GREENS = [['#8a9a4a', '#b0ac58'], ['#4a7a5a', '#6b9670'], ['#6fb85c', '#a2d676'], ['#58a04f', '#86c062']],
+    LAWN = ['#b7ad62', '#e9f1f8', '#a4d683', '#8fcb6c'];
+  // the terrace in front of the door, once you have laid it: half its width, where it begins and ends counted from the wall
+  const YARD = { w: 4.15, from: 0.3, to: 4.4 },
+    YARDS = [[-2.6, 1.65], [2.6, 1.65], [-2.6, 3.65], [2.6, 3.65]]; // where garden tables stand at first
+  let W = 8.4,
+    D = 8.6,
+    size = 0,
+    n = 2, // tables that stand here
+    season = 0,
+    all = null,
+    view = [],
+    lamps = [],
+    pans = [], // what is drawn on each ring
+    solid = [], // [x, z, radius] that feet go round
+    boxes = [], // the same for furniture with corners: [x, z, half width, half depth]
+    live = [], // moving bits of the furniture: [mesh, tick]
+    parts = [], // while decorating, everything that can be moved is a piece of its own: { table: i } or { id }, with g
+    mat = null, // while decorating: the rug that lies here until you have one of your own
+    base = null; // what always stands here: own, fixed boxes, feet
+  const TB = [], // where every guest's plate goes, in the world: one for each chair
+    SEAT = []; // and the chair to it: { x, z, ry, t: which table, tx, tz: its middle, n: how many it seats }
+
+  /* ---------- feet ---------- */
+  const here = (x) => x > OX - 60 && x < OX + 60;
+  const shut = (x, z, r = 0.27) => {
+    x -= OX;
+    if (z > D + 5 || Math.abs(x) > W / 2 + 3) return true;
+    if (z > D - 0.2 - r && z < D + 0.2 + r) return Math.abs(x) > 1.02 - r;
+    if (z > D) return false;
+    if (Math.abs(x) > W / 2 - 0.12 - r || z < 0.5 + r) return true;
+    if (Math.abs(x) < COUNTER.w + r && Math.abs(z - COUNTER.z) < COUNTER.d + r) return true;
+    for (const [a, b, q] of solid) if ((x - a) ** 2 + (z - b) ** 2 < (q + r) ** 2) return true;
+    for (const [a, b, w, d] of boxes) if (Math.max(0, Math.abs(x - a) - w) ** 2 + Math.max(0, Math.abs(z - b) - d) ** 2 < r * r) return true;
+    return false;
+  };
+  const { lay, path, collide, flood } = Feet(OX, shut, () => [W, D]);
+  /* where people stand: a guest sits behind the table and faces us */
+  const seat = (i) => [SEAT[i].x, SEAT[i].z],
+    face = (i) => SEAT[i].ry,
+    // next to the chair, on the side away from the table's middle
+    aside = (i) => {
+      const { x, z, ry, tx, n } = SEAT[i];
+      if (ry) return [[x + Math.sign(x - tx) * 0.72, z], [x, z + 0.8], [x, z - 0.8]];
+      const s = Math.sign(x - tx) || 1,
+        far = n > 1 ? 1.12 : 1.12;
+      return n > 1 ? [[x + s * far, z + 0.04], [x + s * 0.2, z - 0.66], [x, z - 0.7]] : [[x + far, z + 0.07], [x - far, z + 0.07]];
+    },
+    beside = (i) => aside(i).find((p) => !shut(...p, 0.2)) || collide(...aside(i)[0]),
+    // where somebody can set a plate down or wipe
+    round = (i) => {
+      const [a, b] = TB[i],
+        { tz, tx, n, ry } = SEAT[i],
+        P = Furnish.PLAN(n);
+      if (n < 2) return [[a + 1.08, b + 0.1], [a - 1.08, b + 0.1], [a, b + 1.05]];
+      return [[a, tz + P.d + 0.42], [a + (tx - a) * 0.5, tz + P.d + 0.42], ...(ry ? [] : [[tx + Math.sign(a - tx) * (P.w + (n > 2 ? 0.9 : 0.42)), tz + 0.1]])];
+    },
+    toTable = (i, x, z) =>
+      round(i)
+        .filter((p) => !shut(...p, 0.2))
+        .sort((p, q) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(q[0] - x, q[1] - z))[0] || collide(TB[i][0], SEAT[i].tz + 1.1),
+    toRing = (i) => [OX + RING(i)[0], CHEF],
+    toPass = (i, x, z) => (z > COUNTER.z ? [OX + PASS(i)[0], COUNTER.z + 0.95] : [OX + PASS(i)[0], CHEF]),
+    gate = () => [OX, D + (base?.yard ? YARD.to + 0.3 : 0.9)],
+    comeIn = (i) => [gate(), ...path(...gate(), ...beside(i)), seat(i)],
+    // the piano, if there is one with room before it: where to stand and which way to look
+    piano = () => {
+      const p = now.decor.find((q) => q.id === 'piano');
+      if (!p) return null;
+      const ry = ((p.r || 0) * Math.PI) / 2,
+        at = [OX + p.x + Math.sin(ry) * 0.78, p.z + Math.cos(ry) * 0.78];
+      return shut(...at, 0.12) ? null : { at, ry: ry + Math.PI };
+    },
+    toPiano = (i, P) => [beside(i), ...path(...beside(i), ...P.at).slice(0, -1), P.at],
+    offPiano = (P, side) => [...path(...P.at, ...gate()), leave(side)],
+    goOut = (i) => [beside(i), ...path(...beside(i), ...gate()), leave(i % 2)],
+    // where people come from and go to: round the corner, or up the garden path when there is a terrace
+    leave = (side) => [OX + (side ? 1 : -1) * (base?.yard ? 1.5 : W / 2 + 1), D + (base?.yard ? YARD.to + 3 : 4.4)],
+    HOME = {
+      get you() { return [OX - 1, CHEF]; },
+      get cook() { return [OX + 0.6, CHEF]; },
+      get run() { return [OX + 2.6, COUNTER.z + 1.05]; },
+      get clean() { return [OX - W / 2 + 0.75, COUNTER.z + 1.2]; },
+      get out() { return [OX, D + 4.6]; },
+    };
+
+  /* ---------- where furniture may stand ---------- */
+  // A table is { x, z } and takes its chair along; a piece from decor.js is { id, x, z, r } with r quarter turns.
+  // On the wall r says which one: 0 at the back (x counts), 1 left and 3 right (z counts).
+  const STEP = 0.25,
+    snap = (v) => Math.round(v / STEP) * STEP,
+    foot = (p) => {
+      if (!p.id) {
+        const [w, z, d] = Furnish.PLAN(p.n).foot;
+        return [p.x, p.z + z, w, d];
+      }
+      const { w, d } = Decor.BY[p.id];
+      return p.r % 2 ? [p.x, p.z, d / 2, w / 2] : [p.x, p.z, w / 2, d / 2];
+    },
+    meet = (a, b) => Math.abs(a[0] - b[0]) < a[2] + b[2] - 0.04 && Math.abs(a[1] - b[1]) < a[3] + b[3] - 0.04,
+    onWall = (p) => p.id && Decor.BY[p.id].on === 'wall',
+    onRug = (p) => p.id && Decor.BY[p.id].on === 'rug';
+  // windows in the back wall for every size of room: [middle, width]
+  const panes = (big) => (big > 1 ? [-1, 1].map((s) => [s * ((1.65 + SIZES[big][0] / 2) / 2) + (s < 0 ? 0.42 : -0.52), 1.25]) : big ? [[-2.45, 0.95], [2.5, 1.05]] : [[-2.12, 0.66], [2.12, 0.72]]);
+  // the room as it is built, before anything of yours is put in
+  function plan(own) {
+    const big = [1, 2, 3].filter((i) => own['room' + (i + 1)]).length,
+      [w, d] = SIZES[big];
+    return {
+      own, size: big, w, d, yard: !!own.terrace, far: own.terrace ? d + YARD.to : d,
+      solid: [[-w / 2 + 0.98, 0.72, 0.62], [-1.72, d - 0.55, 0.28], ...(own.gram ? [[-w / 2 + 0.62, 3.6, 0.35]] : []), ...(own.tower ? [5.3, 4.3, 3.5].map((z) => [w / 2 - 0.62, z, 0.55]) : [])],
+      keep: [
+        [0, 1.65, 4, 1.65], // the kitchen and the way round it
+        [-w / 2 + 0.95, 0.75, 0.95, 0.85],
+        [0, d - 0.4, 1.05, 0.5], // the door
+        [-1.72, d - 0.55, 0.34, 0.36], // the bin
+        [0, d + 2.4, 0.75, 2.4], // the way in over the terrace
+        ...(own.gram ? [[-w / 2 + 0.62, 3.6, 0.36, 0.36]] : []),
+        ...(own.tower ? [[w / 2 - 0.62, 4.6, 0.56, 1.35]] : []),
+      ],
+      // what hangs already: [from, to] along each wall
+      hung: {
+        0: [[-1.34, 1.34], [-w / 2, -w / 2 + 1.5], [w / 2 - 1.7, w / 2], ...panes(big).map(([x, q]) => [x - q / 2 - 0.42, x + q / 2 + 0.42])],
+        1: [[0, d * 0.2 + 0.95]],
+        3: [[0, d * 0.2 + 0.95], ...(own.tower ? [[2.8, 6]] : [])],
+      },
+    };
+  }
+  const slope = (z, d) => lerp(3.25, 0.62, smooth(0.12, 0.8, z / d)),
+    // how high the middle of a wall piece hangs; 0: it does not fit there
+    hang = (p, B = base) => {
+      const { w, low, top } = Decor.BY[p.id],
+        y = p.r ? Math.min(1.95, slope(p.z + w / 2, B.d) - 0.2 - top) : 1.95;
+      return y - low < 0.72 ? 0 : y;
+    };
+  // may p be here, next to these others?
+  function fits(p, L, B = base) {
+    if (onWall(p)) {
+      const h = Decor.BY[p.id].w / 2,
+        c = p.r ? p.z : p.x;
+      if (![0, 1, 3].includes(p.r) || (p.r ? c - h < 0 : Math.abs(c) + h > B.w / 2) || !hang(p, B)) return false;
+      if (B.hung[p.r].some(([a, b]) => c + h > a + 0.02 && c - h < b - 0.02)) return false;
+      return !L.some((o) => o !== p && onWall(o) && o.r === p.r && Math.abs((o.r ? o.z : o.x) - c) < h + Decor.BY[o.id].w / 2 + 0.05);
+    }
+    const f = foot(p);
+    if (B.yard && f[1] > B.d) {
+      if (Math.abs(f[0]) + f[2] > YARD.w || f[1] - f[3] < B.d + YARD.from || f[1] + f[3] > B.far) return false;
+    } else if (Math.abs(f[0]) + f[2] > B.w / 2 - 0.05 || f[1] - f[3] < 0.05 || f[1] + f[3] > B.d - 0.12) return false;
+    if (onRug(p)) return f[1] - f[3] > (B.rugs ?? 2.75) && !L.some((o) => o !== p && onRug(o) && meet(f, foot(o)));
+    return !B.keep.some((k) => meet(f, k)) && !L.some((o) => o !== p && !onWall(o) && !onRug(o) && meet(f, foot(o)));
+  }
+  // the closest place where it fits; good: a second opinion
+  function nearest(p, L, B = base, good = () => true) {
+    const C = [];
+    for (const r of onWall(p) ? [p.r, 0, 1, 3] : [p.r || 0])
+      for (let z = onWall(p) && !r ? 0 : STEP; z < (onWall(p) ? (r ? B.d : STEP) : B.far || B.d); z += STEP)
+        for (let x = onWall(p) && r ? 0 : -snap(B.w / 2); x <= (onWall(p) && r ? 0 : B.w / 2); x += STEP) C.push([Math.hypot(x - p.x, z - p.z) + (r === p.r ? 0 : 9), x, z, r]);
+    C.sort((a, b) => a[0] - b[0]);
+    let asked = 0;
+    for (const [, x, z, r] of C) {
+      const q = p.id ? { ...p, x, z, r } : { ...p, x, z };
+      if (!fits(q, L, B)) continue;
+      if (good(q)) return q;
+      if (++asked > 60) break;
+    }
+    return null;
+  }
+  // feet learn where everything stands
+  function stand(T, L) {
+    TB.length = 0;
+    solid = [...base.solid];
+    boxes = [];
+    SEAT.length = 0;
+    T.forEach(({ x, z, n = 1 }, t) => {
+      const P = Furnish.PLAN(n);
+      if (n > 1) boxes.push([x, z, P.w, P.d]);
+      else solid.push([x, z, 0.72]);
+      for (const { at, chair, ry } of P.seats) {
+        TB.push([OX + x + at[0], z + at[1]]);
+        SEAT.push({ x: OX + x + chair[0], z: z + chair[1], ry, t, tx: OX + x, tz: z, n });
+        solid.push([x + chair[0], z + chair[1], 0.3]);
+      }
+    });
+    for (const p of L) if (!onWall(p) && !onRug(p)) boxes.push(foot(p));
+    lay();
+  }
+  // What can be reached from the door: the hob, the plates, where staff wait, every chair, every table.
+  function reached() {
+    const can = flood(...gate());
+    return [[0, 1, 2, 3].every((i) => can(...toRing(i))), can(...toPass(0, 0, 9)), can(...HOME.run, 0.8), can(...HOME.clean, 0.8), ...TB.map((_, i) => can(...beside(i)) && round(i).some((p) => !shut(...p, 0.2) && can(...p)))];
+  }
+  // nothing may be cut off that can be reached in the bare room (with a stair in the smallest room, not everything can)
+  const open = () => reached().every((v, i) => v || base.bare[i] === false);
+
+  // Puts a saved room right: a bigger room, a new table or a stair may stand where something of yours was. Gives { T, places, decor }.
+  function settle(own, count, places = {}, decor = [], seats = {}) {
+    base = plan(own);
+    [W, D] = [base.w, base.d];
+    const PLACES = SPOTS[base.size];
+    stand(PLACES.slice(0, count).map(([x, z]) => ({ x, z })), []);
+    base.bare = reached();
+    base.bare = [...base.bare.slice(0, 4), ...Array(40).fill(true)]; // whatever the tables seat, every chair must be reached
+    let L = decor.filter((p, i) => Decor.BY[p.id] && decor.findIndex((q) => q.id === p.id) === i).map((p) => ({ ...p }));
+    const T = [],
+      mine = { ...places };
+    for (const early of [true, false])
+      for (let i = 0; i < count; i++) {
+        if (!!places[i] !== early) continue;
+        const [x, z] = places[i] || PLACES[i],
+          rest = [...T.filter(Boolean), ...L];
+        let p = { x, z, n: seats[i] || 1 };
+        if (!fits(p, rest)) {
+          p = nearest(p, rest) || nearest(p, T.filter(Boolean)) || p;
+          mine[i] = [p.x, p.z];
+        }
+        T[i] = p;
+      }
+    const done = [...T],
+      kept = [];
+    for (const p of L) {
+      const q = fits(p, done) ? p : nearest(p, done);
+      if (q) done.push(q), kept.push(q);
+    }
+    L = kept;
+    stand(T, L);
+    while (L.length && !open()) {
+      L.pop();
+      stand(T, L);
+    }
+    return { T, places: mine, decor: L };
+  }
+  // Would all the tables find room if these seated that many? (What else stands about can go back into its box.)
+  // Gives where they would stand: as they are now, or else all of them set out afresh. null: no room.
+  function holds(own, count, places, seats) {
+    const { T, places: P } = settle(own, count, places, [], seats),
+      ok = T.every((p) => fits(p, T)) && open(),
+      L = ok ? P : setOut(own, count, seats);
+    if (base) settle(...was);
+    return L;
+  }
+  // the big tables first, each as snug as it can stand while everybody still finds the way
+  function setOut(own, count, seats) {
+    settle(own, 0);
+    const order = Array.from({ length: count }, (_, i) => i).sort((a, b) => (seats[b] || 1) - (seats[a] || 1) || a - b),
+      TRY = [(x, z, near) => z * 3 - Math.abs(x) + near * 0.2, (x, z, near) => near + z * 0.25, (x, z) => z * 4 + x, (x, z) => Math.abs(Math.abs(x) - W / 2) * 3 + z];
+    for (const score of TRY) {
+      const T = [],
+        P = {};
+      for (const i of order) {
+        const n = seats[i] || 1,
+          C = [];
+        for (let z = 3.5; z < base.far; z += STEP)
+          for (let x = -snap(W / 2); x <= W / 2; x += STEP) {
+            const c = { x, z, n };
+            if (fits(c, T)) C.push([score(x, z, T.reduce((m, q) => Math.min(m, Math.hypot(q.x - x, q.z - z)), 9)), c]);
+          }
+        C.sort((a, b) => a[0] - b[0]);
+        const hit = C.slice(0, 50).find(([, c]) => (stand([...T, c], []), open()));
+        if (!hit) break;
+        T.push(hit[1]);
+        P[i] = [hit[1].x, hit[1].z];
+      }
+      if (T.length === count) return P;
+    }
+    return null;
+  }
+  let was = [{}, 1];
+
+  // a new piece finds itself a place: along the walls, a rug in the middle. null: it stays in its box
+  let now = { T: [], places: {}, decor: [] };
+  function auto(id, seed = 0) {
+    const s = seed % 2 ? 1 : -1,
+      p = { id, r: 0, x: 0, z: 0 };
+    if (onRug(p)) p.z = 6;
+    else if (onWall(p)) p.x = s * 2;
+    const rest = [...now.T, ...now.decor],
+      good = (c) => onWall(c) || onRug(c) || (stand(now.T, [...now.decor, c]), open());
+    let q = null;
+    if (onWall(p) || onRug(p)) q = nearest(p, rest, base, good);
+    else {
+      // furniture likes a wall at its side, the tall things further back, so nothing hides behind it
+      let best = 1e9;
+      const [, , hw] = foot({ ...p, x: 0, z: 0 });
+      for (const e of [s, -s])
+        for (let z = 3.5; z < D - 0.5; z += 1) {
+          const c = nearest({ ...p, x: e * (W / 2 - hw - 0.1), z }, rest, base, good);
+          if (!c) continue;
+          const v = (W / 2 - hw - Math.abs(c.x)) * 2 + c.z * 0.3 + (e === s ? 0 : 0.4) + now.decor.reduce((m, o) => m + (!onWall(o) && !onRug(o) && Math.abs(o.x - c.x) < hw + foot(o)[2] - 0.1 && Math.abs(o.z - c.z) < 2 ? 1.6 : 0), 0);
+          if (v < best) (best = v), (q = c);
+        }
+    }
+    if (q) now.decor.push(q);
+    stand(now.T, now.decor);
+    return q;
+  }
+
+  /* ---------- small things ---------- */
+  const dot = (k, c, p, s, b) => k.add(GEO.sph(6, 4), c, p, s, [0, 0, 0], b, 0.12);
+  function clump(k, x, y, z, w = 0.5, m = 3, d = 0.15) {
+    const G = GREENS[season],
+      F = BLOOMS[season];
+    for (let i = 0; i < m; i++) {
+      const u = m > 1 ? i / (m - 1) - 0.5 : 0,
+        s = 0.15 + (i % 2) * 0.035;
+      k.add(GEO.sph(7, 5), G[i % 2], [x + u * w, y + s * 0.5, z + (i % 2 ? -0.03 : 0.04)], [s * 1.15, s, d]);
+      dot(k, F[i % 3], [x + u * w + 0.05, y + s * 1.35, z + d * 0.55], 0.066);
+      if (i < m - 1) dot(k, F[(i + 1) % 3], [x + (u + 0.5 / m) * w, y + s * 0.8, z + d + 0.02], 0.055);
+    }
+  }
+  function pot(k, x, z, s = 1, c = '#c9764e', tall = 0) {
+    k.push(x, 0, z, x, s);
+    low(k, c, [0, 0.2, 0], 0.2, 0.4, 1.35, 10);
+    low(k, mixc(c, '#ffffff', 0.2), [0, 0.4, 0], 0.29, 0.08, 1, 10);
+    if (!tall) clump(k, 0, 0.46, 0, 0.3, 3, 0.22);
+    else {
+      // a little tree; lemons when the glasshouse is built
+      const G = GREENS[season === 1 ? 2 : season];
+      rod(k, WOOD, [[0, 0.4, 0], [0.03, 0.9, 0], [0, 1.25, 0]], 0.045, 5);
+      for (let i = 0; i < 7; i++) k.add(GEO.sph(8, 6), G[i % 2], [Math.cos(i * 0.9) * 0.24, 1.35 + (i % 3) * 0.17, Math.sin(i * 0.9) * 0.22], [0.27, 0.24, 0.25]);
+      for (let i = 0; i < 6; i++) dot(k, tall > 1 ? '#ffd83a' : BLOOMS[season][i % 3], [Math.cos(i * 1.1) * 0.42, 1.28 + (i % 3) * 0.2, Math.sin(i * 1.1) * 0.4], tall > 1 ? 0.085 : 0.07);
+    }
+    k.pop();
+  }
+  const cushion = (k, c, x, y, z, r = 0.3, h = 0.09) => k.add(GEO.sph(10, 6), c, [x, y, z], [r, h, r]);
+  // a woven oval: scalloped edge, a band of leaves and a big flower in the middle. cols: edge, field, accent
+  function rug(k, x, z, rx, rz, [edge, field, accent = edge]) {
+    const flat = (c, a, b, p, w, d, y, ry = 0) => k.add(GEO.cyl(1, 30), c, [x + a, y, z + b], [w, 0.014, d], [0, ry, 0], 'lit', 0),
+      m = Math.round((rx + rz) * 9),
+      at = (q, f) => [Math.cos(f * TAU) * rx * q, Math.sin(f * TAU) * rz * q];
+    for (let i = 0; i < m; i++) flat(i % 2 ? edge : mixc(edge, '#ffffff', 0.22), ...at(0.955, i / m), 0, 0.17, 0.17, 0.008);
+    flat(edge, 0, 0, 0, rx * 0.96, rz * 0.96, 0.013);
+    flat(field, 0, 0, 0, rx * 0.88, rz * 0.88, 0.018);
+    flat(mixc(accent, field, 0.35), 0, 0, 0, rx * 0.82, rz * 0.82, 0.022);
+    flat(field, 0, 0, 0, rx * 0.785, rz * 0.785, 0.026);
+    const n = Math.round((rx + rz) * 4.4);
+    for (let i = 0; i < n; i++) {
+      const [a, b] = at(0.62, i / n),
+        way = -Math.atan2(Math.cos((i / n) * TAU) * rz, -Math.sin((i / n) * TAU) * rx);
+      if (i % 3 === 2) {
+        for (let j = 0; j < 5; j++) flat(accent, a + Math.cos(j * 1.257) * 0.07, b + Math.sin(j * 1.257) * 0.07, 0, 0.055, 0.055, 0.032);
+        flat('#ffe6a8', a, b, 0, 0.04, 0.04, 0.036);
+      } else for (const s of [-1, 1]) flat(s > 0 ? '#8fae84' : '#a5bf94', a + Math.sin(way) * 0.0 + s * 0.045, b + s * 0.03, 0, 0.12, 0.045, 0.03, way + s * 0.6);
+    }
+    const q = Math.min(rx, rz) * 0.34;
+    for (let i = 0; i < 8; i++) flat(i % 2 ? accent : mixc(accent, '#ffffff', 0.3), Math.cos(i * 0.785) * q * 0.62, Math.sin(i * 0.785) * q * 0.62, 0, q * 0.42, q * 0.24, 0.032 + (i % 2) * 0.003, -i * 0.785);
+    flat('#ffe6a8', 0, 0, 0, q * 0.3, q * 0.3, 0.04);
+  }
+  function jar(k, x, y, z, c, s = 1) {
+    low(k, c, [x, y + 0.13 * s, z], 0.1 * s, 0.24 * s, 1, 9);
+    low(k, DARK, [x, y + 0.27 * s, z], 0.085 * s, 0.05 * s, 1, 9);
+  }
+  function cup(k, x, y, z, c) {
+    low(k, c, [x, y + 0.08, z], 0.075, 0.15, 1.25, 9);
+    k.lo(c, [x + 0.11, y + 0.08, z], 0.05, 0.08, 0.025, 0.012);
+  }
+
+  /* ---------- walls and floor ---------- */
+  function floor(k, f) {
+    const r = rng(7);
+    if (f.kind === 'check') {
+      const s = 0.98,
+        nx = Math.ceil(W / s),
+        nz = Math.ceil(D / s),
+        w = W / nx,
+        d = D / nz;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) k.x(vary((i + j) % 2 ? f.a : f.b, r(), 0.16), [-W / 2 + w * (i + 0.5), -0.05, d * (j + 0.5)], w - 0.015, 0.1, d - 0.015, 0.02, [0, 0, 0], 'lit', 0);
+    } else {
+      const w = 0.44,
+        m = Math.round(D / w);
+      for (let j = 0; j < m; j++) {
+        // long boards, each row broken in another place
+        let x = -W / 2;
+        while (x < W / 2 - 0.01) {
+          const L = Math.min(W / 2 - x, 1.7 + r() * 1.9);
+          k.lo(mixc(f.a, f.b, r()), [x + L / 2, -0.05, (j + 0.5) * (D / m)], L - 0.018, 0.1, D / m - 0.018, 0.025, [0, 0, 0], 'lit', 0);
+          x += L;
+        }
+      }
+    }
+    k.lo('#8a5a45', [0, -0.16, D / 2], W + 0.3, 0.16, D + 0.3, 0.04);
+  }
+  const H = 3.25,
+    // the side walls sink towards us, so that nothing hides behind them
+    fall = (z) => lerp(H, 0.62, smooth(0.12, 0.8, z / D));
+  function motif(k, m, c, x, y, z, ry) {
+    k.push(x, y, z, ry);
+    if (m === 'dot') k.add(GEO.cyl(1, 10), c, [0, 0, 0.0], [0.055, 0.02, 0.055], FLAT, 'lit', 0);
+    else if (m === 'leaf') for (const s of [-1, 1]) k.add(GEO.sph(6, 4), c, [s * 0.05, s * 0.03, 0], [0.085, 0.04, 0.012], [0, 0, s * 0.7], 'lit', 0);
+    else if (m === 'bloom') {
+      for (let i = 0; i < 5; i++) k.add(GEO.sph(6, 4), c, [Math.cos(i * 1.257) * 0.055, Math.sin(i * 1.257) * 0.055, 0], [0.042, 0.042, 0.014], [0, 0, 0], 'lit', 0);
+      k.add(GEO.sph(6, 4), '#ffd24d', [0, 0, 0.01], [0.03, 0.03, 0.014], [0, 0, 0], 'lit', 0);
+    } else if (m === 'fish') {
+      k.add(GEO.sph(7, 5), c, [0, 0, 0], [0.09, 0.05, 0.014], [0, 0, 0], 'lit', 0);
+      k.add(GEO.cone(3), c, [0.11, 0, 0], [0.05, 0.07, 0.014], [0, 0, Math.PI / 2], 'lit', 0);
+    }
+    k.pop();
+  }
+  function walls(k, p) {
+    const T = 0.16,
+      strip = 0.42,
+      N = Math.round(W / strip),
+      w = W / N;
+    // back
+    k.lo(mixc(p.a, '#5a4048', 0.35), [0, H / 2, -T], W + 0.3, H, T, 0.03);
+    for (let i = 0; i < N; i++) {
+      const x = -W / 2 + w * (i + 0.5);
+      k.x(i % 2 ? p.a : p.b, [x, 1.1 + (H - 1.1) / 2, -0.045], w + 0.004, H - 1.1, 0.07, 0.004, [0, 0, 0], 'lit', 0.06);
+      if (p.m) for (let j = 0; j < 4; j++) if ((i + j) % 2) motif(k, p.m, p.c, x, 1.42 + j * 0.46, 0.0, 0);
+      k.lo(vary(p.wood, (i * 0.37) % 1, 0.3), [x, 0.52, -0.02], w - 0.012, 1.04, 0.12, 0.03);
+    }
+    k.lo(mixc(p.wood, '#ffffff', 0.25), [0, 1.08, 0.02], W, 0.09, 0.2, 0.03);
+    k.lo(mixc(p.wood, '#3a2430', 0.18), [0, 0.07, 0.05], W, 0.14, 0.08, 0.03);
+    k.lo(WOOD, [0, H + 0.03, -0.06], W + 0.5, 0.17, 0.32, 0.06);
+    // sides, in strips that step down in one soft curve
+    const M = Math.round(D / strip),
+      d = D / M;
+    for (const s of [-1, 1]) {
+      const X = s * (W / 2 + 0.05),
+        ry = -s * Math.PI * 0.5,
+        cap = [];
+      for (let i = 0; i < M; i++) {
+        const z = d * (i + 0.5),
+          h = fall(z),
+          b = Math.min(1.04, h);
+        if (h > 1.15) k.x(i % 2 ? p.a : p.b, [X, 1.04 + (h - 1.04) / 2, z], 0.1, h - 1.04, d + 0.004, 0.004, [0, 0, 0], 'lit', 0.06);
+        if (p.m) for (let j = 0; j < 4; j++) if ((i + j) % 2 && 1.42 + j * 0.46 < h - 0.16) motif(k, p.m, p.c, X - s * 0.055, 1.42 + j * 0.46, z, ry);
+        k.lo(vary(p.wood, (i * 0.37) % 1, 0.3), [X - s * 0.015, b / 2, z], 0.15, b, d - 0.012, 0.03);
+        k.x(mixc(p.a, '#5a4048', 0.35), [X + s * 0.11, h / 2, z], 0.12, h, d + 0.004, 0.004);
+      }
+      for (let i = 0; i <= 16; i++) cap.push([X + s * 0.05, fall((D * i) / 16) + 0.03, (D * i) / 16]);
+      rod(k, WOOD, cap, 0.13, 7);
+      const end = cap.findIndex((q) => q[1] < 1.12);
+      k.lo(mixc(p.wood, '#ffffff', 0.25), [X - s * 0.04, 1.08, (end * D) / 32], 0.2, 0.09, (end * D) / 16, 0.03);
+    }
+    // low front wall with a gate, and two lantern posts
+    for (const s of [-1, 1]) {
+      const L = W / 2 - 1.05;
+      k.lo(mixc(p.wood, '#ffffff', 0.08), [s * (1.05 + L / 2), 0.27, D + 0.02], L + 0.15, 0.54, 0.17, 0.05);
+      k.lo(WOOD, [s * (1.05 + L / 2), 0.57, D + 0.02], L + 0.25, 0.1, 0.27, 0.04);
+      low(k, WOOD, [s * 1.05, 0.5, D + 0.02], 0.11, 1, 0.9, 8);
+      low(k, '#ffd27a', [s * 1.05, 1.13, D + 0.02], 0.12, 0.26, 1.1, 8, [0, 0, 0], 'glow', 0.1);
+      low(k, '#4a5568', [s * 1.05, 1.31, D + 0.02], 0.17, 0.1, 0.3, 8);
+      lamps.push([s * 1.05, 1.13, D]);
+      // flowers along the top of it
+      for (let i = 0; i < Math.round(L / 1.5); i++) clump(k, s * (1.7 + i * 1.5), 0.64, D + 0.02, 0.55, 3, 0.13);
+    }
+    k.lo('#c97a5c', [0, 0.0, D + 0.62], 1.7, 0.06, 0.85, 0.03); // mat
+    k.lo('#f3dcae', [0, 0.02, D + 0.62], 1.4, 0.05, 0.6, 0.03);
+  }
+  /* ---------- the kitchen ---------- */
+  // the stoves, from the dented one you start with to the one lit by fireflies (UPGRADES in data.js)
+  const STOVE = [
+    ,
+    { pots: 1, plate: '#8d8580', trim: '#6b625e', front: '#a59a90', fire: '#ff9a4c' },
+    { pots: 2, plate: '#4b5160', trim: '#2f3442', front: '#6a7080', fire: '#ff9a4c' },
+    { pots: 3, plate: '#5a4a48', trim: '#ffb37e', front: '#c9764e', fire: '#ffc04c' },
+    { pots: 4, plate: '#35505a', trim: '#fff3dc', front: '#5fb8a8', fire: '#ffb84c' },
+    { pots: 4, plate: '#4a3a34', trim: '#fff0c0', front: '#e8b04a', fire: '#ff8a4c' },
+    { pots: 4, plate: '#2b3160', trim: '#ffd98a', front: '#4a5490', fire: '#c8ff8a' },
+  ];
+  function kitchen(k, own, told) {
+    const { w, z, d, top } = COUNTER,
+      m = 15;
+    // the counter: painted boards below, one thick wooden top
+    k.lo('#2f6e78', [0, 0.45, z], w * 2 - 0.1, 0.9, d * 2 - 0.12, 0.04);
+    for (let i = 0; i < m; i++) k.lo(mixc(TEAL, i % 2 ? '#ffffff' : '#1f5a66', 0.1), [-w + 0.08 + ((i + 0.5) * (w * 2 - 0.16)) / m, 0.47, z + d - 0.05], (w * 2 - 0.16) / m - 0.012, 0.86, 0.09, 0.03);
+    k.lo('#e2b07c', [0, top - 0.06, z], w * 2 + 0.16, 0.14, d * 2 + 0.16, 0.06);
+    // a brass foot rail
+    rod(k, '#e8b04a', [[-w + 0.1, 0.16, z + d + 0.1], [w - 0.1, 0.16, z + d + 0.1]], 0.03, 6);
+    // the hob
+    const L = [6, 5, 4, 3, 2].find((n) => own['stove' + n]) || 1,
+      { pots, plate, trim, front, fire } = STOVE[L],
+      a = RING(0)[0] - 0.5,
+      b = RING(pots - 1)[0] + 0.5;
+    k.lo(plate, [(a + b) / 2, top + 0.03, z], b - a, 0.08, d * 2 - 0.02, 0.04);
+    // the front: a door with a handle, and later a rail and a rim that shines
+    k.lo(front, [(a + b) / 2, 0.47, z + d - 0.03], b - a, 0.84, 0.13, 0.05);
+    for (let i = 0; i < Math.max(1, pots - 1); i++) {
+      const x = pots < 3 ? (a + b) / 2 : RING(i)[0] + 0.51;
+      k.lo(trim, [x, 0.36, z + d + 0.04], 0.6, 0.4, 0.03, 0.05);
+      k.lo(fire, [x, 0.34, z + d + 0.06], 0.44, 0.22, 0.02, 0.04, [0, 0, 0], 'glow', 0);
+      rod(k, trim, [[x - 0.24, 0.66, z + d + 0.09], [x + 0.24, 0.66, z + d + 0.09]], 0.025, 6);
+    }
+    if (L > 2) rod(k, trim, [[a + 0.04, top + 0.1, z + d - 0.02], [b - 0.04, top + 0.1, z + d - 0.02]], 0.025, 6);
+    if (L > 3) for (const x of [a + 0.03, b - 0.03]) rod(k, trim, [[x, top + 0.08, z - d + 0.06], [x, top + 0.08, z + d - 0.06]], 0.025, 6);
+    if (L > 4) for (const x of [a + 0.06, b - 0.06]) dot(k, trim, [x, top + 0.12, z + d - 0.03], 0.055);
+    if (L > 5) for (let i = 0; i < 12; i++) dot(k, '#e6ff9a', [a + 0.18 + ((i * 0.37) % 1) * (b - a - 0.36), 0.12 + ((i * 0.61) % 1) * 0.7, z + d + 0.045], 0.018, 'glow');
+    // where the next ring will be one day there is a board to chop on, and something to chop
+    if (pots < 4) {
+      const x = RING(pots === 1 ? 2 : 3)[0] + (pots === 2 ? -0.35 : 0);
+      k.lo(PALE, [x, top + 0.04, z], 0.72, 0.05, 0.46, 0.03, [0, 0.12, 0]);
+      for (const [q, c] of [[-0.18, '#e8604c'], [0.02, '#e8604c'], [0.2, '#8fc06a']]) dot(k, c, [x + q, top + 0.12, z + 0.02], 0.085);
+      if (pots === 1) jar(k, RING(1)[0] - 0.02, top + 0.01, 0.24, '#ffd98a', 1), cup(k, RING(1)[0] + 0.42, top + 0.01, 0.24, '#8fb3d9');
+    }
+    for (let i = 0; i < pots; i++) {
+      const [x] = RING(i);
+      low(k, '#2f3442', [x, top + 0.08, z - 0.02], 0.33, 0.03, 1, 18);
+      k.add(GEO.tor(0.09), '#ff8a4c', [x, top + 0.09, z - 0.02], [0.24, 0.24, 0.12], FLAT, 'glow', 0);
+      low(k, CREAM, [x, 0.84, z + d + 0.05], 0.05, 0.05, 1, 8, FLAT); // knob
+    }
+    // the pass: a slate where plates wait
+    k.lo('#7a8794', [PASS(1)[0] + 0.1, top + 0.03, z], 2.1, 0.05, d * 2 - 0.14, 0.03);
+    // tip jar and bell at the very end
+    // shelves on the wall behind, fuller as time goes by
+    const J = ['#e8566f', '#ffd24d', '#8fb3d9', '#ff9f6e', '#7fc4a0', '#c79ad0', CREAM];
+    for (let s = 0; s < 2; s++) {
+      const y = 1.42 + s * 0.56;
+      k.lo(WOOD, [0, y, 0.2], 2.5, 0.08, 0.4, 0.03);
+      for (const q of [-1, 1]) k.lo(DARK, [q * 1.0, y - 0.13, 0.14], 0.07, 0.2, 0.24, 0.02);
+      for (let i = 0; i < 9; i++) {
+        const x = -1.08 + i * 0.27,
+          c = J[(i * 3 + s * 2) % 7];
+        (i + s) % 3 === 2 ? cup(k, x, y + 0.04, 0.2, c) : jar(k, x, y + 0.04, 0.18, c, 0.92 + ((i * 7) % 3) * 0.07);
+      }
+    }
+    // pans on hooks
+    rod(k, '#e8b04a', [[-1.15, 2.72, 0.22], [1.15, 2.72, 0.22]], 0.025, 5);
+    for (let i = 0; i < 5; i++) {
+      const x = -0.9 + i * 0.45,
+        c = ['#c9764e', '#5b8fb8', '#e8b04a', '#e0705a', '#7fae72'][i];
+      rod(k, c, [[x, 2.7, 0.24], [x, 2.52, 0.24]], 0.02, 4);
+      low(k, c, [x, 2.42 - (i % 2) * 0.03, 0.24], 0.14 + (i % 2) * 0.03, 0.08, 1, 14, FLAT);
+    }
+    // work bench under them: flour, a loaf, a chopping board, the sink
+    k.lo('#f2d7a8', [0, 0.45, 0.3], 3.3, 0.9, 0.5, 0.05);
+    k.lo(WOOD, [0, 0.94, 0.32], 3.45, 0.1, 0.6, 0.04);
+    for (let i = 0; i < 4; i++) {
+      k.lo('#fbe9c6', [-1.23 + i * 0.82, 0.46, 0.56], 0.72, 0.7, 0.04, 0.03);
+      dot(k, '#e8b04a', [-1.23 + i * 0.82 + 0.24, 0.55, 0.6], 0.04);
+    }
+    low(k, '#e8f2f2', [-1.0, 1.0, 0.33], 0.27, 0.05, 1, 16);
+    low(k, '#a9c6cc', [-1.0, 1.01, 0.33], 0.22, 0.05, 1, 16);
+    rod(k, '#e8b04a', [[-1.0, 1, 0.12], [-1.0, 1.32, 0.12], [-1.0, 1.32, 0.3]], 0.03, 6);
+    k.lo(PALE, [0.15, 1.01, 0.34], 0.62, 0.05, 0.36, 0.03);
+    k.add(GEO.cap(0.1, 0.2), '#d98a4a', [0.15, 1.1, 0.34], 1, [0, 0.4, Math.PI / 2]);
+    low(k, CREAM, [1.1, 1.13, 0.34], 0.15, 0.3, 0.9, 10); // flour
+    // the big copper kettle on its own iron stove
+    k.push(-W / 2 + 0.98, 0, 0.72);
+    low(k, '#4b5160', [0, 0.42, 0], 0.5, 0.84, 0.92, 14);
+    low(k, '#2f3442', [0, 0.87, 0], 0.54, 0.08, 1, 14);
+    k.lo('#2f3442', [0, 0.42, 0.46], 0.42, 0.36, 0.08, 0.05);
+    k.lo('#ff9a4c', [0, 0.42, 0.49], 0.32, 0.24, 0.06, 0.04, [0, 0, 0], 'glow', 0);
+    k.lathe('#d98254', [[0, 0], [0.42, 0], [0.5, 0.16], [0.46, 0.4], [0.3, 0.6], [0.14, 0.68], [0, 0.68]], [0, 0.92, 0]);
+    dot(k, '#3a3440', [0, 1.66, 0], 0.08);
+    rod(k, '#d98254', [[0.36, 1.12, 0.12], [0.62, 1.22, 0.2], [0.72, 1.45, 0.24]], [0.11, 0.08, 0.06], 8);
+    rod(k, WOOD, [[-0.34, 1.42, 0], [-0.3, 1.86, 0], [0.3, 1.86, 0], [0.34, 1.42, 0]], 0.045, 6);
+    rod(k, '#4b5160', [[-0.2, 1.4, -0.42], [-0.2, H + 0.6, -0.42]], 0.13, 8);
+    k.pop();
+    // the menu, in pictures
+    k.push(W / 2 - 1.05, 0, 0.12);
+    k.lo(WOOD, [0, 1.95, 0], 1.18, 1.12, 0.08, 0.05);
+    k.lo('#35505a', [0, 1.95, 0.03], 1.02, 0.96, 0.07, 0.03);
+    k.lo(CREAM, [-0.22, 2.16, 0.075], 0.24, 0.12, 0.03, 0.02);
+    k.add(GEO.tor(0.22), CREAM, [-0.07, 2.17, 0.075], 0.05);
+    k.add(GEO.sph(8, 5), '#ffc23d', [0.2, 2.17, 0.07], [0.15, 0.09, 0.03]);
+    k.add(GEO.sph(8, 5), '#ff9fbd', [-0.16, 1.8, 0.07], [0.15, 0.08, 0.03]);
+    k.add(GEO.cone(4), '#ff9fbd', [0.03, 1.8, 0.07], [0.08, 0.1, 0.03], [0, 0, Math.PI / 2]);
+    for (let i = 0; i < 3; i++) k.lo('#cfe6e2', [0.3, 1.88 - i * 0.09, 0.075], 0.24, 0.03, 0.02, 0.01);
+    k.pop();
+    if (told.bram >= 4) {
+      k.push(W / 2 - 0.5, 0, 3.2);
+      rod(k, WOOD, [[0, 0, 0], [0, 1.7, 0], [-0.4, 1.75, 0]], 0.06, 6);
+      k.lathe('#ffd24d', [[0.22, 0], [0.18, 0.06], [0.13, 0.26], [0.04, 0.33], [0, 0.34]], [-0.36, 1.32, 0]);
+      k.pop();
+    }
+  }
+  // pendant lamps on long cords; only their shades are low enough to see
+  function lampsUp(k) {
+    const row = size > 2 ? [4.9, 8.8] : size ? [5.6] : [5];
+    for (const z of row)
+      for (const x of size > 1 ? [-3.4, 0, 3.4] : [-1.9, 1.9]) lamps.push([x, 2.6, z]);
+  }
+  function decor(k, own) {
+    if (own.lanterns) {
+      const C = ['#ff8b7a', '#ffd24d', '#7fd8c8', '#ff9fbd'];
+      for (const s of [-1, 1]) {
+        const P = [],
+          m = 7;
+        for (let i = 0; i <= m; i++) {
+          const z = 0.2 + (i / m) * D * 0.52,
+            x = s * (W / 2 - 0.16);
+          P.push([x, Math.min(fall(z) + 0.05, H) - 0.12 - Math.sin((i / m) * Math.PI) * 0.22, z]);
+          if (i && i < m) {
+            const p = P[i];
+            k.add(GEO.sph(8, 6), C[i % 4], [p[0], p[1] - 0.16, p[2]], [0.13, 0.16, 0.13], [0, 0, 0], 'glow', 0.12);
+            low(k, '#7a4c50', [p[0], p[1] - 0.01, p[2]], 0.065, 0.05, 1, 6);
+            lamps.push([p[0], p[1] - 0.16, p[2]]);
+          }
+        }
+        rod(k, '#5c4450', P, 0.016, 4);
+      }
+    }
+    if (own.gram) {
+      k.push(-W / 2 + 0.62, 0, 3.6, 0.75);
+      low(k, WOOD, [0, 0.36, 0], 0.32, 0.72, 0.8, 9);
+      k.lo('#8c5a44', [0, 0.82, 0], 0.54, 0.22, 0.48, 0.04);
+      low(k, '#3a3440', [0, 0.95, 0], 0.2, 0.03, 1, 14);
+      rod(k, '#e8b04a', [[0.16, 0.92, -0.16], [0.16, 1.32, -0.24], [0.02, 1.48, -0.06], [-0.1, 1.54, 0.2], [-0.2, 1.6, 0.46]], [0.03, 0.04, 0.06, 0.15, 0.36], 12);
+      low(k, '#8a5a34', [-0.2, 1.602, 0.47], 0.28, 0.02, 1, 12, [1.42, -0.3, 0]);
+      k.pop();
+    }
+    if (own.roof) {
+      // baskets of green hang from the beam
+      for (const x of [-W * 0.42, -W * 0.2, W * 0.2, W * 0.42]) {
+        rod(k, '#8c5a44', [[x, H, 0.35], [x, H - 0.3, 0.35]], 0.015, 4);
+        low(k, WOOD, [x, H - 0.42, 0.35], 0.16, 0.2, 1.4, 9);
+        clump(k, x, H - 0.34, 0.35, 0.36, 4, 0.2);
+        for (const q of [-0.18, 0.02, 0.2]) rod(k, GREENS[season][0], [[x + q, H - 0.36, 0.5], [x + q * 1.3, H - 0.72 - Math.abs(q), 0.54]], [0.05, 0.02], 5);
+      }
+    }
+    if (own.jetty) {
+      // a ship in full sail on the shelf by the menu
+      k.push(W / 2 - 1.05, 1.28, 0.24, 0.1);
+      k.lo(WOOD, [0, -0.06, 0], 1, 0.06, 0.34, 0.02);
+      k.add(GEO.sph(9, 6), '#b5674f', [0, 0.09, 0], [0.32, 0.1, 0.1]);
+      rod(k, DARK, [[0, 0.1, 0], [0, 0.42, 0]], 0.014, 4);
+      k.shape(CREAM, [[0.02, 0], [0.24, 0.02], [0.02, 0.28]], 0.02, [0, 0.12, 0]);
+      k.shape('#ee6c58', [[-0.02, 0], [-0.2, 0.02], [-0.02, 0.22]], 0.02, [0, 0.12, 0]);
+      k.pop();
+    }
+    if (own.tower) {
+      // the first steps of a stair to the tearoom above
+      const x = W / 2 - 0.62;
+      for (let i = 0; i < 6; i++) k.lo(vary('#c98f66', (i * 0.4) % 1, 0.4), [x, 0.13 + i * 0.25, 5.6 - i * 0.42], 1.05, 0.26 + i * 0.02, 0.5, 0.04);
+      rod(k, WOOD, [[x - 0.52, 0, 5.8], [x - 0.52, 1, 5.75], [x - 0.52, 2.4, 3.4]], 0.05, 6);
+    }
+  }
+  const light = (W3, list = view) => Outlook.light(W3.ku, W3.night || 0, list);
+
+  // puts the mesh of a table or a piece where it belongs
+  function place(g, p) {
+    const wall = onWall(p);
+    g.position.set(wall && p.r ? (p.r === 1 ? -W / 2 : W / 2) : p.x, wall ? hang(p) || 1.7 : onRug(p) ? 0.004 : 0, wall && !p.r ? 0 : p.z);
+    g.rotation.y = ((p.r || 0) * Math.PI) / 2;
+  }
+
+  // the terrace: boards, and a rope along both sides
+  function boards(k) {
+    const r = rng(11),
+      n = 11,
+      d = (YARD.to - 0.2) / n;
+    for (let j = 0; j < n; j++)
+      for (let x = -YARD.w - 0.1; x < YARD.w; ) {
+        const L = Math.min(YARD.w + 0.1 - x, 1.8 + r() * 1.8);
+        k.lo(mixc('#dcae7e', '#c08a62', r()), [x + L / 2, -0.05, D + 0.2 + (j + 0.5) * d], L - 0.02, 0.1, d - 0.02, 0.025, [0, 0, 0], 'lit', 0);
+        x += L;
+      }
+    k.lo('#8a5a45', [0, -0.15, D + 0.2 + (YARD.to - 0.2) / 2], YARD.w * 2 + 0.1, 0.12, YARD.to - 0.25, 0.04);
+    for (const s of [-1, 1]) {
+      const P = [],
+        x = s * (YARD.w + 0.16);
+      for (const z of [0.45, 1.75, 3.05, 4.35]) {
+        low(k, '#8c5a44', [x, 0.3, D + z], 0.075, 0.72, 0.9, 7);
+        dot(k, CREAM, [x, 0.7, D + z], 0.1);
+        if (P.length) P.push([x, 0.36, D + z - 0.65]);
+        P.push([x, 0.58, D + z]);
+      }
+      rod(k, '#f3e2c4', P, 0.03, 5);
+    }
+  }
+
+  /* ---------- everything together ---------- */
+  function build(W3, scene, o) {
+    const { own, told = {}, cloth, wall, floor: fl } = o,
+      { T, decor: mine } = (now = settle(...(was = [own, o.tables, o.places, o.decor, o.seats])));
+    season = o.season || 0;
+    size = [1, 2, 3].filter((i) => own['room' + (i + 1)]).length;
+    [W, D] = SIZES[size];
+    n = o.tables;
+    lamps = [];
+    view = [];
+    live = [];
+    parts = [];
+    const g = new THREE.Group(),
+      k = new Kit(),
+      out = new Kit();
+    floor(k, fl);
+    walls(k, wall);
+    kitchen(k, own, told);
+    decor(k, own);
+    lampsUp(k);
+    // windows on both sides of the shelves, and one in each side wall
+    const look = { season, curtain: own.awning ? '#ffe3dc' : '#fff1d6', trim: own.awning ? '#ee6c58' : '#f2b8a0', flowers: true },
+      hole = (x, y, z, ry, w, h) => {
+        k.push(x, y, z, ry);
+        Outlook.frame(k, w, h, look);
+        k.pop();
+        const p = Outlook.pane(w, h, view, season);
+        p.position.set(x + Math.sin(ry) * 0.06, y, z + Math.cos(ry) * 0.06);
+        p.rotation.y = ry;
+        g.add(p);
+      };
+    for (const [x, w] of panes(size)) hole(x, 1.88, 0.02, 0, w, w > 1 ? 0.95 : 0.9);
+    for (const s of [-1, 1]) hole(s * (W / 2 - 0.02), 1.82, D * 0.2, -s * Math.PI * 0.5, 1.05, 0.72);
+    mat = null;
+    if (o.loose || !mine.some(onRug)) { // yours instead
+      const r = o.loose ? new Kit() : k;
+      if (size > 0) rug(r, 0, 6.6, size > 1 ? 2.9 : 2.3, size > 1 ? 1.9 : 1.6, ['#5f9f9b', '#fbeed3', '#e58f7b']);
+      else rug(r, 0, 6.6, 1.9, 1.35, ['#5f9f9b', '#fbeed3', '#e58f7b']);
+      if (o.loose) {
+        g.add((mat = r.mesh('dry')));
+        mat.visible = !mine.some(onRug);
+      }
+    }
+    // while decorating everything gets a mesh of its own, otherwise it all melts into the room
+    for (let i = 0; i < n; i++) {
+      const { x, z, n: many } = T[i],
+        own = o.loose ? new Kit() : k;
+      own.push(o.loose ? 0 : x, 0, o.loose ? 0 : z);
+      Furnish.table(own, { set: o.set, chair: o.chair, n: many, season });
+      own.pop();
+      if (o.loose) {
+        const m = new THREE.Group();
+        m.add(own.mesh('dry'));
+        parts.push({ table: i, x, z, n: many, g: m });
+      }
+      lamps.push([x - (many > 1 ? 0 : 0.4), 0.92, z - 0.28]);
+    }
+    for (const p of mine) {
+      const m = new THREE.Group();
+      if (o.loose) {
+        m.add(Decor.model(p.id, season, live));
+        parts.push({ ...p, g: m });
+      } else {
+        place(m, p);
+        const dry = o.dry?.(p.id);
+        if (dry) m.add(Decor.wilt(Decor.model(p.id, season, []), dry)); // a mesh of its own, drooping
+        else {
+          k.push(m.position.x, m.position.y, m.position.z, m.rotation.y);
+          Decor.MAKE[p.id](k, season);
+          k.pop();
+        }
+        Decor.alive(p.id, m, live);
+        if (m.children.length) g.add(m);
+      }
+    }
+    for (const p of parts) place(p.g, p), g.add(p.g);
+    if (own.terrace) boards(k);
+    g.add(Outlook.garden(out, { W, D, season, yard: own.terrace ? YARD.to : 0 }, live), k.mesh('dry'), out.mesh('dry', true));
+    g.position.x = OX;
+    scene.add(g);
+    all = g;
+    api.w = W;
+    api.d = D;
+    api.far = base.far;
+    light(W3);
+    return g;
+  }
+
+  // floor, walls and hedges of another room, for nest.js
+  function shell(k, out, o) {
+    const mine = [W, D, season, lamps];
+    [W, D, season, lamps] = [o.w, o.d, o.season, []];
+    floor(k, o.floor);
+    walls(k, o.wall);
+    const g = Outlook.garden(out, { W, D, season }, o.live || []);
+    [W, D, season, lamps] = mine;
+    return g;
+  }
+
+  /* ---------- pans on the hob ---------- */
+  // P: what is on each ring, [{ dish, k: 0..1 raw to golden, flip: seconds since it was turned, burnt }] or null. How it is made: cooking.js
+  function hob(P, t, dt) {
+    for (let i = 0; i < 4; i++) {
+      const p = P[i] || null;
+      let q = pans[i];
+      if (q && (!p || q.dish !== p.dish)) {
+        World.scene.remove(q.g);
+        q.gone();
+        pans[i] = q = null;
+      }
+      if (!p) continue;
+      if (!q) {
+        q = pans[i] = Cooking.start(p.dish);
+        const [x, z] = RING(i);
+        q.g.position.set(OX + x, COUNTER.top + 0.1, z - 0.02);
+        World.scene.add(q.g);
+        q.pop = 0;
+      }
+      q.pop = Math.min(1, q.pop + dt * 5);
+      const s = smooth(0, 1, q.pop);
+      q.g.scale.setScalar(s * (1 + 0.12 * Math.sin(s * Math.PI)));
+      q.move({ ...p, t: t + i });
+    }
+  }
+  /* plates that wait on the slate */
+  const plates = [];
+  function pass(L) {
+    for (let i = 0; i < 4; i++) {
+      const c = L[i];
+      if (plates[i]?.of !== c) {
+        if (plates[i]) World.scene.remove(plates[i].f);
+        plates[i] = null;
+        if (c) {
+          const f = food3(c.dish),
+            [x, z] = PASS(i);
+          f.position.set(OX + x, COUNTER.top + 0.07, z);
+          f.scale.setScalar(1.05);
+          World.scene.add(f);
+          plates[i] = { of: c, f };
+        }
+      }
+    }
+  }
+
+  /* ---------- dirt ---------- */
+  // on a table: an empty plate, crumbs and a ring of tea; on the floor: a splash or muddy feet
+  const soil = new Map();
+  const KINDS = ['#b98a5a', '#c96a7a', '#8a6a4a', '#7fae72'];
+  function dirt(L) {
+    for (const [d, g] of soil)
+      if (!L.includes(d)) {
+        World.scene.remove(g);
+        g.traverse((o) => o.isMesh && o.geometry.dispose());
+        soil.delete(d);
+      }
+    for (const d of L) {
+      let g = soil.get(d);
+      if (!g) {
+        const k = new Kit(),
+          r = rng(d.id * 31 + 7),
+          c = KINDS[d.id % 4];
+        if (d.tb !== undefined) {
+          low(k, CREAM, [0.1, 0.03, 0.12], 0.25, 0.04, 1.15, 16);
+          low(k, '#e8d3a8', [0.1, 0.055, 0.12], 0.17, 0.02, 1, 14);
+          k.lo('#cfd9de', [0.42, 0.03, 0.16], 0.05, 0.03, 0.32, 0.015, [0, 0.5, 0]);
+          for (let i = 0; i < 9; i++) dot(k, i % 3 ? '#c98f56' : c, [(r() - 0.5) * 1.0, 0.03, (r() - 0.4) * 0.9], 0.03 + r() * 0.035);
+          k.add(GEO.cyl(1, 14), c, [-0.26, 0.01, 0.24], [0.2, 0.012, 0.15], [0, 0, 0], 'lit', 0);
+        } else {
+          const flat = (c, x, z, w, d, y = 0.012, ry = 0) => k.add(GEO.cyl(1, 14), c, [x, y, z], [w, 0.01, d], [0, ry, 0], 'lit', 0),
+            what = d.id % 4;
+          if (what === 0) {
+            // spilled tea and the cup it was in
+            for (let i = 0; i < 5; i++) flat('#c98a4e', (r() - 0.5) * 0.5, (r() - 0.5) * 0.34, 0.14 + r() * 0.16, 0.1 + r() * 0.1, 0.012 + i * 0.002);
+            flat('#e0aa6c', -0.04, 0.02, 0.14, 0.09, 0.026);
+            low(k, CREAM, [0.3, 0.1, -0.1], 0.09, 0.17, 1.25, 12, [0, 0.4, Math.PI / 2 - 0.15]);
+          } else if (what === 1) {
+            // little muddy feet
+            for (let i = 0; i < 5; i++) {
+              const x = -0.44 + i * 0.22,
+                z = i % 2 ? 0.1 : -0.1;
+              flat('#8a6a4a', x, z, 0.085, 0.065);
+              for (let j = -1; j < 2; j++) flat('#8a6a4a', x + 0.105, z + j * 0.055, 0.03, 0.024);
+            }
+          } else if (what === 2) {
+            // crumbs and a crumpled napkin
+            for (let i = 0; i < 16; i++) dot(k, ['#d9a866', '#b98a5a', '#ecc88e'][i % 3], [(r() - 0.5) * 0.95, 0.025, (r() - 0.5) * 0.7], 0.022 + r() * 0.035);
+            for (let i = 0; i < 4; i++) k.add(GEO.sph(5, 4), i % 2 ? '#ffffff' : '#ffe3e0', [0.16 + r() * 0.1, 0.07, -0.05 + r() * 0.1], [0.1, 0.075, 0.09], [r(), r(), 0]);
+          } else {
+            // jam, and the toast face down
+            for (let i = 0; i < 6; i++) flat('#d2506a', (r() - 0.5) * 0.55, (r() - 0.5) * 0.4, 0.07 + r() * 0.13, 0.06 + r() * 0.1, 0.012 + i * 0.002);
+            k.lo('#e0a45e', [0.05, 0.05, 0.02], 0.28, 0.06, 0.26, 0.04, [0.05, 0.5, 0.08]);
+          }
+        }
+        g = k.mesh('folk', false);
+        g.position.set(d.x, d.tb !== undefined ? 0.82 : 0.05, d.z);
+        World.scene.add(g);
+        soil.set(d, g);
+      }
+      const s = 1 - 0.65 * d.k;
+      g.scale.set(s, 1, s);
+    }
+  }
+  /* ---------- the bin by the door ---------- */
+  let bin = null,
+    bag = null,
+    binPop = 0;
+  const BIN = () => [OX - 1.72, D - 0.55];
+  function binMesh() {
+    const g = new THREE.Group(),
+      k = new Kit(),
+      lid = new THREE.Group(),
+      q = new Kit(),
+      h = new Kit();
+    k.lathe('#7fb9b3', [[0, 0], [0.22, 0], [0.235, 0.04], [0.265, 0.62], [0.275, 0.66], [0.25, 0.66], [0.23, 0.3], [0, 0.28]], [0, 0, 0]);
+    for (const y of [0.12, 0.52]) low(k, '#e8b04a', [0, y, 0], 0.262 - (y < 0.3 ? 0.022 : 0), 0.035, 1.02, 20);
+    k.lo('#e8b04a', [0, 0.05, 0.27], 0.13, 0.03, 0.12, 0.012);
+    for (const s of [-1, 1]) dot(k, '#35505a', [s * 0.07, 0.36, 0.255], [0.022, 0.03, 0.015]);
+    rod(k, '#35505a', [[-0.035, 0.3, 0.262], [0, 0.285, 0.265], [0.035, 0.3, 0.262]], 0.009, 5);
+    const r = rng(12),
+      C = ['#ffffff', '#f2c46b', '#e58f7b', '#d9a866', '#9fc58a', '#cfd9de'];
+    for (let i = 0; i < 15; i++) {
+      const a = r() * TAU,
+        u = Math.sqrt(r()) * 0.17;
+      i % 3 ? h.add(GEO.sph(6, 5), C[i % 6], [Math.cos(a) * u, (0.17 - u) * 0.7, Math.sin(a) * u], [0.075, 0.06, 0.07], [r(), r(), 0]) : h.lo(C[i % 6], [Math.cos(a) * u, (0.2 - u) * 0.7, Math.sin(a) * u], 0.12, 0.03, 0.09, 0.01, [r(), r() * 3, r()]);
+    }
+    q.add(GEO.sph(18, 8), '#6aa8a2', [0, 0, 0.27], [0.285, 0.11, 0.285]);
+    dot(q, '#e8b04a', [0, 0.12, 0.27], 0.04);
+    lid.add(q.mesh('dry'));
+    lid.position.set(0, 0.67, -0.27);
+    g.add(k.mesh('dry'), (g.heap = h.mesh('folk', false)), lid);
+    g.lid = lid;
+    return g;
+  }
+  // full: 0 empty to 1; at: where the bag is while somebody carries it, or null
+  function rubbish(full, at, dt, t) {
+    if (!bin) bin = binMesh();
+    if (bin.parent !== all) all.add(bin);
+    const [x, z] = BIN();
+    bin.position.set(x - OX, 0, z);
+    binPop = Math.max(0, binPop - dt * 2.2);
+    bin.heap.visible = full > 0.05;
+    bin.heap.position.y = 0.3 + full * 0.42;
+    const open = Math.max(full >= 1 ? 0.55 : 0, Math.sin(Math.min(1, binPop) * Math.PI) * 1.3);
+    bin.lid.rotation.x = -open;
+    bin.scale.set(1 + binPop * 0.06, 1 - binPop * 0.05 + (full >= 1 ? Math.sin(t * 5) * 0.012 : 0), 1 + binPop * 0.06);
+    if (at && !bag) {
+      const k = new Kit();
+      k.lathe('#5c6b86', [[0, 0], [0.2, 0.02], [0.27, 0.16], [0.24, 0.32], [0.09, 0.42], [0.05, 0.45], [0.11, 0.52], [0, 0.5]], [0, 0, 0]);
+      low(k, '#ffcf4a', [0, 0.45, 0], 0.062, 0.035, 1, 10);
+      bag = k.mesh('folk');
+      bag.userData.keep = 1;
+      World.scene.add(bag);
+    }
+    if (bag) {
+      bag.visible = !!at;
+      if (at) bag.position.set(...at), (bag.rotation.y = t);
+    }
+  }
+  function clear() {
+    if (bag) bag.visible = false;
+    hob([], 0, 0);
+    pass([]);
+    dirt([]);
+  }
+  function move(t) {
+    if (World.indoors) for (const [m, tick] of live) tick(m, t);
+  }
+  const api = {
+    OX, SIZES, get PLACES() { return SPOTS[base.size]; }, COUNTER, RING, PASS, CHEF, TB, HOME, H,
+    here, shut, path, YARDS, leave, outside: (z) => z > D, collide, seat, face, SEAT, holds, beside, toTable, toRing, toPass, comeIn, goOut, piano, toPiano, offPiano, build, shell, light,
+    bits: { rug, pot },
+    hob, pass, dirt, clear, move, rubbish, BIN,
+    binned: () => (binPop = 1),
+    get lamps() { return lamps; },
+    get size() { return size; },
+    get group() { return all; },
+    w: W, d: D, far: D,
+    fits, nearest, stand, open, settle, auto, place, hang, snap, onWall, onRug, foot,
+    get parts() { return parts; },
+    get base() { return base; },
+    get now() { return now; },
+    get live() { return live; },
+    get mat() { return mat; },
+  };
+  return api;
+})();

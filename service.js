@@ -1,0 +1,552 @@
+// Running the cafe, as you see it: plates that fly, steam, coins that hop to the jar, petals, table manners,
+// and where the order bubbles go. The rules (who comes, what it pays) stay in game.js; nothing here changes them.
+const Service = (() => {
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches,
+    JAR = [Room.OX + 3.02, Room.COUNTER.top + 0.02, Room.COUNTER.z - 0.22], // the tip jar at the end of the counter
+    POTS = (i) => [Room.OX + Room.RING(i)[0], Room.COUNTER.top + 0.45, Room.RING(i)[1]],
+    { ACTS, NOW: M, arm, env, hump } = Moves;
+
+  /* ---------- table manners: one act for each way of eating ---------- */
+  // dainty little bites with both hands
+  ACTS.nibble = (u) => {
+    const f = (u * 1.1) % 1,
+      up = env(f, 0, 0.18, 0.62, 0.8);
+    arm(0, 1, -0.95 - up * 0.62, -0.1, -0.9 - up * 0.5);
+    arm(1, 1, -0.95 - up * 0.62, -0.1, -0.9 - up * 0.5);
+    M.hx += 0.1 + up * 0.06 + Math.sin(u * 26) * 0.025 * up;
+    M.open = up > 0.6 ? 0.2 + 0.2 * Math.sin(u * 26) : 0;
+    M.wide += Math.sin(u * 26) * 0.16 * up;
+    M.joy = up > 0.6 ? 0 : 1;
+  };
+  // head down, arms going, up for air
+  ACTS.gobble = (u) => {
+    const f = (u * 0.8) % 1,
+      air = env(f, 0.62, 0.72, 0.92, 1),
+      s = Math.sin(u * 17) * (1 - air);
+    arm(0, 1, -1.05 - s * 0.35, 0, -0.95 - Math.max(0, s) * 0.5);
+    arm(1, 1, -1.05 + s * 0.35, 0, -0.95 + Math.min(0, s) * 0.5);
+    M.bx += 0.24 * (1 - air) - 0.05 * air;
+    M.hx += 0.12 * (1 - air) + s * 0.05 - air * 0.22;
+    M.open = 0.45 + 0.4 * Math.abs(s) + air * 0.4;
+    M.joy = air > 0.4 ? 1 : 0;
+    M.sq += s * 0.02;
+  };
+  // a slow spoon, eyes shut, a sway of bliss
+  ACTS.savour = (u) => {
+    const f = (u * 0.42 + 0.1) % 1,
+      up = env(f, 0.02, 0.2, 0.3, 0.42),
+      bliss = env(f, 0.38, 0.48, 0.9, 1);
+    arm(1, 1, -0.95 - up * 0.72, 0.05, -0.75 - up * 0.85);
+    M.open = up > 0.5 ? 1 : 0;
+    M.joy = bliss > 0.3 ? 1 : 0;
+    M.hz += Math.sin(u * 3.2) * 0.16 * bliss;
+    M.rz += Math.sin(u * 3.2) * 0.05 * bliss;
+    M.hx -= bliss * 0.1;
+  };
+  // both hands round the cup, tip, aah
+  ACTS.sip = (u) => {
+    const f = (u * 0.55) % 1,
+      up = env(f, 0.05, 0.28, 0.52, 0.66),
+      ah = env(f, 0.64, 0.72, 0.92, 1);
+    arm(0, 1, -0.9 - up * 0.62, -0.12, -0.8 - up * 0.65);
+    arm(1, 1, -0.9 - up * 0.62, -0.12, -0.8 - up * 0.65);
+    M.hx += up * -0.16;
+    M.shut += up > 0.5 ? 1 : 0;
+    M.open = ah * 0.8;
+    M.joy = ah > 0.4 ? 1 : 0;
+    M.y += ah * 0.03;
+    M.sq += hump(f, 0.66, 0.9) * 0.05;
+  };
+  // fingers on the table top
+  ACTS.drum = (u) => {
+    arm(0, 1, -0.98 + Math.max(0, Math.sin(u * 15)) * 0.16, 0.05, -0.6);
+    arm(1, 1, -0.98 + Math.max(0, -Math.sin(u * 15)) * 0.16, 0.05, -0.6);
+    M.hz += Math.sin(u * 7.5) * 0.09;
+    M.smile += 0.2;
+  };
+  // The plate is down: everybody is glad in their own way, for a second, and then they eat.
+  // up on the seat and side to side, fists by the cheeks
+  ACTS.wiggle = (u) => {
+    const k = env(u, 0, 0.12, 0.95, 1.15),
+      s = Math.sin(u * 15);
+    arm(0, k, -0.35, 1.35 + s * 0.3, -0.7);
+    arm(1, k, -0.35, 1.35 - s * 0.3, -0.7);
+    M.rz += s * 0.13 * k;
+    M.x += s * 0.035 * k;
+    M.hz -= s * 0.17 * k;
+    M.y += Math.abs(s) * 0.09 * k;
+    M.sq += Math.cos(u * 30) * 0.035 * k;
+    M.joy += k;
+    M.smile += k * 0.4;
+    M.ear0 += s * 0.25 * k;
+    M.ear1 -= s * 0.25 * k;
+  };
+  // quick small claps
+  ACTS.clap = (u) => {
+    const k = env(u, 0, 0.12, 0.95, 1.15),
+      f = Math.abs(Math.sin(u * 14));
+    arm(0, k, -1.55, -0.2 + f * 0.62, -0.35);
+    arm(1, k, -1.55, -0.2 + f * 0.62, -0.35);
+    M.y += f * 0.045 * k;
+    M.hx -= 0.1 * k;
+    M.hz += Math.sin(u * 7) * 0.1 * k;
+    M.joy += k;
+    M.open += k * 0.7;
+  };
+  // hands to the cheeks: for me?
+  ACTS.gasp = (u) => {
+    const k = env(u, 0, 0.14, 0.95, 1.15),
+      melt = env(u, 0.45, 0.6, 0.95, 1.15);
+    arm(0, k, -0.7, 1.15, -1.25);
+    arm(1, k, -0.7, 1.15, -1.25);
+    M.hx -= 0.12 * k * (1 - melt);
+    M.big += k * (1 - melt);
+    M.open += k * 0.6 * (1 - melt);
+    M.joy += melt;
+    M.hz += Math.sin(u * 9) * 0.13 * melt;
+    M.sq -= hump(u, 0, 0.2) * 0.07 - hump(u, 0.18, 0.4) * 0.05;
+  };
+  // nose over the plate, a long breath in, and up again beaming
+  ACTS.sniff = (u) => {
+    const k = env(u, 0, 0.2, 0.55, 0.75),
+      up = env(u, 0.6, 0.75, 1, 1.15);
+    arm(0, Math.max(k, up), -0.95, 0.05, -0.75);
+    arm(1, Math.max(k, up), -0.95, 0.05, -0.75);
+    M.bx += k * 0.14;
+    M.hx += k * 0.16 - up * 0.16 + Math.sin(u * 30) * 0.02 * k;
+    M.shut += k;
+    M.joy += up;
+    M.sq += up * 0.05;
+  };
+  // all gone: a hand on a full tummy
+  ACTS.full = (u) => {
+    const k = env(u, 0, 0.15, 0.85, 1.05);
+    arm(0, k, -0.85, -0.25 + Math.sin(u * 12) * 0.12, -1.15);
+    arm(1, k, -0.85, -0.25 - Math.sin(u * 12) * 0.12, -1.15);
+    M.bx -= 0.1 * k;
+    M.hx -= 0.08 * k;
+    M.sq += 0.045 * k * (1 + Math.sin(u * 12) * 0.4);
+    M.joy += k;
+    M.smile += k * 0.4;
+  };
+  const GLAD = { pell: 'clap', bram: 'sniff', thimble: 'wiggle', nim: 'gasp', juniper: 'clap', marlo: 'sniff', quill: 'sniff', hush: 'gasp', finlo: 'wiggle' },
+    GLADS = ['wiggle', 'clap', 'gasp', 'sniff'],
+    glad = (c) => (c.reg && GLAD[c.reg.id]) || GLADS[c.id % 4],
+    ALL = 0.55; // how much later the first bite comes because of it
+  const MANNERS = { pell: 'nibble', bram: 'gobble', thimble: 'nibble', nim: 'sip', juniper: 'gobble', marlo: 'savour', quill: 'savour', hush: 'nibble', finlo: 'gobble' },
+    CUPS = { tea: 1, cocoa: 1, blossom: 1 },
+    WAYS = ['nibble', 'gobble', 'savour', 'eat'],
+    manner = (c) => (CUPS[c.dish] ? 'sip' : (c.reg && MANNERS[c.reg.id]) || WAYS[c.id % 4]);
+
+  /* ---------- steam, petals, sparks: one small cloud of points ---------- */
+  const N = 150,
+    P = []; // { t, life, x, y, z, vx, vy, vz, size, kind, r, g, b, a, spin }
+  for (let i = 0; i < N; i++) P.push({ t: 1, life: 0 });
+  let geo,
+    pts,
+    coins,
+    jar,
+    jarPop = 0,
+    heap,
+    fill = 0, // coins that fell in today
+    next = 0,
+    scene;
+  const tint = new THREE.Color(),
+    pos = new Float32Array(N * 3),
+    colr = new Float32Array(N * 4),
+    info = new Float32Array(N * 3);
+  function puff(x, y, z, vx, vy, vz, size, life, c, a, kind = 0) {
+    const p = P[(next = (next + 1) % N)];
+    tint.set(c);
+    p.x = x; p.y = y; p.z = z;
+    p.vx = vx; p.vy = vy; p.vz = vz;
+    p.size = size;
+    p.life = life;
+    p.t = 0;
+    p.kind = kind;
+    p.r = tint.r; p.g = tint.g; p.b = tint.b;
+    p.a = a;
+    p.spin = Math.random() * 6;
+  }
+  const HOT = Object.fromEntries([...DISHES, ...GRANS].map((d) => [d.id, d.kind !== 'cold']));
+  // a curl of steam that rises and unwinds
+  const wisp = (x, y, z, s = 1) => puff(x + R(0.2) * s, y, z, R(0.05), 0.42 + Math.random() * 0.12, 0, 0.66 * s, 1.7, '#ffffff', 0.62, 3);
+  const R = (a) => (Math.random() - 0.5) * a,
+    steam = (x, y, z, s = 1) => puff(x + R(0.16) * s, y, z + R(0.1), R(0.12), 0.42 + Math.random() * 0.25, 0, 0.26 * s, 1.5, '#ffffff', 0.5);
+  function pop(x, y, z, cols, n, kind = 2, v = 1.7) {
+    if (calm) return;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + R(0.5),
+        q = v * (0.6 + Math.random() * 0.6);
+      puff(x, y, z, Math.cos(a) * q, 1.1 + Math.random() * 1.6, Math.sin(a) * q * 0.7, 0.2, 0.75, cols[i % cols.length], 1, kind);
+    }
+  }
+  const PETALS = [['#f7a63a', '#e8643a', '#ffd05a'], ['#ffffff', '#dff0ff', '#ffd3dc'], ['#ff9fbd', '#ffd6e2', '#ffffff'], ['#ffe06a', '#ff9f7a', '#ffffff']];
+  // a short happy rush: petals over the whole deck
+  function shower(season, n = 60) {
+    if (calm) return;
+    for (let i = 0; i < n; i++)
+      puff(Room.OX + R(Room.w), 3 + Math.random() * 3.6, Room.d / 2 + R(Room.d), 0.25 + R(0.7), -1.25 - Math.random() * 0.8, R(0.4), 0.24 + Math.random() * 0.12, 3 + Math.random() * 1.2, PETALS[season][i % 3], 1, 1);
+  }
+
+  /* ---------- coins ---------- */
+  const MAXC = 18,
+    C = [],
+    mat = new THREE.Matrix4(),
+    qt = new THREE.Quaternion(),
+    eu = new THREE.Euler(),
+    v3 = new THREE.Vector3(),
+    one = new THREE.Vector3(1, 1, 1),
+    big = new THREE.Vector3(),
+    UP = 0.42, // seconds a coin takes to leap
+    HOPS = [[0, 0.38, 1.35], [0.38, 0.72, 0.8], [0.72, 1, 0.55]];
+  // n coins jump off the table and hop, hop, hop to the jar
+  // up they pop from the table first, turn once in the air, and off they go
+  function pay(x, y, z, n, ring) {
+    for (let i = 0; i < n && C.length < MAXC; i++) {
+      const a = (i / n) * TAU + 0.6;
+      C.push({ up: -i * 0.05, t: -i * 0.075, x: x + (n > 1 ? Math.cos(a) * 0.36 : 0), y, z: z + 0.1 + (n > 1 ? Math.sin(a) * 0.22 : 0), x0: x, z0: z, i, ring });
+    }
+    pop(x, y + 0.2, z, ['#ffe27a', '#fffaf0'], 5, 2, 1.1);
+  }
+  function moveCoins(dt) {
+    let n = 0;
+    for (let i = C.length - 1; i >= 0; i--) {
+      const c = C[i];
+      if (c.up < 1) {
+        if (c.up < 0 && c.up + dt / UP >= 0) Sound.play('flick', c.i);
+        c.up += dt / UP;
+        continue;
+      }
+      c.t += dt / 0.95;
+      if (c.t >= 1) {
+        C.splice(i, 1);
+        jarPop = 1;
+        fill++;
+        c.ring(c.i);
+      }
+    }
+    for (const c of C) {
+      if (c.up < 0) continue;
+      if (c.up < 1) {
+        // out and up, and it hangs there for a moment
+        const e = 1 - (1 - c.up) ** 3,
+          s = Math.min(1.35, c.up * 5) - 0.35 * c.up;
+        v3.set(lerp(c.x0, c.x, e), c.y + e * 0.75, lerp(c.z0, c.z, e));
+        eu.set(1.1 + c.up * 9.4, c.i * 1.3, 0.3);
+        coins.setMatrixAt(n++, mat.compose(v3, qt.setFromEuler(eu), big.setScalar(s)));
+        continue;
+      }
+      const t = clamp(c.t, 0, 1),
+        h = HOPS[t < 0.38 ? 0 : t < 0.72 ? 1 : 2],
+        u = (t - h[0]) / (h[1] - h[0]);
+      v3.set(lerp(c.x, JAR[0], t), lerp(c.y + 0.75, JAR[1] + 0.35, t) + 4 * u * (1 - u) * h[2], lerp(c.z, JAR[2], t));
+      eu.set(1.1 + t * 13, c.i * 1.3, 0.3);
+      coins.setMatrixAt(n++, mat.compose(v3, qt.setFromEuler(eu), one));
+    }
+    coins.count = n;
+    coins.visible = n > 0;
+    if (n) coins.instanceMatrix.needsUpdate = true;
+    jarPop = Math.max(0, jarPop - dt * 3.4);
+    const q = Math.sin(jarPop * 9) * 0.16 * jarPop;
+    jar.scale.set(1 - q, 1 + q, 1 - q);
+    // a full day heaps up over the rim
+    const k = 1 - Math.exp(-fill / 45);
+    heap.position.y += (0.07 + 0.19 * Math.min(1, k * 1.5) - heap.position.y) * Math.min(1, dt * 6);
+    heap.scale.setScalar(0.8 + 0.42 * k);
+  }
+
+  /* ---------- plates ---------- */
+  const BIG = 1.14, // on the table: a little larger than life, but the table still shows
+    FLY = 0.42; // seconds in the air
+  // from: where it takes off, or nothing when a waiter sets it down
+  function plate(c, from) {
+    const f = (c.plate = food3(c.dish)),
+      [x, z] = Room.TB[c.tb],
+      y = World.y(x, z) + 0.82;
+    c.at = [x, y, z + 0.1];
+    c.from = from || [x + 0.5, y + 0.55, z + 0.3];
+    c.air = 0;
+    c.bites = 0;
+    f.scale.setScalar(BIG * 0.8);
+    f.position.set(...c.from);
+    World.scene.add(f);
+  }
+  function movePlate(c, dt, onLand) {
+    const f = c.plate;
+    if (!f) return;
+    const was = c.air;
+    c.air += dt / (c.quick || FLY);
+    const u = Math.min(1, c.air),
+      [ax, ay, az] = c.from,
+      [bx, by, bz] = c.at,
+      far = Math.hypot(ax - bx, az - bz);
+    f.position.set(lerp(ax, bx, u), lerp(ay, by, u) + 4 * u * (1 - u) * (0.25 + far * 0.24), lerp(az, bz, u));
+    f.rotation.y = (1 - u) * -TAU;
+    let s = lerp(0.8, 1, u) * BIG,
+      q = 0;
+    if (u === 1) {
+      const w = (c.air - 1) * FLY; // a wobble as it lands
+      q = Math.exp(-w * 7) * Math.sin(w * 26 + 1.2) * 0.3;
+      if (was < 1) onLand(c, bx, by, bz);
+    }
+    f.scale.set(s * (1 + q * 0.6), s * (1 - q), s * (1 + q * 0.6));
+    // three bites and it is gone; cups only get lighter
+    if (c.st === 'eat' && !CUPS[c.dish]) {
+      const n = Math.max(c.bites, c.t > 3.25 ? 3 : c.t > 2.55 ? 2 : c.t > 1.85 ? 1 : 0),
+        m = f.userData.food;
+      if (n !== c.bites) {
+        c.bites = n;
+        pop(bx, by + 0.25, bz, ['#fff0cf', '#e0a765'], 5, 1, 0.55);
+        if (n === 3) Sound.play('fork');
+      }
+      const k = [1, 0.8, 0.55, 0.001][n],
+        g = m.scale.x + (k - m.scale.x) * Math.min(1, dt * 16);
+      m.scale.set(g, g, g);
+      m.position.y = 0.03 * (1 - g);
+    }
+  }
+
+  /* ---------- guests at the table ---------- */
+  // called for every guest every frame, before they are posed
+  function guest(c, dt) {
+    const b = c.b;
+    if (!b.sit || calm) return;
+    c.fid = (c.fid ?? 0.7) - dt;
+    if (c.st === 'eat') {
+      b.gaze = 0;
+      const m = manner(c),
+        t = c.t - FLY - ALL,
+        want = c.t < FLY + 0.05 ? null : t < 0.55 ? glad(c) : t < 2.45 ? (m === 'eat' ? null : m) : 'full';
+      if (want === c.did) return;
+      c.did = want;
+      if (want) gesture(b, want, want === m ? 9 : 1.15);
+      else if (b.act) b.act = null;
+      return;
+    }
+    if (c.st === 'ready') {
+      if (b.act && b.act !== 'cheer') b.act = null;
+      b.gaze = null;
+      return;
+    }
+    if (c.fid > 0) return;
+    // looking about, drumming, and the small habit that is all their own
+    const r = Math.random();
+    c.fid = 1.3 + Math.random() * 1.8;
+    if (r < 0.42) b.gaze = (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.7);
+    else if (r < 0.55) b.gaze = null;
+    else if (r < 0.68 && !c.reg) {
+      gesture(b, 'drum', 1.5);
+      c.fid = 2.2;
+    } else {
+      b.gaze = 0;
+      const s = HABITS[b.R.habit]?.[0] || 3;
+      gesture(b, 'habit', s);
+      c.fid = s + 0.6 + Math.random() * 1.5;
+    }
+  }
+
+  /* ---------- where the order bubbles go ---------- */
+  // Every bubble starts over its guest's head and is then pushed off its neighbours, the sign, the faces and the edges.
+  let HALF = 34; // a bubble with its ring
+  const sign = [0, 0, 0, 0];
+  function place(L, folk, you, roof, floor, dt) {
+    const W = World.w;
+    HALF = W <= 620 ? 28 : 34;
+    if (Cafe.sign && !Room.here(World.focus.x)) {
+      const s = Cafe.sign,
+        a = World.project(s[0] - s[3], s[1] + s[4], s[2]);
+      const x0 = a[0], y0 = a[1],
+        b = World.project(s[0] + s[3], s[1] - s[4], s[2]);
+      sign[0] = x0; sign[1] = y0; sign[2] = b[0]; sign[3] = b[1];
+    }
+    for (const c of folk) if (c.b.R) face(c.b);
+    if (you.R) face(you);
+    for (const c of L) {
+      const b = c.b,
+        q = World.project(b.x, b.y + b.R.tall + (b.sit ? 0.34 : 0.15), b.z);
+      c.hx = q[0];
+      c.hy = q[1];
+      c.px = q[0];
+      c.py = q[1] - HALF - 6;
+    }
+    for (let n = 0; n < 24; n++) {
+      for (const c of L) {
+        if (Cafe.sign && !Room.here(World.focus.x)) {
+          const x = clamp(c.px, sign[0], sign[2]),
+            y = clamp(c.py, sign[1], sign[3]),
+            dx = c.px - x,
+            dy = c.py - y,
+            d = Math.hypot(dx, dy);
+          if (d < HALF + 1) {
+            // out sideways if that is short, otherwise down
+            const l = c.px - (sign[0] - HALF - 1),
+              r = sign[2] + HALF + 1 - c.px,
+              low = sign[3] + HALF + 1 - c.py;
+            if (l < r && l < low * 1.6) c.px -= l * 0.5;
+            else if (r < low * 1.6) c.px += r * 0.5;
+            else c.py += low * 0.5;
+          }
+        }
+        for (const o of folk) off(c, o.b, o === c);
+        off(c, you, 0);
+        c.px = clamp(c.px, HALF + 3, W - HALF - 3);
+        c.py = clamp(c.py, roof + HALF, floor - HALF);
+      }
+      for (let i = 0; i < L.length; i++)
+        for (let j = 0; j < i; j++) {
+          const a = L[i],
+            b = L[j];
+          let dx = a.px - b.px,
+            dy = a.py - b.py,
+            d = Math.hypot(dx, dy) || 1;
+          if (d >= HALF * 2 + 3) continue;
+          const m = (HALF * 2 + 3.5 - d) / d / 2;
+          a.px += dx * m;
+          a.py += dy * m;
+          b.px -= dx * m;
+          b.py -= dy * m;
+        }
+    }
+    const k = calm ? 1 : 1 - Math.exp(-dt * 11);
+    for (const c of L) {
+      const ox = c.px - c.hx,
+        oy = c.py - c.hy;
+      if (c.ox === undefined) {
+        c.ox = ox;
+        c.oy = oy;
+      }
+      c.ox += (ox - c.ox) * k;
+      c.oy += (oy - c.oy) * k;
+    }
+  }
+  function face(b) {
+    const q = World.project(b.x, b.y + b.R.tall * 0.78 + (b.sit ? 0.12 : 0), b.z);
+    b.fx = q[0];
+    b.fy = q[1];
+  }
+  function off(c, b, own) {
+    if (b.fx === undefined) return;
+    const dx = c.px - b.fx,
+      dy = c.py - b.fy,
+      d = Math.hypot(dx, dy) || 1,
+      m = HALF + (own ? 21 : 19);
+    if (d >= m) return;
+    const q = ((m - d) / d) * 0.6;
+    c.px += dx * q;
+    c.py += dy * q;
+  }
+
+  /* ---------- once, and every frame ---------- */
+  function init(sc) {
+    scene = sc;
+    geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('aC', new THREE.BufferAttribute(colr, 4).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('aS', new THREE.BufferAttribute(info, 3).setUsage(THREE.DynamicDrawUsage));
+    pts = new THREE.Points(
+      geo,
+      new THREE.ShaderMaterial({
+        uniforms: { uFocus: U.uFocus, uBend: U.uBend, px: World.pu.px },
+        transparent: true,
+        depthWrite: false,
+        // kind 0 a soft puff, 1 a petal, 2 a four-pointed spark, 3 a curl of steam
+        vertexShader: `uniform vec3 uFocus;uniform float uBend,px;attribute vec4 aC;attribute vec3 aS;varying vec4 c;varying vec2 k;void main(){c=aC;k=aS.yz;vec3 w=position;vec2 d=w.xz-uFocus.xz;w.y-=dot(d,d)*uBend;vec4 m=viewMatrix*vec4(w,1.);gl_Position=projectionMatrix*m;gl_PointSize=aS.x*px/-m.z;}`,
+        fragmentShader: `varying vec4 c;varying vec2 k;void main(){vec2 p=gl_PointCoord-.5;float a,o=cos(k.x),s=sin(k.x);if(k.y<.5)a=smoothstep(.5,.0,length(p));else if(k.y>2.5){float h=.5-p.y,w=sin(h*7.-k.x)*(.05+.13*h);a=smoothstep(.13,.0,abs(p.x-w)/(.55+h*.6))*sin(3.1416*h);}else{p=mat2(o,-s,s,o)*p;if(k.y<1.5){p.y*=1.5+.9*sin(k.x*1.7);a=smoothstep(.46,.42,length(p));}else{vec2 q=abs(p);a=smoothstep(.034,.02,q.x*q.y*4.)*smoothstep(.5,.4,length(p))+smoothstep(.17,.13,length(p));a=min(a,1.);}}gl_FragColor=vec4(c.rgb,a*c.a);
+    #include <colorspace_fragment>
+    }`,
+      }),
+    );
+    pts.frustumCulled = false;
+    pts.renderOrder = 5;
+    const k = new Kit();
+    k.c('#ffc62e', [0, 0, 0], 0.15, 0.05, 1, [0, 0, 0], 'gloss', 0);
+    for (const s of [-1, 1]) {
+      k.t('#ffe58a', [0, s * 0.024, 0], 0.125, 0.12, TAU, [Math.PI / 2, 0, 0], 'gloss');
+      k.x('#e89a1c', [0, s * 0.026, 0], 0.07, 0.012, 0.07, 0.005, [0, 0.78, 0], 'gloss');
+    }
+    coins = new THREE.InstancedMesh(k.mesh('folk', false).children[0].geometry, MAT.gloss, MAXC);
+    coins.frustumCulled = false;
+    coins.count = 0;
+    // the jar they land in
+    const j = new Kit();
+    j.lathe('#cfeef0', [[0, 0], [0.13, 0], [0.15, 0.04], [0.15, 0.2], [0.12, 0.25], [0.13, 0.28], [0.11, 0.28]], [0, 0, 0], 1, 'gloss');
+    j.t('#e8566f', [0, 0.235, 0], 0.125, 0.12, TAU, [Math.PI / 2, 0, 0], 'gloss');
+    const h = new Kit();
+    for (let i = 0; i < 9; i++) h.c(i % 3 ? '#ffc62e' : '#ffd95e', [Math.cos(i * 1.9) * 0.062 * (1 - i / 14), i * 0.011, Math.sin(i * 1.9) * 0.062 * (1 - i / 14)], 0.055, 0.02, 1, [0.35 * Math.sin(i), 0, 0.35 * Math.cos(i)], 'gloss', 0);
+    jar = j.mesh('folk', false);
+    heap = h.mesh('folk', false);
+    heap.position.y = 0.07;
+    jar.add(heap);
+    jar.position.set(...JAR);
+    for (const o of [pts, coins, jar]) o.userData.near = 1;
+    scene.add(pts, coins, jar);
+  }
+  let puffT = 0;
+  function tick(dt, folk, busy, onLand) {
+    if (!pts) return;
+    moveCoins(dt);
+    puffT -= dt;
+    const breath = puffT <= 0 && !calm;
+    if (breath) puffT = 0.17;
+    for (const c of folk) {
+      movePlate(c, dt, onLand);
+      if (breath && c.plate && c.air > 1 && c.t < 2.9 && HOT[c.dish]) {
+        if (Math.random() < 0.3) wisp(c.at[0], c.at[1] + 0.62, c.at[2]);
+        if (Math.random() < 0.5) steam(c.at[0], c.at[1] + 0.45, c.at[2], 1.1);
+      }
+    }
+    if (breath)
+      for (let i = 0; i < busy.length; i++) {
+        if (!busy[i]) continue;
+        if (busy[i] === 'burnt') puff(POTS(i)[0] + R(0.2), POTS(i)[1], POTS(i)[2], R(0.2), 0.7, 0, 0.42, 1.8, '#5a5060', 0.6);
+        else steam(...POTS(i), 1.1);
+      }
+    let live = 0;
+    for (let i = 0; i < N; i++) {
+      const p = P[i];
+      if (p.t >= p.life) {
+        info[i * 3] = 0;
+        colr[i * 4 + 3] = 0;
+        continue;
+      }
+      live++;
+      p.t += dt;
+      const f = Math.min(1, p.t / p.life);
+      if (p.kind === 2) p.vy -= dt * 5;
+      const sway = p.kind === 1 ? Math.sin(p.t * 2.6 + p.spin) * 0.7 : p.kind === 0 ? Math.sin(p.t * 3 + p.spin) * 0.12 : 0;
+      p.x += (p.vx + sway) * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      pos[i * 3] = p.x;
+      pos[i * 3 + 1] = p.y;
+      pos[i * 3 + 2] = p.z;
+      colr[i * 4] = p.r;
+      colr[i * 4 + 1] = p.g;
+      colr[i * 4 + 2] = p.b;
+      colr[i * 4 + 3] = p.a * (p.kind === 0 || p.kind === 3 ? Math.sin(Math.PI * Math.sqrt(f)) : Math.min(1, (1 - f) * 4) * Math.min(1, f * 8));
+      info[i * 3] = p.size * (p.kind === 0 ? 0.7 + f * 1.3 : p.kind === 2 ? 1.2 - f * 0.7 : 1);
+      info[i * 3 + 1] = p.spin + p.t * (p.kind === 1 ? 2.4 : p.kind === 3 ? 3.2 : 0);
+      info[i * 3 + 2] = p.kind;
+    }
+    pts.visible = live > 0;
+    if (live) for (const k of ['position', 'aC', 'aS']) geo.attributes[k].needsUpdate = true;
+  }
+
+  // a rising note for every perfect plate in a row, up a five-note scale; a chord on every fifth
+  const chime = (n) => Sound.play('perfect', n); // climbs with each one in a row, every fifth is a flourish
+  const tink = (i) => Sound.play('tink', i);
+
+  // the plate is down
+  function land(c, x, y, z) {
+    if (calm) return;
+    if (HOT[c.dish]) {
+      for (let i = 0; i < 5; i++) puff(x + R(0.5), y + 0.25, z + R(0.3), R(0.9), 0.55 + Math.random() * 0.3, R(0.4), 0.34, 1.1, '#ffffff', 0.5);
+      for (const s of [-1, 0, 1]) wisp(x + s * 0.16, y + 0.55 + (s ? 0 : 0.12), z, 1.15);
+    } else pop(x, y + 0.3, z, ['#e6fbff', '#ffffff', '#bfe9ff'], 6, 2, 0.9);
+  }
+  // plates on the move steam as well
+  const trail = (x, y, z, dish) => HOT[dish] && !calm && steam(x, y, z, 0.8);
+  const empty = () => (fill = 0);
+  return { init, tick, plate, guest, place, pay, pop, shower, steam, land, trail, empty, chime, tink, JAR, CUPS, calm };
+})();

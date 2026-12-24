@@ -1,0 +1,518 @@
+// Moving the furniture: the cafe is closed (or you are at home), and everything in the room can be picked up.
+// R, the room, knows what fits where (fits, stand, open): room.js or nest.js. This file is the hand that moves things, and the tray at the bottom.
+// game.js opens and closes it and saves what comes out.
+const Decorate = (() => {
+  const $ = (id) => document.getElementById(id),
+    UP = 0.8, // how steeply we look down
+    cos = Math.cos(UP),
+    sin = Math.sin(UP),
+    TAN = 0.4663;
+  let on = false,
+    R = Room,
+    G = null, // what game.js gives: { S, sheet, toast, icons, keep, done, cheer, calm }
+    held = null, // the piece under the finger: { p, dx, dz, h, at: last good spot, ok, fresh, sx, sy, far }
+    press = null, // a finger on the tray or on the floor
+    sel = null, // the piece with the two buttons
+    pan = 0,
+    want = 0,
+    grid = null,
+    ring = null,
+    sig = '';
+  const ray = new THREE.Raycaster(),
+    v2 = new THREE.Vector2(),
+    v3 = new THREE.Vector3();
+
+  /* ---------- the camera ---------- */
+  // steeper than on a working day, with the room above the tray
+  function view(a) {
+    const low = $('tray').offsetHeight || 110,
+      H = World.h || 800,
+      top = 14,
+      free = (H - low - top) / H, // how much of the height is left
+      wide = Math.min(R.w + 1.2, a < 1 ? 10.2 : 99),
+      deep = R.far || R.d,
+      tall = deep * sin + 3.4 * cos + 0.8,
+      D = Math.max(tall / (2 * TAN * free) + 2.5, wide / (2 * TAN * a) + (a < 1 ? 0.6 : 2)),
+      side = Math.max(0, (R.w + 1.2) / 2 - TAN * a * D),
+      z = deep * 0.5 - 1.1,
+      off = ((low - top) / H) * TAN * D; // the middle of what is left lies above the middle of the screen
+    want = clamp(want, -side, side);
+    pan = clamp(pan, -side, side);
+    const x = R.OX + pan,
+      y = 0.4 - off * cos,
+      Z = z + off * sin;
+    return [[x, y + D * sin, Z + D * cos], [x, y, Z], [R.OX, 0, R.d / 2]];
+  }
+
+  /* ---------- where the finger is ---------- */
+  const aim = (px, py) => {
+      World.cam.updateMatrixWorld();
+      ray.setFromCamera(v2.set((px / World.w) * 2 - 1, 1 - (py / World.h) * 2), World.cam);
+      return ray.ray;
+    },
+    // where that line meets a level plane, in the room
+    level = (px, py, h) => {
+      const { origin: o, direction: d } = aim(px, py),
+        t = (h - o.y) / d.y;
+      return [o.x + d.x * t - R.OX, o.z + d.z * t];
+    };
+  // the wall behind the finger, and where on it
+  function onto(px, py) {
+    const { origin: o, direction: d } = aim(px, py),
+      w = R.w / 2,
+      ox = o.x - R.OX,
+      t = -o.z / d.z,
+      x = ox + d.x * t,
+      y = o.y + d.y * t;
+    if (d.z < 0 && y > 0.6 && Math.abs(x) <= w) return { r: 0, x, z: 0 };
+    const s = (y > 0.6 ? x : level(px, py, 0)[0]) < 0 ? -1 : 1,
+      f = level(px, py, 0),
+      q = (s * w - ox) / d.x,
+      z = o.z + d.z * q,
+      h = o.y + d.y * q;
+    if (q > 0 && h > 0 && z > 0) return { r: s < 0 ? 1 : 3, x: 0, z };
+    // over the floor: whichever wall is closest
+    if (f[1] < w - Math.abs(f[0])) return { r: 0, x: f[0], z: 0 };
+    return { r: s < 0 ? 1 : 3, x: 0, z: f[1] };
+  }
+  const part = (o) => {
+    for (; o; o = o.parent) {
+      const p = R.parts.find((p) => p.g === o);
+      if (p) return p;
+    }
+    return null;
+  };
+  function under(px, py) {
+    aim(px, py);
+    const hit = ray.intersectObjects(R.parts.map((p) => p.g), true)[0];
+    if (hit) return { p: part(hit.object), h: hit.point.y };
+    // small things may be missed by a finger
+    let best = null,
+      bd = 30;
+    for (const p of R.parts) {
+      if (R.onRug(p)) continue;
+      const { x, y, z } = p.g.position,
+        q = World.project(x + R.OX, y + (R.onWall(p) ? 0 : 0.5), z),
+        d = Math.hypot(q[0] - px, q[1] - py);
+      if (d < bd) (bd = d), (best = { p, h: 0.4 });
+    }
+    return best;
+  }
+
+  /* ---------- the rules ---------- */
+  const tables = () => R.parts.filter((p) => !p.id).sort((a, b) => a.table - b.table),
+    things = () => R.parts.filter((p) => p.id),
+    others = (p) => R.parts.filter((q) => q !== p),
+    flat = (p) => R.onWall(p) || R.onRug(p);
+  // everybody must still find the way
+  function clearWay(q, p) {
+    if (flat(q)) return true;
+    const L = R.parts.map((o) => (o === p ? q : o));
+    if (!L.includes(q)) L.push(q);
+    R.stand(L.filter((o) => !o.id), L.filter((o) => o.id));
+    return R.open();
+  }
+  const good = (q, p) => R.fits(q, others(p)) && clearWay(q, p),
+    spot = ({ x, z, r }) => ({ x, z, r });
+  // game.js saves it, and feet learn it
+  function keep() {
+    const T = tables(),
+      L = things().map(({ id, x, z, r }) => ({ id, x, z, r })),
+      P = { ...R.now.places };
+    for (const { table: i, x, z } of T) if (P[i] || x !== R.PLACES[i]?.[0] || z !== R.PLACES[i]?.[1]) P[i] = [x, z];
+    Object.assign(R.now, { T: T.map(({ x, z, n }) => ({ x, z, n })), places: P, decor: L });
+    R.stand(R.now.T, L);
+    if (R.mat) R.mat.visible = !L.some(R.onRug);
+    G.keep(P, L);
+    tray();
+  }
+  function add(id, at) {
+    const p = { id, x: 0, z: 5, r: 0, ...at, g: new THREE.Group() };
+    p.g.add(Decor.model(id, LOOK.season || 0, R.live));
+    R.group.add(p.g);
+    R.parts.push(p);
+    R.place(p.g, p);
+    return p;
+  }
+  function remove(p) {
+    const L = R.live,
+      mine = new Set();
+    p.g.traverse((o) => {
+      mine.add(o);
+      if (o.geometry && !o.userData.keep) o.geometry.dispose();
+    });
+    for (let i = L.length; i--; ) if (mine.has(L[i][0])) L.splice(i, 1);
+    R.group.remove(p.g);
+    R.parts.splice(R.parts.indexOf(p), 1);
+    if (sel === p) sel = null;
+  }
+  const boxed = () => G.mine().filter((d) => !R.parts.some((p) => p.id === d.id) && held?.p.id !== d.id);
+
+  // close to a wall means right against it: the last bit that the grid leaves open
+  function hug(q) {
+    if (!q || R.onWall(q) || !q.id) return q;
+    const [x, z, w, d] = R.foot(q),
+      out = z > R.d,
+      side = (out ? 4.15 : R.w / 2 - 0.055) - w,
+      c = { ...q };
+    if (Math.abs(x) > side - 0.3) c.x = Math.sign(x) * side;
+    if (z - d < 0.35 && z - d > 0) c.z = d + 0.055;
+    else if (!out && z + d > R.d - 0.42) c.z = R.d - 0.125 - d;
+    return c;
+  }
+
+  /* ---------- the tray ---------- */
+  function tray() {
+    const L = boxed(),
+      key = L.map((d) => d.id).join() + LOOK.season;
+    if (key === sig) return;
+    sig = key;
+    const e = $('tray'),
+      was = e.querySelector('div')?.scrollLeft || 0;
+    e.innerHTML = `<button data-more aria-label="Buy decor"><i data-i="icon:plus:34"></i></button>${R.home ? '<button data-walls aria-label="Wallpaper and floor"><i data-i="icon:paint:38"></i></button>' : ''}<div>${L.map((d) => `<button data-get="${d.id}" aria-label="${d.name}"><i data-i="decor:${d.id}:66"></i></button>`).join('')}</div><button class="go" data-done>Done</button>`;
+    G.icons(e);
+    e.querySelector('div').scrollLeft = was;
+  }
+  const kindOf = (id) => Decor.BY[id]?.kind;
+  // furniture at home likes a wall behind it, close to where you look
+  function byWall(id, seen) {
+    let best = 1e9,
+      q = null;
+    const w = R.w / 2,
+      way = (q) => clearWay(q),
+      look = (r, x, z) => {
+        const c = R.nearest({ id, r, x: R.snap(x), z: R.snap(z) }, R.parts, R.base, way);
+        if (!c || c.r !== r) return;
+        const [fx, fz, fw, fd] = R.foot(c),
+          gap = r ? w - Math.abs(fx) - fw : fz - fd,
+          v = gap * 3 + Math.abs(fx - seen) * 0.35 + (r ? 1 : 0) + Math.max(0, fz - 4) * 0.4;
+        if (gap < 0.8 && v < best) (best = v), (q = c);
+      };
+    for (let x = -w + 1; x <= w - 1; x += 1) look(0, x, 1);
+    for (let z = 2.5; z < R.d - 1.5; z += 1) look(1, 1 - w, z), look(3, w - 1, z);
+    if (q) return q;
+    // no wall left: free in the room, but not on the way in from the door
+    for (const x of [-w / 2, w / 2, 0])
+      for (const z of [3, 4.5]) {
+        const c = R.nearest({ id, r: 0, x: R.snap(x), z }, R.parts, R.base, way),
+          v = c && Math.abs(c.x - seen) + (Math.abs(c.x) < 1.8 && c.z > 4 ? 9 : 0);
+        if (c && v < best) (best = v), (q = c);
+      }
+    return q;
+  }
+  // tapped in the tray: it goes to the first free place near the middle
+  function take(id) {
+    const twin = kindOf(id) && R.parts.find((p) => kindOf(p.id) === kindOf(id));
+    if (twin) {
+      // one bed, one wardrobe: the new one takes the place of the old one
+      const q = [hug({ ...spot(twin), id }), { ...spot(twin), id }].find((q) => good(q, twin)) || R.nearest({ ...spot(twin), id }, others(twin), R.base, (q) => clearWay(q, twin));
+      if (!q) return Sound.play('no'), G.toast('No room for it!', 'decor:' + id), keep();
+      remove(twin);
+      sel = add(id, spot(q));
+      sel.pop = 0;
+      return settled(sel);
+    }
+    const seen = pan,
+      wall = Decor.BY[id].on === 'wall',
+      q = (R.home && Decor.BY[id].on === 'floor' && byWall(id, seen)) || R.nearest({ id, x: R.snap(seen), z: wall ? 0 : 6, r: 0 }, R.parts, R.base, (q) => clearWay(q));
+    if (!q) {
+      Sound.play('no');
+      G.toast('No room for it!', 'decor:' + id);
+      return keep();
+    }
+    {
+      const h = hug(q);
+      if (good(h)) Object.assign(q, spot(h));
+    }
+    sel = add(id, spot(q));
+    sel.pop = 0;
+    if (!wall || !q.r) want = q.x;
+    else want = q.r === 1 ? -9 : 9;
+    settled(sel);
+  }
+  function settled(p) {
+    Sound.play('thud');
+    navigator.vibrate?.(10);
+    if (p.id) G.cheer();
+    keep();
+  }
+
+  /* ---------- the hand ---------- */
+  function grab(p, px, py, h, fresh) {
+    const w = R.onWall(p),
+      f = w ? null : level(px, py, h);
+    held = { p, h, fresh, ok: !fresh, at: fresh ? null : spot(p), sx: px, sy: py, px, py, far: !!fresh, dx: w || fresh ? 0 : p.x - f[0], dz: w || fresh ? 0 : p.z - f[1], last: '' };
+    if (w && !fresh) {
+      const q = onto(px, py);
+      if (q.r === p.r) (held.dx = p.x - q.x), (held.dz = p.z - q.z);
+    }
+    sel = null;
+  }
+  const overTray = (py) => py > World.h - $('tray').offsetHeight;
+  function drag(px, py) {
+    const { p } = held;
+    held.px = px;
+    held.py = py;
+    if (!held.far && Math.hypot(px - held.sx, py - held.sy) < 7) return;
+    held.far = true;
+    held.out = overTray(py);
+    let q;
+    if (R.onWall(p)) {
+      q = onto(px, py);
+      const w = Decor.BY[p.id].w / 2;
+      if (q.r === (held.at?.r ?? q.r)) (q.x += held.dx), (q.z += held.dz);
+      if (q.r) q.z = clamp(R.snap(q.z), Math.ceil(w * 4) / 4, R.d);
+      else q.x = clamp(R.snap(q.x), -Math.floor((R.w / 2 - w) * 4) / 4, Math.floor((R.w / 2 - w) * 4) / 4);
+    } else {
+      const f = level(px, py, held.h);
+      q = { r: p.r, x: R.snap(clamp(f[0] + held.dx, -R.w / 2, R.w / 2)), z: R.snap(clamp(f[1] + held.dz, 0, R.far || R.d)) };
+    }
+    if (p.id) q = hug({ ...q, id: p.id });
+    const key = [q.x, q.z, q.r].join();
+    if (key === held.last) return;
+    held.last = key;
+    if (p.id) Object.assign(p, spot(q));
+    else (p.x = q.x), (p.z = q.z);
+    held.ok = good(p, p);
+  }
+  function drop(cancel) {
+    const { p, at, ok, far, out, fresh } = held;
+    held = null;
+    if (!far) return (sel = p), Sound.play('tap');
+    if (out && stays(p)) (Object.assign(p, at), (sel = p), Sound.play('no'), keep());
+    else if (p.id && (out || (fresh && (cancel || !ok)))) {
+      // back in its box
+      if (!out) {
+        const q = !cancel && R.nearest(p, others(p), R.base, (q) => clearWay(q, p));
+        if (q && Math.hypot(q.x - p.x, q.z - p.z) < 1.6 && q.r === p.r) {
+          Object.assign(p, spot(q));
+          sel = p;
+          return settled(p);
+        }
+        Sound.play('no');
+      } else Sound.play('close');
+      remove(p);
+      return keep();
+    }
+    if (ok && !cancel && !out) {
+      sel = p;
+      return settled(p);
+    }
+    Object.assign(p, p.id ? at : { x: at.x, z: at.z }); // slides home
+    Sound.play('no');
+    sel = p;
+    keep();
+  }
+  // what a home cannot do without
+  const stays = (p) => !!kindOf(p.id) || p.id === 'hpet';
+  function turn() {
+    const p = sel;
+    if (!p?.id || R.onWall(p)) return;
+    for (let i = 1; i < 4; i++) {
+      const q = { id: p.id, x: p.x, z: p.z, r: ((p.r || 0) + i) % 4 },
+        n = [hug(q), q].find((c) => good(c, p)) || (i < 2 && R.nearest(q, others(p), R.base, (c) => Math.hypot(c.x - p.x, c.z - p.z) < 1.3 && clearWay(c, p)));
+      if (!n) continue;
+      Object.assign(p, spot(n));
+      Sound.play('tap');
+      return keep();
+    }
+    Sound.play('no');
+    keep();
+  }
+  function box() {
+    const p = sel;
+    if (!p?.id || stays(p)) return;
+    Sound.play('close');
+    remove(p);
+    keep();
+  }
+
+  /* ---------- fingers and mouse ---------- */
+  function down(e) {
+    if (held || press) return;
+    const u = under(e.clientX, e.clientY);
+    if (u) {
+      grab(u.p, e.clientX, e.clientY, Math.min(u.h, 1.2));
+      held.id = e.pointerId;
+    } else {
+      press = { id: e.pointerId, x: e.clientX, pan: want };
+      sel = null;
+    }
+  }
+  function move(e) {
+    if (!on) return;
+    if (held?.id === e.pointerId) return drag(e.clientX, e.clientY);
+    if (press?.id !== e.pointerId) {
+      if (e.pointerType === 'mouse' && e.target.tagName === 'CANVAS') e.target.style.cursor = under(e.clientX, e.clientY) ? 'grab' : '';
+      return;
+    }
+    if (!press.get && !press.row) {
+      // the floor: a big room slides along
+      const D = World.cam.position.distanceTo(v3.set(R.OX + pan, 0, R.d / 2));
+      want = press.pan - ((e.clientX - press.x) / World.h) * 2 * TAN * D;
+      if (Math.abs(e.clientX - press.x) > 6) pan = want;
+      return;
+    }
+    const dx = e.clientX - press.x,
+      dy = e.clientY - press.y;
+    if (press.get && !(kindOf(press.get) && R.home) && (!overTray(e.clientY) || (!press.slid && dy < -12 && -dy > Math.abs(dx) * 0.8))) {
+      const id = press.get,
+        d = Decor.BY[id];
+      press.el.classList.add('gone');
+      const p = add(id, d.on === 'wall' ? { z: 0 } : {});
+      grab(p, e.clientX, e.clientY, d.on === 'floor' ? 0.4 : 0, true);
+      held.id = e.pointerId;
+      press = null;
+      drag(e.clientX, e.clientY);
+    } else if (e.pointerType === 'mouse' && Math.abs(dx) > 6) {
+      press.slid = true;
+      press.row.scrollLeft = press.at - dx;
+    }
+  }
+  function up(e) {
+    if (!on) return;
+    if (held?.id === e.pointerId) return drop(e.type !== 'pointerup');
+    if (press?.id !== e.pointerId) return;
+    const q = press;
+    press = null;
+    if (q.get && e.type === 'pointerup' && !q.slid && Math.hypot(e.clientX - q.x, e.clientY - q.y) < 12) take(q.get);
+  }
+  function wire() {
+    const e = $('tray');
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
+    e.addEventListener('pointerdown', (v) => {
+      const b = v.target.closest('[data-get]'),
+        row = e.querySelector('div');
+      if (held || press || !row.contains(v.target)) return;
+      press = { id: v.pointerId, x: v.clientX, y: v.clientY, get: b?.dataset.get, el: b, row, at: row.scrollLeft };
+    });
+    e.addEventListener('wheel', (v) => {
+      e.querySelector('div').scrollLeft += v.deltaY || v.deltaX;
+    }, { passive: true });
+    e.addEventListener('click', (v) => {
+      const b = v.target.closest('button');
+      if (!b) return;
+      if (b.dataset.get && !v.detail) take(b.dataset.get); // from the keyboard
+      if ('more' in b.dataset) G.more();
+      if ('walls' in b.dataset) G.walls();
+      if ('done' in b.dataset) Sound.play('tap'), G.done();
+    });
+    $('hold').innerHTML = '<button data-turn aria-label="Turn"><i data-i="icon:turn:32"></i></button><button data-box aria-label="Put away"><i data-i="icon:crate:36"></i></button>';
+    G.icons($('hold'));
+    $('hold').onclick = (v) => {
+      const d = v.target.closest('button')?.dataset;
+      if (d) 'turn' in d ? turn() : box();
+    };
+  }
+  function key(e) {
+    if (e.key === 'Escape') return held ? drop(true) : G.done();
+    if (e.key === 'r' || e.key === 'R') turn();
+    if (e.key === 'Delete' || e.key === 'Backspace') box();
+  }
+
+  /* ---------- every picture ---------- */
+  function helpers() {
+    const P = [],
+      w = R.w / 2,
+      d = R.far || R.d;
+    for (let x = -Math.floor(w * 2) / 2; x <= w; x += 0.5) P.push(x, 0, 2.7, x, 0, d);
+    for (let z = 3; z <= d; z += 0.5) P.push(-w, 0, z, w, 0, z);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    grid = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#fff6dc', transparent: true, opacity: 0, depthWrite: false, fog: false }));
+    grid.position.y = 0.055;
+    ring = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#7fd87a', transparent: true, opacity: 0.6, depthWrite: false, fog: false }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.renderOrder = 3;
+    R.group.add(grid, ring);
+  }
+  function tick(dt) {
+    if (!on) return;
+    if (grid?.parent !== R.group) helpers(); // the room was built anew
+    if (sel && !R.parts.includes(sel)) sel = null;
+    const k = G.calm ? 1 : 1 - Math.exp(-dt * 16);
+    if (held?.far && World.w < R.w * 60) {
+      // at the edge of a phone the room comes along
+      const m = held.px < 44 ? -1 : held.px > World.w - 44 ? 1 : 0;
+      if (m) (want += m * dt * 4), (pan = want), (held.last = ''), drag(held.px, held.py);
+    }
+    pan += (want - pan) * (G.calm ? 1 : 1 - Math.exp(-dt * 6));
+    for (const p of R.parts) {
+      const o = p.g,
+        { x, y, z } = o.position,
+        r = o.rotation.y,
+        mine = held?.p === p && held.far;
+      R.place(o, p);
+      if (mine) o.position.y += R.onWall(p) ? 0 : 0.14;
+      const q = o.position,
+        turnBy = Math.atan2(Math.sin(o.rotation.y - r), Math.cos(o.rotation.y - r));
+      if (Math.abs(q.x - x) + Math.abs(q.y - y) + Math.abs(q.z - z) > 0.002 && !(R.onWall(p) && Math.abs(turnBy) > 0.01)) q.set(x + (q.x - x) * k, y + (q.y - y) * k, z + (q.z - z) * k);
+      if (!R.onWall(p)) o.rotation.y = r + turnBy * k;
+      if (p.pop !== undefined) {
+        p.pop = Math.min(1, p.pop + dt * 4);
+        o.scale.setScalar(G.calm ? 1 : 0.6 + 0.4 * p.pop + Math.sin(p.pop * Math.PI) * 0.12);
+        if (p.pop === 1) delete p.pop;
+      }
+    }
+    // the patch below: green where it may stand
+    const p = held?.far ? held.p : sel;
+    grid.material.opacity += ((held?.far && !R.onWall(held.p) ? 0.34 : 0) - grid.material.opacity) * k;
+    ring.visible = !!p;
+    if (p) {
+      const wall = R.onWall(p);
+      ring.material.color.set(held ? (held.out ? '#8fb3c4' : held.ok ? '#7fdc78' : '#ff6a5a') : '#ffe08a');
+      if (wall) {
+        const { w, low, top } = Decor.BY[p.id],
+          o = p.g.position;
+        ring.position.set(o.x + (p.r === 1 ? 0.03 : p.r === 3 ? -0.03 : 0), o.y + (top - low) / 2, o.z + (p.r ? 0 : 0.03));
+        ring.rotation.set(0, ((p.r || 0) * Math.PI) / 2, 0);
+        ring.scale.set(w + 0.16, low + top + 0.16, 1);
+      } else {
+        const f = R.foot(p),
+          pad = p.id ? 0.14 : 0;
+        ring.rotation.set(-Math.PI / 2, 0, 0);
+        ring.position.set(f[0], 0.06, f[1]);
+        ring.scale.set(f[2] * 2 + pad, f[3] * 2 + pad, 1);
+      }
+    }
+    // two buttons over the chosen piece
+    const h = $('hold');
+    h.hidden = !sel?.id || !!held;
+    if (!h.hidden) {
+      const o = sel.g.position,
+        wall = R.onWall(sel),
+        [x, y] = World.project(o.x + R.OX, o.y + (wall ? Decor.BY[sel.id].top + 0.2 : R.onRug(sel) ? 0.5 : kindOf(sel.id) === 'bed' ? 1.2 : 1.9), o.z);
+      h.firstChild.hidden = wall;
+      h.lastChild.hidden = stays(sel);
+      h.style.translate = `${clamp(x, 70, World.w - 70).toFixed(1)}px ${clamp(y, 66, World.h - $('tray').offsetHeight - 8).toFixed(1)}px`;
+    }
+  }
+
+  function open(o) {
+    G = o;
+    R = o.room;
+    if (!on && !wire.done) wire(), (wire.done = 1);
+    on = true;
+    held = press = sel = grid = null;
+    pan = want = 0;
+    sig = '';
+    $('tray').hidden = false;
+    tray();
+  }
+  function close() {
+    if (!on) return;
+    if (held) drop(true);
+    on = false;
+    held = press = sel = grid = null;
+    $('tray').hidden = $('hold').hidden = true;
+    R = Room;
+  }
+  // the room was built again, with something new in it
+  function fresh() {
+    held = sel = null;
+    if (on) tray();
+  }
+  return { open, close, fresh, view, down, key, tick, take, turn, box, get on() { return on; }, get home() { return R === Nest; }, get sel() { return sel; }, get held() { return held; } };
+})();

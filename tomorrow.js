@@ -1,0 +1,44 @@
+// What waits for you on another real day: something ordered from Pell's catalogue, the end of a bedtime story, and a pet that missed you.
+// Nothing here counts days in a row, and nothing is lost by staying away.
+const Tomorrow = (() => {
+  // who tells it, what it is called, how it starts (at your bedside) and how it ends (in a letter on another day)
+  const STORIES = [
+    { who: 'pell', name: 'The parcel that purred', tell: ['I once had a parcel that purred.', 'It got warmer all the way up the hill.', 'Then the paper began to wriggle...'], end: ['I put it down and three kittens climbed out!', 'The label said: “For the lonely lighthouse.”', 'That lighthouse has never been lonely since.'] },
+    { who: 'burl', name: 'The chair nobody could sit in', tell: ['I built a chair that tipped everyone over.', 'Cats, captains, even the mayor. Bump!', 'One night I heard somebody laughing in it...'], end: ['It was a tiny mouse, rocking to and fro.', 'It wasn’t a bad chair. It was a rocking chair!', 'I’ve made them on purpose ever since.'] },
+    { who: 'bram', name: 'The light under the water', tell: ['One winter my ferry lost her lamp.', 'It sank, still burning, down into the dark.', 'And then the light began to follow us...'], end: ['It stayed under us all the way to the harbour.', 'In the morning my lamp was hanging on its hook.', 'It was wet, and polished better than I ever did.'] },
+    { who: 'finlo', name: 'The fish that said no', tell: ['I hooked a fish as long as my boat.', 'I pulled. It pulled. We both got hungry.', 'Then it swam right up and looked at me...'], end: ['It only wanted my sandwich! So we shared it.', 'Now it comes by every Thursday.', 'I bring two sandwiches. It never brings any.'] },
+    { who: 'thimble', name: 'The hiccup in the teapot', tell: ['One night my teapot started to hiccup!', 'I asked very loudly who was in there.', 'And a tiny voice said: “Hic!”'], end: ['It was a bubble that couldn’t find its way out!', 'I lifted the lid and it floated to the moon.', 'Sometimes it rains hiccups. That’s my friend.'] },
+    { who: 'nutmeg', name: 'The night of the open cages', tell: ['Once I forgot to close a single door.', 'In the morning the whole shop was empty!', 'But I could hear snoring upstairs...'], end: ['They were all in my bed. Every last one!', 'The turtle had even kept my slippers warm.', 'I’ve never bothered with locks again.'] },
+    { who: 'swatch', name: 'The colour with no name', tell: ['I once mixed a colour by accident.', 'Everyone who saw it remembered something nice.', 'I had only one drop left to use...'], end: ['I painted it inside a stranger’s front door.', 'They’ve come home smiling every day since.', 'Look closely at your own door. Just a thought!'] },
+    { who: 'poppy', name: 'The seed that wouldn’t grow', tell: ['I had a seed that slept for six years.', 'I sang to it. I scolded it. Nothing!', 'So I gave up and sat down beside it...'], end: ['And up it came, the very next morning!', 'It didn’t want singing. It wanted company.', 'Most of us are a bit like that, petal.'] },
+    { who: 'mabel', name: 'The coat with a secret pocket', tell: ['A coat came in for mending, very old.', 'It had a pocket sewn tightly shut.', 'And something inside was ticking...'], end: ['It was a pocket watch, still going, dear!', 'Inside the lid it said: “Take your time.”', 'I’ve never hurried a stitch from that day on.'] },
+    { who: 'curtis', name: 'The man with the endless beard', tell: ['A sailor asked me to trim his beard.', 'I cut all day, and it kept on coming!', 'Then the scissors hit something hard...'], end: ['A tiny ship, with a crew of three beetles!', 'They’d been lost in there since spring.', 'They tipped very well, I must say.'] },
+    { who: 'rory', name: 'The song with no end', tell: ['Grandad had a song that he never finished.', 'He hummed it to the sea every single night.', 'And one night, the sea hummed back...'], end: ['It hummed the last line! I heard it myself.', 'I wrote it down, but it isn’t made of words.', 'So I play it with my eyes shut. Listen.'] },
+    { who: 'iris', name: 'The photo that waved', tell: ['I took a picture of an empty beach once.', 'When I hung it up to dry, somebody was in it.', 'They were tiny, far away, and waving...'], end: ['I went back and waved at the same spot.', 'It was me! I’d left the timer on.', 'So now I wave at every empty beach. Just in case.'] },
+    { who: 'rusty', name: 'The beep in the night', tell: ['One night my machine went off by itself.', 'It was in the cupboard, wrapped in a blanket.', 'So I followed the beeps, in my pyjamas...'], end: ['They led me to a tin robot, waving at me!', 'He’d been waiting for somebody to wind him up.', 'We have breakfast together now. He burns the toast.'] },
+    { who: 'penny', name: 'The coin that came back', tell: ['I once spent a coin with a dent in it.', 'The next day the baker gave it to me as change.', 'So I threw it in the sea, just to see...'], end: ['A week later it was inside my oyster!', 'I’ve stopped arguing. It lives on my desk.', 'Some things simply like you. Keep those.'] },
+    { who: 'nim', name: 'The cloud who was late', tell: ['When I was small I missed the big storm.', 'All the other clouds had gone without me.', 'Then I saw one garden, very dry and sad...'], end: ['So I rained on it, just a little bit.', 'A snail looked up and said thank you.', 'I think I was right on time after all.'] },
+    { who: 'tumble', name: 'The slowest race', tell: ['I raced a snail once, up the long hill.', 'We were level for two whole days.', 'And then the snail stopped...'], end: ['It wanted to look at the sunset. So did I.', 'We never did finish that race.', 'I still say it was the best one I ever ran.'] },
+    { who: 'quill', name: 'The boat without a sound', tell: ['...a boat came once, with nobody in it.', '...it stopped just under my lantern.', '...and there was a note on the seat...'], end: ['...the note said: “For the one who waits.”', '...under it lay a warm pair of gloves.', '...I wear them when the nights are cold.'] },
+    { who: 'hush', name: 'The last snowflake', tell: ['one spring i had one snowflake left', 'i didn’t want to let it melt', 'so i carried it up and up...'], end: ['the moon was cold enough to keep it', 'if you look tonight, it’s near the edge', 'it waves when it knows you’re looking'] },
+    { who: 'juniper', name: 'Kite number thirteen', tell: ['Kite thirteen flew off WITHOUT me!', 'I ran and ran, all the way to the cliff!', 'And you’ll never guess who was holding it...'], end: ['Nobody! It was holding a baby gull, up in the air!', 'The gull couldn’t fly yet, so my kite helped!', 'I gave kite thirteen a medal. It’s a biscuit.'] },
+    { who: 'marlo', name: 'The empty concert', tell: ['I once played a hall with no one in it.', 'I played anyway. A great artist always does!', 'Then, from the back, came one slow clap...'], end: ['It was the cleaner, crying into his mop.', 'He’d never heard a song all the way through.', 'It’s still the best audience I’ve ever had.'] },
+    { who: 'basil', name: 'The painting that moved', tell: ['I painted a boat, and went to bed.', 'In the morning it was further to the left.', 'I sat up all night to watch it...'], end: ['Nothing! But I’d drawn a harbour in my sleep.', 'The boat was only looking for it, you see.', 'It hasn’t moved an inch since.'] },
+    { who: 'olive', name: 'The star that blinked', tell: ['I once saw a star blink three times.', 'I blinked my lamp three times back.', 'And then it did something stars never do...'], end: ['It waited, and then it blinked four times!', 'We got to nineteen before the sun came up.', 'I still say good night to it. Twenty blinks.'] },
+  ];
+  const fresh = () => ({ day: '', told: '', story: null, heard: {}, order: null }); // the last real day you were here, the day of the last bedtime story, the one that still has no end, those that have, and what is on its way
+  // somebody who lives here and has something left to tell; whoever you know best first
+  const pick = (s, here, pts) => (s.story ? null : STORIES.filter((q) => here[q.who] && !s.heard[q.who]).sort((a, b) => (pts[b.who] || 0) - (pts[a.who] || 0))[0] || null);
+  const BY = Object.fromEntries(STORIES.map((q) => [q.who, q]));
+  // two things from far away, the same two all day: a little ahead of what the shops here sell
+  function offers(day, lv, things, clothes) {
+    let h = 7;
+    for (const c of day) h = (h * 31 + c.charCodeAt(0)) % 9973;
+    const one = (L, own, k) => {
+      const q = L.filter((x) => !own[x.id] && !x.story && x.lv > lv && x.lv <= lv + 5);
+      return q.length ? q[(h + k) % q.length] : null;
+    };
+    return [['things', one(DECOR, things, 0)], ['clothes', one(CLOTHES, clothes, 3)]].filter((o) => o[1]).map(([kind, x]) => ({ kind, id: x.id, name: x.name, cost: x.cost, pic: (kind === 'things' ? 'decor:' : 'wear:') + x.id }));
+  }
+  return { STORIES, BY, fresh, pick, offers };
+})();
