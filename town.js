@@ -102,7 +102,7 @@ const HOMES = {
 };
 // one short sentence each, 12 words at most
 const CHAT = {
-  pell: ['You’re up early! So am I.', 'I’ve got post for every house today!', 'I can’t stop, but it’s lovely to see you!'],
+  pell: ['You’re up early! So am I.', 'You’re just in time to wave me off!', 'I’ve got post for every house today!', 'I can’t stop, but it’s lovely to see you!'],
   bram: ['The wind’s from the west. It’ll be a fine day.', 'I used to sail that way every morning.', 'That’s a nice outfit you’ve got on.'],
   thimble: ['Knock on my lid if you ever need me.', 'I found the best rock pool on the beach!', 'I counted three hundred waves this morning.'],
   nim: ['I’m practising being a very small cloud.', 'The frogs like it when I visit the pond.', 'I’ll try not to rain on you.'],
@@ -119,6 +119,54 @@ const CHAT = {
   olive: ['I was up all night looking at a comet.', 'Come and see the stars with me some night.', 'I’m awake! I was only resting my eyes.'],
   hush: ['i saved you a very pretty snowflake', 'it’s nice and quiet here', 'listen. you can hear the sea'],
 };
+// after sunset they may say this instead
+const EVENING = {
+  pell: 'You’re up late! I’ve only just finished my round.',
+  bram: 'Evening. The boats are all in, safe and sound.',
+  thimble: 'I like to look at the moon through my spout.',
+  nim: 'I’m trying not to float in front of the moon.',
+  juniper: 'I can see the lighthouse beam from my bed!',
+  marlo: 'The moon is my spotlight. Isn’t it flattering?',
+  quill: '...good evening. The lantern is lit.',
+  finlo: 'My paws are tired, but I’ve had a good day.',
+  rory: 'It’s got dark. Or did my fringe grow again?',
+  iris: 'I can do midnight blue. Look! No, over here!',
+  rusty: 'I’ll have one more dig, and then it’s cocoa.',
+  poppy: 'Goodnight, petal! I’m just tucking in my tulips.',
+  tumble: 'If I set off now, I’ll be home by bedtime.',
+  basil: 'The sky has gone the colour of ripe plums.',
+  olive: 'The stars are out, and I’m wide awake at last!',
+  hush: 'the night is my favourite blanket',
+  burl: 'Time to hang up my hammer. My thumbs are glad.',
+  mabel: 'One more seam, dear, and then I’m off to bed.',
+  nutmeg: 'Shh! I’ve just got the kittens to sleep.',
+  swatch: 'Every colour looks a little bit blue at night.',
+  truffle: 'I wrap best at night. Nobody peeks!',
+  curtis: 'I sleep in forty curlers, darling. It’s an art.',
+  penny: 'The bank’s shut, and all the coins are snoring.',
+};
+// some words only fit a part of the day: from when to when, the whole day being 1 (0.25 is noon, NIGHT_AT is sunset)
+const HOURS = [
+  [0, 0.12, ['You’re up early! So am I.', 'You’re just in time to wave me off!']],
+  [0, 0.25, ['Good morning. My usual, please.', 'I climbed up there before breakfast.']],
+  [0, 0.45, ['I’ve got post for every house today!']],
+  [0.12, 0.35, ['I’ve smelled your baking on my round all morning!']],
+  [0.2, 0.4, ['I have eleven minutes for lunch.', 'I’m starving. I forgot lunch while painting.']],
+  [0.25, 1, ['It took me all morning to walk here.']],
+  [0.5, 1, ['...good evening. A quiet table, please.']],
+  [0, NIGHT_AT, [
+    'The wind’s from the west. It’ll be a fine day.', 'Not a breath of wind. Good day to sit.', '...the water is very clear today.', 'There’s no need to hurry on a day like this.',
+    'Stand there a second. The light is wonderful!', 'The sea is so blue today. I must paint it!', 'The sun’s too bright at noon. Wait for evening.', 'It gets hot in a teapot. I’m in the shade today.',
+    'It’s the best kite weather of the whole year!', 'There are so many bees by the flowers today!', 'The light here is perfect for sketching.', 'I want to see the whole coast before supper.',
+    'I found a warm stone to sit on all day.', 'Your cafe looks tiny from up at the lighthouse!', 'Paint dries in no time in this sun!',
+  ]],
+];
+// what of these can be said now, at this part of the day
+const fitsNow = (s, t) => !HOURS.some(([a, b, words]) => (t < a || t > b) && words.includes(s)),
+  timely = (L, t) => {
+    const ok = L.filter((s) => fitsNow(s, t));
+    return ok.length ? ok : L;
+  };
 // wanting something (its picture is over their head), and getting it
 const ASK = {
   rory: 'I need one for the video in my head!',

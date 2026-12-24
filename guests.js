@@ -348,7 +348,7 @@ const GUESTS = {
     ask: ['Darling, I need every detail about {n}!', 'I told three customers about {n}, darling!'],
     slow: ['My curls are dropping, darling. Hurry!', 'I shall faint beautifully in a moment, darling.'],
     sorry: 'Darling, you’re a star. All is forgiven.',
-    gone: 'I have a perm at three, darling. Farewell!',
+    gone: 'There’s a perm waiting for me, darling. Farewell!',
     mess: 'Darling, my paws are sticking to the floor!',
   },
   penny: {
@@ -363,7 +363,7 @@ const GUESTS = {
     ask: ['I made a note to ask about {n}.', 'Now then, is there any interest in {n}?'],
     slow: ['I’ve counted my buttons four times now.', 'Time is money, and I’m spending rather a lot.'],
     sorry: 'Apology accepted, with interest!',
-    gone: 'I must dash. The bank opens at nine!',
+    gone: 'I must dash. The bank won’t run itself!',
     mess: 'I dropped a coin and the floor kept it!',
   },
 };

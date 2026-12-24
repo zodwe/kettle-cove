@@ -6,7 +6,8 @@ const Decorate = (() => {
     UP = 0.8, // how steeply we look down
     cos = Math.cos(UP),
     sin = Math.sin(UP),
-    TAN = 0.4663;
+    TAN = 0.4663,
+    NEAR = 0.5; // the closest look
   let on = false,
     R = Room,
     G = null, // what game.js gives: { S, sheet, toast, icons, keep, done, cheer, calm }
@@ -15,6 +16,13 @@ const Decorate = (() => {
     sel = null, // the piece with the two buttons
     pan = 0,
     want = 0,
+    deep = 0, // how far back you look, once you are closer than the whole room
+    wantDeep = 0,
+    zoom = 1, // 1 is where it starts, less is closer
+    wantZoom = 1,
+    lim = { side: 0, back: 0, out: 1 },
+    touch = new Map(), // fingers on the room
+    pinch = null, // two of them: { d, x, y, zoom, pan, deep }
     grid = null,
     ring = null,
     sig = '';
@@ -30,14 +38,24 @@ const Decorate = (() => {
       top = 14,
       free = (H - low - top) / H, // how much of the height is left
       wide = Math.min(R.w + 1.2, a < 1 ? 10.2 : 99),
-      deep = R.far || R.d,
-      tall = deep * sin + 3.4 * cos + 0.8,
-      D = Math.max(tall / (2 * TAN * free) + 2.5, wide / (2 * TAN * a) + (a < 1 ? 0.6 : 2)),
+      long = R.far || R.d,
+      tall = long * sin + 3.4 * cos + 0.8,
+      all = (R.w + 1.2) / (2 * TAN * a) + 0.6, // so far off that all of it is in the picture
+      near = Math.max(tall / (2 * TAN * free) + 2.5, wide / (2 * TAN * a) + (a < 1 ? 0.6 : 2)),
+      base = all < near * 1.2 ? Math.max(near, all) : near, // nearly all of it? then all of it
+      out = Math.max(1, all / base);
+    wantZoom = clamp(wantZoom, NEAR, out);
+    zoom = clamp(zoom, NEAR, out);
+    const D = base * zoom,
       side = Math.max(0, (R.w + 1.2) / 2 - TAN * a * D),
-      z = deep * 0.5 - 1.1,
+      back = Math.max(0, (tall - Math.max(0, D - 2.5) * 2 * TAN * free) / 2 / sin),
       off = ((low - top) / H) * TAN * D; // the middle of what is left lies above the middle of the screen
+    lim = { side, back, out };
     want = clamp(want, -side, side);
     pan = clamp(pan, -side, side);
+    wantDeep = clamp(wantDeep, -back, back);
+    deep = clamp(deep, -back, back);
+    const z = long * 0.5 - 1.1 + deep;
     const x = R.OX + pan,
       y = 0.4 - off * cos,
       Z = z + off * sin;
@@ -328,29 +346,56 @@ const Decorate = (() => {
   }
 
   /* ---------- fingers and mouse ---------- */
+  // how much room lies under one pixel
+  const perPx = () => (2 * TAN * World.cam.position.distanceTo(v3.set(R.OX + pan, 0, R.d / 2 + deep))) / World.h;
+  const two = () => {
+    const [a, b] = [...touch.values()];
+    return { d: Math.max(30, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
+  };
   function down(e) {
-    if (held || press) return;
+    touch.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touch.size === 2 && !held?.far && !press?.row) {
+      // a second finger: closer, further off, or along
+      held = press = null;
+      pinch = { ...two(), zoom, pan, deep };
+      return;
+    }
+    if (held || press || pinch) return;
     const u = under(e.clientX, e.clientY);
-    if (u) {
+    // a rug fills half the floor: it only comes along once you have chosen it
+    if (u && R.onRug(u.p) && sel !== u.p) press = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: want, deep: wantDeep, rug: u.p };
+    else if (u) {
       grab(u.p, e.clientX, e.clientY, Math.min(u.h, 1.2));
       held.id = e.pointerId;
     } else {
-      press = { id: e.pointerId, x: e.clientX, pan: want };
+      press = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: want, deep: wantDeep };
       sel = null;
     }
   }
   function move(e) {
     if (!on) return;
+    if (touch.has(e.pointerId)) touch.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch) {
+      if (touch.size < 2) return;
+      const n = two(),
+        k = perPx();
+      zoom = wantZoom = (pinch.zoom * pinch.d) / n.d;
+      pan = want = pinch.pan - (n.x - pinch.x) * k;
+      deep = wantDeep = pinch.deep - ((n.y - pinch.y) * k) / sin;
+      return;
+    }
     if (held?.id === e.pointerId) return drag(e.clientX, e.clientY);
     if (press?.id !== e.pointerId) {
       if (e.pointerType === 'mouse' && e.target.tagName === 'CANVAS') e.target.style.cursor = under(e.clientX, e.clientY) ? 'grab' : '';
       return;
     }
     if (!press.get && !press.row) {
-      // the floor: a big room slides along
-      const D = World.cam.position.distanceTo(v3.set(R.OX + pan, 0, R.d / 2));
-      want = press.pan - ((e.clientX - press.x) / World.h) * 2 * TAN * D;
-      if (Math.abs(e.clientX - press.x) > 6) pan = want;
+      // the floor: the room slides along
+      const k = perPx();
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) press.slid = true;
+      if (!press.slid) return;
+      pan = want = press.pan - (e.clientX - press.x) * k;
+      deep = wantDeep = press.deep - ((e.clientY - press.y) * k) / sin;
       return;
     }
     const dx = e.clientX - press.x,
@@ -370,12 +415,20 @@ const Decorate = (() => {
     }
   }
   function up(e) {
+    touch.delete(e.pointerId);
     if (!on) return;
+    if (pinch) return void (touch.size || (pinch = null));
     if (held?.id === e.pointerId) return drop(e.type !== 'pointerup');
     if (press?.id !== e.pointerId) return;
     const q = press;
     press = null;
+    if (q.rug && !q.slid && e.type === 'pointerup' && R.parts.includes(q.rug)) return (sel = q.rug), Sound.play('tap');
     if (q.get && e.type === 'pointerup' && !q.slid && Math.hypot(e.clientX - q.x, e.clientY - q.y) < 12) take(q.get);
+  }
+  function nearer(k) {
+    // towards the piece you have chosen
+    if (k < 1 && sel) (want = sel.g.position.x), (wantDeep = sel.g.position.z - (R.far || R.d) / 2);
+    wantZoom = clamp(wantZoom * k, NEAR, lim.out);
   }
   function wire() {
     const e = $('tray');
@@ -399,6 +452,18 @@ const Decorate = (() => {
       if ('walls' in b.dataset) G.walls();
       if ('done' in b.dataset) Sound.play('tap'), G.done();
     });
+    $('look').innerHTML = [['left', 'Look left'], ['right', 'Look right'], ['out', 'Further away', 'minus'], ['in', 'Closer', 'plus']].map(([k, word, pic = k]) => `<button data-${k} aria-label="${word}"><i data-i="icon:${pic}:30"></i></button>`).join('');
+    G.icons($('look'));
+    $('look').onclick = (v) => {
+      const d = v.target.closest('button')?.dataset;
+      if (!d) return;
+      Sound.play('tap');
+      if ('left' in d) want -= Math.max(2, lim.side);
+      if ('right' in d) want += Math.max(2, lim.side);
+      if ('in' in d) nearer(0.75);
+      if ('out' in d) nearer(1 / 0.75);
+    };
+    document.querySelector('canvas').addEventListener('wheel', (v) => on && nearer(v.deltaY > 0 ? 1.12 : 1 / 1.12), { passive: true });
     $('hold').innerHTML = '<button data-turn aria-label="Turn"><i data-i="icon:turn:32"></i></button><button data-box aria-label="Put away"><i data-i="icon:crate:36"></i></button>';
     G.icons($('hold'));
     $('hold').onclick = (v) => {
@@ -408,6 +473,12 @@ const Decorate = (() => {
   }
   function key(e) {
     if (e.key === 'Escape') return held ? drop(true) : G.done();
+    if (e.key === 'ArrowLeft') want -= 1.5;
+    if (e.key === 'ArrowRight') want += 1.5;
+    if (e.key === 'ArrowUp') wantDeep -= 1.5;
+    if (e.key === 'ArrowDown') wantDeep += 1.5;
+    if (e.key === '+' || e.key === '=') nearer(0.75);
+    if (e.key === '-') nearer(1 / 0.75);
     if (e.key === 'r' || e.key === 'R') turn();
     if (e.key === 'Delete' || e.key === 'Backspace') box();
   }
@@ -433,12 +504,24 @@ const Decorate = (() => {
     if (grid?.parent !== R.group) helpers(); // the room was built anew
     if (sel && !R.parts.includes(sel)) sel = null;
     const k = G.calm ? 1 : 1 - Math.exp(-dt * 16);
-    if (held?.far && World.w < R.w * 60) {
-      // at the edge of a phone the room comes along
-      const m = held.px < 44 ? -1 : held.px > World.w - 44 ? 1 : 0;
-      if (m) (want += m * dt * 4), (pan = want), (held.last = ''), drag(held.px, held.py);
+    if (held?.far && (lim.side > 0 || lim.back > 0)) {
+      // at the edge of the screen the room comes along
+      const m = lim.side > 0 ? (held.px < 44 ? -1 : held.px > World.w - 44 ? 1 : 0) : 0,
+        low = World.h - $('tray').offsetHeight - 14,
+        n = lim.back > 0 ? (held.py < 60 ? -1 : held.py > low - 50 && held.py < low ? 1 : 0) : 0;
+      if (m || n) (want += m * dt * 4), (pan = want), (wantDeep += n * dt * 4), (deep = wantDeep), (held.last = ''), drag(held.px, held.py);
     }
-    pan += (want - pan) * (G.calm ? 1 : 1 - Math.exp(-dt * 6));
+    const ease = G.calm ? 1 : 1 - Math.exp(-dt * 6);
+    pan += (want - pan) * ease;
+    deep += (wantDeep - deep) * ease;
+    zoom += (wantZoom - zoom) * ease;
+    {
+      const [l, r, o, i] = $('look').children;
+      l.hidden = !!held?.far || want <= 0.05 - lim.side;
+      r.hidden = !!held?.far || want >= lim.side - 0.05;
+      o.disabled = wantZoom >= lim.out - 0.01;
+      i.disabled = wantZoom <= NEAR + 0.01;
+    }
     for (const p of R.parts) {
       const o = p.g,
         { x, y, z } = o.position,
@@ -496,9 +579,12 @@ const Decorate = (() => {
     if (!on && !wire.done) wire(), (wire.done = 1);
     on = true;
     held = press = sel = grid = null;
-    pan = want = 0;
+    pan = want = deep = wantDeep = 0;
+    zoom = wantZoom = 1;
+    pinch = null;
+    touch.clear();
     sig = '';
-    $('tray').hidden = false;
+    $('tray').hidden = $('look').hidden = false;
     tray();
   }
   function close() {
@@ -506,7 +592,7 @@ const Decorate = (() => {
     if (held) drop(true);
     on = false;
     held = press = sel = grid = null;
-    $('tray').hidden = $('hold').hidden = true;
+    $('tray').hidden = $('hold').hidden = $('look').hidden = true;
     R = Room;
   }
   // the room was built again, with something new in it
@@ -514,5 +600,5 @@ const Decorate = (() => {
     held = sel = null;
     if (on) tray();
   }
-  return { open, close, fresh, view, down, key, tick, take, turn, box, get on() { return on; }, get home() { return R === Nest; }, get sel() { return sel; }, get held() { return held; } };
+  return { open, close, fresh, get at() { return { pan, deep, zoom, ...lim }; }, view, down, key, tick, take, turn, box, get on() { return on; }, get home() { return R === Nest; }, get sel() { return sel; }, get held() { return held; } };
 })();

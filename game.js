@@ -2905,7 +2905,7 @@ let n = 0;
     ].sort(() => Math.random() - 0.5);
     if (!S.met[r.id]) {
       S.met[r.id] = 1;
-      if (r.hi) say(c.b, rnd(r.hi)); // only the first time; after that their habits do the talking
+      if (r.hi) say(c.b, rnd(timely(r.hi, clock / DAY_LEN))); // only the first time; after that their habits do the talking
     }
     gesture(c.b, 'wave');
     if (S.total < 2 || o.length < 2) (c.dish = fav), (c.right = true), (c.st = 'order'); // guessing what somebody fancies starts on day three
@@ -5110,7 +5110,10 @@ let n = 0;
       if (!r) {
         gesture(b, rnd(['wave', 'bow', 'look']));
         emote(b, rnd(['note', 'spark', 'star']));
-        return say(b, b.v[1 + (b.said = b.said ? 0 : 1)]);
+        {
+          const L = timely(b.v.slice(1), clock / DAY_LEN);
+          return say(b, L[(b.said = b.said ? 0 : 1) % L.length]);
+        }
       }
       if (r.id === 'finlo' && S.finlo < 3) {
         if (S.finlo === 2) return lesson(b);
@@ -5122,7 +5125,7 @@ let n = 0;
       const own = TALK[r.id];
       // sooner or later they let slip what they like
       const hint = S.here.truffle && !Object.values(bondOf(r.id).knows).includes(3) && Math.random() < (bondOf(r.id).heard ? 0.12 : 0.4);
-      let line = hint ? own.taste : Math.random() < 0.25 ? own.season[S.season] : rnd(CHAT[r.id]);
+      let line = hint ? own.taste : isNight() && Math.random() < 0.5 ? EVENING[r.id] : Math.random() < 0.25 && fitsNow(own.season[S.season], clock / DAY_LEN) ? own.season[S.season] : rnd(timely(CHAT[r.id], clock / DAY_LEN));
       if (E && !E.done && E.who === r.id) {
         if ((S.bag[E.item] || 0) >= E.n) {
           S.bag[E.item] -= E.n;
@@ -5390,7 +5393,7 @@ let n = 0;
       view.t = 0;
       return World.aim(...Bond.view(a), snap ? 1 : 1 - Math.exp(-2.6 * dt));
     }
-    if (Nest.here(y.x) && $('card').hidden) {
+    if (Nest.here(y.x) && $('card').hidden && phase !== 'decor') {
       // your house: the whole wall in a wide window, a slice that follows you on a phone; a little lower than in the cafe, to see along the shelves
       const near = smooth(3.6, 1.8, y.z), // closer in front of the shelves
         D = Math.max(9.4 - near * 2.2, Math.min(Nest.W + 1, 9.6 - near * 1.6) / (0.933 * a)) * (a < 1 ? 0.8 : 1),

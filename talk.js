@@ -16,7 +16,7 @@ const TALK = {
   bram: {
     bench: ['Mind if I join you? My knees need a rest.', 'You can see the whole harbour from here.', 'I sailed that ferry for forty years.', 'I still wake up when the tide turns.'],
     season: ['Autumn storms coming. Tie your boat up well.', 'There’s ice on the ropes this morning.', 'The swallows are back. That means good weather.', 'Not a breath of wind. Good day to sit.'],
-    you: 'Morning, {you}. Good to see you.',
+    you: 'There you are, {you}. Good to see you.',
     again: ['I enjoyed our sit today. Come again tomorrow.', 'Same time tomorrow? I’ll save your place.'],
     letter: 'A real letter. I’ll read it with my tea.',
     gift: ['That’s decent of you. Thank you.', 'That’s a proper good present, that.', 'My favourite tea! You’ve made an old sailor happy.'],
@@ -140,7 +140,7 @@ const TALK = {
   olive: {
     bench: ['I’ll just rest my eyes here a moment.', 'Oh! Sorry. I was up all night again.', 'I found a new star last week.', 'I’m thinking of naming it after your cafe.'],
     season: ['The nights are getting longer. I love autumn!', 'Winter has the clearest stars of all.', 'The Teapot stars are rising earlier now.', 'It hardly gets dark now. I’m so sleepy.'],
-    you: 'Oh, {you}! Is it night yet?',
+    you: 'Oh, {you}! I was dreaming about Saturn.',
     again: ['We saw so many stars tonight!', 'The stars will be back tomorrow. So will I.'],
     night: 'Come back when it’s dark. I’ll show you the stars.',
     letter: 'A letter! I’ll read it by moonlight.',

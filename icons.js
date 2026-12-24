@@ -211,6 +211,15 @@ const ICON = {
   plus(g) {
     pa(g, 'M0-10V10M-10 0H10', null, '#1f4657', 5);
   },
+  minus(g) {
+    pa(g, 'M-10 0H10', null, '#1f4657', 5);
+  },
+  left(g) {
+    pa(g, 'M5-10L-5 0L5 10', null, '#1f4657', 5);
+  },
+  right(g) {
+    pa(g, 'M-5-10L5 0L-5 10', null, '#1f4657', 5);
+  },
   coin(g) {
     el(g, 0, 0, 13, 13, '#ffcf4a', '#b9822e', 2);
     el(g, 0, 0, 9.4, 9.4, '#ffe08a');

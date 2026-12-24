@@ -990,7 +990,7 @@ const REGULARS = [
     role: 'Astronomer',
     fav: 'cocoa',
     lv: 14,
-    hi: ['Good morning. It is morning, isn’t it?', 'Something warm, please. I was up all night.', 'I’m awake! What were we talking about?'],
+    hi: ['Is it morning already? Or is it still yesterday?', 'Something warm, please. I was up all night.', 'I’m awake! What were we talking about?'],
     ch: [
       { act: 'look', pic: 'lanterns', say: 'Every star could be a little cafe far away.', memo: 'Olive waves at the stars, just in case.' },
       { act: 'shake', pic: 'notebook', say: 'One star is missing from my old star book.', memo: 'Olive’s old book shows a star that’s gone now.' },
