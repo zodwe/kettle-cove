@@ -2794,11 +2794,27 @@ let n = 0;
     chefs(dt);
     servers(dt);
     cleaners(dt);
+    plates(dt);
     if (run.last && !folk.length) {
       // the last crumbs, unless nobody feels like it
       run.tidy = (run.tidy || 0) + dt;
       if ((!soil.length && !bagBy) || run.tidy > (S.total ? 14 : 30)) shutting(dt);
     } else run.tidy = 0;
+  }
+  // Nothing may jam the kitchen for good: a plate nobody wants any more is cleared away when the room is needed,
+  // and a guest whose plate went missing simply orders again
+  function plates(dt) {
+    const wants = (p) => folk.some((c) => c.dish === p.dish && ['walk', 'look', 'talk', 'order', 'cook'].includes(c.st)),
+      full = ready.length > 3 || held.length >= hands3() || (run.last && !pans.some(Boolean));
+    for (const L of full ? [ready, held] : []) {
+      const i = L.findIndex((p) => !wants(p));
+      if (i < 0 || (L[i].old = (L[i].old || 0) + dt) < 4) continue;
+      L.splice(i, 1);
+      Sound.play('clean');
+      if (L === held) hands(Town.you, held), emote(Town.you, 'icon:bin', 1.2);
+    }
+    const all = [...held, ...ready, ...(runner?.L || []), ...Town.crew.map((b) => b.plate), ...pans];
+    for (const c of folk) if (c.st === 'cook' && !all.some((p) => p?.c === c)) c.st = 'order';
   }
   /* ---------- guests are people: they talk, they sulk, they mind the mess (words: guests.js) ---------- */
   // somebody who has eaten well may sit down at the piano, one at a time and a few a day
@@ -7663,12 +7679,21 @@ let n = 0;
       dt = lastT ? Math.min(0.05, now - lastT) : 0;
     lastT = now;
     T += dt;
-    tick(dt);
+    whole(tick, dt);
     // behind a sheet the town stands still, so one picture a second is plenty, and the phone stays cool
     if (sheetOn && !dirty && !resized && T - sheetT > 0.4 && T - drawnT < 1) return;
     if (!sheetOn) sheetT = T;
     drawnT = T;
-    draw(dt);
+    whole(draw, dt);
+  }
+  // one thing that goes wrong must not stop the picture or the clock: it is told once, and the next moment tries again
+  let tripped = '';
+  function whole(part, dt) {
+    try {
+      part(dt);
+    } catch (e) {
+      if (tripped !== String(e)) (tripped = String(e)), console.error(e);
+    }
   }
   let drawnT = 0;
   // the only loop: stopped while the page is hidden, while the graphics are lost, and while another tab plays
