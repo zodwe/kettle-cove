@@ -731,7 +731,7 @@
       r = studied(),
       e = $('catch'),
       [x, h, z] = Study.AT;
-    y.ry = 2.2;
+    y.ry = 0.5;
     gesture(y, 'cheer', 1.4);
     lifted = { id: r.id, t: 0 };
     Sound.play('whoosh');
@@ -2090,7 +2090,7 @@ let n = 0;
     const was = run?.day === S.total ? run : null;
     for (const id of Object.values(S.shift)) S.dawn.crew[id] = 1;
     run = { coins: 0, served: 0, perfect: 0, hearts: 0, xp: S.xp, lv: coveLevel(), n: 0, best: 0, seen: {}, ...was, day: S.total, next: 0.8, rush: 0, shut: 0, last: 0, closing: 0 };
-    pans = Array(8).fill(null);
+    pans = Array(12).fill(null);
     if (!was) Service.empty();
     held = [];
     ready = [];
@@ -2344,7 +2344,7 @@ let n = 0;
     const q = (p.turned ? 1 : 0) + (st === 'gold' ? 1 : 0);
     if (q === 2) {
       const [x, z] = Room.RING(i);
-      Service.pop(Room.OX + x, 1.5, z, ['#ffe27a', '#fffaf0', '#ffc23d'], 7);
+      Service.pop(Room.OX + x, 1.6, z, ['#ffe27a', '#fffaf0', '#ffc23d'], 7);
     }
     Sound.play(q === 2 ? 'star' : 'tap');
     return { dish: p.dish, c: p.c, q, m };
@@ -2450,7 +2450,7 @@ let n = 0;
     if (j.k === 'pick') return Room.toPass(Math.max(0, ready.indexOf(j.o)), y.x, y.z);
     if (j.k === 'serve') return Room.toTable(j.o.tb, y.x, y.z);
     if (j.k === 'clean') return j.o.tb === undefined ? Room.collide(j.o.x - 0.45, j.o.z + 0.3) : Room.toTable(j.o.tb, y.x, y.z);
-    if (j.k === 'lid') return [Room.OX + Study.AT[0] - 0.95, Room.CHEF - 0.2]; // beside it, so that you can see it too
+    if (j.k === 'lid') return [Room.OX + Study.AT[0] - 0.75, Room.CHEF]; // beside it, so that you can see it too
     if (j.k === 'water') return Room.collide(Room.OX + j.o.x + (j.o.x > 0 ? -0.7 : 0.7), j.o.z + 0.35);
     return Room.collide(...j.at);
   };
@@ -2527,7 +2527,7 @@ let n = 0;
     jobs.shift();
     if (j.k === 'go') return;
     if (j.k === 'lid') return liftLid();
-    if (['cook', 'ring'].includes(j.k)) y.ry = 0;
+    if (['cook', 'ring'].includes(j.k)) y.ry = Math.PI;
     if (j.k === 'cook') {
       const i = freeRing(j.o.dish);
       if (i < 0) return refuse('c' + j.o.id);
@@ -2990,7 +2990,7 @@ let n = 0;
       b = id && Town.crew.find((b) => b.id === id);
     if (!b || run.shut) return;
     const sk = S.staff[id],
-      sp = 2.6 + sk * 0.5;
+      sp = 3.2 + sk * 0.5;
     if ((b.hold = (b.hold || 0) - dt) > 0) return;
     if (b.plate) {
       // from the stove to the slate, on foot
@@ -3005,7 +3005,7 @@ let n = 0;
     if (i < 0) i = pans.findIndex((p) => p?.chef && !p.turned && p.t > p.len * p.turn && p.t < p.len);
     if (i >= 0) {
       if (!sendTo(b, 'r' + i, ...Room.toRing(i), dt, sp)) return;
-      b.ry = 0;
+      b.ry = Math.PI;
       b.hold = 0.35;
       const p = pans[i];
       if (p.t < p.len) {
@@ -3022,7 +3022,7 @@ let n = 0;
       free = c ? freeRing(c.dish) : -1;
     if (c && free >= 0) {
       if (!sendTo(b, 'n' + free, ...Room.toRing(free), dt, sp)) return;
-      b.ry = 0;
+      b.ry = Math.PI;
       b.hold = 0.9 - sk * 0.12;
       gesture(b, 'pick', 0.45);
       startPan(c, free, id);
@@ -3100,7 +3100,7 @@ let n = 0;
       showFlow();
       jobs = [];
       ready = [];
-      pans = Array(8).fill(null);
+      pans = Array(12).fill(null);
       for (const b of line) hands(b, []), (b.off = null);
       held = [];
       if (runner) runner.L = [];
@@ -5779,13 +5779,13 @@ let n = 0;
       // the room like a doll's house: all of it in a wide window, a slice that follows you on a phone
       const W = Room.w + 1.1,
         yard = Room.far - Room.d,
-        dep = Room.d + yard * (a < 1 ? 1 : 0.35), // a wide window comes along to the terrace
+        dep = Room.d + Room.BACK + yard * (a < 1 ? 1 : 0.35), // a wide window comes along to the terrace
         tall = (dep * 0.62 + 3.3) / 0.8,
         up = a < 0.8 ? 0.74 : 0.7, // steep enough to see the stove over the heads; on a phone more so: the room fills more of the height
         D = Math.max(tall / 0.933, Math.min(W - (a < 1 ? 0.5 : 0), 11) / (0.933 * a)) + (a < 1 ? 0.5 : 0),
         room = Math.max(0, W / 2 - 0.466 * a * D),
         x = Room.OX + clamp(y.x - Room.OX, -room, room),
-        z = dep * 0.5 - 0.35 + (a < 0.8 ? -0.5 : a < 1 ? 0.3 : 0) + yard * (a < 1 ? 0.45 : 0.65) * smooth(Room.d - 3.5, Room.d + 0.5, y.z);
+        z = dep * 0.5 - Room.BACK - 0.35 + (a < 0.8 ? -0.5 : a < 1 ? 0.3 : 0) + yard * (a < 1 ? 0.45 : 0.65) * smooth(Room.d - 3.5, Room.d + 0.5, y.z);
       return World.aim([x, 0.6 + D * up, z + D * Math.sqrt(1 - up * up)], [x, 0.6, z], [Room.OX, 0, z], snap);
     }
     // the cafe as a picture: house on top, three rows of tables, clear of the bars above and the tray below
@@ -6033,7 +6033,7 @@ let n = 0;
           [x, y] = World.project(a, 1.25, b);
         tag('bin', x, y, 'mop' + (binFull() ? ' full' : '') + (nope.bin > T ? ' nope' : '') + (jobs.some((j) => j.k === 'bin') ? ' up' : ''), '<i data-i="icon:bin:36"></i>', hitBin, ((S.bin / BIN_FULL) * 100).toFixed(0) + '%');
       }
-      // the recipe you are finding out, on the bench behind the counter
+      // the recipe you are finding out, on the counter
       if (S.study) {
         const [a, b, c] = Study.AT,
           [x, y] = World.project(Room.OX + a, b + 1.2, c),
@@ -7210,21 +7210,20 @@ let n = 0;
       cv.setPointerCapture(e.pointerId);
     } catch {}
   }
-  // where the dial of a ring hangs: on the front of the counter
   // what no bubble may hide, as [left, top, right, bottom] on the screen: the stove, and plates that wait to be carried
   const busyKitchen = () => {
-    const box = (from, to) => {
-      const z = Room.COUNTER.z,
-        a = World.project(Room.OX + from, 1.75, z),
-        b = World.project(Room.OX + to, 1.75, z),
-        y = World.project(Room.OX + from, 0.52, z + Room.COUNTER.d + 0.05)[1];
-      return [a[0], Math.min(a[1], b[1]), b[0], y + (pans.some(Boolean) ? 24 : 0)];
+    const box = (from, to, z, top) => {
+      const a = World.project(Room.OX + from, top, z),
+        b = World.project(Room.OX + to, top, z),
+        y = World.project(Room.OX + from, 0.9, z + 0.4)[1];
+      return [a[0], Math.min(a[1], b[1]), b[0], y];
     };
-    return [box(Room.RING(0)[0] - 0.4, Room.RING(S.bar.findLastIndex(Boolean))[0] + 0.4), ...(ready.length ? [box(Room.PASS(0)[0] - 0.3, Room.PASS(ready.length - 1)[0] + 0.3)] : [])];
+    return [box(Room.RING(0)[0] - 0.4, Room.RING(S.bar.findLastIndex(Boolean))[0] + 0.4, Room.BENCH.z, pans.some(Boolean) ? 2.4 : 1.75), ...(ready.length ? [box(Room.PASS(0)[0] - 0.3, Room.PASS(ready.length - 1)[0] + 0.3, Room.COUNTER.z, 1.6)] : [])];
   };
+  // where the dial of a ring hangs: on the wall over it, clear of whoever cooks
   const dial = (i) => {
     const [x, z] = Room.RING(Math.max(0, i));
-    return World.project(Room.OX + x, 0.52, z + Room.COUNTER.d + 0.05);
+    return World.project(Room.OX + x, 2.05, z);
   };
   function hitRing(i) {
     const p = pans[i];
@@ -7234,7 +7233,7 @@ let n = 0;
     const y = Town.you,
       [x, z] = Room.toRing(i);
     if (Math.abs(y.x - x) < 1.25 && Math.abs(y.z - z) < 0.5 && !jobs[0]?.on) {
-      y.ry = 0;
+      y.ry = Math.PI;
       jobs = jobs.filter((j) => !(j.k === 'ring' && j.i === i));
       return atRing(i);
     }

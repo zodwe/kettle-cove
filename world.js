@@ -124,9 +124,9 @@ const World = (() => {
   const LIPS = [
     { z: (x) => -2.5 + 0.6 * Math.sin(x * 0.35), h: 1.15, end: -12.8, gates: [-20.8] },
     { z: (x) => -10 + 0.6 * Math.sin(x * 0.3 + 1), h: 1.15, end: -13.8, run: 4, gates: [-22] },
-    { z: (x) => -17.4 + 0.5 * Math.sin(x * 0.33 + 2), h: 1.2, end: -14.8, run: 4, gates: [-23, -31.5] },
+    { z: (x) => -17.4 + 0.5 * Math.sin(x * 0.33 + 2), h: 1.2, end: -18.2, run: 2.6, gates: [-23, -31.5] },
   ];
-  const SEAWALL = { h: 0.6, x0: -11.3, x1: 11.9, gates: [-7.4, 9.6] },
+  const SEAWALL = { h: 0.6, x0: -8.9, x1: 11.9, gates: [-7.4, 9.6] },
     lipS = (l, x, z) => l.z(x) - z,
     lipK = (l, x) => 1 - smooth(l.end - (l.run || 3), l.end, x),
     gateK = (l, x) => {
@@ -1032,6 +1032,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     W.town = g;
   }
   /* Stairs, walls, bridges, quay and the small things that lead from one place to the next */
+  W.wallStones = []; // where walls stand, so that a test can see that no lane runs into one
   function buildWays() {
     const k = new Kit(),
       r = rng(41),
@@ -1058,6 +1059,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
           h = l.h * lipK(l, x),
           y = height(x, z + 0.3),
           a = Math.atan((l.z(x + 0.1) - l.z(x - 0.1)) / 0.2);
+        W.wallStones.push([x, z, 'a garden wall']);
         for (let c = 0; c < 2; c++)
           k.lo(stone(), [x + c * 0.36, y + h * (0.26 + c * 0.5), z - 0.12 - c * 0.08], 0.84, h * 0.54, 0.5, 0.12, [
             0,
@@ -1073,6 +1075,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       if (SEAWALL.gates.some((g) => Math.abs(x - g) < 1.8)) continue;
       const z = wz(x) + 0.25,
         a = Math.atan2(wz(x + 0.2) - wz(x - 0.2), 0.4);
+      W.wallStones.push([x, z, 'the sea wall']);
       k.lo(stone(), [x, 0.72, z], 0.86, 0.9, 0.56, 0.12, [0, -a, 0]);
       k.lo(mixc('#e6dccf', '#cfc4bf', r()), [x, 1.2, z], 0.84, 0.15, 0.68, 0.06, [0, -a, 0]);
     }

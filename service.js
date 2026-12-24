@@ -3,7 +3,7 @@
 const Service = (() => {
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches,
     JAR = [0, Room.COUNTER.top + 0.02, Room.COUNTER.z - 0.22], // the tip jar at the end of the counter, wherever that is
-    POTS = (i) => [Room.OX + Room.RING(i)[0], Room.COUNTER.top + 0.45, Room.RING(i)[1]],
+    POTS = (i) => [Room.OX + Room.RING(i)[0], Room.BENCH.top + 0.45, Room.RING(i)[1]],
     { ACTS, NOW: M, arm, env, hump } = Moves;
 
   /* ---------- waiting and being glad; how everybody eats is in manners.js ---------- */

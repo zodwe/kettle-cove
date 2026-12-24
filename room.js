@@ -16,7 +16,7 @@ const Room = (() => {
       [11.8, 10.8, 14],
       [13.8, 13, 20],
     ],
-    // where tables stand in each of them until you move them; the kitchen takes the first three metres.
+    // where tables stand in each of them until you move them; the counter takes the first three metres, and the kitchen lies behind that.
     // The first is in the middle of the open floor. Nobody sits right before the stove until there is no room left elsewhere: you must see what is cooking.
     SPOTS = [
       [[0, 5.7], [2.75, 5], [-3.2, 5.5], [1.8, 7], [-3.2, 7.5], [-1.7, 4.75]],
@@ -32,12 +32,17 @@ const Room = (() => {
       [...FIRST, [-2.6, 7.4], [2.6, 7.4], [0, 4.7], [-4.8, 6.2], [4.8, 6.2], [-3.2, 9.7], [3.2, 9.7], [-4.9, 8.4], [4.9, 8.4], [-4.7, 4], [4.7, 4]],
       [...FIRST, [-2.6, 7.4], [2.6, 7.4], [0, 4.7], [-5, 6.2], [5, 6.2], [-5.2, 8.6], [5.2, 8.6], [0, 9.4], [-2.6, 9.8], [2.6, 9.8], [-5.2, 11], [5.2, 11], [-4.7, 4], [4.7, 4], [-3.3, 11.8], [3.3, 11.8], [0, 11.4]],
     ],
-    SLOTS = [4, 5, 7, 8], // how many things stand on the counter; it grows with the room
-    COUNTER = { w: 3.15, z: 2.2, d: 0.44, top: 1.0, n: 4 },
-    WIDE = (big) => 3.15 + (SLOTS[big] - 4) * 0.51, // half as long as this
-    RING = (i) => [0.6 - COUNTER.w + i * 1.02, COUNTER.z], // the middle of each place
-    PASS = (i) => [COUNTER.w - 1.53 + i * 0.6, COUNTER.z + 0.05], // and of the plates on the slate at the end
-    CHEF = 1.25, // where whoever cooks stands
+    // The kitchen is deeper than the room was once: its back wall stands at z = -BACK, so that everything in front of the counter kept its place.
+    BACK = 1.35, // a whole number of cells in feet.js
+    SLOTS = [6, 7, 9, 11], // how many things stand on the long bench along the back wall; it grows with the room
+    BENCH = { z: 0.46 - BACK, d: 0.42, top: 1.0, n: 6, from: 0, to: 0 },
+    RING = (i) => [BENCH.from + ((i + 0.5) * (BENCH.to - BENCH.from)) / BENCH.n, BENCH.z], // the middle of each place on it
+    STOVE = 0.1, // where whoever cooks stands, facing the wall
+    // the counter between kitchen and guests: plates wait on it, and there is room to work
+    COUNTER = { w: 3.15, z: 2.2, d: 0.44, top: 1.0 },
+    WIDE = (big) => [3.15, 3.66, 4.68, 5.19][big], // half as long as this
+    PASS = (i) => [-0.9 + i * 0.6, COUNTER.z + 0.05], // the plates on the slate in its middle
+    CHEF = 1.25, // where whoever brings them stands
     BLOOMS = [['#ffb52e', '#e0705a', '#ffe08a'], ['#e23d4b', '#ffffff', '#e23d4b'], ['#ff9fbd', '#ffffff', '#ffd24d'], ['#ffd24d', '#ff8b5a', '#ffffff']],
     GREENS = [['#8a9a4a', '#b0ac58'], ['#4a7a5a', '#6b9670'], ['#6fb85c', '#a2d676'], ['#58a04f', '#86c062']],
     LAWN = ['#b7ad62', '#e9f1f8', '#a4d683', '#8fcb6c'];
@@ -46,6 +51,7 @@ const Room = (() => {
     YARDS = [[-2.6, 1.65], [2.6, 1.65], [-2.6, 3.65], [2.6, 3.65]]; // where garden tables stand at first
   let W = 8.4,
     D = 8.6,
+    K = BACK, // how far the room goes back behind z = 0 (nothing in other houses)
     size = 0,
     n = 2, // tables that stand here
     season = 0,
@@ -69,13 +75,13 @@ const Room = (() => {
     if (z > D + 5 || Math.abs(x) > W / 2 + 3) return true;
     if (z > D - 0.2 - r && z < D + 0.2 + r) return Math.abs(x) > 1.02 - r;
     if (z > D) return false;
-    if (Math.abs(x) > W / 2 - 0.12 - r || z < 0.5 + r) return true;
+    if (Math.abs(x) > W / 2 - 0.12 - r || z < BENCH.z + BENCH.d + r) return true;
     if (Math.abs(x) < COUNTER.w + r && Math.abs(z - COUNTER.z) < COUNTER.d + r) return true;
     for (const [a, b, q] of solid) if ((x - a) ** 2 + (z - b) ** 2 < (q + r) ** 2) return true;
     for (const [a, b, w, d] of boxes) if (Math.max(0, Math.abs(x - a) - w) ** 2 + Math.max(0, Math.abs(z - b) - d) ** 2 < r * r) return true;
     return false;
   };
-  const { lay, path, collide, flood } = Feet(OX, shut, () => [W, D]);
+  const { lay, path, collide, flood } = Feet(OX, shut, () => [W, D, -BACK]);
   /* where people stand: a guest sits behind the table and faces us */
   const seat = (i) => [SEAT[i].x, SEAT[i].z],
     face = (i) => SEAT[i].ry,
@@ -100,7 +106,7 @@ const Room = (() => {
       round(i)
         .filter((p) => !shut(...p, 0.2))
         .sort((p, q) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(q[0] - x, q[1] - z))[0] || collide(TB[i][0], SEAT[i].tz + 1.1),
-    toRing = (i) => [OX + RING(i)[0], CHEF],
+    toRing = (i) => [OX + RING(i)[0], STOVE],
     toPass = (i, x, z) => (z > COUNTER.z ? [OX + PASS(i)[0], COUNTER.z + 0.95] : [OX + PASS(i)[0], CHEF]),
     gate = () => [OX, D + (base?.yard ? YARD.to + 0.3 : 0.9)],
     comeIn = (i) => [gate(), ...path(...gate(), ...beside(i)), seat(i)],
@@ -118,9 +124,9 @@ const Room = (() => {
     // where people come from and go to: round the corner, or up the garden path when there is a terrace
     leave = (side) => [OX + (side ? 1 : -1) * (base?.yard ? 1.5 : W / 2 + 1), D + (base?.yard ? YARD.to + 3 : 4.4)],
     HOME = {
-      get you() { return [OX - 1, CHEF]; },
-      get cook() { return [OX + 0.6, CHEF]; },
-      get run() { return [OX + PASS(2)[0], COUNTER.z + 1.05]; },
+      get you() { return [OX - 1, 0.6]; },
+      get cook() { return [OX + 0.6, 0.6]; },
+      get run() { return [OX + 1.9, COUNTER.z + 1.05]; },
       get clean() { return [OX - W / 2 + 0.75, COUNTER.z + 1.2]; },
       get out() { return [OX, D + 4.6]; },
     };
@@ -149,10 +155,10 @@ const Room = (() => {
       [w, d] = SIZES[big];
     return {
       own, size: big, w, d, yard: !!own.terrace, far: own.terrace ? d + YARD.to : d,
-      solid: [[-w / 2 + 0.98, 0.72, 0.62], [-1.72, d - 0.55, 0.28], ...(own.gram ? [[-w / 2 + 0.62, 3.6, 0.35]] : []), ...(own.tower ? [5.3, 4.3, 3.5].map((z) => [w / 2 - 0.62, z, 0.55]) : [])],
+      solid: [[-w / 2 + 0.98, 0.72 - BACK, 0.62], [-1.72, d - 0.55, 0.28], ...(own.gram ? [[-w / 2 + 0.62, 3.6, 0.35]] : []), ...(own.tower ? [5.3, 4.3, 3.5].map((z) => [w / 2 - 0.62, z, 0.55]) : [])],
       keep: [
         [0, 1.65, WIDE(big) + 0.85, 1.65], // the kitchen and the way round it
-        [-w / 2 + 0.95, 0.75, 0.95, 0.85],
+        [0, (0.6 - BACK) / 2, w / 2, (0.6 + BACK) / 2], // the bench along the wall
         [0, d - 0.4, 1.05, 0.5], // the door
         [-1.72, d - 0.55, 0.34, 0.36], // the bin
         [0, d + 2.4, 0.75, 2.4], // the way in over the terrace
@@ -162,8 +168,8 @@ const Room = (() => {
       // what hangs already: [from, to] along each wall
       hung: {
         0: [[-1.34, 1.34], [-w / 2, -w / 2 + 1.5], [w / 2 - 1.7, w / 2], ...panes(big).map(([x, q]) => [x - q / 2 - 0.42, x + q / 2 + 0.42])],
-        1: [[0, d * 0.2 + 0.95]],
-        3: [[0, d * 0.2 + 0.95], ...(own.tower ? [[2.8, 6]] : [])],
+        1: [[-BACK, d * 0.2 + 0.95]],
+        3: [[-BACK, d * 0.2 + 0.95], ...(own.tower ? [[2.8, 6]] : [])],
       },
     };
   }
@@ -228,7 +234,7 @@ const Room = (() => {
   // What can be reached from the door: the hob, the plates, where staff wait, every chair, every table.
   function reached() {
     const can = flood(...gate());
-    return [Array.from({ length: COUNTER.n }, (_, i) => i).every((i) => can(...toRing(i))), can(...toPass(0, 0, 9)), can(...HOME.run, 0.8), can(...HOME.clean, 0.8), ...TB.map((_, i) => can(...beside(i)) && round(i).some((p) => !shut(...p, 0.2) && can(...p)))];
+    return [Array.from({ length: BENCH.n }, (_, i) => i).every((i) => can(...toRing(i))), can(...toPass(0, 0, 9)), can(...HOME.run, 0.8), can(...HOME.clean, 0.8), ...TB.map((_, i) => can(...beside(i)) && round(i).some((p) => !shut(...p, 0.2) && can(...p)))];
   }
   // nothing may be cut off that can be reached in the bare room (with a stair in the smallest room, not everything can)
   // for tests: which of them cannot be reached now
@@ -245,7 +251,9 @@ const Room = (() => {
     base = plan(own);
     [W, D] = [base.w, base.d];
     COUNTER.w = WIDE(base.size);
-    COUNTER.n = SLOTS[base.size];
+    BENCH.n = SLOTS[base.size];
+    BENCH.from = -W / 2 + 1.62; // next to the iron stove
+    BENCH.to = W / 2 - 0.12;
     const PLACES = SPOTS[base.size];
     stand(PLACES.slice(0, count).map(([x, z]) => ({ x, z })), []);
     base.bare = reached();
@@ -411,24 +419,25 @@ const Room = (() => {
     if (f.kind === 'check') {
       const s = 0.98,
         nx = Math.ceil(W / s),
-        nz = Math.ceil(D / s),
+        nz = Math.ceil((D + K) / s),
         w = W / nx,
-        d = D / nz;
-      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) k.x(vary((i + j) % 2 ? f.a : f.b, r(), 0.16), [-W / 2 + w * (i + 0.5), -0.05, d * (j + 0.5)], w - 0.015, 0.1, d - 0.015, 0.02, [0, 0, 0], 'lit', 0);
+        d = (D + K) / nz;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) k.x(vary((i + j) % 2 ? f.a : f.b, r(), 0.16), [-W / 2 + w * (i + 0.5), -0.05, d * (j + 0.5) - K], w - 0.015, 0.1, d - 0.015, 0.02, [0, 0, 0], 'lit', 0);
     } else {
       const w = 0.44,
-        m = Math.round(D / w);
+        m = Math.round((D + K) / w),
+        d = (D + K) / m;
       for (let j = 0; j < m; j++) {
         // long boards, each row broken in another place
         let x = -W / 2;
         while (x < W / 2 - 0.01) {
           const L = Math.min(W / 2 - x, 1.7 + r() * 1.9);
-          k.lo(mixc(f.a, f.b, r()), [x + L / 2, -0.05, (j + 0.5) * (D / m)], L - 0.018, 0.1, D / m - 0.018, 0.025, [0, 0, 0], 'lit', 0);
+          k.lo(mixc(f.a, f.b, r()), [x + L / 2, -0.05, (j + 0.5) * d - K], L - 0.018, 0.1, d - 0.018, 0.025, [0, 0, 0], 'lit', 0);
           x += L;
         }
       }
     }
-    k.lo('#8a5a45', [0, -0.16, D / 2], W + 0.3, 0.16, D + 0.3, 0.04);
+    k.lo('#8a5a45', [0, -0.16, (D - K) / 2], W + 0.3, 0.16, D + K + 0.3, 0.04);
   }
   const H = 3.25,
     // the side walls sink towards us, so that nothing hides behind them
@@ -459,6 +468,7 @@ const Room = (() => {
       N = Math.round(W / strip),
       w = W / N;
     // back
+    k.push(0, 0, -K);
     k.lo(mixc(p.a, '#5a4048', 0.35), [0, H / 2, -T], W + 0.3, H, T, 0.03);
     for (let i = 0; i < N; i++) {
       const x = -W / 2 + w * (i + 0.5);
@@ -469,15 +479,16 @@ const Room = (() => {
     k.lo(mixc(p.wood, '#ffffff', 0.25), [0, 1.08, 0.02], W, 0.09, 0.2, 0.03);
     k.lo(mixc(p.wood, '#3a2430', 0.18), [0, 0.07, 0.05], W, 0.14, 0.08, 0.03);
     k.lo(WOOD, [0, H + 0.03, -0.06], W + 0.5, 0.17, 0.32, 0.06);
+    k.pop();
     // sides, in strips that step down in one soft curve
-    const M = Math.round(D / strip),
-      d = D / M;
+    const M = Math.round((D + K) / strip),
+      d = (D + K) / M;
     for (const s of [-1, 1]) {
       const X = s * (W / 2 + 0.05),
         ry = -s * Math.PI * 0.5,
         cap = [];
       for (let i = 0; i < M; i++) {
-        const z = d * (i + 0.5),
+        const z = d * (i + 0.5) - K,
           h = fall(z),
           a = fall(z - d / 2), // the top of a strip slopes with the rail, so that no corner looks out of it
           e = fall(z + d / 2),
@@ -487,10 +498,11 @@ const Room = (() => {
         k.lo(vary(p.wood, (i * 0.37) % 1, 0.3), [X - s * 0.015, b / 2, z], 0.15, b, d - 0.012, 0.03);
         k.add(sloped(a, e), mixc(p.a, '#5a4048', 0.35), [X + s * 0.11, 0, z], [0.12, 1, d + 0.004]);
       }
+      if (K) cap.push([X + s * 0.05, H + 0.03, -K]);
       for (let i = 0; i <= 16; i++) cap.push([X + s * 0.05, fall((D * i) / 16) + 0.03, (D * i) / 16]);
       rod(k, WOOD, cap, 0.13, 7);
-      const end = cap.findIndex((q) => q[1] < 1.3);
-      k.lo(mixc(p.wood, '#ffffff', 0.25), [X - s * 0.04, 1.08, (end * D) / 32], 0.2, 0.09, (end * D) / 16, 0.03);
+      const end = cap.find((q) => q[1] < 1.3)[2] + K;
+      k.lo(mixc(p.wood, '#ffffff', 0.25), [X - s * 0.04, 1.08, end / 2 - K], 0.2, 0.09, end, 0.03);
     }
     // low front wall with a gate, and two lantern posts
     for (const s of [-1, 1]) {
@@ -518,42 +530,58 @@ const Room = (() => {
     k.lo('#e2b07c', [0, top - 0.06, z], w * 2 + 0.16, 0.14, d * 2 + 0.16, 0.06);
     // a brass foot rail
     rod(k, '#e8b04a', [[-w + 0.1, 0.16, z + d + 0.1], [w - 0.1, 0.16, z + d + 0.1]], 0.03, 6);
-    // the pass: a slate where plates wait
-    k.lo('#7a8794', [PASS(1)[0] + 0.1, top + 0.03, z], 2.1, 0.05, d * 2 - 0.14, 0.03);
-    // tip jar and bell at the very end
-    // shelves on the wall behind, fuller as time goes by
-    const J = ['#e8566f', '#ffd24d', '#8fb3d9', '#ff9f6e', '#7fc4a0', '#c79ad0', CREAM];
-    for (let s = 0; s < 2; s++) {
-      const y = 1.42 + s * 0.56;
-      k.lo(WOOD, [0, y, 0.2], 2.5, 0.08, 0.4, 0.03);
-      for (const q of [-1, 1]) k.lo(DARK, [q * 1.0, y - 0.13, 0.14], 0.07, 0.2, 0.24, 0.02);
-      for (let i = 0; i < 9; i++) {
-        const x = -1.08 + i * 0.27,
-          c = J[(i * 3 + s * 2) % 7];
-        (i + s) % 3 === 2 ? cup(k, x, y + 0.04, 0.2, c) : jar(k, x, y + 0.04, 0.18, c, 0.92 + ((i * 7) % 3) * 0.07);
-      }
+    // the pass: a slate in the middle where plates wait
+    k.lo('#7a8794', [0, top + 0.03, z], 2.5, 0.05, d * 2 - 0.14, 0.03);
+    // to the left the sink and a board to chop on, to the right flour and whatever is being found out (study.js), the tip jar at the very end
+    low(k, '#e8f2f2', [-w + 0.55, top, z], 0.32, 0.05, 1, 18);
+    low(k, '#a9c6cc', [-w + 0.55, top + 0.012, z], 0.26, 0.05, 1, 18);
+    rod(k, '#e8b04a', [[-w + 0.55, top, z - 0.36], [-w + 0.55, top + 0.32, z - 0.36], [-w + 0.55, top + 0.32, z - 0.14]], 0.03, 6);
+    k.lo(PALE, [-1.78, top + 0.03, z], 0.72, 0.05, 0.46, 0.03, [0, 0.08, 0]);
+    k.add(GEO.cap(0.1, 0.2), '#d98a4a', [-1.86, top + 0.13, z], 1, [0, 0.4, Math.PI / 2]);
+    for (const [q, c] of [[0.2, '#e8604c'], [0.26, '#8fc06a']]) dot(k, c, [-1.78 + q, top + 0.1, z + (q > 0.22 ? -0.1 : 0.08)], 0.07);
+    low(k, CREAM, [w - 0.62, top + 0.15, z - 0.12], 0.15, 0.3, 0.9, 10);
+
+    /* the long bench along the back wall, where everything that cooks stands side by side */
+    const { from, to, n } = BENCH,
+      bw = to - from,
+      mid = (from + to) / 2,
+      bz = BENCH.z,
+      bd = BENCH.d;
+    k.lo('#f2d7a8', [mid, 0.45, bz], bw - 0.06, 0.9, bd * 2 - 0.12, 0.05);
+    k.lo('#e2b07c', [mid, BENCH.top - 0.06, bz], bw + 0.06, 0.14, bd * 2 + 0.06, 0.05);
+    for (let i = 0; i < n; i++) {
+      const q = bw / n,
+        x = from + (i + 0.5) * q;
+      k.lo('#fbe9c6', [x, 0.44, bz + bd - 0.05], q - 0.08, 0.72, 0.05, 0.03);
+      if (i % 3 === 1) {
+        // drawers here and there
+        k.lo('#e8cfa0', [x, 0.58, bz + bd - 0.02], q - 0.2, 0.02, 0.03, 0.01);
+        for (const y of [0.68, 0.36]) k.lo('#e8b04a', [x, y, bz + bd - 0.01], 0.2, 0.04, 0.04, 0.015);
+      } else dot(k, '#e8b04a', [x + (i % 2 ? 0.3 : -0.3), 0.6, bz + bd - 0.01], 0.04);
     }
-    // pans on hooks
-    rod(k, '#e8b04a', [[-1.15, 2.72, 0.22], [1.15, 2.72, 0.22]], 0.025, 5);
+    k.lo('#2f6e78', [mid, 0.05, bz + bd - 0.1], bw - 0.1, 0.1, 0.1, 0.02);
+    // everything on the wall is counted from the wall
+    k.push(0, 0, -K);
+    // tiles behind the bench
+    for (let i = 0, m = Math.round(bw / 0.3); i < m; i++) k.lo(i % 2 ? '#d9efe9' : '#bfe0da', [from + ((i + 0.5) * bw) / m, 1.2, 0.03], bw / m - 0.015, 0.26, 0.05, 0.015);
+    // a shelf over it, high enough for whatever stands there
+    const J = ['#e8566f', '#ffd24d', '#8fb3d9', '#ff9f6e', '#7fc4a0', '#c79ad0', CREAM],
+      y = 1.98;
+    k.lo(WOOD, [0, y, 0.2], 2.5, 0.08, 0.4, 0.03);
+    for (const q of [-1, 1]) k.lo(DARK, [q * 1.0, y - 0.13, 0.14], 0.07, 0.2, 0.24, 0.02);
+    for (let i = 0; i < 9; i++) {
+      const x = -1.08 + i * 0.27,
+        c = J[(i * 3 + 2) % 7];
+      i % 3 === 1 ? cup(k, x, y + 0.04, 0.2, c) : jar(k, x, y + 0.04, 0.18, c, 0.92 + ((i * 7) % 3) * 0.07);
+    }
+    // pans on hooks over that
+    rod(k, '#e8b04a', [[-1.15, 2.92, 0.22], [1.15, 2.92, 0.22]], 0.025, 5);
     for (let i = 0; i < 5; i++) {
       const x = -0.9 + i * 0.45,
         c = ['#c9764e', '#5b8fb8', '#e8b04a', '#e0705a', '#7fae72'][i];
-      rod(k, c, [[x, 2.7, 0.24], [x, 2.52, 0.24]], 0.02, 4);
-      low(k, c, [x, 2.42 - (i % 2) * 0.03, 0.24], 0.14 + (i % 2) * 0.03, 0.08, 1, 14, FLAT);
+      rod(k, c, [[x, 2.9, 0.24], [x, 2.74, 0.24]], 0.02, 4);
+      low(k, c, [x, 2.65 - (i % 2) * 0.03, 0.24], 0.14 + (i % 2) * 0.03, 0.08, 1, 14, FLAT);
     }
-    // work bench under them: flour, a loaf, a chopping board, the sink
-    k.lo('#f2d7a8', [0, 0.45, 0.3], 3.3, 0.9, 0.5, 0.05);
-    k.lo(WOOD, [0, 0.94, 0.32], 3.45, 0.1, 0.6, 0.04);
-    for (let i = 0; i < 4; i++) {
-      k.lo('#fbe9c6', [-1.23 + i * 0.82, 0.46, 0.56], 0.72, 0.7, 0.04, 0.03);
-      dot(k, '#e8b04a', [-1.23 + i * 0.82 + 0.24, 0.55, 0.6], 0.04);
-    }
-    low(k, '#e8f2f2', [-1.0, 1.0, 0.33], 0.27, 0.05, 1, 16);
-    low(k, '#a9c6cc', [-1.0, 1.01, 0.33], 0.22, 0.05, 1, 16);
-    rod(k, '#e8b04a', [[-1.0, 1, 0.12], [-1.0, 1.32, 0.12], [-1.0, 1.32, 0.3]], 0.03, 6);
-    k.lo(PALE, [0.15, 1.01, 0.34], 0.62, 0.05, 0.36, 0.03);
-    k.add(GEO.cap(0.1, 0.2), '#d98a4a', [0.15, 1.1, 0.34], 1, [0, 0.4, Math.PI / 2]);
-    low(k, CREAM, [-0.46, 1.13, 0.34], 0.15, 0.3, 0.9, 10); // flour; what is being found out lies on the right (study.js)
     // an old iron stove that keeps the room warm, and a basket of logs
     k.push(-W / 2 + 0.98, 0, 0.72);
     low(k, '#4b5160', [0, 0.5, 0], 0.46, 0.92, 0.9, 14);
@@ -576,6 +604,7 @@ const Room = (() => {
     k.add(GEO.cone(4), '#ff9fbd', [0.03, 1.8, 0.07], [0.08, 0.1, 0.03], [0, 0, Math.PI / 2]);
     for (let i = 0; i < 3; i++) k.lo('#cfe6e2', [0.3, 1.88 - i * 0.09, 0.075], 0.24, 0.03, 0.02, 0.01);
     k.pop();
+    k.pop();
     if (told.bram >= 4) {
       k.push(W / 2 - 0.5, 0, 3.2);
       rod(k, WOOD, [[0, 0, 0], [0, 1.7, 0], [-0.4, 1.75, 0]], 0.06, 6);
@@ -596,7 +625,7 @@ const Room = (() => {
         const P = [],
           m = 7;
         for (let i = 0; i <= m; i++) {
-          const z = 0.2 + (i / m) * D * 0.52,
+          const z = 0.2 - K + (i / m) * (D * 0.52 + K),
             x = s * (W / 2 - 0.16);
           P.push([x, Math.min(fall(z) + 0.05, H) - 0.12 - Math.sin((i / m) * Math.PI) * 0.22, z]);
           if (i && i < m) {
@@ -620,16 +649,18 @@ const Room = (() => {
     }
     if (own.roof) {
       // baskets of green hang from the beam
+      k.push(0, 0, -K);
       for (const x of [-W * 0.42, -W * 0.2, W * 0.2, W * 0.42]) {
         rod(k, '#8c5a44', [[x, H, 0.35], [x, H - 0.3, 0.35]], 0.015, 4);
         low(k, WOOD, [x, H - 0.42, 0.35], 0.16, 0.2, 1.4, 9);
         clump(k, x, H - 0.34, 0.35, 0.36, 4, 0.2);
         for (const q of [-0.18, 0.02, 0.2]) rod(k, GREENS[season][0], [[x + q, H - 0.36, 0.5], [x + q * 1.3, H - 0.72 - Math.abs(q), 0.54]], [0.05, 0.02], 5);
       }
+      k.pop();
     }
     if (own.jetty) {
-      // a ship in full sail on the shelf by the menu
-      k.push(W / 2 - 1.05, 1.28, 0.24, 0.1);
+      // a ship in full sail on a shelf over the menu
+      k.push(W / 2 - 1.05, 2.66, 0.24 - K, 0.1);
       k.lo(WOOD, [0, -0.06, 0], 1, 0.06, 0.34, 0.02);
       k.add(GEO.sph(9, 6), '#b5674f', [0, 0.09, 0], [0.32, 0.1, 0.1]);
       rod(k, DARK, [[0, 0.1, 0], [0, 0.42, 0]], 0.014, 4);
@@ -649,7 +680,7 @@ const Room = (() => {
   // puts the mesh of a table or a piece where it belongs
   function place(g, p) {
     const wall = onWall(p);
-    g.position.set(wall && p.r ? (p.r === 1 ? -W / 2 : W / 2) : p.x, wall ? hang(p) || 1.7 : onRug(p) ? 0.004 : 0, wall && !p.r ? 0 : p.z);
+    g.position.set(wall && p.r ? (p.r === 1 ? -W / 2 : W / 2) : p.x, wall ? hang(p) || 1.7 : onRug(p) ? 0.004 : 0, wall && !p.r ? -K : p.z);
     g.rotation.y = ((p.r || 0) * Math.PI) / 2;
   }
 
@@ -709,7 +740,7 @@ const Room = (() => {
         p.rotation.y = ry;
         g.add(p);
       };
-    for (const [x, w] of panes(size)) hole(x, 1.88, 0.02, 0, w, w > 1 ? 0.95 : 0.9);
+    for (const [x, w] of panes(size)) hole(x, 1.88, 0.02 - K, 0, w, w > 1 ? 0.95 : 0.9);
     for (const s of [-1, 1]) hole(s * (W / 2 - 0.02), 1.82, D * 0.2, -s * Math.PI * 0.5, 1.05, 0.72);
     mat = null;
     if (o.loose || !mine.some(onRug)) { // yours instead
@@ -755,7 +786,10 @@ const Room = (() => {
     }
     for (const p of parts) place(p.g, p), g.add(p.g);
     if (own.terrace) boards(k);
-    g.add(Outlook.garden(out, { W, D, season, yard: own.terrace ? YARD.to : 0 }, live), k.mesh('dry'), out.mesh('dry', true));
+    const green = Outlook.garden(out, { W, D: D + K, season, yard: own.terrace ? YARD.to : 0 }, live),
+      bushes = out.mesh('dry', true);
+    green.position.z = bushes.position.z = -K; // it begins at the back wall
+    g.add(green, k.mesh('dry'), bushes);
     g.position.x = OX;
     scene.add(g);
     all = g;
@@ -772,10 +806,12 @@ const Room = (() => {
   function shell(k, out, o) {
     const mine = [W, D, season, lamps];
     [W, D, season, lamps] = [o.w, o.d, o.season, []];
+    K = 0;
     floor(k, o.floor);
     walls(k, o.wall);
     const g = Outlook.garden(out, { W, D, season }, o.live || []);
     [W, D, season, lamps] = mine;
+    K = BACK;
     return g;
   }
 
@@ -783,9 +819,9 @@ const Room = (() => {
   // bar: an id for each place, or nothing there; tint: the colours you chose. Only what has changed is made anew.
   function kits(bar, tint = {}) {
     if (!all) return;
-    for (let i = 0; i < Math.max(units.length, COUNTER.n); i++) {
+    for (let i = 0; i < Math.max(units.length, BENCH.n); i++) {
       let u = units[i];
-      const id = i < COUNTER.n ? bar[i] || '' : null,
+      const id = i < BENCH.n ? bar[i] || '' : null,
         c = (id && tint[id]) || '';
       if (u && u.id === id && u.tint === c && u.g.parent === all) continue;
       // it may only have moved along
@@ -802,7 +838,7 @@ const Room = (() => {
       units[i] = u = id ? Kitchen.unit(id, c) : board(i);
       u.id = id;
       u.tint = c;
-      u.g.position.set(RING(i)[0], COUNTER.top, COUNTER.z - (u.size > 1 ? 0.05 : 0));
+      u.g.position.set(RING(i)[0], BENCH.top, BENCH.z - (u.size > 1 ? 0.05 : 0));
       u.g.scale.setScalar(u.size || 1);
       all.add(u.g);
     }
@@ -979,7 +1015,7 @@ const Room = (() => {
     if (World.indoors) for (const [m, tick] of live) tick(m, t);
   }
   const api = {
-    OX, SIZES, get PLACES() { return SPOTS[base.size]; }, WERE, COUNTER, SLOTS, RING, PASS, CHEF, TB, HOME, H,
+    OX, SIZES, get PLACES() { return SPOTS[base.size]; }, WERE, COUNTER, BENCH, BACK, SLOTS, RING, PASS, CHEF, TB, HOME, H,
     here, shut, path, YARDS, leave, outside: (z) => z > D, collide, seat, face, SEAT, holds, beside, toTable, toRing, toPass, comeIn, goOut, piano, toPiano, offPiano, build, shell, light,
     bits: { rug, pot },
     hob, kits, pass, dirt, clear, move, rubbish, BIN,
