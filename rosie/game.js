@@ -15,6 +15,7 @@
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches,
     KEY = 'rosies-cafe-1',
     CAFE = "Rosie's Cafe",
+    YOU = 'Rosie', // her name, until she picks another
     today = () => {
       const d = new Date();
       return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
@@ -38,7 +39,7 @@
     coins: 0,
     total: 0,
     season: FIRST,
-    you: 'Rosie', // can be changed in front of the mirror
+    you: YOU, // can be changed in front of the mirror
     winter: 1, // this save knows that the year begins in winter
     dayIn: 0,
     year: 0,
@@ -148,6 +149,7 @@
     saveFail = false;
   const merge = (o) => {
     const f = fresh();
+    if (!o.you?.trim()) o.you = YOU; // left empty, or from before she had a name
     if (!o.winter && !o.season && !o.year) o.season = FIRST; // begun in the first autumn, when the year still started there
     if (o.baitOn === undefined) o.baitOn = o.tool?.bait || 0;
     if (!o.menu && o.dish) o.menu = [...DISHES, ...GRANS].filter((d) => o.dish[d.id]).sort((a, b) => b.base - a.base).slice(0, 4).map((d) => d.id); // everything used to be on the menu
@@ -980,7 +982,7 @@
   }
   function granHello(then) {
     S.gran.hello = 1;
-    granCard(S.total ? 'Pell found an old letter!' : `Dear ${esc(S.you || 'you')},`, Gran.HELLO, 'Thank you, Uncle Zak!', 'folk:gran', then);
+    granCard(S.total ? 'Pell found an old letter!' : `Dear ${esc(S.you)},`, Gran.HELLO, 'Thank you, Uncle Zak!', 'folk:gran', then);
   }
   function granPost() {
     if (S.finlo === 1 || S.finlo === 2 || S.letter) return;
@@ -1725,7 +1727,7 @@
   function mirrorOff() {
     const m = mir,
       y = Town.you;
-    S.you = $('who').value.trim();
+    S.you = $('who').value.trim() || YOU;
     S.mirror = 1;
     $('me').hidden = true;
     $('me').innerHTML = '';
