@@ -45,6 +45,8 @@ const SEASONS = [
     line: 'Hot decks, cold drinks.',
   },
 ];
+const FIRST = 1, // the season a new game begins in: winter. Everything that happens once a season goes round from there
+  nthOf = (season) => (season - FIRST + 4) % 4; // which season of the year it is, 0..3
 const DAYS_PER_SEASON = 28, // four weeks; the last night is the festival
   DAY_LEN = 240, // seconds from morning to bedtime; the clock runs in town and in the cafe alike
   CLOSE = 0.8, // the part of the day when the cafe has to shut
@@ -71,12 +73,12 @@ const WEATHER_BY_SEASON = [
 // `uses`: what goes into it. A plate takes up to FRESH_MAX of it from the bag, and for each one the guest pays FRESH more.
 const FRESH = 0.1,
   FRESH_MAX = 3;
-// The four recipes Gran May hid around the cove (gran.js), one for each season. They are never sold.
+// The four recipes Uncle Zak hid around the cove (gran.js), one for each season. They are never sold.
 const GRANS = [
-  { id: 'crumble', name: 'Gran’s apple crumble', uses: 'fruit', base: 16, cook: 3.4, lv: 1, kind: 'baked', season: 0, gran: 0 },
-  { id: 'buns', name: 'Snowed-in buns', uses: 'wood', base: 30, cook: 3.4, lv: 1, kind: 'baked', season: 1, gran: 1 },
-  { id: 'trifle', name: 'Oops trifle', uses: 'fruit', base: 46, cook: 3, lv: 1, kind: 'cold', season: 2, gran: 2 },
-  { id: 'float', name: 'Sleepy island float', uses: 'shell', base: 62, cook: 2.8, lv: 1, kind: 'cold', season: 3, gran: 3 },
+  { id: 'crumble', name: 'Uncle Zak’s crumble', uses: 'fruit', base: 62, cook: 3.4, lv: 1, kind: 'baked', season: 0, gran: 0 },
+  { id: 'buns', name: 'Snowed-in buns', uses: 'wood', base: 16, cook: 3.4, lv: 1, kind: 'baked', season: 1, gran: 1 },
+  { id: 'trifle', name: 'Oops trifle', uses: 'fruit', base: 30, cook: 3, lv: 1, kind: 'cold', season: 2, gran: 2 },
+  { id: 'float', name: 'Sleepy island float', uses: 'shell', base: 46, cook: 2.8, lv: 1, kind: 'cold', season: 3, gran: 3 },
 ];
 const DISHES = [
   {
@@ -627,7 +629,7 @@ const CLOTHES = [
   { id: 'starcape', slot: 'back', name: 'Night sky cape', lv: 37, cost: { coins: 115000 } },
   // the fisherman's set: prizes, never for sale
   { id: 'fishhat', slot: 'hat', name: 'Sou’wester', cost: 0, story: 'fishing' },
-  { id: 'granapron', slot: 'top', name: 'Gran’s apron', cost: 0, story: 'gran' },
+  { id: 'granapron', slot: 'top', name: 'Uncle Zak’s apron', cost: 0, story: 'gran' },
   { id: 'fishcoat', slot: 'top', name: 'Oilskin coat', cost: 0, story: 'fishing' },
   { id: 'fishboots', slot: 'feet', name: 'Sea boots', cost: 0, story: 'fishing' },
   { id: 'fishbag', slot: 'back', name: 'Fishing creel', cost: 0, story: 'fishing' },
@@ -1111,24 +1113,22 @@ const TASKS = [
 ];
 
 // Festival nights: three captions at most, each with how far Oom has risen
+// FEST_OPEN: how the night begins, by season. FEST: Oom's story, by how many festivals you have seen.
+const FEST_OPEN = ['Candles, for the harvest moon.', 'A light for every boat home.', 'Bram rings the old ferry bell.', 'Lantern Night. Nobody goes home.'];
 const FEST = [
   [
-    ['Candles, for the harvest moon.', 0],
     ['The islet sighs.', 0.34],
     ['Islands don’t do that.', 0.34],
   ],
   [
-    ['A light for every boat home.', 0],
     ['One eye opens. Big as your door.', 0.76],
     ['It smiles. Back to sleep.', 0.74],
   ],
   [
-    ['Bram rings the old ferry bell.', 0],
     ['The bay hums back.', 0.4],
-    ['Two eyes! One falling petal.', 0.82],
+    ['Two eyes, round as moons!', 0.82],
   ],
   [
-    ['Lantern Night. Nobody goes home.', 0],
     ['The bay rises. And rises.', 1],
     ['“Is it too late for tea?”', 1.25],
   ],

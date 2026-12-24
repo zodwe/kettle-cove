@@ -320,19 +320,15 @@ const Wear = (() => {
       },
     },
     granapron: {
-      c: '#c86a86',
-      cuff: '#fff3e0',
-      leg: 0,
-      long: 1,
-      paint(b) {
-        // a faded rose dress, and over it the cream apron with one patched pocket
-        b.add(new THREE.CylinderGeometry(0.235, 0.425, 0.42, 14, 1, true, -0.85, 1.7), '#fff6e2', [0, 0.47, 0.014], [1.02, 1, 0.97], [0, 0, 0], 'lit', 0.08);
-        ball(b, '#fff6e2', [0, 0.74, 0.17], [0.13, 0.11, 0.06]);
-        hoop(b, '#4aa3a8', 0.665, 0.262, 0.06);
-        for (let i = 0; i < 9; i++) bit(b, '#ffffff', [Math.sin(-0.8 + i * 0.2) * 0.425, 0.275, Math.cos(-0.8 + i * 0.2) * 0.41], [0.05, 0.035, 0.03]);
-        ball(b, '#4aa3a8', [0.14, 0.45, 0.335], [0.085, 0.075, 0.025], [-0.3, 0.35, 0]);
-        ball(b, '#ffd24d', [0.145, 0.46, 0.355], [0.03, 0.03, 0.02], [-0.3, 0.35, 0]);
-        for (const s of [-1, 1]) ball(b, '#fff6e2', [s * 0.07, 0.62, -0.27], [0.085, 0.05, 0.03], [0, 0, s * 0.4]);
+      c: '#d5473f',
+      cuff: '#a8322f',
+      leg: '#3f5580',
+      paint(b, apron) {
+        // a red jumper, and over it the cream apron with a star on its pocket
+        apron(b, '#fff6e2');
+        ball(b, '#4aa3a8', [0, 0.4, 0.375], [0.12, 0.085, 0.022], [-0.12, 0, 0]);
+        b.shape('#ffd24d', star(0.052), 0.012, [0, 0.41, 0.402], [-0.12, 0, 0]);
+        hoop(b, '#a8322f', 0.8, 0.165, 0.2);
       },
     },
     picnicdress: {

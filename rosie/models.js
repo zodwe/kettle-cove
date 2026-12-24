@@ -848,18 +848,18 @@ function smoothBallLock() {
 }
 const FOLK3 = {
   you(o = {}) {
-    const { hat: A, top: T, feet, back, face, me: who } = { ...LOOK, ...o },
+    const { hat: A, top: T, feet, back, face, me: who, uncle } = { ...LOOK, uncle: '', ...o },
       me = Me.colours(who),
       X = Wear.top[T], // clothes.js
       F = Wear.feet[feet];
-    return folk(['you', T, A, feet, back, face, who].join(), (D) => {
+    return folk(['you', T, A, feet, back, face, who, uncle].join(), (D) => {
       const { skin: sk, hair, dark } = me,
         c = { teal: '#4aa3a8', jumper: '#e8913f', coat: '#d94f5f', dress: '#ffc4d3', sailor: '#ffffff', moon: '#46569f' }[T] || X?.c || '#4aa3a8',
         long = T === 'dress' || T === 'moon' || X?.long,
         H = { s: [0.47, 0.44, 0.43], chub: 0.1 },
         b = joints(D, {
           hy: 1.17,
-          habit: 'you',
+          habit: uncle ? 'laugh' : 'you',
           arm: { x: 0.25, y: 0.8, len: 0.27, r: 0.085, c, hand: sk, cuff: { coat: '#ffffff', sailor: '#4f86cf', jumper: '#fff1c9', moon: '#ffe58f', dress: '#ffffff' }[T] || X?.cuff || '#fff6e2' },
           leg: { len: 0.2, r: 0.1, c: T === 'dress' || X?.leg === 0 ? sk : X?.leg || '#4b5a7a', foot: (feet === 'sandals' ? sk : F?.c) || '#9a5f46', fs: F?.fs || [0.12, 0.085, 0.17], more: (k, s, y, d) => F ? F.paint(k, s) : k.add(GEO.sph(7, 5), '#fff1dc', [0, -0.215, d * 0.33], [0.124, 0.03, 0.172], [0, s * 0.18, 0]) },
         });
@@ -888,16 +888,22 @@ const FOLK3 = {
         b.t(T === 'moon' ? '#ffe58f' : '#ffffff', [0, 0.84, 0], 0.15, 0.3, TAU, [Math.PI / 2, 0, 0]);
       }
       if (T === 'teal') apron(b, '#fff6e2');
-      X?.paint(b);
+      X?.paint(b, apron);
       Wear.back[back]?.(D, b);
       const h = headOn(D, sk, H);
       if (me.ears === 'none') for (const s of [-1, 1]) h.s(sk, [s * 0.465, -0.05, 0], [0.06, 0.09, 0.055]);
       else Me.wild(D, me.ears, hair, dark);
       if (me.tail !== 'none') Me.tail(D, me.tail, hair, dark);
       Me.hair(h, me.style, hair, dark, A); // mirror.js
-      faceOn(D, H, { yaw: 0.4, pit: 0.0, r: 1.04, eye: { type: me.eyeType, iris: me.eyes, skin: sk, lash: me.marks.includes('l') }, blush: me.blush, brow: me.brow, browUp: 0.37, my: -0.36, mw: 1 });
+      faceOn(D, H, { yaw: 0.4, pit: 0.0, r: 1.04, eye: { type: me.eyeType, iris: me.eyes, skin: sk, lash: me.marks.includes('l') }, blush: me.blush, brow: me.brow, browUp: 0.37, my: -0.36, mw: 1, ...(uncle && { mouth: 0 }) });
       h.add(GEO.sph(7, 5), me.nose, [0, -0.07, 0.435], [0.032, 0.025, 0.026], [0, 0, 0], 'lit', 0);
       Me.marks(h, H, me);
+      if (uncle) {
+        // the beard goes all the way up to the hair, round a grin with teeth in it
+        for (const [y, p, r] of [[1.06, -0.08, 0.075], [0.98, -0.24, 0.08], [0.72, -0.44, 0.095], [0.4, -0.56, 0.1], [0.15, -0.66, 0.11]]) for (const s of [-1, 1]) h.s(me.dark, onHead(H, s * y, p, -0.02).p, [r, r, r * 0.8]);
+        h.s('#7a2f40', [0, -0.205, 0.425], [0.098, 0.062, 0.035], [0.35, 0, 0]);
+        h.s('#fffaf0', [0, -0.18, 0.449], [0.08, 0.024, 0.02], [0.35, 0, 0]);
+      }
       if (A === 'straw') h.push(0, 0, -0.05, 0, [1.27, 1.12, 1.27]); // over all that hair
       hatKit(h, A, { beret: '#b8436a', straw: '#4aa3a8' }[A] || '#ff7d6b', 0.3);
       if (A === 'straw') h.pop();
@@ -2002,8 +2008,8 @@ const FOLK3 = {
       return D;
     }),
 };
-// Gran May: silver bun, round glasses, her own apron, and the same skin as you
-FOLK3.gran = () => FOLK3.you({ hat: null, top: 'granapron', feet: 'clogs', back: null, face: 'specs', me: `${Me.read(LOOK.me).skin}.bun.6.${Me.read(LOOK.me).eyes}.none.r.round.none` });
+// Uncle Zak, who stands where Gran May stands in Kettle Cove: a big afro, a full beard, a red jumper under his apron, always laughing
+FOLK3.gran = () => FOLK3.you({ hat: null, top: 'granapron', feet: 'clogs', back: null, face: null, me: '4.cloud.1.0.none.rbt.round.none', uncle: 1 });
 const person3 = (who) => (typeof who === 'string' ? FOLK3[who]({}) : critter(who));
 
 /* ---------- movement ---------- */
@@ -2322,6 +2328,18 @@ const HABIT = {
     M.hy += (hump(u, 2.2, 2.9) - hump(u, 2.8, 3.5)) * 0.9;
     M.y += hump(u, 3.8, 4.2) * 0.08;
     M.joy += env(u, 4.1, 4.2, 5, 5.1);
+  }],
+  laugh: [3.4, (u) => {
+    // throws the head back and laughs until the whole belly shakes
+    const k = env(u, 0.1, 0.35, 2.6, 3.1),
+      s = Math.sin(u * 17) * k;
+    M.joy += k;
+    M.hx -= k * 0.2;
+    M.y += Math.abs(s) * 0.035;
+    M.sq += s * 0.045;
+    M.bx -= k * 0.06;
+    M.a0z += k * 0.3;
+    M.a1z += k * 0.3;
   }],
   nim: [5, (u) => {
     // has a little rain, shakes it off, feels better

@@ -3,7 +3,7 @@ const Xmas = (() => {
   const LEN = 10,
     TREE = [-4.7, 1.9],
     // who came, where they stand, which way they look, and when they cheer
-    WHO = [['hush', -6.9, 2.9, 0.45, 2.2], ['pell', -5.9, 4, 0.25, 1.4], ['bram', -2.1, 2.7, -0.25, 1.8], ['nim', -3.2, 4, -0.1, 2.6]],
+    WHO = [['hush', -6.7, 2.7, 0.45, 2.2], ['pell', -5.8, 4, 0.25, 1.4], ['gran', -3.2, 3.8, -0.1, 0.9], ['bram', -1.9, 2.6, -0.25, 1.8], ['nim', -1.8, 4.3, -0.3, 2.6]], // gran: Uncle Zak
     curve = (L) => new THREE.CatmullRomCurve3(L.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
   let G = null,
     on = null;
@@ -63,7 +63,7 @@ const Xmas = (() => {
     k.k('#d8344a', [0, 0.24, 0], 0.27, 0.52);
     k.s('#fffaf0', [0, 0.52, 0], 0.095);
     const m = k.mesh('folk');
-    m.position.set(0, b.R.tall - 0.06, 0);
+    m.position.set(0, b.R.tall + (b.look === 'gran' ? 0.1 : -0.06), 0);
     m.rotation.z = -0.14;
     b.R.inner.add(m);
     b.hat = m;
@@ -76,9 +76,12 @@ const Xmas = (() => {
     for (const [who, x, z, ry, at] of WHO) {
       const b = G.body(who, x, z, ry);
       b.ry = b.R.g.rotation.y = ry;
+      if (who === 'gran') b.R.g.scale.setScalar(1.12);
       hat(b);
       on.folk.push(Object.assign(b, { at }));
     }
+    const zak = on.folk.find((b) => b.look === 'gran');
+    on.dog = Benji.come(zak, zak.x - 0.95, zak.z + 0.75, 0.3);
     const y = World.y(...TREE);
     on.fly = [curve([[-25, 19, 30], [-13, 12, 25], [-6.5, 7.5, 18.5], [-4.2, y + 4.4, 15.6]]), curve([[-6, 0, -16], [-3, 1.5, -10], [-3.4, 2.5, -4], [-4.1, y + 3.1, 0]])];
     const e = document.getElementById('gift');
@@ -101,6 +104,9 @@ const Xmas = (() => {
     if (at(4.6)) e.classList.add('two');
     if (at(9.3)) e.classList.add('out');
     for (const b of on.folk) if (at(b.at) || at(b.at + 3.6)) gesture(b, b.at < 2 ? 'wave' : 'cheer', 1.8);
+    if (at(3.2)) Benji.then(on.dog, 'spin', 'hop');
+    if (at(6.6)) Benji.then(on.dog, 'beg');
+    Benji.tick(on.dog, dt);
     if (at(7.4)) for (const b of on.folk) gesture(b, 'cheer', 2);
     on.tree.blink.forEach((m, i) => (m.visible = G.calm || Math.floor(on.t * 1.7) % 2 === i || on.t % 3.5 > 2.4));
     if (on.t < LEN) return;
@@ -109,6 +115,7 @@ const Xmas = (() => {
       const o = on;
       o.tree.g.removeFromParent();
       o.tree.g.traverse((m) => m.geometry?.dispose());
+      Benji.go(o.dog);
       for (const b of o.folk) {
         b.hat.removeFromParent();
         G.kill(b);

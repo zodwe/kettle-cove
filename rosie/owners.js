@@ -23,7 +23,7 @@ const FRIENDS = (() => {
       bond: { way: 'sit', night: 1, loves: ['lavender', 'chews', 'necklace'], likes: ['flower', 'tea'], nope: ['toffee'], tip: 'Sit down together after work' },
       ch: [
         { act: 'look', pic: 'scraps', say: 'I keep a scrap of everything I sew, dear.', memo: 'Mabel saves one small square of everything she sews.' },
-        { act: 'bow', pic: 'apron', say: 'This blue one was your gran’s apron, dear.', memo: 'One of the squares was cut from Gran May’s apron.' },
+        { act: 'bow', pic: 'apron', say: 'This red one was your uncle’s apron, dear.', memo: 'One of the squares was cut from Uncle Zak’s apron.' },
         { act: 'shake', pic: 'gap', say: 'My quilt is nearly done. One square is missing, dear.', memo: 'All the squares are becoming a quilt, with one gap in the middle.' },
         { act: 'cheer', pic: 'quilt', say: 'It was yours, dear! Now the whole cove is in it.', memo: 'A square of your apron finished the quilt. Everybody in the cove is in it.' },
       ],

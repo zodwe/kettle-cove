@@ -1,5 +1,5 @@
-// Gran May's story. The cafe was hers; she sailed off to see the world and hid four recipes round the cove, one for every season.
-// A postcard says where to look, an old biscuit tin waits there, and inside is a recipe with a memory: a small golden scene of her and you, years ago.
+// Uncle Zak's story (Gran May's in Kettle Cove, so names in the code still say gran). The cafe was his; he sailed off to see the world and hid four recipes round the cove, one for every season.
+// A postcard says where to look, an old biscuit tin waits there, and inside is a recipe with a memory: a small golden scene of him and you, years ago.
 // game.js decides when (S.gran), draws the camera with Gran.view() and hands out the recipe. Texts are here, dishes in data.js (GRANS), food in food.js.
 const Gran = (() => {
   // at: where the tin waits. gran, kid: where they stand, from there. see: which way the camera looks and how far.
@@ -9,15 +9,15 @@ const Gran = (() => {
       at: [21.6, -3.6],
       where: 'Behind your house',
       card: ['I hid my best recipe where we picked our apples.', 'Look by the old tree behind your house!'],
-      lines: ['You were five, and we picked apples right here.', 'I filled the basket, and you emptied it again.', 'Six apples were left, so I made a crumble.'],
+      lines: ['You were five, and we picked apples right here.', 'I filled the basket, and you emptied it again.', 'Six apples were left, so I made a crumble.', 'Benji did every trick he knew for a bite.'],
       note: 'Eat it warm, with somebody you like.',
     },
     {
       dish: 'buns',
       at: [-6.8, -6],
       where: 'Beside the cafe',
-      card: ['It is snowing here too, and I thought of our big storm.', 'Look on the west side of the cafe, dear.'],
-      lines: ['One winter, snow blocked every single door in the cove.', 'So everybody came to us, and I baked all night.', 'You carried the buns round, one by one.'],
+      card: ['It is snowing here too, and I thought of our big storm.', 'Look on the west side of the cafe!'],
+      lines: ['One winter, snow blocked every single door in the cove.', 'So everybody came to us, and I baked all night.', 'You carried the buns round, one by one.', 'Then Benji did a stinky one. Peeeyoooo!'],
       note: 'Always bake two more than you need.',
     },
     {
@@ -25,7 +25,7 @@ const Gran = (() => {
       at: [32, -7.4],
       where: 'Below the lighthouse',
       card: ['Do you remember your first day as a waiter?', 'Look on the lawn below the lighthouse, and mind your feet!'],
-      lines: ['It was your very first day of carrying cakes.', 'You tripped, and the best one flew right over my head.', 'I scooped it into bowls and called it Oops trifle.'],
+      lines: ['It was your very first day of carrying cakes.', 'You tripped, and the best one flew right over my head.', 'I scooped it into bowls and called it Oops trifle.', 'Benji licked the lawn until it was clean.'],
       note: 'Mistakes taste lovely with enough cream.',
     },
     {
@@ -33,12 +33,12 @@ const Gran = (() => {
       at: [-6.4, -16],
       where: 'Behind the cafe',
       card: ['The nights are warm, and I can hear the sea.', 'Look behind the cafe, where we used to watch the waves.'],
-      lines: ['On hot nights we sat here and watched the sea.', 'You asked me why the little island was snoring.', 'Even islands need their sleep, I said, and made us floats.'],
+      lines: ['On hot nights we sat here and watched the sea.', 'You asked me why the little island was snoring.', 'Even islands need their sleep, I said, and made us floats.', 'And Benji chased his ball until the stars came out.'],
       note: 'Serve it under the stars if you can.',
     },
   ];
-  const HELLO = ['The cafe is yours now, and I know you will love it.', 'I am off to see the world in my little boat.', 'I have hidden my four best recipes around the cove.', 'Watch the post, and I will tell you where!'],
-    HOME = ['I saw the lights of our cafe from my boat!', 'It is even lovelier than it was in my day.', 'And everybody says your crumble tastes like mine.', 'I am so proud of you, my dear.'];
+  const HELLO = ['Merry Christmas! The cafe is yours now.', 'Benji and I are off to see the world in my boat.', 'I have hidden my four best recipes around the cove.', 'Watch the post, and I will tell you where. Ha ha!'],
+    HOME = ['I saw the lights of our cafe from my boat!', 'It is even lovelier than it was in my day.', 'And everybody says your crumble tastes like mine.', 'Benji missed you too. He even brought his ball!', 'I am so proud of you. Big hug!'];
   // teeth chattering, arms round yourself
   Moves.ACTS.shiver = (u) => {
     const s = Math.sin(u * 42) * 0.03;
@@ -49,6 +49,8 @@ const Gran = (() => {
     Moves.NOW.shut += 1;
     Moves.NOW.sq -= 0.05;
   };
+  // the big laugh, on purpose
+  Moves.ACTS.laugh = (u) => HABITS.laugh[1](u);
   const BEAT = 3.4;
   let G = null,
     on = null, // the scene that plays: { i, at, t, beat, g: Gran, k: you when small, props, then }
@@ -146,9 +148,12 @@ const Gran = (() => {
         [1.4, () => (gesture(k, 'cheer', 1.5), Life.puff('puff', b.position.x, b.position.y + 0.7, b.position.z, 0, 0.5, 0, 0.2, 0.7, '#ffe27a'))],
         [BEAT, () => (gesture(k, 'gobble', 3), G.emote(k, 'food:crumble', 0.01))],
         [BEAT + 0.6, () => b.apples.scale.setScalar(0.8)],
-        [BEAT + 1.2, () => gesture(g, 'gasp', 1.6)],
+        [BEAT + 1.2, () => gesture(g, 'laugh', 3)],
         [BEAT + 1.8, () => b.apples.scale.setScalar(0.001)],
         [BEAT * 2, () => (carry(g, food3('crumble'), 1.25), (g.ry = 0.35), (k.ry = -0.5), gesture(k, 'cheer', 2.2), G.emote(k, 'heart', 2))],
+        [BEAT * 3, () => ((g.ry = 0.5), (k.ry = -0.2), Benji.then(on.dog, 'beg', 'spin', 'roll', 'hop'))],
+        [BEAT * 3 + 0.8, () => gesture(k, 'cheer', 1.5)],
+        [BEAT * 3 + 2, () => gesture(k, 'clap', 2)],
       ];
     },
     // buns in the snow
@@ -166,6 +171,9 @@ const Gran = (() => {
         [BEAT, () => (carry(g, food3('buns'), 1.3), on.more.forEach((b) => gesture(b, 'gasp', 1.5)))],
         [BEAT * 2, () => (g.R.inner.remove(on.props[0]), carry(k, on.props[0], 1.2), (k.ry = 0.9), on.more.forEach((b) => (gesture(b, 'cheer', 2.6), G.emote(b, 'heart', 2))))],
         [BEAT * 2 + 1.3, () => (k.ry = -0.8)],
+        [BEAT * 3 - 1.6, () => Benji.then(on.dog, { to: spot(1.15, 1.3), v: 3 }, { face: 1.1 }, 'toot')],
+        [BEAT * 3 + 1.1, () => ((g.ry = 0.4), gesture(g, 'pew', 3), say(g, 'Peeeyoooo, Benji!', 2.6))],
+        [BEAT * 3 + 1.4, () => ((k.ry = 0.5), k.R.inner.remove(on.props[0]), gesture(k, 'pew', 2.6), on.more.forEach((b) => gesture(b, 'gasp', 2)))],
       ];
     },
     // oops
@@ -183,7 +191,8 @@ const Gran = (() => {
           World.scene.add(cake);
           Sound.play('no');
         }],
-        [BEAT + 0.3, () => gesture(g, 'gasp', 2.4)],
+        [BEAT + 0.3, () => gesture(g, 'gasp', 1.4)],
+        [BEAT + 1.8, () => gesture(g, 'laugh', 3.2)],
         [BEAT * 2, () => {
           on.fly = null;
           cake.removeFromParent();
@@ -193,7 +202,9 @@ const Gran = (() => {
           k.ry = -0.4;
           gesture(k, 'cheer', 1.4);
           G.emote(g, 'heart', 2.2);
+          Benji.then(on.dog, { to: spot(-0.35, 1.25), v: 3 }, { face: 0.9 }, 'lick', 'lick', 'hop');
         }],
+        [BEAT * 3 + 0.6, () => ((g.ry = -0.5), gesture(g, 'laugh', 2.6))],
       ];
     },
     // the island that snores; they look out to sea, so we see their backs
@@ -212,9 +223,11 @@ const Gran = (() => {
           G.emote(k, 'heart', 2.2);
           Sound.play('heart');
         }],
+        [BEAT * 3 - 0.2, () => (on.props.forEach((p) => p.removeFromParent()), Benji.then(on.dog, { fetch: spot(1.9, 1.5), back: spot(0.1, 0.95) }))],
+        [BEAT * 3 + 1, () => ((k.ry = 0.6), gesture(k, 'cheer', 1.6))],
       ];
     },
-    // and at last she is home. This one is now
+    // and at last he is home. This one is now
     () => {
       const { g, k } = on;
       put(g, -2.4, 1.6, 0.6);
@@ -224,8 +237,11 @@ const Gran = (() => {
         [0.4, () => gesture(k, 'gasp', 1.6)],
         [1.8, () => ((g.ry = 0.9), gesture(g, 'wave', 1.6), Sound.play('bell'))],
         [BEAT, () => ((g.ry = Math.PI - 0.5), gesture(g, 'look', 2))],
-        [BEAT * 2, () => ((g.ry = 0.9), gesture(g, 'clap', 2), G.emote(k, 'food:crumble', 2.2))],
-        [BEAT * 3, () => ((g.to = spot(-0.35, 0.1)), (k.ry = -1.2), gesture(k, 'cheer', 1.6), G.emote(g, 'heart', 3), G.emote(k, 'heart', 3), Sound.play('star'))],
+        [BEAT * 2, () => ((g.ry = 0.9), gesture(g, 'laugh', 3), G.emote(k, 'food:crumble', 2.2))],
+        [2.6, () => Benji.then(on.dog, { to: spot(1.3, 1.2), v: 3.6 }, { to: spot(0.2, 1.5), v: 3 }, 'spin', 'hop')],
+        [BEAT * 3 - 0.3, () => Benji.then(on.dog, { fetch: spot(1.7, 1.7), back: spot(0.35, 1.25) })],
+        [BEAT * 3 + 1, () => ((k.ry = 0.3), gesture(k, 'clap', 1.8))],
+        [BEAT * 4, () => ((g.to = spot(-0.35, 0.1)), (k.ry = -1.2), gesture(k, 'cheer', 1.6), G.emote(g, 'heart', 3), G.emote(k, 'heart', 3), Sound.play('star'))],
       ];
     },
   ];
@@ -239,14 +255,16 @@ const Gran = (() => {
     e.querySelector('div').className = 'in';
     e.querySelector('i').innerHTML = L.map((_, i) => `<b class="${i <= on.beat ? 'on' : ''}"></b>`).join('');
   }
-  // i: which page, or 4 for the day she comes home
+  // i: which page, or 4 for the day he comes home
   function start(i, then) {
     const now = i > 3;
     on = { i, now, at: now ? [0.2, 1.3] : api.at || Walk.near(...PAGES[i].at), t: 0, beat: 0, props: [], more: [], then, lines: now ? HOME : PAGES[i].lines };
     on.g = G.body('gran', ...on.at);
+    on.g.R.g.scale.setScalar(1.1);
     on.k = G.body('you', ...on.at);
     if (!now) on.k.R.g.scale.setScalar(0.7);
     on.todo = SCENES[i]();
+    on.dog = Benji.come(on.g, on.g.x + (now ? -0.9 : 0.5), on.g.z + (now ? 0.7 : 1), now ? 1 : 0.7);
     if (tin) tin.visible = false;
     Gather.hush(true);
     document.getElementById('catch').hidden = true;
@@ -273,6 +291,7 @@ const Gran = (() => {
       line();
       Sound.play('open');
     }
+    Benji.tick(on.dog, dt);
     for (const b of [on.g, on.k]) {
       if (!b.to) continue;
       const dx = b.to[0] - b.x,
@@ -305,6 +324,7 @@ const Gran = (() => {
     G.veil(() => {
       for (const p of o.props) p.removeFromParent();
       for (const b of [o.g, o.k, ...o.more]) G.kill(b);
+      Benji.go(o.dog);
       document.body.classList.remove('golden');
       el().hidden = true;
       if (tin) tin.visible = true;

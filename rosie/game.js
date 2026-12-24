@@ -37,7 +37,9 @@
     name: CAFE,
     coins: 0,
     total: 0,
-    season: 0,
+    season: FIRST,
+    you: 'Rosie', // can be changed in front of the mirror
+    winter: 1, // this save knows that the year begins in winter
     dayIn: 0,
     year: 0,
     hearts: 0,
@@ -146,6 +148,7 @@
     saveFail = false;
   const merge = (o) => {
     const f = fresh();
+    if (!o.winter && !o.season && !o.year) o.season = FIRST; // begun in the first autumn, when the year still started there
     if (o.baitOn === undefined) o.baitOn = o.tool?.bait || 0;
     if (!o.menu && o.dish) o.menu = [...DISHES, ...GRANS].filter((d) => o.dish[d.id]).sort((a, b) => b.base - a.base).slice(0, 4).map((d) => d.id); // everything used to be on the menu
     if (!o.seats && o.total !== undefined) o.own = { ...o.own, table2: 1 }; // the cafe used to begin with two
@@ -814,7 +817,7 @@
     calm || location.hash === '#test' ? go() : setTimeout(go, 260);
   }
   /* ---------- Oom (oom.js): a step more awake whenever the town is ready for it ---------- */
-  const festsSeen = () => S.year * 4 + S.season,
+  const festsSeen = () => S.year * 4 + nthOf(S.season), // seasons gone by
     oomNext = () => (S.total < S.oom.last + 2 || S.total === S.gran.last || S.total === S.gran.post ? -1 : Oom.next(S.oom.n, coveLevel(), festsSeen()));
   function oomWakes() {
     const y = Town.you,
@@ -957,12 +960,12 @@
   }
   const GIGAT = {};
 
-  /* ---------- Gran May (gran.js): a letter, a postcard every season, a tin with a recipe, and one day she comes home ---------- */
+  /* ---------- Uncle Zak (gran.js; Gran May in Kettle Cove, so the code says gran): a letter, a postcard every season, a tin with a recipe, and one day he comes home ---------- */
   const granShow = () => Gran.show(S.gran.clue >= 0 && !S.gran.found[S.gran.clue] ? S.gran.clue : null),
-    granNext = () => Gran.PAGES.findIndex((_, i) => !S.gran.found[i]);
+    granNext = () => [0, 1, 2, 3].map((n) => (n + FIRST) % 4).find((i) => !S.gran.found[i]) ?? -1; // her pages are in the order of SEASONS
   function granCard(title, lines, go, pic, then) {
     S.gran.post = S.total;
-    card(`<div class="post">${pic ? `<i data-i="${pic}:110"></i>` : ''}<h2>${title}</h2>${lines.map((l) => `<p>${l}</p>`).join('')}<em>Love, Gran May</em></div><button class="go">${go}</button>`);
+    card(`<div class="post">${pic ? `<i data-i="${pic}:110"></i>` : ''}<h2>${title}</h2>${lines.map((l) => `<p>${l}</p>`).join('')}<em>Love, Uncle Zak</em></div><button class="go">${go}</button>`);
     $('catch').hidden = true;
     nav();
     Sound.play('open');
@@ -977,7 +980,7 @@
   }
   function granHello(then) {
     S.gran.hello = 1;
-    granCard(S.total ? 'Pell found an old letter!' : `Dear ${esc(S.you || 'you')},`, Gran.HELLO, 'Thank you, Gran!', 'folk:gran', then);
+    granCard(S.total ? 'Pell found an old letter!' : `Dear ${esc(S.you || 'you')},`, Gran.HELLO, 'Thank you, Uncle Zak!', 'folk:gran', then);
   }
   function granPost() {
     if (S.finlo === 1 || S.finlo === 2 || S.letter) return;
@@ -985,7 +988,7 @@
     const i = granNext();
     if (i < 0) return !S.gran.home && S.total > S.gran.last + 2 && granHome();
     // one card a season, when the first days are over
-    if (S.gran.clue >= i || coveLevel() < 3 || (S.year * 4 + S.season === i ? S.dayIn < 4 : S.year * 4 + S.season < i) || S.total < S.gran.last + 4) return;
+    if (S.gran.clue === i || coveLevel() < 3 || (festsSeen() === nthOf(i) ? S.dayIn < 4 : festsSeen() < nthOf(i)) || S.total < S.gran.last + 4) return;
     S.gran.clue = i;
     granCard('A postcard!', Gran.PAGES[i].card, 'I’ll go and look!', `icon:s-${GRANS[i].season}`, granShow);
   }
@@ -1036,7 +1039,7 @@
         xpPart(XP_PART.story);
         granShow();
         repaint();
-        card(`<div class="post recipe"><i data-i="food:${d.id}:170"></i><h2>${d.name}</h2><p>${Gran.PAGES[i].note}</p><em>Gran May</em><small>Recipe ${Object.keys(S.gran.found).length} of 4. You can cook it now!</small></div><button class="go">I’ll make it!</button>`);
+        card(`<div class="post recipe"><i data-i="food:${d.id}:170"></i><h2>${d.name}</h2><p>${Gran.PAGES[i].note}</p><em>Uncle Zak</em><small>Recipe ${Object.keys(S.gran.found).length} of 4. You can cook it now!</small></div><button class="go">I’ll make it!</button>`);
         nav();
         Sound.play('level');
         buzz(30);
@@ -1048,7 +1051,7 @@
     S.gran.home = 1;
     granScene(4, () => {
       S.clothes.granapron = 1;
-      card(`<div class="post recipe"><i data-i="wear:granapron:170"></i><h2>Gran’s apron</h2><p>Wear it whenever you miss me, dear.</p><em>Love, Gran May</em><small>It hangs in your wardrobe at home.</small></div><button class="go">Thank you, Gran!</button>`);
+      card(`<div class="post recipe"><i data-i="wear:granapron:170"></i><h2>Uncle Zak’s apron</h2><p>Wear it whenever you miss me!</p><em>Love, Uncle Zak</em><small>It hangs in your wardrobe at home.</small></div><button class="go">Thank you, Uncle Zak!</button>`);
       nav();
       Sound.play('level');
       $('card').onclick = (e) => e.target.closest('.go') && (Sound.play('tap'), card(), nav());
@@ -1146,7 +1149,7 @@
         if (t.id === 't-oom') return S.year > 0;
         if (t.id === 't-cup') return S.cups > 0;
         const f = t.id.match(/^t-fest(\d)$/);
-        return f && S.total >= DAYS_PER_SEASON * (+f[1] + 1);
+        return f && S.total >= DAYS_PER_SEASON * (nthOf(+f[1]) + 1);
       });
     if (due.length) later(1.2, () => Night.on || treasure(due[0].id)); // one a morning; the rest is still there tomorrow
   }
@@ -2988,8 +2991,8 @@ let n = 0;
     clearFolk();
     outdoors();
     Town.toBeach();
-    const lines = S.year === 0 ? FEST[S.season] : FEST_AGAIN.map((l) => [l, 1.25]),
-      eyes = S.year > 0 || S.season > 1 ? [1, 1] : S.season === 1 ? [0.9, 0] : [0, 0];
+    const lines = S.year === 0 ? [[FEST_OPEN[S.season], 0], ...FEST[nthOf(S.season)]] : FEST_AGAIN.map((l) => [l, 1.25]),
+      eyes = festsSeen() > 1 ? [1, 1] : festsSeen() ? [0.9, 0] : [0, 0];
     fest = { i: 0, p: S.year ? 0.3 : 0, lines, eyes, eo: [0, 0] };
     $('nav').hidden = $('main').hidden = true;
     $('hud').hidden = true;
@@ -3006,7 +3009,7 @@ let n = 0;
         const i = fest.i,
           [l, p] = lines[i];
         fest.to = p;
-        if (S.year === 0 && S.season === 1 && i === 2) fest.eyes = [0, 0]; // back to sleep
+        if (festsSeen() === 1 && i === 2) fest.eyes = [0, 0]; // back to sleep
         hint(esc(l), next); // moves on by itself; a tap is only for the impatient
         later(4.6, () => fest === over && fest.i === i && next());
         for (const b of Town.pals) {
@@ -3037,7 +3040,7 @@ let n = 0;
     runner = null;
     flow = 0;
     showFlow();
-    if (S.year === 0 && S.season === 3 && S.dayIn === DAYS_PER_SEASON - 1) setTimeout(() => toast('Oom’s blessing: +25%'), 600);
+    if (festsSeen() === 3 && S.dayIn === DAYS_PER_SEASON - 1) setTimeout(() => toast('Oom’s blessing: +25%'), 600);
     const go = () => {
       card();
       gigOn() ? toast('Rory’s singing on the stage tonight!', 'folk:rory') : toast(tease(), 'icon:moon');
@@ -3058,7 +3061,7 @@ let n = 0;
     if (S.dayIn < DAYS_PER_SEASON) return false;
     S.dayIn = 0;
     S.season = (S.season + 1) % 4;
-    if (S.season === 0) S.year++;
+    if (S.season === FIRST) S.year++;
     return true;
   }
   // how it went, when the cafe has shut
@@ -3326,7 +3329,7 @@ let n = 0;
       ...(S.letter ? [{ t: `Letter for ${(REG[S.letter.to] || KEEPERS.find((k) => k.id === S.letter.to))?.name}`, i: 'gift:letter', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
       ...(eclDay() && clock < NOON * DAY_LEN ? [{ t: 'Eclipse', i: 'icon:eclipse', r: 'Noon', v: 0, now: 1, page: 'set' }] : []),
       ...(gigOn() ? [{ t: 'Rory’s concert', i: 'folk:rory', r: 'Now', v: 0, now: 1, page: 'map' }] : []),
-      ...(Gran.at ? [{ t: 'Gran’s hidden recipe', i: 'folk:gran', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
+      ...(Gran.at ? [{ t: 'Uncle Zak’s recipe', i: 'folk:gran', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
       ...(S.finlo === 1 ? [{ t: 'Cook for Finlo', i: 'folk:finlo', r: 'New', v: 0, now: 1 }] : S.finlo === 2 ? [{ t: 'Meet Finlo by the quay', i: 'folk:finlo', r: 'Go!', v: 0, now: 1 }] : []),
       { t: TASKS.find((x) => x.id === k.id).t, i: k.id === 'special' ? `food:${S.special}` : `icon:${JOB[k.id] || 'star'}`, v: k.v / k.n, r: `${k.v}/${k.n}` },
       !b ? masteryGoal() : open(b) ? { ...buy(b.t, b.cost, b.page, b.i), shop: b.shop } : lvl(b.lv, b.t, b.i),
@@ -3833,7 +3836,7 @@ let n = 0;
             from = STAR_AT[n - 1] || 0;
           return tile(`food:${d.id}:100`, d.name, freshRow(d) + starRow(n) + (n < 5 ? barOf(((S.made[d.id] || 0) - from) / (STAR_AT[n] - from)) : ''), `<span class="worth"><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${menuBtn(d.id)}`, S.menu.includes(d.id) ? 'on' : '');
         },
-      )}${S.gran.clue < 0 ? '' : `<h3 class="sec">Gran’s recipes</h3><div class="tiles">${GRANS.map((d, i) => (S.gran.found[i] ? tile(`food:${d.id}:100`, d.name, `<small>${Gran.PAGES[i].note}</small>${starRow(stars(d.id))}`, `<span class="worth"><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${menuBtn(d.id)}`, S.menu.includes(d.id) ? 'on' : '') : tile(`icon:s-${d.season}:84`, 'Still hidden', i === S.gran.clue ? `<small>${Gran.PAGES[i].where}</small>` : '', '', 'locked'))).join('')}</div>`}`,
+      )}${S.gran.clue < 0 ? '' : `<h3 class="sec">Uncle Zak’s recipes</h3><div class="tiles">${GRANS.map((d, i) => (S.gran.found[i] ? tile(`food:${d.id}:100`, d.name, `<small>${Gran.PAGES[i].note}</small>${starRow(stars(d.id))}`, `<span class="worth"><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${menuBtn(d.id)}`, S.menu.includes(d.id) ? 'on' : '') : tile(`icon:s-${d.season}:84`, 'Still hidden', i === S.gran.clue ? `<small>${Gran.PAGES[i].where}</small>` : '', '', 'locked'))).join('')}</div>`}`,
     ],
     // one stand of a shop, beside the room
     shelf: (id) => {
@@ -7608,6 +7611,9 @@ let n = 0;
         morning,
         arrived,
         festival,
+        turnDay,
+        prizes,
+        granPost,
         stroll,
         repaint,
         setClock: (part) => (clock = part * DAY_LEN), // for pictures

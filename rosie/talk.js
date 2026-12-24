@@ -23,7 +23,7 @@ const TALK = {
     over: 'That was a good sit. Thank you.',
   },
   finlo: {
-    bench: ['Shove up! Sorry, I’m still a bit wet.', 'I’ve been fishing since five this morning.', 'Gran taught me to fish right over there.', 'She always threw the smallest one back. So do I.'],
+    bench: ['Shove up! Sorry, I’m still a bit wet.', 'I’ve been fishing since five this morning.', 'My gran taught me to fish right over there.', 'She always threw the smallest one back. So do I.'],
     season: ['The mackerel are biting this month!', 'It’s freezing, but winter fish are the tastiest.', 'The river’s full of baby fish. Leave those be!', 'In summer I just float on my back all day.'],
     you: 'Hello, {you}! Been fishing today?',
     again: ['You’ve already shown me a beauty today!', 'Come back tomorrow with another catch!'],

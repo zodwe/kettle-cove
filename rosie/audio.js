@@ -332,6 +332,31 @@ const Sound = (() => {
       const x = filt(filt(hiss(1.5, q), 330, 0.7, 'low'), 420, 0.7, 'low');
       return done(env(x, (t) => Math.max(0, Math.sin(TAU * 24 * t)) ** 2 * Math.sin((Math.PI * t) / 1.5) ** 0.6), 0.05, 0.2);
     },
+    // Benji, being rude: a loose flutter that slides down and gives up
+    toot(q) {
+      const x = blank(0.85);
+      let p = 0;
+      for (let i = 0; i < x.length; i++) {
+        const t = i / SR,
+          k = t / 0.85;
+        p += (TAU * (112 - 46 * k + 14 * Math.sin(t * 31) + 9 * Math.sin(t * 83))) / SR;
+        const v = Math.sin(p);
+        x[i] = (Math.sign(v) * Math.abs(v) ** 0.45 + 0.25 * (q() * 2 - 1)) * (0.65 + 0.35 * Math.sin(TAU * (27 - 12 * k) * t)) * Math.min(1, t * 30) * (1 - k) ** 0.45;
+      }
+      return done(filt(x, 780, 0.9, 'low'), 0.005, 0.06);
+    },
+    woof(q) {
+      const x = blank(0.5);
+      let p = 0;
+      for (let i = 0; i < x.length; i++) {
+        const t = i / SR,
+          u = t < 0.24 ? t : t - 0.24,
+          e = u < 0.17 ? Math.sin((Math.PI * u) / 0.17) ** 0.7 : 0;
+        p += (TAU * (300 - 780 * u)) / SR;
+        x[i] = (Math.sin(p) + 0.6 * Math.sin(2 * p) + 0.35 * Math.sin(3 * p) + 0.3 * (q() * 2 - 1)) * e;
+      }
+      return done(filt(x, 1300, 0.8, 'low'), 0.004, 0.05);
+    },
     meow() {
       const x = blank(0.62);
       let p = 0;
@@ -443,6 +468,7 @@ const Sound = (() => {
      [note, instrument, seconds a note, loudness, their tune in steps of the five-note scale, its rhythm] */
   const VOICES = {
       bram: [48, 'horn', 0.34, 0.95, [0, 2, 0, -1, 0], [1.4, 1, 1.6]],
+      gran: [50, 'uke', 0.15, 0.95, [0, 2, 4, 2, 3, 0], [1, 0.6, 1.3]], // Uncle Zak
       pell: [79, 'whistle', 0.13, 0.5, [0, 2, 3, 2, 4, 3], [1, 0.6, 1.4]],
       thimble: [76, 'china', 0.17, 0.55, [4, 2, 3, 0, 1], [1, 1, 2]],
       nim: [74, 'drops', 0.2, 0.6, [3, 2, 0, 1, -1], [1.3, 0.7, 1]],
@@ -1114,6 +1140,8 @@ const Sound = (() => {
       dip(0.55, 0.8);
     },
     purr: (t) => X('purr', t, 0.2),
+    toot: (t) => X('toot', t, 0.3),
+    woof: (t) => X('woof', t, 0.16, { rate: vary(0.05) }),
     oom: (t) => {
       shot('oom', t, 0.2, fxOut, { rate: 2 ** (year().key / 12) });
       shot('oom', t + 0.05, 0.16, hall, { rate: 2 ** (year().key / 12) });
