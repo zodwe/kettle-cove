@@ -71,6 +71,7 @@
     floors: { oak: 1 },
     floor: 'oak',
     places: {}, // tables you have moved: { which: [x, z] }
+    laid: 1, // the first table begins in the middle of the room
     things: {}, // furniture you own (DECOR)
     decor: [], // and where it stands: { id, x, z, r: quarter turns, or which wall }
     now: 0, // how much of today has gone
@@ -170,6 +171,8 @@
       o.xp = XP_TO[l] + (l < LEVEL_MAX ? (x / XP_WAS(l)) * LEVEL_XP(l) : 0);
     }
     o.pace = 1;
+    const arranged = !o.laid && (Object.keys(o.places || {}).length > 0 || (o.decor || []).some((p) => Decor.BY[p.id]?.on === 'floor'));
+    o.laid = 1;
     const old = o.xp === undefined && (o.total || 0) > 0;
     if (!o.hints && o.total > 0) o.hints = { all: 1 };
     o.dawn ||= { pts: { ...o.pts }, got: {}, served: o.served || 0 };
@@ -181,6 +184,12 @@
     if (o.own.table7) o.own.room2 ||= 1; // tables that were bought before there was a room
     if (o.own.table6) o.own.room3 ||= 1;
     for (const k of ['bag', 'tool', 'care', 'nest']) o[k] = { ...f[k], ...o[k] };
+    if (arranged) {
+      // a cafe that somebody has set out stays exactly as it is
+      const at = Room.WERE[UPGRADES.filter((u) => u.room && o.own[u.id]).length],
+        n = 1 + UPGRADES.filter((u) => u.table && !u.out && o.own[u.id]).length;
+      for (let i = 0; i < n && at[i]; i++) o.places[i] ||= [...at[i]];
+    }
     if (o.tool.rod < 1 && Object.keys(o.fish).length) o.tool.rod = 1; // caught something before rods were sold
     if (old) {
       // from before cove levels: start at the highest level of anything already owned, and turn recipe levels into stars
@@ -5500,7 +5509,7 @@ let n = 0;
         yard = Room.far - Room.d,
         dep = Room.d + yard * (a < 1 ? 1 : 0.35), // a wide window comes along to the terrace
         tall = (dep * 0.62 + 3.3) / 0.8,
-        up = a < 0.8 ? 0.74 : 0.62, // on a phone the camera looks down more steeply: the room fills more of the height
+        up = a < 0.8 ? 0.74 : 0.7, // steep enough to see the stove over the heads; on a phone more so: the room fills more of the height
         D = Math.max(tall / 0.933, Math.min(W - (a < 1 ? 0.5 : 0), 11) / (0.933 * a)) + (a < 1 ? 0.5 : 0),
         room = Math.max(0, W / 2 - 0.466 * a * D),
         x = Room.OX + clamp(y.x - Room.OX, -room, room),
@@ -5699,7 +5708,7 @@ let n = 0;
     if (phase === 'open') {
       wait.length = 0;
       for (const c of folk) if (['order', 'talk', 'cook'].includes(c.st) && !(c.st === 'talk' && Bubbles.over(c.b))) wait.push(c);
-      Service.place(wait, folk, you, 62, World.h - ($('crave').hidden ? 20 : 196), dt);
+      Service.place(wait, folk, you, 62, World.h - ($('crave').hidden ? 20 : 196), dt, busyKitchen());
       const full = freeRing() < 0;
       for (const c of wait) {
         const mine = fits(c),
@@ -6915,6 +6924,17 @@ let n = 0;
     } catch {}
   }
   // where the dial of a ring hangs: on the front of the counter
+  // what no bubble may hide, as [left, top, right, bottom] on the screen: the stove, and plates that wait to be carried
+  const busyKitchen = () => {
+    const box = (from, to) => {
+      const z = Room.COUNTER.z,
+        a = World.project(Room.OX + from, 1.75, z),
+        b = World.project(Room.OX + to, 1.75, z),
+        y = World.project(Room.OX + from, 0.52, z + Room.COUNTER.d + 0.05)[1];
+      return [a[0], Math.min(a[1], b[1]), b[0], y + (pans.some(Boolean) ? 24 : 0)];
+    };
+    return [box(Room.RING(0)[0] - 0.4, Room.RING(rings() - 1)[0] + 0.4), ...(ready.length ? [box(Room.PASS(0)[0] - 0.3, Room.PASS(ready.length - 1)[0] + 0.3)] : [])];
+  };
   const dial = (i) => {
     const [x, z] = Room.RING(Math.max(0, i));
     return World.project(Room.OX + x, 0.52, z + Room.COUNTER.d + 0.05);

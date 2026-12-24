@@ -16,9 +16,17 @@ const Room = (() => {
       [11.8, 10.8, 14],
       [13.8, 13, 20],
     ],
-    // where tables stand in each of them until you move them; the kitchen takes the first three metres
-    FIRST = [[-2.4, 5], [2.4, 5], [0, 6.9]],
+    // where tables stand in each of them until you move them; the kitchen takes the first three metres.
+    // The first is in the middle. Nobody sits right before the stove until there is no room left elsewhere: you must see what is cooking.
     SPOTS = [
+      [[0, 6.9], [2.9, 7.2], [-2.9, 7.2], [2.4, 5], [0, 4.7], [-2.4, 5]],
+      [[0, 6.75], [3.9, 7.25], [-3.85, 7.25], [1.65, 8], [-1.85, 7.75], [3.65, 9.5], [-3.35, 9.5], [3.65, 5], [1.65, 5.5], [-3.6, 5]],
+      [[0, 6.9], [2.6, 7.4], [-2.6, 7.4], [4.8, 6.2], [-4.8, 6.2], [3.2, 9.7], [-3.2, 9.7], [4.9, 8.4], [-4.9, 8.4], [2.4, 5], [4.7, 4], [-4.7, 4], [0, 4.7], [-2.4, 5]],
+      [[0, 6.9], [2.6, 7.4], [-2.6, 7.4], [5, 6.2], [-5, 6.2], [0, 9.4], [2.6, 9.8], [-2.6, 9.8], [5.2, 8.6], [-5.2, 8.6], [5.2, 11], [-5.2, 11], [3.3, 11.8], [-3.3, 11.8], [2.4, 5], [4.7, 4], [-4.7, 4], [0, 4.7], [-2.4, 5], [0, 11.4]],
+    ],
+    // and where they stood in cafes from before that
+    FIRST = [[-2.4, 5], [2.4, 5], [0, 6.9]],
+    WERE = [
       [...FIRST, [-2.9, 7.2], [2.9, 7.2], [0, 4.7]],
       [[-1.4, 7.1], [1.4, 7.1], [-4, 5.2], [4, 5.2], [-4, 7.3], [4, 7.3], [-1.4, 4.9], [1.4, 4.9], [-3.6, 9.3], [3.6, 9.3]],
       [...FIRST, [-2.6, 7.4], [2.6, 7.4], [0, 4.7], [-4.8, 6.2], [4.8, 6.2], [-3.2, 9.7], [3.2, 9.7], [-4.9, 8.4], [4.9, 8.4], [-4.7, 4], [4.7, 4]],
@@ -221,6 +229,8 @@ const Room = (() => {
     return [[0, 1, 2, 3].every((i) => can(...toRing(i))), can(...toPass(0, 0, 9)), can(...HOME.run, 0.8), can(...HOME.clean, 0.8), ...TB.map((_, i) => can(...beside(i)) && round(i).some((p) => !shut(...p, 0.2) && can(...p)))];
   }
   // nothing may be cut off that can be reached in the bare room (with a stair in the smallest room, not everything can)
+  // for tests: which of them cannot be reached now
+  const cut = () => reached().map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
   const open = () => reached().every((v, i) => v || base.bare[i] === false);
 
   // Puts a saved room right: a bigger room, a new table or a stair may stand where something of yours was. Gives { T, places, decor }.
@@ -967,7 +977,7 @@ const Room = (() => {
     if (World.indoors) for (const [m, tick] of live) tick(m, t);
   }
   const api = {
-    OX, SIZES, get PLACES() { return SPOTS[base.size]; }, COUNTER, RING, PASS, CHEF, TB, HOME, H,
+    OX, SIZES, get PLACES() { return SPOTS[base.size]; }, WERE, COUNTER, RING, PASS, CHEF, TB, HOME, H,
     here, shut, path, YARDS, leave, outside: (z) => z > D, collide, seat, face, SEAT, holds, beside, toTable, toRing, toPass, comeIn, goOut, piano, toPiano, offPiano, build, shell, light,
     bits: { rug, pot },
     hob, pass, dirt, clear, move, rubbish, BIN,
@@ -976,7 +986,7 @@ const Room = (() => {
     get size() { return size; },
     get group() { return all; },
     w: W, d: D, far: D,
-    fits, nearest, stand, open, settle, auto, place, hang, snap, onWall, onRug, foot,
+    fits, nearest, stand, open, cut, settle, auto, place, hang, snap, onWall, onRug, foot,
     get parts() { return parts; },
     get base() { return base; },
     get now() { return now; },
