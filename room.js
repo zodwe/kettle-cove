@@ -583,7 +583,7 @@ const Room = (() => {
     rod(k, '#e8b04a', [[-1.0, 1, 0.12], [-1.0, 1.32, 0.12], [-1.0, 1.32, 0.3]], 0.03, 6);
     k.lo(PALE, [0.15, 1.01, 0.34], 0.62, 0.05, 0.36, 0.03);
     k.add(GEO.cap(0.1, 0.2), '#d98a4a', [0.15, 1.1, 0.34], 1, [0, 0.4, Math.PI / 2]);
-    low(k, CREAM, [1.1, 1.13, 0.34], 0.15, 0.3, 0.9, 10); // flour
+    low(k, CREAM, [-0.46, 1.13, 0.34], 0.15, 0.3, 0.9, 10); // flour; what is being found out lies on the right (study.js)
     // the big copper kettle on its own iron stove
     k.push(-W / 2 + 0.98, 0, 0.72);
     low(k, '#4b5160', [0, 0.42, 0], 0.5, 0.84, 0.92, 14);

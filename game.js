@@ -124,6 +124,8 @@
     last: Date.now(),
     started: false,
     special: 'tea',
+    study: null, // the recipe being found out, in real time (study.js)
+    studied: 0, // and how many there have been
     bag: { fruit: 0, ground: 0, shell: 0, wood: 0, fish: 0 },
     taken: [],
     chatted: [],
@@ -630,6 +632,96 @@
     toast(pips(now), 'food:' + id);
     Sound.play('star');
   }
+
+  /* ---------- finding out a new recipe (study.js) ---------- */
+  let lifted = null, // the lid is off in the cafe: { id, t }
+    rang = null; // which one you have been told about
+  // you know it from now on: what to say about that
+  function studied() {
+    const { id } = S.study;
+    S.study = null;
+    S.studied++;
+    const on = learnt(id);
+    xpPart(XP_PART.buy);
+    save();
+    return { id, on, word: on ? 'It’s on your menu now!' : 'Put it on your menu under Recipes.' };
+  }
+  function studyTick(dt) {
+    if (lifted && (lifted.t += dt) > 3.4) lifted = null;
+    const s = S.study;
+    if (!s || rang === s.at || !Study.done(s) || phase === 'title' || Night.on || busy()) return;
+    rang = s.at;
+    Sound.play('bell');
+    toast('Your new recipe is ready!', 'icon:tray');
+    nav();
+  }
+  // at the bench in the cafe
+  function liftLid() {
+    if (!Study.done(S.study)) return;
+    const y = Town.you,
+      r = studied(),
+      e = $('catch'),
+      [x, h, z] = Study.AT;
+    y.ry = 2.2;
+    gesture(y, 'cheer', 1.4);
+    lifted = { id: r.id, t: 0 };
+    Sound.play('whoosh');
+    later(0.35, () => (Sound.play('level'), Service.pop(Room.OX + x, h + 0.4, z, ['#ffe27a', '#fffaf0', '#ff9fbd'], 12)));
+    buzz([18, 40, 34]);
+    e.innerHTML = `<i data-i="food:${r.id}:92"></i><span><b>${D[r.id].name}</b><small>${r.word}</small></span><em><i data-i="icon:tray:36"></i>New!</em>`;
+    icons(e);
+    e.className = 'new';
+    e.hidden = false;
+    clearTimeout(gemT);
+    gemT = setTimeout(() => (e.hidden = true), 4200);
+    gemWait = 4.8;
+  }
+  // and anywhere else: the covered dish on a card
+  function lidCard() {
+    const d = D[S.study.id];
+    card(`<div class="post recipe"><button class="lidded" aria-label="Lift the lid"><i data-i="food:${d.id}:170"></i><svg viewBox="0 0 200 150" aria-hidden="true"><path d="M12 132a88 92 0 0 1 176 0z" fill="#d5e2ea"/><path d="M38 118c4-34 20-54 42-62" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".8"/><circle cx="100" cy="31" r="12" fill="#f2cf7a"/><rect x="4" y="128" width="192" height="13" rx="6.500" fill="#f2cf7a"/></svg></button><h2>What’s under the lid?</h2><small></small></div><button class="go">Lift the lid</button>`);
+    nav();
+    Sound.play('open');
+    let off = false;
+    $('card').onclick = (e) => {
+      if (!e.target.closest('.go, .lidded')) return;
+      if (off) {
+        if (!e.target.closest('.go')) return;
+        Sound.play('tap');
+        card();
+        nav();
+        return;
+      }
+      off = true;
+      const r = studied(),
+        c = $('card');
+      c.querySelector('.lidded').classList.add('off');
+      c.querySelector('h2').textContent = d.name + '!';
+      c.querySelector('small').textContent = r.word;
+      c.querySelector('.go').textContent = 'Lovely!';
+      Sound.play('whoosh');
+      later(0.3, () => Sound.play('level'));
+      burst(innerWidth / 2, innerHeight * 0.4, '#ffd24d', 40);
+      buzz([18, 40, 34]);
+      dirty = true;
+    };
+  }
+  // the top of the recipe page
+  function studyRow() {
+    const s = S.study;
+    if (!s) return '';
+    const d = D[s.id],
+      ok = Study.done(s),
+      n = S.bag[d.uses];
+    return `<h3 class="sec">${ok ? 'It’s ready!' : 'You’re finding out'}</h3><div class="study ${ok ? 'ok' : ''}"><i data-i="${ok ? 'icon:tray' : 'food:' + d.id}:92"></i><span><h3>${ok ? 'What’s under the lid?' : d.name}</h3>${ok ? '' : `<div class="bar"><i data-part style="width:${Study.part(s) * 100}%"></i></div><b data-left>${Study.words(Study.left(s))}</b><small>Every guest you serve makes it quicker.</small>`}</span>${ok ? '<button class="buy" data-lid="1">Lift the lid</button>' : s.fed < Study.FED ? `<button class="buy alt" data-help="1" ${n ? '' : 'disabled'} aria-label="Add one from your bag to make it quicker"><i data-i="icon:${itemPic(d.uses, S.season)}:28"></i>${n ? `Add one <small>${n}</small>` : 'None left'}</button>` : ''}</div>`;
+  }
+  setInterval(() => {
+    const e = sheetOn && page === 'menu' && S.study && $('sheet').querySelector('[data-left]');
+    if (!e) return;
+    if (Study.done(S.study)) return sheet('menu');
+    e.textContent = Study.words(Study.left(S.study));
+    $('sheet').querySelector('[data-part]').style.width = Study.part(S.study) * 100 + '%';
+  }, 1000);
 
   /* ---------- small jobs ---------- */
   // one for the cafe and one for the town, so the job on screen can always be done where you are
@@ -2180,6 +2272,7 @@ let n = 0;
     S.served++;
     run.served++;
     served(c.dish);
+    if (S.study) Study.serve(S.study);
     addXp(XP.serve + (perfect ? XP.perfect : 0));
     bump('serve');
     if (c.dish === S.special) bump('special');
@@ -2234,6 +2327,7 @@ let n = 0;
     if (j.k === 'pick') return Room.toPass(Math.max(0, ready.indexOf(j.o)), y.x, y.z);
     if (j.k === 'serve') return Room.toTable(j.o.tb, y.x, y.z);
     if (j.k === 'clean') return j.o.tb === undefined ? Room.collide(j.o.x - 0.45, j.o.z + 0.3) : Room.toTable(j.o.tb, y.x, y.z);
+    if (j.k === 'lid') return [Room.OX + Study.AT[0] - 0.95, Room.CHEF - 0.2]; // beside it, so that you can see it too
     if (j.k === 'water') return Room.collide(Room.OX + j.o.x + (j.o.x > 0 ? -0.7 : 0.7), j.o.z + 0.35);
     return Room.collide(...j.at);
   };
@@ -2256,6 +2350,7 @@ let n = 0;
       (j.k === 'serve' && !(fits(j.o) && folk.includes(j.o))) ||
       (j.k === 'clean' && !soil.includes(j.o)) ||
       (j.k === 'water' && !dryness(j.o.id)) ||
+      (j.k === 'lid' && !S.study) ||
       (j.k === 'bin' && !S.bin && bagBy !== y)
     ) {
       jobs.shift();
@@ -2308,6 +2403,7 @@ let n = 0;
     if (j.k === 'drop' && ready.length > 3 && jobs.length < 2) return; // no room yet: wait there
     jobs.shift();
     if (j.k === 'go') return;
+    if (j.k === 'lid') return liftLid();
     if (['cook', 'ring'].includes(j.k)) y.ry = 0;
     if (j.k === 'cook') {
       const i = freeRing();
@@ -3384,7 +3480,7 @@ let n = 0;
   // the next thing to buy, in the order the cove level unlocks them
   function nextBuy() {
     const L = [
-      ...DISHES.filter((d) => !S.dish[d.id] && knows(d)).map((d) => ({ t: d.name, lv: d.lv, cost: d.cost, page: 'menu', i: `food:${d.id}` })),
+      ...(S.study ? [] : DISHES.filter((d) => !S.dish[d.id] && knows(d))).map((d) => ({ t: d.name, lv: d.lv, cost: d.cost, page: 'menu', i: `food:${d.id}` })),
       ...UPGRADES.filter((u) => !S.own[u.id] && !needs(u)).map((u) => ({ t: u.name, lv: u.lv, cost: u.cost, page: 'cafe', shop: isTable(u) ? 'work.tables' : u.stove ? 'work.stoves' : 'work.build', i: `icon:u-${u.id}` })),
       ...STAFF.filter((s) => !S.staff[s.id]).map((s) => ({ t: `Hire ${s.name}`, lv: s.lv, cost: s.cost, page: 'staff', i: `staff:${s.id}` })),
       ...Object.keys(TOOLS)
@@ -3411,6 +3507,7 @@ let n = 0;
       ...(c ? [{ t: 'Fishing contest', i: 'icon:t-rod', r: c.mine ? `${c.mine} cm` : 'Today', v: Math.min(1, c.mine / c.R[0][1]), page: 'bait', now: 1 }] : []),
       ...(S.pet && phase !== 'open' && !(fedNow() && sipNow()) ? [{ t: fedNow() ? `Water for ${pet().name}` : `Feed ${pet().name}`, i: 'pet:' + S.pet, r: 'Now', v: 0, now: 1, page: 'pets' }] : []),
       ...(S.letter ? [{ t: `Letter for ${(REG[S.letter.to] || KEEPERS.find((k) => k.id === S.letter.to))?.name}`, i: 'gift:letter', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
+      ...(Study.done(S.study) ? [{ t: 'Something’s under the lid', i: 'icon:tray', r: 'Look!', v: 1, now: 1, page: 'menu' }] : []),
       ...(eclDay() && clock < NOON * DAY_LEN ? [{ t: 'Eclipse', i: 'icon:eclipse', r: 'Noon', v: 0, now: 1, page: 'set' }] : []),
       ...(gigOn() ? [{ t: 'Rory’s concert', i: 'folk:rory', r: 'Now', v: 0, now: 1, page: 'map' }] : []),
       ...(Gran.at ? [{ t: 'Gran’s hidden recipe', i: 'folk:gran', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
@@ -3652,7 +3749,7 @@ let n = 0;
       tools = (shop) => Object.keys(TOOLS).filter((id) => !TOOLS[id].shop === !shop && toolStep(id) && toolNext(id) && can(toolStep(id))),
       ids = (L) => L.map((x) => x.id);
     payable = {
-      menu: ids(DISHES.filter((d) => !S.dish[d.id] && can(d))),
+      menu: S.study ? (Study.done(S.study) ? ['study' + S.study.at] : []) : ids(DISHES.filter((d) => !S.dish[d.id] && can(d))),
       cafe: [...ids(UPGRADES.filter((u) => !S.own[u.id] && can(u) && !needs(u))), ...tools()],
       bait: tools(1),
       decor: ids(DECOR.filter((d) => !S.things[d.id] && can(d))),
@@ -3915,7 +4012,7 @@ let n = 0;
       `<h3 class="sec">${swapIn ? `Swap which one for ${D[swapIn].name}?` : 'Today’s menu'}</h3><div class="pick four menu${swapIn ? ' swap' : ''}">${Array.from({ length: MENU_MAX }, (_, i) => {
         const d = D[S.menu[i]];
         return d ? `<button data-unserve="${d.id}" aria-label="${swapIn ? 'Swap' : 'Take off'}: ${d.name}"><i data-i="food:${d.id}:66"></i><span>${num(price(d.id, false))}</span></button>` : '<button disabled aria-label="Empty"><b>+</b></button>';
-      }).join('')}</div>${recipeTiles('New recipes', soon(DISHES.filter((d) => !S.dish[d.id] && (knows(d) || S.here[d.need])), 2), (d) => tile(`food:${d.id}:100`, d.name, '', offer(d, `data-learn="${d.id}"`), open(d) ? '' : 'locked'))}${recipeTiles(
+      }).join('')}</div>${studyRow()}${recipeTiles('New recipes', soon(DISHES.filter((d) => !S.dish[d.id] && d.id !== S.study?.id && (knows(d) || S.here[d.need])), 2), (d) => tile(`food:${d.id}:100`, d.name, open(d) && !S.study ? `<small class="clock">Takes ${Study.words(Study.ms(S.studied))}</small>` : '', S.study && open(d) ? '<span class="lock">One at a time</span>' : offer(d, `data-learn="${d.id}"`), open(d) ? '' : 'locked'))}${recipeTiles(
         'Your recipes',
         DISHES.filter((d) => S.dish[d.id]).reverse(),
         (d) => {
@@ -4365,10 +4462,19 @@ let n = 0;
         return seeBuilt(p.id, says);
       }
     } else if (d.learn) {
-      if (!pay(D[d.learn].cost)) return;
-      const on = learnt(d.learn);
-      xpPart(XP_PART.buy);
-      toast(`${D[d.learn].name}: ${on ? 'on the menu!' : 'learned!'}`, 'food:' + d.learn);
+      if (S.study || !pay(D[d.learn].cost)) return;
+      S.study = Study.begin(d.learn, S.studied);
+      Sound.play('paper');
+      toast(`Ready in ${Study.words(Study.left(S.study))}`, 'food:' + d.learn);
+      $('sheet').querySelector('main').scrollTop = 0; // it lies at the top
+    } else if (d.help) {
+      const k = D[S.study?.id]?.uses;
+      if (!k || S.bag[k] < 1 || S.study.fed >= Study.FED || Study.done(S.study)) return Sound.play('no');
+      S.bag[k]--;
+      Study.feed(S.study);
+      Sound.play('plop');
+    } else if (d.lid) {
+      if (Study.done(S.study)) return closeSheet(), lidCard();
     } else if (d.up) {
       const u = UPGRADES.find((u) => u.id === d.up);
       if (!pay(u.cost)) return;
@@ -5641,6 +5747,7 @@ let n = 0;
       Town.pose(b, t, dt, { carry: runner?.b === b && runner.L.length > 0 });
     }
     if (phase === 'open') {
+      Study.draw(S.study, t, lifted?.t, lifted?.id);
       Room.hob(pans.map((p) => p && { dish: p.dish, k: p.t / p.len, flip: p.flip, burnt: panState(p) === 'burnt' }), t, dt);
       Room.pass(ready);
       Room.dirt(soil);
@@ -5762,6 +5869,13 @@ let n = 0;
         const [a, b] = Room.BIN(),
           [x, y] = World.project(a, 1.25, b);
         tag('bin', x, y, 'mop' + (binFull() ? ' full' : '') + (nope.bin > T ? ' nope' : '') + (jobs.some((j) => j.k === 'bin') ? ' up' : ''), '<i data-i="icon:bin:36"></i>', hitBin, ((S.bin / BIN_FULL) * 100).toFixed(0) + '%');
+      }
+      // the recipe you are finding out, on the bench behind the counter
+      if (S.study) {
+        const [a, b, c] = Study.AT,
+          [x, y] = World.project(Room.OX + a, b + 1.2, c),
+          ok = Study.done(S.study);
+        tag('study', x, y, 'mop study' + (ok ? ' ok' : '') + (jobs.some((j) => j.k === 'lid') ? ' up' : ''), `<i data-i="${ok ? 'icon:tray' : 'food:' + S.study.id}:36"></i>`, hitStudy, (Study.part(S.study) * 100).toFixed(1) + '%');
       }
       // thirsty plants ask for a drink
       for (const p of dryPlants()) {
@@ -6963,6 +7077,8 @@ let n = 0;
     }
     todo({ k: 'ring', i }, true);
   }
+  const LID = {}, // one job, however often you tap
+    hitStudy = () => (Study.done(S.study) ? todo({ k: 'lid', o: LID }) : S.study && toast(`Ready in ${Study.words(Study.left(S.study))}`, 'food:' + S.study.id, 1));
   const hitBin = () => (S.bin ? todo({ k: 'bin', o: BIN_JOB }) : toast('The bin is empty', 'icon:bin', 1)),
     BIN_JOB = {};
   function hitDirt(d) {
@@ -7051,6 +7167,7 @@ let n = 0;
         see(c.b.x, c.b.y + 1.1, c.b.z, r, () => hitTable(c));
         see(tx, 0.8, tz, r, () => hitTable(c));
       }
+    if (S.study) see(Room.OX + Study.AT[0], Study.AT[1] + 0.15, Study.AT[2], 34, hitStudy);
     see(Room.BIN()[0], 0.4, Room.BIN()[1], 36, hitBin);
     for (const p of dryPlants()) see(...plantAt(p), 44, () => todo({ k: 'water', o: p }));
     for (const o of Pets.all) if (o.g.visible) see(o.x, o.y + 0.4, o.z, 36, () => (Pets.pat(o), buzz(12)));
@@ -7275,6 +7392,7 @@ let n = 0;
       const got = payIn();
       row('icon:pig' + S.bank.pig, 'Your piggy bank grew!', `+${num(got)} <i data-i="icon:coin:24"></i> from Penny’s bank`);
     }
+    if (h >= 0.08 && Study.done(S.study)) (rang = S.study.at), row('icon:tray', 'Your new recipe is ready!', 'It’s waiting under its lid.');
     if (n < 1 && !L.length) return;
     if (n > 0) S.last = Date.now();
     save();
@@ -7364,6 +7482,7 @@ let n = 0;
       save();
     }
     tickBag(dt);
+    studyTick(dt);
     for (const f of floats) f.t += dt;
     floats = floats.filter((f) => f.t < 1.35);
     for (const b of bits) {
