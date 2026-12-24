@@ -1465,6 +1465,7 @@
   // walk up to a stand and look at what is on it
   function toStand(id) {
     const s = Shops.stands.find((s) => s.id === id);
+    if (s && !Shops.theme.seat && Shops.here(Town.you.x)) return (dest = onArrive = null), toSection(id); // what is for sale opens at once
     if (s) reach(Shops.OX + s.at[0], s.at[1], 0.25, () => (Shops.theme.seat ? salon(id) : sheet('shelf', id)), null, [Shops.OX + s.x, s.z]);
   }
   // the first visit to Burl is about one thing: your second table
@@ -1473,7 +1474,7 @@
   let sidestep = null;
   function toSection(id) {
     const s = Shops.stands.find((s) => s.id === id);
-    if (!s || id === shelfOn) return;
+    if (!s || (sheetOn && page === 'shelf' && id === shelfOn)) return;
     Sound.play('tap');
     sidestep = s;
     sheet('shelf', id);
@@ -3476,7 +3477,7 @@ let n = 0;
       { id: 'shop', text: 'Burl’s workshop', when: () => free() && S.here.burl && S.total > 0 && !S.own.table2 && !inside(Town.you.x), at: () => around({ x: World.PLACES.work[0], z: World.PLACES.work[1] + 1.6, y: World.y(World.PLACES.work[0], World.PLACES.work[1] + 2) }, 1) || [innerWidth / 2, innerHeight + 300] /* behind you */, done: () => Shops.here(Town.you?.x ?? 0) },
       { id: 'stand', text: 'Tap the tables', when: () => free() && !sheetOn && !S.own.table2 && Shops.here(Town.you.x) && Shops.id === 'work', at: () => World.project(Shops.OX - 3.1, 0.8, 1.5), done: () => sheetOn && page === 'shelf' },
       { id: 'table', text: 'Your second table', when: () => sheetOn && $('sheet').querySelector('[data-up=table2]'), at: () => $('sheet').querySelector('[data-up=table2]'), done: () => !!S.own.table2 },
-      { id: 'again', text: 'Open your cafe', when: () => free() && S.total === 1 && phase === 'morning' && S.own.table2, at: () => $('main'), done: () => phase === 'open' && S.total > 0 },
+      { id: 'again', text: 'Open your cafe', when: () => free() && S.total === 1 && phase === 'morning' && S.own.table2 && !inside(Town.you.x), at: () => $('main'), done: () => phase === 'open' && S.total > 0 },
       { id: 'bed', text: 'Time for bed', when: () => free() && phase === 'evening' && !S.total, at: () => $('main'), done: () => !!Night.on || S.total > 0 },
       { id: 'box', text: 'A parcel for you!', when: () => $('box'), at: () => $('box'), done: () => !!$('card').querySelector('.win') },
       { id: 'buy', text: () => (sheetOn ? '' : 'Something new!'), when: () => (free() || sheetOn) && phase !== 'open' && S.total > 0 && (S.own.table2 || !S.here.burl) && goalNow().done && (sheetOn || !$('toast').classList.contains('on')) && (!sheetOn || $('sheet').querySelector('main .buy:not(.no)')), at: () => (sheetOn ? $('sheet').querySelector('main .buy:not(.no)') : $('goal')), done: bought },
@@ -5544,6 +5545,17 @@ let n = 0;
     }
   }
   const tags = new Map();
+  // one press of a bubble counts once, whichever event brought the news that the finger is gone
+  function press(e) {
+    e.used = true;
+    e.fn?.();
+  }
+  // still on the bubble, or just beside it: a thumb rolls while it presses
+  function onTag(e, x, y) {
+    const r = e.getBoundingClientRect(),
+      m = 18;
+    return x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m;
+  }
   function tag(key, x, y, cls, html, fn, style) {
     if (Room.here(Town.you?.x ?? 0) && x > -70 && x < World.w + 70) x = clamp(x, 30, World.w - 30); // a table by the wall keeps its bubble on the screen
     let e = tags.get(key);
@@ -5553,12 +5565,13 @@ let n = 0;
         v.preventDefault();
         v.stopPropagation();
         Sound.start();
-        if (sheetOn || talkOn) return;
-        if (canWalk()) fishPress() || hold(v, e); // a drag that starts on a bubble still walks
-        else e.fn?.();
+        if (sheetOn || talkOn) return (e.used = true);
+        e.used = false;
+        if (canWalk()) fishPress() ? (e.used = true) : hold(v, e); // a drag that starts on a bubble and leaves it still walks
+        else press(e);
       });
       e.addEventListener('click', (v) => {
-        if (!v.detail && !sheetOn && !talkOn) e.fn?.();
+        if ((!v.detail || !e.used) && !sheetOn && !talkOn) press(e);
       });
       tags.set(key, e);
       $('tags').append(e);
@@ -5730,7 +5743,8 @@ let n = 0;
         // the way out: it stays on the screen, also when the door itself is behind the buttons
         const R = Shops.here(you.x) ? Shops : Nest,
           [ox, oy] = World.project(R.OX, 0.1, R.D + 0.7);
-        if (Math.hypot(you.x - R.OX, you.z - R.D + 0.9) > 1.2) tag('exit', clamp(ox + (R === Nest && World.w < 700 ? 46 : 0), 70, World.w - 70), Math.min(oy, World.h - (World.w < 700 ? 118 : 40)), 'shelf exit', '<i data-i="icon:house:26"></i>Go out', goOut);
+        // the big button often says it already, and a pointing hand needs the room
+        if (Math.hypot(you.x - R.OX, you.z - R.D + 0.9) > 1.2 && near?.word !== 'Go out' && !['again', 'open', 'bed'].includes(Guide.on)) tag('exit', clamp(ox + (R === Nest && World.w < 700 ? 46 : 0), 70, World.w - 70), Math.min(oy, World.h - (World.w < 700 ? 118 : 40)), 'shelf exit', '<i data-i="icon:house:26"></i>Go out', goOut);
         // labels keep clear of each other and of the owner's heart
         const taken = [],
           room = (x, y, w) => {
@@ -7020,12 +7034,16 @@ let n = 0;
     if (Care.game.on) return Care.press();
     if (canWalk() && !fishPress()) hold(e);
   });
-  cv.addEventListener('pointermove', (e) => {
+  addEventListener('pointermove', (e) => {
     if (joy?.id !== e.pointerId) return;
     let dx = e.clientX - joy.x,
       dy = e.clientY - joy.y,
       L = Math.hypot(dx, dy);
     joy.far = Math.max(joy.far || 0, L);
+    if (joy.src && !joy.on) {
+      if (onTag(joy.src, e.clientX, e.clientY)) return; // a slow or slipping press is no walk
+      joy.src.used = true;
+    }
     if (L > DEAD + 5) joy.on = true;
     if (joy.mouse) return void ((joy.mx = e.clientX), (joy.my = e.clientY));
     if (L > STICK) {
@@ -7059,12 +7077,13 @@ let n = 0;
     if (joy?.id !== e.pointerId) return;
     const j = joy;
     joy = null;
-    if (e.type !== 'pointerup' || !canWalk()) return;
+    if (!canWalk()) return;
+    if (j.src && !j.on) return buzz(6), press(j.src);
+    if (e.type !== 'pointerup') return;
     // a tap that slipped a little is still a tap; only a real drag was steering
     if (j.on && (performance.now() - j.t > 260 || j.far > 30)) return;
     buzz(6);
-    if (j.src) j.src.fn?.();
-    else tapAt(e.clientX, e.clientY);
+    if (!j.src) tapAt(e.clientX, e.clientY);
   };
   // with a mouse, the pointer shows what a click would do
   let hoverT = 0;
@@ -7076,11 +7095,15 @@ let n = 0;
     cv.style.cursor = (phase === 'open' ? inner(e.clientX, e.clientY) : g?.fn) ? 'pointer' : '';
   });
   cv.addEventListener('mouseleave', () => (lit = null));
-  cv.addEventListener('pointerup', lift);
-  cv.addEventListener('pointercancel', lift);
+  // on the window, not on the scene: a touch that began on a label may also end there
+  addEventListener('pointerup', lift);
+  addEventListener('pointercancel', lift);
   for (const t of ['touchend', 'touchcancel']) addEventListener(t, (e) => {
       const j = joy;
-      if (j && !j.mouse && !e.touches.length) setTimeout(() => joy === j && (joy = null), 300); // no finger is left, so nothing steers
+      if (!j || j.mouse || e.touches.length) return;
+      // no finger is left, so nothing steers; if nobody said so, the press itself still counts
+      const q = e.changedTouches[0];
+      setTimeout(() => joy === j && lift({ pointerId: j.id, type: t === 'touchend' ? 'pointerup' : 'pointercancel', clientX: q ? q.clientX : j.x, clientY: q ? q.clientY : j.y }), 60);
     }, { passive: true, capture: true });
   // The big button works on pointerup, because a second finger never makes a click while the first one steers.
   const use = () => {
