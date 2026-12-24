@@ -426,6 +426,13 @@ const Room = (() => {
     }
     k.pop();
   }
+  // a block one metre wide and deep, a high at the back and e high at the front
+  const sloped = (a, e) => {
+    const g = new THREE.BoxGeometry(1, 1, 1),
+      q = g.attributes.position;
+    for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) < 0 ? 0 : q.getZ(i) < 0 ? a : e);
+    return g;
+  };
   function walls(k, p) {
     const T = 0.16,
       strip = 0.42,
@@ -452,15 +459,17 @@ const Room = (() => {
       for (let i = 0; i < M; i++) {
         const z = d * (i + 0.5),
           h = fall(z),
-          b = Math.min(1.04, h);
-        if (h > 1.15) k.x(i % 2 ? p.a : p.b, [X, 1.04 + (h - 1.04) / 2, z], 0.1, h - 1.04, d + 0.004, 0.004, [0, 0, 0], 'lit', 0.06);
+          a = fall(z - d / 2), // the top of a strip slopes with the rail, so that no corner looks out of it
+          e = fall(z + d / 2),
+          b = Math.min(1.04, e + 0.05);
+        if (a > 1.1) k.add(sloped(Math.max(0.02, a - 1.04), Math.max(0.02, e - 1.04)), i % 2 ? p.a : p.b, [X, 1.04, z], [0.1, 1, d + 0.004], [0, 0, 0], 'lit', 0.06);
         if (p.m) for (let j = 0; j < 4; j++) if ((i + j) % 2 && 1.42 + j * 0.46 < h - 0.16) motif(k, p.m, p.c, X - s * 0.055, 1.42 + j * 0.46, z, ry);
         k.lo(vary(p.wood, (i * 0.37) % 1, 0.3), [X - s * 0.015, b / 2, z], 0.15, b, d - 0.012, 0.03);
-        k.x(mixc(p.a, '#5a4048', 0.35), [X + s * 0.11, h / 2, z], 0.12, h, d + 0.004, 0.004);
+        k.add(sloped(a, e), mixc(p.a, '#5a4048', 0.35), [X + s * 0.11, 0, z], [0.12, 1, d + 0.004]);
       }
       for (let i = 0; i <= 16; i++) cap.push([X + s * 0.05, fall((D * i) / 16) + 0.03, (D * i) / 16]);
       rod(k, WOOD, cap, 0.13, 7);
-      const end = cap.findIndex((q) => q[1] < 1.12);
+      const end = cap.findIndex((q) => q[1] < 1.3);
       k.lo(mixc(p.wood, '#ffffff', 0.25), [X - s * 0.04, 1.08, (end * D) / 32], 0.2, 0.09, (end * D) / 16, 0.03);
     }
     // low front wall with a gate, and two lantern posts

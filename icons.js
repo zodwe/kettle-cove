@@ -214,7 +214,9 @@ const ICON = {
   coin(g) {
     el(g, 0, 0, 13, 13, '#ffcf4a', '#b9822e', 2);
     el(g, 0, 0, 9.4, 9.4, '#ffe08a');
-    pa(g, 'M-6 0Q0-6 5 0Q0 6-6 0ZM5 0L8-3V3Z', '#c98f2e');
+    // a teacup, stamped into the gold
+    pa(g, 'M4-2.500Q9-3.500 8.200 0.200Q7.300 3 3.200 2.600', null, '#c98f2e', 1.7);
+    pa(g, 'M-6.500-4.200H5Q5 4.200 0.800 4.600H-2.300Q-6.500 4.200-6.500-4.200ZM-6 6.300H4.500V7.300H-6Z', '#c98f2e');
   },
   ...Object.fromEntries([['#d98f6b', '#b56a4c', '#7d4630'], ['#ffffff', '#f3a9a0', '#5b86c4'], ['#dbe4ea', '#a9bac6', '#6f8794'], ['#ffd24d', '#eda83a', '#a8761e']].map(([c, d, l], i) => ['pig' + i, (g) => {
     pa(g, 'M12 3Q19 2 17-3', null, l, 2.4);
@@ -265,6 +267,9 @@ const ICON = {
     pa(g, 'M-8 1L4 6L1 17C-5 18-13 14-15 10Z', '#ffcf4a', '#8a5a2a', 2.2);
     pa(g, 'M-6 6L-10 13M-1 8L-4 16', null, '#c98f2e', 1.8);
     pa(g, 'M-7 1L4 6', null, '#e0705a', 3.4);
+  },
+  full(g) {
+    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) pa(g, `M${x * 15} ${y * 5}V${y * 15}H${x * 5}M${x * 14} ${y * 14}L${x * 6} ${y * 6}`, null, '#2f8fae', 4.5);
   },
   cog(g) {
     const n = 8;

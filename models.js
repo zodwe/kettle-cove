@@ -362,6 +362,44 @@ function panel(k, c, y0, y1, w, o = {}) {
     k.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(q.map((v) => new THREE.Vector3(...v)), true), q.length * 2, o.hem || 0.011, 4, true), o.trim, [0, 0, 0], 1, [0, 0, 0], 'lit', 0);
   }
 }
+// A marking in the coat (a spot, a splash of paint): it follows the skin and does not stand off it.
+// skin(a, b, lift): the point at a sideways and b up, in metres from the middle. Its outline is a little uneven, so no two are alike.
+function marking(k, c, skin, w, h = w, seed = 0, lift = 0.007) {
+  const n = 16,
+    p = [...skin(0, 0, lift)],
+    ix = [];
+  for (const [q, up] of [[0.4, lift], [0.75, lift], [1, lift * 0.8], [1.03, -0.012]])
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU,
+        r = q * (1 + 0.13 * Math.sin(a * 3 + seed * 2.1) + 0.07 * Math.sin(a * 5 + seed));
+      p.push(...skin(Math.cos(a) * w * r, Math.sin(a) * h * r, up));
+    }
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    ix.push(0, 1 + i, 1 + j);
+    for (let m = 0; m < 3; m++) {
+      const a = 1 + m * n;
+      ix.push(a + i, a + n + i, a + j, a + j, a + n + i, a + n + j);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setIndex(ix);
+  g.computeVertexNormals();
+  k.add(g, c, [0, 0, 0], 1, [0, 0, 0], 'lit', 0);
+}
+// markings on something turned: round(y) is how wide it is at height y
+const roundSkin = (round, at, y0) => (a, b, lift) => {
+  const y = y0 + b,
+    r = round(y),
+    q = at + a / r;
+  return [Math.sin(q) * (r + lift), y, Math.cos(q) * (r + lift)];
+};
+const profileAt = (pts, y) => {
+  for (let i = 1; i < pts.length; i++) if (pts[i][1] >= y) return lerp(pts[i - 1][0], pts[i][0], clamp((y - pts[i - 1][1]) / (pts[i][1] - pts[i - 1][1]), 0, 1));
+  return pts.at(-1)[0];
+};
+const headSkin = (H, yaw, pit) => (a, b, lift) => onHead(H, yaw + a / (H.s[0] * Math.max(0.35, Math.cos(pit))), pit + b / H.s[1], lift).p;
 // two braces from the bib, over the shoulders, crossing down to the waist behind
 const braces = (k, c, x, y0, y1, r = 0.028) => {
   const a = x / k.R(y0),
@@ -1897,19 +1935,22 @@ const FOLK3 = {
       pear(b, '#7d8fd0', 0.36, 0.84, 0.24, { low: 0.24, mid: 0.8, top: 0.5 });
       // a smock that has met every colour in the shop
       b.lathe('#fff3d6', [[0.36, 0.02], [0.42, 0], [0.4, 0.2], [0.35, 0.44], [0.3, 0.5]], [0, 0.3, 0], [1.02, 1, 0.98]);
-      for (const [a, y, s, q] of [[0.1, 0.42, 0.06, '#e8566f'], [-0.45, 0.55, 0.05, '#4aa3a8'], [0.55, 0.62, 0.045, '#ffc23d'], [-0.12, 0.66, 0.035, '#8fce6a'], [0.85, 0.44, 0.05, '#c9a0f0'], [-0.85, 0.4, 0.045, '#ff9438']]) b.e(q, [Math.sin(a) * 0.405, y, Math.cos(a) * 0.39], [s, s * 1.2, s * 0.5]);
+      const smock = (y) => profileAt([[0.42, 0.3], [0.4, 0.5], [0.35, 0.74], [0.3, 0.8]], y);
+      for (const [a, y, s, q] of [[0.1, 0.42, 0.06, '#e8566f'], [-0.45, 0.55, 0.05, '#4aa3a8'], [0.55, 0.62, 0.045, '#ffc23d'], [0.85, 0.44, 0.05, '#c9a0f0'], [-0.85, 0.4, 0.045, '#ff9438'], [2.5, 0.5, 0.055, '#8fce6a'], [-2.7, 0.42, 0.045, '#4aa3a8']]) marking(b, q, roundSkin(smock, a, y), s, s, y * 40, 0.009);
       ring(b, '#e8d3a8', 0.335, 0.022, 0.05);
       for (const [x, r, q] of [[-0.05, 0.12, '#4aa3a8'], [0.0, 0.0, '#e8566f'], [0.05, -0.12, '#ffc23d']]) { b.x('#c98a55', [x, 0.7, 0.375], 0.02, 0.13, 0.02, 0.006, [-0.12, 0, r]); b.s(q, [x - r * 0.08, 0.785, 0.36], [0.022, 0.038, 0.02]); }
       panel(b, '#f0dcb4', 0.53, 0.68, 0.12, { off: 0.075, trim: '#c9a873', nv: 5, round: 0.03 });
       // the neck
       b.lathe(c, [[0.21, 0], [0.175, 0.2], [0.155, 0.5], [0.165, 0.72], [0, 0.78]], [0, 0.98, 0.0]);
-      for (const [a, y, s] of [[0.3, 1.16, 0.06], [-0.6, 1.24, 0.055], [1.3, 1.3, 0.06], [0.1, 1.38, 0.05], [-1.4, 1.42, 0.055], [0.8, 1.5, 0.05], [-0.4, 1.53, 0.045], [2.6, 1.2, 0.06], [-2.5, 1.35, 0.06], [2.9, 1.5, 0.05]]) b.e(p, [Math.sin(a) * 0.165, y, Math.cos(a) * 0.165], [s, s * 1.15, s]);
+      const neck = (y) => profileAt([[0.21, 0.98], [0.175, 1.18], [0.155, 1.48], [0.165, 1.7]], y);
+      for (const [a, y, w, h] of [[0.15, 1.2, 0.07, 0.055], [1.15, 1.23, 0.062, 0.06], [2.2, 1.19, 0.07, 0.055], [3.3, 1.24, 0.065, 0.06], [4.4, 1.19, 0.068, 0.055], [5.4, 1.24, 0.06, 0.06], [0.7, 1.35, 0.06, 0.055], [1.8, 1.36, 0.062, 0.055], [2.9, 1.37, 0.058, 0.055], [4, 1.35, 0.06, 0.055], [5.1, 1.37, 0.058, 0.05], [6.1, 1.36, 0.055, 0.05], [0.2, 1.49, 0.052, 0.045], [1.3, 1.5, 0.055, 0.045], [2.4, 1.51, 0.052, 0.045], [3.5, 1.5, 0.055, 0.045], [4.6, 1.5, 0.052, 0.045], [5.6, 1.5, 0.05, 0.042]])
+        marking(b, p, roundSkin(neck, a, y), w, h, a * 7 + y);
       b.t('#e8566f', [0, 1.03, 0], 0.2, 0.3, TAU, [Math.PI / 2, 0, 0]);
       b.x('#e8566f', [0.1, 0.92, 0.24], 0.1, 0.2, 0.05, 0.025, [-0.2, 0, -0.3]);
       const h = headOn(D, c, H);
       h.s(l, [0, -0.15, 0.27], [0.225, 0.155, 0.2]);
       for (const s of [-1, 1]) h.add(GEO.sph(6, 4), p, [s * 0.065, -0.085, 0.45], [0.024, 0.016, 0.012], [0, 0, 0], 'lit', 0);
-      for (const [x, y, z, s] of [[-0.2, 0.24, 0.17, 0.065], [0.12, 0.32, 0.13, 0.055], [0.3, 0.08, 0.16, 0.05], [-0.33, -0.02, 0.08, 0.05]]) h.e(p, [x, y, z], [s, s, s * 0.7]);
+      for (const [a, q, w, t] of [[0.08, 0.98, 0.07, 0.055], [-0.62, 0.8, 0.06, 0.055], [0.85, 0.72, 0.06, 0.055], [2.2, 0.55, 0.08, 0.075], [-2.3, 0.5, 0.085, 0.07], [3.14, 0.15, 0.08, 0.08], [2.45, -0.2, 0.07, 0.065], [-2.45, -0.22, 0.07, 0.07], [3.1, 0.85, 0.07, 0.06]]) marking(h, p, headSkin(H, a, q), w, t, a * 5 + 1);
       for (const [s, q] of [[-1, '#4aa3a8'], [1, '#ff8fa6']]) {
         h.c(c, [s * 0.12, 0.42, 0], 0.035, 0.2);
         h.e(q, [s * 0.12, 0.54, 0], [0.065, 0.075, 0.065]); // horns make fine brushes

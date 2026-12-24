@@ -37,7 +37,7 @@ const Gran = (() => {
       note: 'Serve it under the stars if you can.',
     },
   ];
-  const HELLO = ['The cafe is yours now, and I know you will love it.', 'I am off to see the world in my little boat.', 'I have hidden my four best recipes around the cove.', 'Watch the post, and I will tell you where!'],
+  const HELLO = ['The cafe is yours now! I am off to sail the world.', 'I hid my four best recipes around the cove.', 'I will write and tell you where.'],
     HOME = ['I saw the lights of our cafe from my boat!', 'It is even lovelier than it was in my day.', 'And everybody says your crumble tastes like mine.', 'I am so proud of you, my dear.'];
   // teeth chattering, arms round yourself
   Moves.ACTS.shiver = (u) => {

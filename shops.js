@@ -210,7 +210,7 @@ const Shops = (() => {
         P.window(-3.05, 1.95, 1.3, 0.95, '#ffe9bf', '#7fa9c0');
         // tables: the best one on the podium, a small one by its side
         podium(k, -3.1, 1.35, 1.12, '#5f8fae', '#f3d9a8');
-        k.push(-3.1, 0.17, 1.35, 0.4, 0.8);
+        k.push(-3.1, 0.17, 1.35, 0, 0.7);
         Furnish.table(k, { set: 'cream', chair: 'ladder', n: 2, season: P.season });
         k.pop();
         // chairs climb three steps
@@ -406,7 +406,7 @@ const Shops = (() => {
         P.doll({ top: 'sailor', back: 'satchel' }, 4.1, 0.4, 5.2, 2.5, 0.72);
         P.doll({ top: 'jumper', back: 'beewings' }, 4.1, 0.4, 5.85, 2.9, 0.72);
         Room.bits.rug(k, 0, 4.4, 1.9, 1.35, ['#c08ad0', '#fff3f7', '#ffb8c8']);
-        for (const x of [-0.8, 0.8]) lamp(k, x, 2.75, 1.7, '#ffb8c8');
+        for (const x of [-1.4, 1.4]) lamp(k, x, 2.75, 1.7, '#ffb8c8');
       },
     },
     // Nutmeg's: mint, paws and biscuits. The pets who still look for a home play in the pen
@@ -633,7 +633,7 @@ const Shops = (() => {
         for (let i = 0; i < 8; i++) k.add(GEO.cyl(1, 12, 1), C[i], [Math.cos((i / 8) * TAU) * 0.92, 0.014, 4.5 + Math.sin((i / 8) * TAU) * 0.72], [0.42, 0.02, 0.36]);
         k.add(GEO.cyl(1, 30), '#fffaf0', [0, 0.02, 4.5], [0.88, 0.024, 0.68]);
         for (let i = 0; i < 14; i++) low(k, C[(i * 3) % 8], [-2.4 + r() * 4.9, 0.005, 2.35 + r() * 3.9], 0.03 + r() * 0.05, 0.008, 1, 9);
-        for (const [x, c] of [[-0.5, C[0]], [0.2, C[2]], [0.9, C[4]]]) lamp(k, x, 2.75, 1.75, c, 0.2);
+        for (const [x, c] of [[-1.15, C[0]], [1.55, C[4]]]) lamp(k, x, 2.75, 1.75, c, 0.2);
       },
     },
     // Curtis's: pink and mint, lights round the mirror, and one big chair
@@ -664,7 +664,7 @@ const Shops = (() => {
         k.lo(PINK, [0, 0, 0], 1.85, 1.75, 0.1, 0.3);
         k.lo('#fffaf2', [0, 0, 0.04], 1.66, 1.56, 0.08, 0.24);
         k.lo('#cfeaf0', [0, 0, 0.08], 1.36, 1.26, 0.04, 0.18, [0, 0, 0], 'gloss');
-        for (const [x, w] of [[-0.35, 0.12], [-0.12, 0.05]]) k.lo('#ffffff', [x, 0.05, 0.105], w, 1.0, 0.01, 0.004, [0, 0, -0.5], 'lit', 0);
+        for (const [x, w] of [[-0.3, 0.2], [0.02, 0.08]]) k.lo('#def3f6', [x, 0.05, 0.105], w, 1.0, 0.01, 0.004, [0, 0, -0.5], 'lit', 0);
         for (let i = 0; i < 14; i++) {
           const a = (i / 14) * TAU,
             q = (v) => Math.sign(v) * Math.abs(v) ** 0.55;
@@ -701,7 +701,7 @@ const Shops = (() => {
         k.lo('#ffc4d3', [3.35, 0.38, 0.4], 2.2, 0.76, 0.56, 0.05);
         for (let i = 0; i < 4; i++) k.lo('#fffaf2', [2.55 + i * 0.53, 0.38, 0.69], 0.44, 0.56, 0.04, 0.04), k.add(GEO.sph(7, 5), GOLD, [2.55 + i * 0.53, 0.46, 0.72], 0.03);
         // between them: scissors as big as a cat, on the wall
-        k.push(0.55, 2.25, 0.08);
+        k.push(1.0, 2.3, 0.08);
         for (const s of [-1, 1]) {
           k.t(PINK, [s * 0.2, -0.32, 0], 0.15, 0.05);
           k.lo('#a9bac4', [-s * 0.09, 0.2, 0.01 + s * 0.01], 0.1, 0.82, 0.04, 0.02, [0, 0, s * 0.42], 'gloss');
@@ -741,7 +741,7 @@ const Shops = (() => {
         k.add(GEO.cyl(1, 30), '#fffaf2', [0.2, 0.02, 4.6], [0.86, 0.024, 0.66]);
         const r = rng(4);
         for (let i = 0; i < 16; i++) k.t(C[(i * 3) % C.length], [-3.2 + r() * 1.9, 0.012, 2.15 + r() * 0.75], 0.03 + r() * 0.035, 0.16, 3.6, [HALF, 0, i * 1.7]);
-        for (const [x, c] of [[0.55, PINK], [1.45, MINT]]) lamp(k, x, 2.75, 1.75, c, 0.2);
+        for (const [x, c] of [[0.25, PINK], [1.75, MINT]]) lamp(k, x, 2.75, 1.75, c, 0.2);
       },
     },
     // Penny's: panels and brass, a vault with its door open, and your own pig on a stage
@@ -861,8 +861,8 @@ const Shops = (() => {
           k.lo(C[i % 8], [x, y - 0.12, 0.12], 0.15, 0.2, 0.02, 0.02, [0, 0, Math.sin(i * 2) * 0.12]);
         }
         rod(k, CREAM, Array.from({ length: 37 }, (_, i) => [-4.4 + (i / 36) * 8.8, 3.08 - Math.abs(Math.sin((i / 36) * Math.PI * 3)) * 0.16, 0.11]), 0.012, 4);
-        lamp(k, -0.6, 2.5, 2.2, PINK);
-        lamp(k, 0.6, 2.5, 2.2, MINT);
+        lamp(k, -1.4, 2.6, 1.75, PINK);
+        lamp(k, 1.4, 2.6, 1.75, MINT);
       },
     },
     bank: {

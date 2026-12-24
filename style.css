@@ -282,6 +282,22 @@ button.tile:active {
     inset 0 0 0 3px #8c5a44,
     var(--lift);
 }
+#full {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px;
+  border-radius: 24px;
+  background: #fffdf6;
+  color: var(--ink);
+}
+#full[hidden] {
+  display: none;
+}
 #hasCode {
   min-height: 48px;
   padding: 6px 18px;
@@ -740,6 +756,9 @@ input {
     inset 0 -3px 0 #0000001f,
     var(--lift);
   transition: opacity 0.15s;
+}
+#main.call {
+  animation: breathe 1.4s ease-in-out infinite;
 }
 #nav {
   transition: opacity 0.15s;
