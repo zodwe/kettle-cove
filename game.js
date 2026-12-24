@@ -6776,13 +6776,25 @@ let n = 0;
     }
     if (B.way === 'letter') {
       if (S.letter) return say(b, TALK[r.id].busy);
-      const L = Town.pals.filter((q) => (q.r || q.k) && q !== b),
-        far = L.sort((p, q) => Math.hypot(q.x - b.x, q.z - b.z) - Math.hypot(p.x - b.x, p.z - b.z))[(Math.random() * Math.min(4, L.length)) | 0];
-      if (!far) return;
-      S.letter = { to: (far.r || far.k).id, by: r.id };
+      // for a friend out in town, or a keeper behind their counter, often one of the furthest; with nobody else about, the letter is yours
+      const L = Town.pals.filter((q) => (q.r || q.k) && (q.r || q.k).id !== r.id).map((q) => ({ id: (q.r || q.k).id, name: (q.r || q.k).name, x: q.x, z: q.z }));
+      for (const k of KEEPERS) if (S.here[k.id] && k.id !== r.id && !L.some((q) => q.id === k.id)) L.push({ id: k.id, name: k.name, x: k.at[0], z: k.at[1] });
+      const from = KEEPERS.find((k) => k.id === r.id)?.at || [b.x, b.z],
+        off = (q) => Math.hypot(q.x - from[0], q.z - from[1]),
+        far = L.sort((p, q) => off(q) - off(p))[(Math.random() * Math.min(4, L.length)) | 0];
+      if (!far) {
+        o.did = S.total;
+        gesture(b, 'cheer', 1.4);
+        gesture(y, 'bow', 0.8);
+        say(b, `This letter is for you${S.you ? ', ' + S.you : ''}!`);
+        emote(y, 'gift:letter', 2.6);
+        fonder(r, 3, b);
+        return palBar(b);
+      }
+      S.letter = { to: far.id, by: r.id };
       gesture(b, 'wave', 1.2);
       gesture(y, 'pick', 0.7);
-      say(b, TALK[r.id].run.replace('{who}', (far.r || far.k).name));
+      say(b, TALK[r.id].run.replace('{who}', far.name));
       emote(y, 'gift:letter', 2.6);
       Sound.play('find');
       careOff();
