@@ -455,6 +455,16 @@ const Pics = {
     } else if (kind === 'food') {
       o = food3(id);
       look = { trifle: [0.4, 1, 2.05], float: [0.38, 1, 1.95], crumble: [0.24, 1, 2], cake: [0.36, 1, 2.05], icecream: [0.4, 1, 2], noodles: [0.3, 1, 1.95], smoothie: [0.4, 1, 1.95], popcorn: [0.32, 1, 1.95], cupcake: [0.28, 1, 1.72], lemonade: [0.38, 1, 1.95] }[id] || [id === 'parfait' ? 0.42 : /blossom|cocoa|peach/.test(id) ? 0.3 : 0.17, 1.0, 1.72];
+    } else if (kind === 'kit') {
+      // something that stands on the counter, in its colour
+      const [w, tint] = id.split('.'),
+        stove = Kitchen.BY[w].kit === 'stove';
+      o = new THREE.Group();
+      const u = Kitchen.unit(w, tint);
+      o.add(u.g);
+      if (Kitchen.PIC[Kitchen.BY[w].kit]) u.g.position.x = Kitchen.PIC[Kitchen.BY[w].kit];
+      o.rotation.y = -0.28;
+      look = stove ? [-0.28, 1.1, 3.6] : [/toaster|jar/.test(w) ? 0.24 : 0.33, 0.6, /toaster|jar1|kettle/.test(w) ? 1.75 : 2.1];
     } else if (kind === 'fish') {
       o = fish3(id);
       o.position.x = 0.07;
@@ -497,6 +507,7 @@ const Pics = {
 function icon(kind, id, size = 44, extra) {
   const c = document.createElement('canvas'),
     d = Math.min(3, devicePixelRatio || 1) * 1.2;
+  if (kind === 'icon' && id.startsWith('u-') && Kitchen.BY[id.slice(2)]) [kind, id] = ['kit', id.slice(2)];
   c.width = c.height = Math.round(size * d);
   c.style.width = c.style.height = size + 'px';
   c.setAttribute('aria-hidden', 'true');

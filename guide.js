@@ -47,7 +47,7 @@ const Guide = (() => {
     // the words sit over the hand's target, or under the hand when there is no room above
     const w = e.lastChild.offsetWidth / 2 + 10;
     e.lastChild.style.left = Math.max(w - x, Math.min(W - w - x, 0)).toFixed(0) + 'px';
-    e.classList.toggle('low', y < 210);
+    e.classList.toggle('low', !!s.low || y < 210); // low: there is something to see just above
     e.classList.toggle('down', !!below);
     return true;
   }

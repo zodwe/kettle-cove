@@ -11,6 +11,9 @@ const Cooking = (() => {
     WOOD = '#b5714a';
   // which dish is made how, and the colours of what goes in
   const HOW = {
+    coffee: ['kettle', ['#6b4228', '#8a5638', '#5a3626']],
+    latte: ['pot', ['#6b4228', '#fff3dc', '#8a5638'], '#c08a5c'],
+    biscuit: ['oven', ['#e0aa62', '#5a3a2c', '#f0c888']],
     tea: ['kettle', ['#7da35a', '#a9c178', '#c98a4e']],
     cocoa: ['pot', ['#8a5a3c', '#6b4228', '#fff3dc'], '#8a5638'],
     chowder: ['pot', ['#ffcf4a', '#ff9d7a', '#7fb85c'], '#f7dc93'],

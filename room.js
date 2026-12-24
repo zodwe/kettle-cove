@@ -32,9 +32,11 @@ const Room = (() => {
       [...FIRST, [-2.6, 7.4], [2.6, 7.4], [0, 4.7], [-4.8, 6.2], [4.8, 6.2], [-3.2, 9.7], [3.2, 9.7], [-4.9, 8.4], [4.9, 8.4], [-4.7, 4], [4.7, 4]],
       [...FIRST, [-2.6, 7.4], [2.6, 7.4], [0, 4.7], [-5, 6.2], [5, 6.2], [-5.2, 8.6], [5.2, 8.6], [0, 9.4], [-2.6, 9.8], [2.6, 9.8], [-5.2, 11], [5.2, 11], [-4.7, 4], [4.7, 4], [-3.3, 11.8], [3.3, 11.8], [0, 11.4]],
     ],
-    COUNTER = { w: 3.15, z: 2.2, d: 0.44, top: 1.0 },
-    RING = (i) => [-2.55 + i * 1.02, COUNTER.z],
-    PASS = (i) => [1.62 + i * 0.6, COUNTER.z + 0.05],
+    SLOTS = [4, 5, 7, 8], // how many things stand on the counter; it grows with the room
+    COUNTER = { w: 3.15, z: 2.2, d: 0.44, top: 1.0, n: 4 },
+    WIDE = (big) => 3.15 + (SLOTS[big] - 4) * 0.51, // half as long as this
+    RING = (i) => [0.6 - COUNTER.w + i * 1.02, COUNTER.z], // the middle of each place
+    PASS = (i) => [COUNTER.w - 1.53 + i * 0.6, COUNTER.z + 0.05], // and of the plates on the slate at the end
     CHEF = 1.25, // where whoever cooks stands
     BLOOMS = [['#ffb52e', '#e0705a', '#ffe08a'], ['#e23d4b', '#ffffff', '#e23d4b'], ['#ff9fbd', '#ffffff', '#ffd24d'], ['#ffd24d', '#ff8b5a', '#ffffff']],
     GREENS = [['#8a9a4a', '#b0ac58'], ['#4a7a5a', '#6b9670'], ['#6fb85c', '#a2d676'], ['#58a04f', '#86c062']],
@@ -50,7 +52,7 @@ const Room = (() => {
     all = null,
     view = [],
     lamps = [],
-    pans = [], // what is drawn on each ring
+    units = [], // what stands on the counter, place by place: { g, id, tint, start, stop, move } (kitchen.js)
     solid = [], // [x, z, radius] that feet go round
     boxes = [], // the same for furniture with corners: [x, z, half width, half depth]
     live = [], // moving bits of the furniture: [mesh, tick]
@@ -118,7 +120,7 @@ const Room = (() => {
     HOME = {
       get you() { return [OX - 1, CHEF]; },
       get cook() { return [OX + 0.6, CHEF]; },
-      get run() { return [OX + 2.6, COUNTER.z + 1.05]; },
+      get run() { return [OX + PASS(2)[0], COUNTER.z + 1.05]; },
       get clean() { return [OX - W / 2 + 0.75, COUNTER.z + 1.2]; },
       get out() { return [OX, D + 4.6]; },
     };
@@ -149,7 +151,7 @@ const Room = (() => {
       own, size: big, w, d, yard: !!own.terrace, far: own.terrace ? d + YARD.to : d,
       solid: [[-w / 2 + 0.98, 0.72, 0.62], [-1.72, d - 0.55, 0.28], ...(own.gram ? [[-w / 2 + 0.62, 3.6, 0.35]] : []), ...(own.tower ? [5.3, 4.3, 3.5].map((z) => [w / 2 - 0.62, z, 0.55]) : [])],
       keep: [
-        [0, 1.65, 4, 1.65], // the kitchen and the way round it
+        [0, 1.65, WIDE(big) + 0.85, 1.65], // the kitchen and the way round it
         [-w / 2 + 0.95, 0.75, 0.95, 0.85],
         [0, d - 0.4, 1.05, 0.5], // the door
         [-1.72, d - 0.55, 0.34, 0.36], // the bin
@@ -226,7 +228,7 @@ const Room = (() => {
   // What can be reached from the door: the hob, the plates, where staff wait, every chair, every table.
   function reached() {
     const can = flood(...gate());
-    return [[0, 1, 2, 3].every((i) => can(...toRing(i))), can(...toPass(0, 0, 9)), can(...HOME.run, 0.8), can(...HOME.clean, 0.8), ...TB.map((_, i) => can(...beside(i)) && round(i).some((p) => !shut(...p, 0.2) && can(...p)))];
+    return [Array.from({ length: COUNTER.n }, (_, i) => i).every((i) => can(...toRing(i))), can(...toPass(0, 0, 9)), can(...HOME.run, 0.8), can(...HOME.clean, 0.8), ...TB.map((_, i) => can(...beside(i)) && round(i).some((p) => !shut(...p, 0.2) && can(...p)))];
   }
   // nothing may be cut off that can be reached in the bare room (with a stair in the smallest room, not everything can)
   // for tests: which of them cannot be reached now
@@ -237,6 +239,8 @@ const Room = (() => {
   function settle(own, count, places = {}, decor = [], seats = {}) {
     base = plan(own);
     [W, D] = [base.w, base.d];
+    COUNTER.w = WIDE(base.size);
+    COUNTER.n = SLOTS[base.size];
     const PLACES = SPOTS[base.size];
     stand(PLACES.slice(0, count).map(([x, z]) => ({ x, z })), []);
     base.bare = reached();
@@ -499,55 +503,15 @@ const Room = (() => {
   }
   /* ---------- the kitchen ---------- */
   // the stoves, from the dented one you start with to the one lit by fireflies (UPGRADES in data.js)
-  const STOVE = [
-    ,
-    { pots: 1, plate: '#8d8580', trim: '#6b625e', front: '#a59a90', fire: '#ff9a4c' },
-    { pots: 2, plate: '#4b5160', trim: '#2f3442', front: '#6a7080', fire: '#ff9a4c' },
-    { pots: 3, plate: '#5a4a48', trim: '#ffb37e', front: '#c9764e', fire: '#ffc04c' },
-    { pots: 4, plate: '#35505a', trim: '#fff3dc', front: '#5fb8a8', fire: '#ffb84c' },
-    { pots: 4, plate: '#4a3a34', trim: '#fff0c0', front: '#e8b04a', fire: '#ff8a4c' },
-    { pots: 4, plate: '#2b3160', trim: '#ffd98a', front: '#4a5490', fire: '#c8ff8a' },
-  ];
   function kitchen(k, own, told) {
     const { w, z, d, top } = COUNTER,
-      m = 15;
+      m = Math.round(w * 4.8);
     // the counter: painted boards below, one thick wooden top
     k.lo('#2f6e78', [0, 0.45, z], w * 2 - 0.1, 0.9, d * 2 - 0.12, 0.04);
     for (let i = 0; i < m; i++) k.lo(mixc(TEAL, i % 2 ? '#ffffff' : '#1f5a66', 0.1), [-w + 0.08 + ((i + 0.5) * (w * 2 - 0.16)) / m, 0.47, z + d - 0.05], (w * 2 - 0.16) / m - 0.012, 0.86, 0.09, 0.03);
     k.lo('#e2b07c', [0, top - 0.06, z], w * 2 + 0.16, 0.14, d * 2 + 0.16, 0.06);
     // a brass foot rail
     rod(k, '#e8b04a', [[-w + 0.1, 0.16, z + d + 0.1], [w - 0.1, 0.16, z + d + 0.1]], 0.03, 6);
-    // the hob
-    const L = [6, 5, 4, 3, 2].find((n) => own['stove' + n]) || 1,
-      { pots, plate, trim, front, fire } = STOVE[L],
-      a = RING(0)[0] - 0.5,
-      b = RING(pots - 1)[0] + 0.5;
-    k.lo(plate, [(a + b) / 2, top + 0.03, z], b - a, 0.08, d * 2 - 0.02, 0.04);
-    // the front: a door with a handle, and later a rail and a rim that shines
-    k.lo(front, [(a + b) / 2, 0.47, z + d - 0.03], b - a, 0.84, 0.13, 0.05);
-    for (let i = 0; i < Math.max(1, pots - 1); i++) {
-      const x = pots < 3 ? (a + b) / 2 : RING(i)[0] + 0.51;
-      k.lo(trim, [x, 0.36, z + d + 0.04], 0.6, 0.4, 0.03, 0.05);
-      k.lo(fire, [x, 0.34, z + d + 0.06], 0.44, 0.22, 0.02, 0.04, [0, 0, 0], 'glow', 0);
-      rod(k, trim, [[x - 0.24, 0.66, z + d + 0.09], [x + 0.24, 0.66, z + d + 0.09]], 0.025, 6);
-    }
-    if (L > 2) rod(k, trim, [[a + 0.04, top + 0.1, z + d - 0.02], [b - 0.04, top + 0.1, z + d - 0.02]], 0.025, 6);
-    if (L > 3) for (const x of [a + 0.03, b - 0.03]) rod(k, trim, [[x, top + 0.08, z - d + 0.06], [x, top + 0.08, z + d - 0.06]], 0.025, 6);
-    if (L > 4) for (const x of [a + 0.06, b - 0.06]) dot(k, trim, [x, top + 0.12, z + d - 0.03], 0.055);
-    if (L > 5) for (let i = 0; i < 12; i++) dot(k, '#e6ff9a', [a + 0.18 + ((i * 0.37) % 1) * (b - a - 0.36), 0.12 + ((i * 0.61) % 1) * 0.7, z + d + 0.045], 0.018, 'glow');
-    // where the next ring will be one day there is a board to chop on, and something to chop
-    if (pots < 4) {
-      const x = RING(pots === 1 ? 2 : 3)[0] + (pots === 2 ? -0.35 : 0);
-      k.lo(PALE, [x, top + 0.04, z], 0.72, 0.05, 0.46, 0.03, [0, 0.12, 0]);
-      for (const [q, c] of [[-0.18, '#e8604c'], [0.02, '#e8604c'], [0.2, '#8fc06a']]) dot(k, c, [x + q, top + 0.12, z + 0.02], 0.085);
-      if (pots === 1) jar(k, RING(1)[0] - 0.02, top + 0.01, 0.24, '#ffd98a', 1), cup(k, RING(1)[0] + 0.42, top + 0.01, 0.24, '#8fb3d9');
-    }
-    for (let i = 0; i < pots; i++) {
-      const [x] = RING(i);
-      low(k, '#2f3442', [x, top + 0.08, z - 0.02], 0.33, 0.03, 1, 18);
-      k.add(GEO.tor(0.09), '#ff8a4c', [x, top + 0.09, z - 0.02], [0.24, 0.24, 0.12], FLAT, 'glow', 0);
-      low(k, CREAM, [x, 0.84, z + d + 0.05], 0.05, 0.05, 1, 8, FLAT); // knob
-    }
     // the pass: a slate where plates wait
     k.lo('#7a8794', [PASS(1)[0] + 0.1, top + 0.03, z], 2.1, 0.05, d * 2 - 0.14, 0.03);
     // tip jar and bell at the very end
@@ -584,17 +548,16 @@ const Room = (() => {
     k.lo(PALE, [0.15, 1.01, 0.34], 0.62, 0.05, 0.36, 0.03);
     k.add(GEO.cap(0.1, 0.2), '#d98a4a', [0.15, 1.1, 0.34], 1, [0, 0.4, Math.PI / 2]);
     low(k, CREAM, [-0.46, 1.13, 0.34], 0.15, 0.3, 0.9, 10); // flour; what is being found out lies on the right (study.js)
-    // the big copper kettle on its own iron stove
+    // an old iron stove that keeps the room warm, and a basket of logs
     k.push(-W / 2 + 0.98, 0, 0.72);
-    low(k, '#4b5160', [0, 0.42, 0], 0.5, 0.84, 0.92, 14);
-    low(k, '#2f3442', [0, 0.87, 0], 0.54, 0.08, 1, 14);
-    k.lo('#2f3442', [0, 0.42, 0.46], 0.42, 0.36, 0.08, 0.05);
-    k.lo('#ff9a4c', [0, 0.42, 0.49], 0.32, 0.24, 0.06, 0.04, [0, 0, 0], 'glow', 0);
-    k.lathe('#d98254', [[0, 0], [0.42, 0], [0.5, 0.16], [0.46, 0.4], [0.3, 0.6], [0.14, 0.68], [0, 0.68]], [0, 0.92, 0]);
-    dot(k, '#3a3440', [0, 1.66, 0], 0.08);
-    rod(k, '#d98254', [[0.36, 1.12, 0.12], [0.62, 1.22, 0.2], [0.72, 1.45, 0.24]], [0.11, 0.08, 0.06], 8);
-    rod(k, WOOD, [[-0.34, 1.42, 0], [-0.3, 1.86, 0], [0.3, 1.86, 0], [0.34, 1.42, 0]], 0.045, 6);
-    rod(k, '#4b5160', [[-0.2, 1.4, -0.42], [-0.2, H + 0.6, -0.42]], 0.13, 8);
+    low(k, '#4b5160', [0, 0.5, 0], 0.46, 0.92, 0.9, 14);
+    low(k, '#2f3442', [0, 0.98, 0], 0.5, 0.08, 1, 14);
+    low(k, '#2f3442', [0, 0.05, 0], 0.5, 0.08, 1, 14);
+    k.lo('#2f3442', [0, 0.52, 0.41], 0.44, 0.42, 0.08, 0.04);
+    k.lo('#ff9a4c', [0, 0.52, 0.45], 0.34, 0.3, 0.06, 0.03, [0, 0, 0], 'glow', 0);
+    for (const x of [-0.08, 0.08]) k.lo('#2f3442', [x, 0.52, 0.485], 0.025, 0.32, 0.02, 0.01);
+    for (const [x, y, r] of [[-0.12, 1.06, 0.4], [0.1, 1.06, 0.1], [0, 1.18, 0.25]]) low(k, WOOD, [x, y, 0.08], 0.075, 0.42, 1, 8, [Math.PI / 2, 0, r]);
+    rod(k, '#4b5160', [[-0.2, 0.9, -0.36], [-0.2, H + 0.6, -0.42]], 0.12, 8);
     k.pop();
     // the menu, in pictures
     k.push(W / 2 - 1.05, 0, 0.12);
@@ -790,6 +753,8 @@ const Room = (() => {
     g.position.x = OX;
     scene.add(g);
     all = g;
+    units = []; // the old ones went with the old room
+    kits(o.bar || [], o.tint);
     api.w = W;
     api.d = D;
     api.far = base.far;
@@ -808,30 +773,61 @@ const Room = (() => {
     return g;
   }
 
-  /* ---------- pans on the hob ---------- */
-  // P: what is on each ring, [{ dish, k: 0..1 raw to golden, flip: seconds since it was turned, burnt }] or null. How it is made: cooking.js
-  function hob(P, t, dt) {
-    for (let i = 0; i < 4; i++) {
-      const p = P[i] || null;
-      let q = pans[i];
-      if (q && (!p || q.dish !== p.dish)) {
-        World.scene.remove(q.g);
-        q.gone();
-        pans[i] = q = null;
+  /* ---------- what stands on the counter ---------- */
+  // bar: an id for each place, or nothing there; tint: the colours you chose. Only what has changed is made anew.
+  function kits(bar, tint = {}) {
+    if (!all) return;
+    for (let i = 0; i < Math.max(units.length, COUNTER.n); i++) {
+      let u = units[i];
+      const id = i < COUNTER.n ? bar[i] || '' : null,
+        c = (id && tint[id]) || '';
+      if (u && u.id === id && u.tint === c && u.g.parent === all) continue;
+      // it may only have moved along
+      const at = u && id ? units.findIndex((q, j) => j > i && q && q.id === id && q.tint === c && q.g.parent === all) : -1;
+      if (at > 0) {
+        [units[i], units[at]] = [units[at], u];
+        continue;
       }
-      if (!p) continue;
-      if (!q) {
-        q = pans[i] = Cooking.start(p.dish);
-        const [x, z] = RING(i);
-        q.g.position.set(OX + x, COUNTER.top + 0.1, z - 0.02);
-        World.scene.add(q.g);
-        q.pop = 0;
+      u?.gone();
+      if (id === null) {
+        units.length = i;
+        break;
       }
-      q.pop = Math.min(1, q.pop + dt * 5);
-      const s = smooth(0, 1, q.pop);
-      q.g.scale.setScalar(s * (1 + 0.12 * Math.sin(s * Math.PI)));
-      q.move({ ...p, t: t + i });
+      units[i] = u = id ? Kitchen.unit(id, c) : board(i);
+      u.id = id;
+      u.tint = c;
+      u.g.position.set(RING(i)[0], COUNTER.top, COUNTER.z - (u.size > 1 ? 0.05 : 0));
+      u.g.scale.setScalar(u.size || 1);
+      all.add(u.g);
     }
+    units.forEach((u, i) => (u.home = RING(i)[0]));
+  }
+  // an empty place: something to chop, and something to chop it on
+  function board(i) {
+    const k = new Kit(),
+      g = new THREE.Group();
+    k.lo(PALE, [0, 0.04, 0], 0.72, 0.05, 0.46, 0.03, [0, i % 2 ? -0.1 : 0.12, 0]);
+    if (i % 2) for (const [q, c] of [[-0.18, '#e8604c'], [0.02, '#e8604c'], [0.2, '#8fc06a']]) dot(k, c, [q, 0.12, 0.02], 0.085);
+    else k.add(GEO.cap(0.075, 0.2), '#d98a4a', [-0.05, 0.13, 0], 1, [0, 0.4, Math.PI / 2]), dot(k, '#ffd35c', [0.23, 0.11, 0.06], 0.07);
+    g.add(k.mesh('folk'));
+    return { g, gone: () => (g.removeFromParent(), g.traverse((q) => q.geometry?.dispose())) };
+  }
+  // P: what each of them is making, [{ dish, k: 0..1 raw to golden, flip: seconds since it was turned, burnt }] or null. How that looks: kitchen.js, cooking.js
+  function hob(P, t, dt) {
+    units.forEach((u, i) => {
+      const p = P[i] || null;
+      if (!u.start) return;
+      if (u.size > 1 && dt > 0) {
+        // what is at work swells a little, and more at its big moment, so that you see it well
+        const to = !p ? 1 : p.flip !== undefined ? (p.flip < 1.1 ? 1.32 : 1.12) : p.k > 0.42 && p.k < 0.86 ? 1.24 : 1.12;
+        u.big = lerp(u.big || 1, to, 1 - Math.exp(-dt * 9));
+        u.g.scale.setScalar(u.size * u.big);
+      }
+      if (u.dish && (!p || u.dish !== p.dish)) u.stop();
+      if (!p) return;
+      if (!u.dish) u.start(p.dish);
+      u.move({ ...p, t: t + i }, dt);
+    });
   }
   /* plates that wait on the slate */
   const plates = [];
@@ -977,12 +973,13 @@ const Room = (() => {
     if (World.indoors) for (const [m, tick] of live) tick(m, t);
   }
   const api = {
-    OX, SIZES, get PLACES() { return SPOTS[base.size]; }, WERE, COUNTER, RING, PASS, CHEF, TB, HOME, H,
+    OX, SIZES, get PLACES() { return SPOTS[base.size]; }, WERE, COUNTER, SLOTS, RING, PASS, CHEF, TB, HOME, H,
     here, shut, path, YARDS, leave, outside: (z) => z > D, collide, seat, face, SEAT, holds, beside, toTable, toRing, toPass, comeIn, goOut, piano, toPiano, offPiano, build, shell, light,
     bits: { rug, pot },
-    hob, pass, dirt, clear, move, rubbish, BIN,
+    hob, kits, pass, dirt, clear, move, rubbish, BIN,
     binned: () => (binPop = 1),
     get lamps() { return lamps; },
+    get units() { return units; },
     get size() { return size; },
     get group() { return all; },
     w: W, d: D, far: D,

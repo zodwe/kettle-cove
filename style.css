@@ -462,10 +462,12 @@ input {
 #guide.words > b {
   bottom: 4px;
 }
-#guide.words.low > b,
-#guide.wait.low > b {
+#guide.words.low > b {
   top: auto;
   bottom: 34px;
+}
+#guide.wait.low > b {
+  top: 34px;
 }
 @keyframes poke {
   0%,
