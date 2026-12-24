@@ -350,7 +350,7 @@ const Service = (() => {
   // Every bubble starts over its guest's head and is then pushed off its neighbours, the sign, the faces and the edges.
   let HALF = 34; // a bubble with its ring
   const sign = [0, 0, 0, 0];
-  function place(L, folk, you, roof, floor, dt) {
+  function place(L, folk, you, roof, floor, dt, keep = []) {
     const W = World.w;
     HALF = W <= 620 ? 28 : 34;
     if (Cafe.sign && !Room.here(World.focus.x)) {
@@ -390,6 +390,16 @@ const Service = (() => {
         }
         for (const o of folk) off(c, o.b, o === c);
         off(c, you, 0);
+        for (const k of keep) {
+          // off the stove: down over the table, or out sideways if that is shorter
+          const l = c.px + HALF - k[0],
+            r = k[2] - c.px + HALF,
+            low = k[3] + HALF - c.py;
+          if (l <= 0 || r <= 0 || low <= 0 || c.py + HALF <= k[1]) continue;
+          if (l < r && l < low && k[0] > HALF * 2 + 3) c.px -= l;
+          else if (r < low && r <= l) c.px += r;
+          else c.py += low;
+        }
         c.px = clamp(c.px, HALF + 3, W - HALF - 3);
         c.py = clamp(c.py, roof + HALF, floor - HALF);
       }
