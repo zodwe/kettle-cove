@@ -22,6 +22,7 @@
     crescent = (g, x, y, s = 1) => at(g, x, y, s, () => pa(g, 'M4-14A14 14 0 1 0 13 6A11 11 0 0 1 4-14Z', '#ffe58f', '#b9922e', 2)),
     note = (g, x, y, s = 1) => at(g, x, y, s, () => ICON['emo-note'](g)),
     cup = (g, x, y, s = 1, f = 1) => at(g, x, y, [s * f, s], () => { line(g, 'M8-3C15-4 14 6 7 5', '#26838b', 2.6); pa(g, 'M-9-6H9C9 6 5 9 0 9C-5 9-9 6-9-6Z', '#fff', '#26838b', 2); line(g, 'M-6-3H6', '#c97a3c', 2.6); }),
+    bean = (g, x, y, s, r) => at(g, x, y, s, () => { el(g, 0, 0, 7.4, 10, '#8a5a3c', '#4a2c1c', 2); line(g, 'M1-9Q-4-3 0 0T-1 9', '#4a2c1c', 2); el(g, 3.4, -4, 1.4, 2.4, '#b98563'); }, r),
     leaf = (g, x, y, s, r, c = '#6cb85c') => at(g, x, y, s, () => { pa(g, 'M0 10C-10 2-6-8 0-12C6-8 10 2 0 10Z', c, '#3f7a4a', 1.8); line(g, 'M0 10V-6', '#3f7a4a', 1.4); }, r);
 
   // pieces of the shop owners' stories
@@ -113,6 +114,10 @@
     // cravings: a riddle in one picture
     'c-tea'(g) { leaf(g, -5, -2, 1.05, -0.5); leaf(g, 6, 1, 0.8, 0.6, '#8cc56a'); drop(g, 2, 14, 0.9); },
     'c-shell': (g) => FIND.f0(g),
+    // two beans; a wheat ear by a rolling pin; a milk bottle and a bean
+    'c-coffee'(g) { for (const [x, y, r] of [[-6, -4, -0.5], [7, 6, 0.6]]) bean(g, x, y, 1, r); },
+    'c-biscuit'(g) { at(g, 2, 5, 1, () => { for (const s of [-1, 1]) rr(g, s * 14 - 4, -2, 8, 4, 2, '#c9764e', '#7a4c30', 1.6); rr(g, -11, -5, 22, 10, 4, '#f2cf9a', '#a0704a', 2); }, -0.35); line(g, 'M-13 15Q-12 0-5-12', '#c98a1e', 2); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) el(g, -11 + i * 2.1 + s * 3.4, 0 - i * 4.2, 2.2, 3.6, '#ffcf4a', '#c98a1e', 1.2, s * 0.6); },
+    'c-latte'(g) { pa(g, 'M-11-16H-2V-9C2-6 3-3 3 1V14Q3 17 0 17H-13Q-16 17-16 14V1C-16-3-15-6-11-9Z', '#eaf6fb', '#6fa6cc', 2); pa(g, 'M-15-1H2V14Q2 16 0 16H-13Q-15 16-15 14Z', '#fffdf6'); rr(g, -12.5, -19, 12, 4.5, 2, '#5fa8dc', '#2f6795', 1.6); bean(g, 11, 8, 0.8, 0.5); },
     'c-pie'(g) { line(g, 'M0-9Q1-15 6-16', '#4f8a4a', 4); el(g, -8, 2, 8, 11, '#f28a35', '#a8501e', 2); el(g, 8, 2, 8, 11, '#f28a35', '#a8501e', 2); el(g, 0, 2, 7.6, 12, '#ff9f45', '#a8501e', 2); },
     'c-toast'(g) { for (let i = 0; i < 8; i++) at(g, 0, 0, 1, () => line(g, 'M0-13V-18', '#ffb02e', 3.4), i * 0.785); el(g, 0, 0, 10, 10, '#ffcf4a', '#c98a1e', 2); face(g, 0, 4, {}); },
     'c-cocoa'(g) { for (const [x, y, r] of [[-7, 4, -0.2], [7, 5, 0.25], [0, -7, 0.1]]) at(g, x, y, 1, () => { rr(g, -7, -6, 14, 13, 4, '#fffaf4', '#b58a78', 1.8); el(g, 0, -5, 5, 1.8, '#fff', '#dcc0b0', 1); }, r); },
