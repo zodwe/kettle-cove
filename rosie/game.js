@@ -229,7 +229,13 @@
     if (oneStove) equip(o);
     if (o.own.table7) o.own.room2 ||= 1; // tables that were bought before there was a room
     if (o.own.table6) o.own.room3 ||= 1;
-    for (const k of ['bag', 'tool', 'care', 'nest']) o[k] = { ...f[k], ...o[k] };
+    // what a later version added, and numbers that were lost (JSON writes them as null)
+    for (const k of ['bag', 'tool', 'care', 'nest', 'ecl', 'gig', 'snap', 'metal', 'dug', 'fountain', 'gift', 'lamps', 'bank', 'oom', 'gran', 'next', 'guest', 'dawn']) {
+      o[k] = { ...f[k], ...o[k] };
+      for (const q in f[k]) if (f[k][q] !== null && (o[k][q] === null || typeof o[k][q] !== typeof f[k][q])) o[k][q] = f[k][q];
+    }
+    for (const k in f) if (typeof f[k] === 'number' ? !Number.isFinite(o[k]) : f[k] && typeof f[k] === 'object' && (typeof o[k] !== 'object' || Array.isArray(f[k]) !== Array.isArray(o[k]))) o[k] = f[k];
+    o.coins = Math.max(0, Math.round(o.coins));
     if (arranged) {
       // a cafe that somebody has set out stays exactly as it is
       const at = Room.WERE[UPGRADES.filter((u) => u.room && o.own[u.id]).length],
@@ -255,8 +261,17 @@
     return o;
   };
   try {
-    const x = JSON.parse(localStorage.getItem(KEY));
-    if (x?.v === 1 && current(x)) S = merge(x);
+    const raw = localStorage.getItem(KEY);
+    try {
+      const x = JSON.parse(raw);
+      if (x?.v === 1 && current(x)) S = merge(x);
+    } catch {
+      // a save that cannot be read: put it aside, and go on from the newest copy
+      S = fresh();
+      localStorage.setItem(KEY + '-unread', raw);
+      const c = JSON.parse(localStorage.getItem(KEY + '-copies'))?.map((c) => JSON.parse(c.save)).filter((x) => x?.v === 1 && current(x)).sort((a, b) => b.last - a.last)[0];
+      if (c) S = merge(c);
+    }
   } catch {}
   lastSeen = S.last;
   function save(now) {
@@ -1068,18 +1083,19 @@
       open = phase === 'open',
       // whoever is in the cafe comes along, then friends
       crowd = [...new Set([...folk.map((c) => c.look), ...REGULARS.filter((r) => S.here[r.id]).sort((a, b) => (b.id === 'olive') - (a.id === 'olive') || (S.pts[b.id] || 0) - (S.pts[a.id] || 0)).map((r) => r.id), ...KEEPERS.filter((k) => S.here[k.id] && k.id !== 'finlo').map((k) => k.look)])].slice(0, 10);
-    S.ecl.day = S.total;
-    S.ecl.n++;
     if (!open) walk = false;
     dest = null;
     near = null;
     hint();
     veil(() => {
       if (!open) Town.showPals(false);
-      $('hud').hidden = $('nav').hidden = $('main').hidden = $('act').hidden = $('catch').hidden = true;
+      $('hud').hidden = $('nav').hidden = $('main').hidden = $('act').hidden = $('catch').hidden = $('tags').hidden = true;
       Eclipse.start({
         crowd,
         then() {
+          S.ecl.day = S.total; // only now: whoever closes the game halfway sees it again
+          S.ecl.n++;
+          $('tags').hidden = false;
           [y.x, y.z, y.ry] = back;
           y.y = World.y(y.x, y.z);
           y.path = [];
@@ -2785,11 +2801,27 @@ let n = 0;
     chefs(dt);
     servers(dt);
     cleaners(dt);
+    plates(dt);
     if (run.last && !folk.length) {
       // the last crumbs, unless nobody feels like it
       run.tidy = (run.tidy || 0) + dt;
       if ((!soil.length && !bagBy) || run.tidy > (S.total ? 14 : 30)) shutting(dt);
     } else run.tidy = 0;
+  }
+  // Nothing may jam the kitchen for good: a plate nobody wants any more is cleared away when the room is needed,
+  // and a guest whose plate went missing simply orders again
+  function plates(dt) {
+    const wants = (p) => folk.some((c) => c.dish === p.dish && ['walk', 'look', 'talk', 'order', 'cook'].includes(c.st)),
+      full = ready.length > 3 || held.length >= hands3() || (run.last && !pans.some(Boolean));
+    for (const L of full ? [ready, held] : []) {
+      const i = L.findIndex((p) => !wants(p));
+      if (i < 0 || (L[i].old = (L[i].old || 0) + dt) < 4) continue;
+      L.splice(i, 1);
+      Sound.play('clean');
+      if (L === held) hands(Town.you, held), emote(Town.you, 'icon:bin', 1.2);
+    }
+    const all = [...held, ...ready, ...(runner?.L || []), ...Town.crew.map((b) => b.plate), ...pans];
+    for (const c of folk) if (c.st === 'cook' && !all.some((p) => p?.c === c)) c.st = 'order';
   }
   /* ---------- guests are people: they talk, they sulk, they mind the mess (words: guests.js) ---------- */
   // somebody who has eaten well may sit down at the piano, one at a time and a few a day
@@ -6757,13 +6789,25 @@ let n = 0;
     }
     if (B.way === 'letter') {
       if (S.letter) return say(b, TALK[r.id].busy);
-      const L = Town.pals.filter((q) => (q.r || q.k) && q !== b),
-        far = L.sort((p, q) => Math.hypot(q.x - b.x, q.z - b.z) - Math.hypot(p.x - b.x, p.z - b.z))[(Math.random() * Math.min(4, L.length)) | 0];
-      if (!far) return;
-      S.letter = { to: (far.r || far.k).id, by: r.id };
+      // for a friend out in town, or a keeper behind their counter, often one of the furthest; with nobody else about, the letter is yours
+      const L = Town.pals.filter((q) => (q.r || q.k) && (q.r || q.k).id !== r.id).map((q) => ({ id: (q.r || q.k).id, name: (q.r || q.k).name, x: q.x, z: q.z }));
+      for (const k of KEEPERS) if (S.here[k.id] && k.id !== r.id && !L.some((q) => q.id === k.id)) L.push({ id: k.id, name: k.name, x: k.at[0], z: k.at[1] });
+      const from = KEEPERS.find((k) => k.id === r.id)?.at || [b.x, b.z],
+        off = (q) => Math.hypot(q.x - from[0], q.z - from[1]),
+        far = L.sort((p, q) => off(q) - off(p))[(Math.random() * Math.min(4, L.length)) | 0];
+      if (!far) {
+        o.did = S.total;
+        gesture(b, 'cheer', 1.4);
+        gesture(y, 'bow', 0.8);
+        say(b, `This letter is for you, ${S.you || YOU}!`);
+        emote(y, 'gift:letter', 2.6);
+        fonder(r, 3, b);
+        return palBar(b);
+      }
+      S.letter = { to: far.id, by: r.id };
       gesture(b, 'wave', 1.2);
       gesture(y, 'pick', 0.7);
-      say(b, TALK[r.id].run.replace('{who}', (far.r || far.k).name));
+      say(b, TALK[r.id].run.replace('{who}', far.name));
       emote(y, 'gift:letter', 2.6);
       Sound.play('find');
       careOff();
@@ -7419,7 +7463,7 @@ let n = 0;
     buzz(10);
     dest = null;
     view.close = T + 1.4;
-    if (Number.isFinite(n.at?.x)) y.ry = Math.atan2(n.at.x - y.x, n.at.z - y.z); // a door has no middle to look at
+    if (Number.isFinite(n.at?.x)) y.ry = Math.atan2(n.at.x - y.x, n.at.z - y.z);
     n.fn();
   };
   $('act').addEventListener('pointerup', (e) => {
@@ -7669,12 +7713,21 @@ let n = 0;
       dt = lastT ? Math.min(0.05, now - lastT) : 0;
     lastT = now;
     T += dt;
-    tick(dt);
+    whole(tick, dt);
     // behind a sheet the town stands still, so one picture a second is plenty, and the phone stays cool
     if (sheetOn && !dirty && !resized && T - sheetT > 0.4 && T - drawnT < 1) return;
     if (!sheetOn) sheetT = T;
     drawnT = T;
-    draw(dt);
+    whole(draw, dt);
+  }
+  // one thing that goes wrong must not stop the picture or the clock: it is told once, and the next moment tries again
+  let tripped = '';
+  function whole(part, dt) {
+    try {
+      part(dt);
+    } catch (e) {
+      if (tripped !== String(e)) (tripped = String(e)), console.error(e);
+    }
   }
   let drawnT = 0;
   // the only loop: stopped while the page is hidden, while the graphics are lost, and while another tab plays

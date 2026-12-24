@@ -235,6 +235,11 @@ const Room = (() => {
   const cut = () => reached().map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
   const open = () => reached().every((v, i) => v || base.bare[i] === false);
 
+  // A place for a table that has none, because garden tables took numbers of their own: one inside that is free, or else the terrace
+  function spare(places) {
+    const free = ([x, z]) => !Object.values(places).some((p) => p && Math.hypot(p[0] - x, p[1] - z) < 1);
+    return SPOTS[base.size].find((q, i) => places[i] && free(q)) /* a place whose own table stands elsewhere */ || YARDS.map(([x, z]) => [x, D + z]).find(free) || [0, D + YARDS[0][1]];
+  }
   // Puts a saved room right: a bigger room, a new table or a stair may stand where something of yours was. Gives { T, places, decor }.
   function settle(own, count, places = {}, decor = [], seats = {}) {
     base = plan(own);
@@ -251,7 +256,7 @@ const Room = (() => {
     for (const early of [true, false])
       for (let i = 0; i < count; i++) {
         if (!!places[i] !== early) continue;
-        const [x, z] = places[i] || PLACES[i],
+        [x, z] = places[i] || PLACES[i] || spare(places),
           rest = [...T.filter(Boolean), ...L];
         let p = { x, z, n: seats[i] || 1 };
         if (!fits(p, rest)) {
@@ -259,6 +264,7 @@ const Room = (() => {
           mine[i] = [p.x, p.z];
         }
         T[i] = p;
+        if (!mine[i] && !PLACES[i]) mine[i] = [p.x, p.z];
       }
     const done = [...T],
       kept = [];
