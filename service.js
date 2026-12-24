@@ -6,57 +6,7 @@ const Service = (() => {
     POTS = (i) => [Room.OX + Room.RING(i)[0], Room.COUNTER.top + 0.45, Room.RING(i)[1]],
     { ACTS, NOW: M, arm, env, hump } = Moves;
 
-  /* ---------- table manners: one act for each way of eating ---------- */
-  // dainty little bites with both hands
-  ACTS.nibble = (u) => {
-    const f = (u * 1.1) % 1,
-      up = env(f, 0, 0.18, 0.62, 0.8);
-    arm(0, 1, -0.95 - up * 0.62, -0.1, -0.9 - up * 0.5);
-    arm(1, 1, -0.95 - up * 0.62, -0.1, -0.9 - up * 0.5);
-    M.hx += 0.1 + up * 0.06 + Math.sin(u * 26) * 0.025 * up;
-    M.open = up > 0.6 ? 0.2 + 0.2 * Math.sin(u * 26) : 0;
-    M.wide += Math.sin(u * 26) * 0.16 * up;
-    M.joy = up > 0.6 ? 0 : 1;
-  };
-  // head down, arms going, up for air
-  ACTS.gobble = (u) => {
-    const f = (u * 0.8) % 1,
-      air = env(f, 0.62, 0.72, 0.92, 1),
-      s = Math.sin(u * 17) * (1 - air);
-    arm(0, 1, -1.05 - s * 0.35, 0, -0.95 - Math.max(0, s) * 0.5);
-    arm(1, 1, -1.05 + s * 0.35, 0, -0.95 + Math.min(0, s) * 0.5);
-    M.bx += 0.24 * (1 - air) - 0.05 * air;
-    M.hx += 0.12 * (1 - air) + s * 0.05 - air * 0.22;
-    M.open = 0.45 + 0.4 * Math.abs(s) + air * 0.4;
-    M.joy = air > 0.4 ? 1 : 0;
-    M.sq += s * 0.02;
-  };
-  // a slow spoon, eyes shut, a sway of bliss
-  ACTS.savour = (u) => {
-    const f = (u * 0.42 + 0.1) % 1,
-      up = env(f, 0.02, 0.2, 0.3, 0.42),
-      bliss = env(f, 0.38, 0.48, 0.9, 1);
-    arm(1, 1, -0.95 - up * 0.72, 0.05, -0.75 - up * 0.85);
-    M.open = up > 0.5 ? 1 : 0;
-    M.joy = bliss > 0.3 ? 1 : 0;
-    M.hz += Math.sin(u * 3.2) * 0.16 * bliss;
-    M.rz += Math.sin(u * 3.2) * 0.05 * bliss;
-    M.hx -= bliss * 0.1;
-  };
-  // both hands round the cup, tip, aah
-  ACTS.sip = (u) => {
-    const f = (u * 0.55) % 1,
-      up = env(f, 0.05, 0.28, 0.52, 0.66),
-      ah = env(f, 0.64, 0.72, 0.92, 1);
-    arm(0, 1, -0.9 - up * 0.62, -0.12, -0.8 - up * 0.65);
-    arm(1, 1, -0.9 - up * 0.62, -0.12, -0.8 - up * 0.65);
-    M.hx += up * -0.16;
-    M.shut += up > 0.5 ? 1 : 0;
-    M.open = ah * 0.8;
-    M.joy = ah > 0.4 ? 1 : 0;
-    M.y += ah * 0.03;
-    M.sq += hump(f, 0.66, 0.9) * 0.05;
-  };
+  /* ---------- waiting and being glad; how everybody eats is in manners.js ---------- */
   // fingers on the table top
   ACTS.drum = (u) => {
     arm(0, 1, -0.98 + Math.max(0, Math.sin(u * 15)) * 0.16, 0.05, -0.6);
@@ -132,11 +82,9 @@ const Service = (() => {
   const GLAD = { pell: 'clap', bram: 'sniff', thimble: 'wiggle', nim: 'gasp', juniper: 'clap', marlo: 'sniff', quill: 'sniff', hush: 'gasp', finlo: 'wiggle' },
     GLADS = ['wiggle', 'clap', 'gasp', 'sniff'],
     glad = (c) => (c.reg && GLAD[c.reg.id]) || GLADS[c.id % 4],
-    ALL = 0.55; // how much later the first bite comes because of it
-  const MANNERS = { pell: 'nibble', bram: 'gobble', thimble: 'nibble', nim: 'sip', juniper: 'gobble', marlo: 'savour', quill: 'savour', hush: 'nibble', finlo: 'gobble' },
-    CUPS = { tea: 1, cocoa: 1, blossom: 1 },
-    WAYS = ['nibble', 'gobble', 'savour', 'eat'],
-    manner = (c) => (CUPS[c.dish] ? 'sip' : (c.reg && MANNERS[c.reg.id]) || WAYS[c.id % 4]);
+    ALL = 0.62; // how much later the first bite comes because of it
+  const CUPS = { tea: 1, cocoa: 1, blossom: 1 },
+    manner = (c) => (c.way ||= CUPS[c.dish] ? 'cup' : Manners.of(c));
 
   /* ---------- steam, petals, sparks: one small cloud of points ---------- */
   const N = 150,
@@ -258,7 +206,8 @@ const Service = (() => {
 
   /* ---------- plates ---------- */
   const BIG = 1.14, // on the table: a little larger than life, but the table still shows
-    FLY = 0.42; // seconds in the air
+    FLY = 0.42, // seconds in the air
+    STAY = FLY + ALL + Manners.LEN + 0.95; // from the plate taking off to the guest getting up
   // from: where it takes off, or nothing when a waiter sets it down
   function plate(c, from) {
     const f = (c.plate = food3(c.dish)),
@@ -267,7 +216,7 @@ const Service = (() => {
     c.at = [x, y, z + 0.1];
     c.from = from || [x + 0.5, y + 0.55, z + 0.3];
     c.air = 0;
-    c.bites = 0;
+    c.left = 1;
     f.scale.setScalar(BIG * 0.8);
     f.position.set(...c.from);
     World.scene.add(f);
@@ -291,20 +240,64 @@ const Service = (() => {
       if (was < 1) onLand(c, bx, by, bz);
     }
     f.scale.set(s * (1 + q * 0.6), s * (1 - q), s * (1 + q * 0.6));
-    // three bites and it is gone; cups only get lighter
-    if (c.st === 'eat' && !CUPS[c.dish]) {
-      const n = Math.max(c.bites, c.t > 3.25 ? 3 : c.t > 2.55 ? 2 : c.t > 1.85 ? 1 : 0),
-        m = f.userData.food;
-      if (n !== c.bites) {
-        c.bites = n;
-        pop(bx, by + 0.25, bz, ['#fff0cf', '#e0a765'], 5, 1, 0.55);
-        if (n === 3) Sound.play('fork');
-      }
-      const k = [1, 0.8, 0.55, 0.001][n],
-        g = m.scale.x + (k - m.scale.x) * Math.min(1, dt * 16);
-      m.scale.set(g, g, g);
-      m.position.y = 0.03 * (1 - g);
+    if (c.st === 'eat') bite(c, f, dt, bx, by, bz);
+  }
+  // the food goes where the manners say: along to the mouth, up in the air, on top of a hedgehog
+  const lips = new THREE.Vector3(),
+    tongues = [];
+  function bite(c, f, dt, bx, by, bz) {
+    const m = f.userData.food,
+      way = manner(c),
+      u = c.t - FLY - ALL,
+      r = c.b.R.b;
+    if (calm) {
+      // three bites and it is gone; cups only get lighter
+      if (way !== 'cup') m.scale.setScalar([1, 0.8, 0.55, 0.001][clamp(Math.floor((u - 0.2) / 0.8), 0, 3)]);
+      return;
     }
+    if (u <= 0) return;
+    const d = Manners.dish(way, u);
+    if (d.k || d.plate || d.tongue) {
+      const o = r.jaw || r.open || r.head;
+      o.getWorldPosition(lips);
+      if (d.head) r.head.getWorldPosition(v3), lips.lerp(v3.setY(v3.y + 0.42), d.head);
+      else lips.z += r.jaw ? 0.16 : 0.06;
+    }
+    if (d.plate) {
+      const k = d.plate * (way === 'cup' ? 0.86 : 0.62);
+      f.position.set(lerp(bx, lips.x, k), lerp(by, lips.y - 0.24, k), lerp(bz, lips.z + 0.16, k));
+    } else if (u > 0.2) f.position.set(bx, by, bz);
+    f.rotation.x = d.plate * -0.75;
+    if (way === 'cup') return;
+    const q = f.scale.x || 1,
+      k = d.k,
+      s = Math.max(0.001, d.s),
+      g = m.scale.x + (s - m.scale.x) * Math.min(1, dt * 22);
+    // crumbs at a bite, not while the food is only on its way
+    if (c.left - d.s > 0.07 && (!d.s || Math.abs(k - (c.near || 0)) < 0.02)) {
+      const near = k > 0.5;
+      pop(near ? lips.x : bx, near ? lips.y : by + 0.2, (near ? lips.z : bz) + 0.05, ['#fff0cf', '#e0a765'], d.s ? 3 : 5, 1, 0.38);
+      if (!d.s) Sound.play('fork');
+    }
+    c.left = d.s;
+    c.near = k;
+    m.scale.setScalar(g);
+    m.position.set(((lips.x - f.position.x) / q) * k + d.x, ((lips.y - f.position.y) / q - 0.12 * g) * k + d.y + 4 * k * (1 - k) * d.up, ((lips.z - f.position.z) / q) * k + d.z);
+    m.rotation.set(d.rx, d.ry, d.rz);
+    if (d.tongue > 0.05) {
+      const t = tongues.find((t) => !t.visible) || lick();
+      v3.set(bx, by + 0.12, bz).sub(lips).multiplyScalar(d.tongue);
+      t.position.copy(lips).addScaledVector(v3, 0.5);
+      t.scale.set(1, Math.max(0.01, v3.length()), 1);
+      t.quaternion.setFromUnitVectors(big.set(0, 1, 0), v3.normalize());
+      t.visible = true;
+    }
+  }
+  function lick() {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.026, 1, 8), new THREE.MeshLambertMaterial({ color: '#ff7f95' }));
+    scene.add(t);
+    tongues.push(t);
+    return t;
   }
 
   /* ---------- guests at the table ---------- */
@@ -317,10 +310,10 @@ const Service = (() => {
       b.gaze = 0;
       const m = manner(c),
         t = c.t - FLY - ALL,
-        want = c.t < FLY + 0.05 ? null : t < 0.55 ? glad(c) : t < 2.45 ? (m === 'eat' ? null : m) : 'full';
+        want = c.t < FLY + 0.05 ? null : t < 0 ? glad(c) : t < Manners.LEN ? (m === 'cup' && t > 2.1 ? 'habit' : 'eat-' + m) : 'full';
       if (want === c.did) return;
       c.did = want;
-      if (want) gesture(b, want, want === m ? 9 : 1.15);
+      if (want) gesture(b, want, want.startsWith('eat-') || want === 'habit' ? 9 : 1.15);
       else if (b.act) b.act = null;
       return;
     }
@@ -497,11 +490,12 @@ const Service = (() => {
     if (!pts) return;
     moveCoins(dt);
     puffT -= dt;
+    for (const t of tongues) t.visible = false;
     const breath = puffT <= 0 && !calm;
     if (breath) puffT = 0.17;
     for (const c of folk) {
       movePlate(c, dt, onLand);
-      if (breath && c.plate && c.air > 1 && c.t < 2.9 && HOT[c.dish]) {
+      if (breath && c.plate && c.air > 1 && c.t < 1.6 && HOT[c.dish]) {
         if (Math.random() < 0.3) wisp(c.at[0], c.at[1] + 0.62, c.at[2]);
         if (Math.random() < 0.5) steam(c.at[0], c.at[1] + 0.45, c.at[2], 1.1);
       }
@@ -558,5 +552,5 @@ const Service = (() => {
   // plates on the move steam as well
   const trail = (x, y, z, dish) => HOT[dish] && !calm && steam(x, y, z, 0.8);
   const empty = () => (fill = 0);
-  return { init, tick, plate, guest, place, pay, pop, shower, steam, land, trail, empty, chime, tink, JAR, CUPS, calm };
+  return { init, tick, plate, guest, place, pay, pop, shower, steam, land, trail, empty, chime, tink, JAR, CUPS, calm, STAY };
 })();
