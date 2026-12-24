@@ -2,7 +2,7 @@
 // and where the order bubbles go. The rules (who comes, what it pays) stay in game.js; nothing here changes them.
 const Service = (() => {
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches,
-    JAR = [Room.OX + 3.02, Room.COUNTER.top + 0.02, Room.COUNTER.z - 0.22], // the tip jar at the end of the counter
+    JAR = [0, Room.COUNTER.top + 0.02, Room.COUNTER.z - 0.22], // the tip jar at the end of the counter, wherever that is
     POTS = (i) => [Room.OX + Room.RING(i)[0], Room.COUNTER.top + 0.45, Room.RING(i)[1]],
     { ACTS, NOW: M, arm, env, hump } = Moves;
 
@@ -481,6 +481,7 @@ const Service = (() => {
     heap = h.mesh('folk', false);
     heap.position.y = 0.07;
     jar.add(heap);
+    JAR[0] = Room.OX + Room.COUNTER.w - 0.13;
     jar.position.set(...JAR);
     for (const o of [pts, coins, jar]) o.userData.near = 1;
     scene.add(pts, coins, jar);

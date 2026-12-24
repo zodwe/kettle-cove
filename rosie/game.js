@@ -44,9 +44,9 @@
     dayIn: 0,
     year: 0,
     hearts: 0,
-    dish: { tea: 1 },
-    menu: ['tea'], // what the cafe serves, four at most
-    own: {},
+    dish: { coffee: 1, biscuit: 1 },
+    menu: ['coffee', 'biscuit'], // what the cafe serves, four at most
+    own: { kettle1: 1, jar1: 1 },
     staff: {},
     shift: {},
     clothes: { kerchief: 1, teal: 1 },
@@ -127,7 +127,9 @@
     paid: -1, // the last day a parcel came for working
     last: Date.now(),
     started: false,
-    special: 'tea',
+    special: 'coffee',
+    study: null, // the recipe being found out, in real time (study.js)
+    studied: 0, // and how many there have been
     bag: { fruit: 0, ground: 0, shell: 0, wood: 0, fish: 0 },
     taken: [],
     chatted: [],
@@ -137,7 +139,8 @@
     guest: Gossip.fresh(), // who has looked in, and what they told each other (guests.js)
     moved: 0, // the last day somebody did
     bank: { in: 0, due: 0, at: 0, pig: 0, made: 0 }, // Penny's: what is in the pig, what has grown and not been paid in, since when (0: no account yet), which pig, all it ever earned
-    stoves: 1, // this save began with a single ring
+    bar: ['', 'kettle1', 'jar1', ''], // what stands on the counter, place by place
+    tint: {}, // the colours you gave them
     hints: {}, // what the pointing hand has shown already
   });
   const XP_TO = [0, 0]; // XP_TO[l] = all the xp it takes to reach level l
@@ -148,6 +151,50 @@
     cloudReady = false,
     cloudT = 0,
     saveFail = false;
+  // From before there was more than a stove: whatever your recipes need stands ready, as good as the stove you had,
+  // and there is room for as many dishes at once as there were rings.
+  function equip(o) {
+    if (o.own.stove4) o.own.stove3 = 1;
+    const best = [6, 5, 4, 3, 2].find((n) => o.own['stove' + n]) || 1,
+      rings = [0, o.stoves ? 1 : 2, 2, 3, 4, 4, 4][best],
+      make = best > 4 ? 3 : best > 2 ? 2 : 1;
+    o.own = { ...o.own, stove1: 1 };
+    o.dish = { coffee: 1, biscuit: 1, ...o.dish };
+    o.menu = o.menu.filter((id) => o.dish[id]);
+    for (const id of ['coffee', 'biscuit']) if (o.menu.length < 3 && !o.menu.includes(id)) o.menu.push(id);
+    for (const id in o.dish) if (kitOf(id) !== 'stove') o.own[kitOf(id) + make] = 1;
+    o.bar = fill([], o);
+    const kinds = new Set(o.menu.map(kitOf)),
+      ready = () => o.bar.filter((id) => id && kinds.has(Kitchen.BY[id].kit)).length;
+    for (const kind of [...kinds, ...kinds, ...kinds]) {
+      if (ready() >= rings) break;
+      const at = o.bar.indexOf(''),
+        more = UPGRADES.find((u) => u.kit === kind && !o.bar.includes(u.id) && (o.own[u.id] || u.make <= Math.max(2, make)));
+      if (at < 0 || !more) continue;
+      o.own[more.id] = 1;
+      o.bar[at] = more.id;
+    }
+    delete o.stoves;
+  }
+  // The counter as it should be: only what is yours, each once, one place for each, and always something for every dish on the menu.
+  // busy: places where something is cooking, which stay as they are
+  function fill(bar, o, busy = []) {
+    const n = Room.SLOTS[UPGRADES.filter((u) => u.room && o.own[u.id]).length],
+      L = Array.from({ length: n }, (_, i) => (o.own[bar[i]] && bar.indexOf(bar[i]) === i ? bar[i] : '')),
+      kind = (id) => id && Kitchen.BY[id].kit,
+      need = [...new Set(o.menu.map(kitOf))];
+    for (const k of need) {
+      if (L.some((id) => kind(id) === k)) continue;
+      const mine = UPGRADES.filter((u) => u.kit === k && o.own[u.id]).at(-1);
+      if (!mine) continue;
+      // an empty place, or something the menu has no use for, or the second of a kind
+      let at = L.indexOf('');
+      if (at < 0) at = L.findIndex((id, i) => !busy[i] && !need.includes(kind(id)));
+      if (at < 0) at = L.findIndex((id, i) => !busy[i] && L.findIndex((q) => kind(q) === kind(id)) < i);
+      if (at >= 0) L[at] = mine.id;
+    }
+    return L;
+  }
   const merge = (o) => {
     const f = fresh();
     if (!o.you?.trim()) o.you = YOU; // left empty, or from before she had a name
@@ -177,10 +224,9 @@
     if (!o.hints && o.total > 0) o.hints = { all: 1 };
     o.dawn ||= { pts: { ...o.pts }, got: {}, served: o.served || 0 };
     o.dawn.crew ||= {};
+    const oneStove = !o.bar;
     for (const k in f) if (o[k] === undefined || (o[k] === null && f[k] !== null)) o[k] = f[k];
-    if (!o.stoves && o.total > 0) o.own.stove2 = 1; // everybody used to begin with two rings
-    o.stoves = 1;
-    if (o.own.stove4) o.own.stove3 = 1;
+    if (oneStove) equip(o);
     if (o.own.table7) o.own.room2 ||= 1; // tables that were bought before there was a room
     if (o.own.table6) o.own.room3 ||= 1;
     for (const k of ['bag', 'tool', 'care', 'nest']) o[k] = { ...f[k], ...o[k] };
@@ -485,9 +531,10 @@
     },
     learnt = (id) => {
       S.dish[id] = 1;
-      if (S.menu.length >= MENU_MAX || S.menu.includes(id)) return false;
-      S.menu.push(id);
-      return true;
+      const on = S.menu.length < MENU_MAX && !S.menu.includes(id);
+      if (on) S.menu.push(id);
+      setBar();
+      return on;
     },
     avg = () => {
       const o = onMenu();
@@ -495,8 +542,17 @@
     };
   const tables = () => Math.min(1 + UPGRADES.filter((u) => u.table && !u.out && S.own[u.id]).length, Room.SIZES[UPGRADES.filter((u) => u.room && S.own[u.id]).length][2]) + UPGRADES.filter((u) => u.out && S.own[u.id]).length,
     seatsNow = () => Array.from({ length: tables() }, (_, i) => S.seats[i] || 1).reduce((a, b) => a + b, 0),
-    stove = () => UPGRADES.filter((u) => u.stove && S.own[u.id]).at(-1) || { rings: 1 }, // the best one you have
-    rings = () => stove().rings;
+    // the things on the counter that can make this dish, as places
+    kitsFor = (dish) => S.bar.flatMap((id, i) => (id && Kitchen.BY[id].kit === kitOf(dish) ? [i] : [])),
+    // is there anything of yours that could make it?
+    hasKit = (dish) => UPGRADES.some((u) => u.kit === kitOf(dish) && S.own[u.id]),
+    kitWord = (dish) => KIT_NAMES[kitOf(dish)],
+    // whatever is on the menu, what it needs comes out of the cupboard by itself
+    setBar = () => {
+      for (const id in S.dish) if (!hasKit(id)) S.own[kitOf(id) + 1] = 1; // a recipe from a friend comes with what it needs
+      S.bar = fill(S.bar, S, pans);
+      if (phase === 'open') for (const c of folk) if (['walk', 'look', 'order'].includes(c.st) && c.dish && !kitsFor(c.dish).length) c.dish = pickDish(); // they fancy something else after all
+    };
   // the bank: a tenth grows on every real day, three days at most until somebody looks in; only what the pig holds counts
   const rate = () => BANK.RATE * (1 + bonus('bank')), // a friend of the banker’s gets a little more
     pigNow = () => PIGS[S.bank.pig],
@@ -637,6 +693,96 @@
     toast(pips(now), 'food:' + id);
     Sound.play('star');
   }
+
+  /* ---------- finding out a new recipe (study.js) ---------- */
+  let lifted = null, // the lid is off in the cafe: { id, t }
+    rang = null; // which one you have been told about
+  // you know it from now on: what to say about that
+  function studied() {
+    const { id } = S.study;
+    S.study = null;
+    S.studied++;
+    const on = learnt(id);
+    xpPart(XP_PART.buy);
+    save();
+    return { id, on, word: on ? 'It’s on your menu now!' : 'Put it on your menu under Recipes.' };
+  }
+  function studyTick(dt) {
+    if (lifted && (lifted.t += dt) > 3.4) lifted = null;
+    const s = S.study;
+    if (!s || rang === s.at || !Study.done(s) || phase === 'title' || Night.on || busy()) return;
+    rang = s.at;
+    Sound.play('bell');
+    toast('Your new recipe is ready!', 'icon:tray');
+    nav();
+  }
+  // at the bench in the cafe
+  function liftLid() {
+    if (!Study.done(S.study)) return;
+    const y = Town.you,
+      r = studied(),
+      e = $('catch'),
+      [x, h, z] = Study.AT;
+    y.ry = 2.2;
+    gesture(y, 'cheer', 1.4);
+    lifted = { id: r.id, t: 0 };
+    Sound.play('whoosh');
+    later(0.35, () => (Sound.play('level'), Service.pop(Room.OX + x, h + 0.4, z, ['#ffe27a', '#fffaf0', '#ff9fbd'], 12)));
+    buzz([18, 40, 34]);
+    e.innerHTML = `<i data-i="food:${r.id}:92"></i><span><b>${D[r.id].name}</b><small>${r.word}</small></span><em><i data-i="icon:tray:36"></i>New!</em>`;
+    icons(e);
+    e.className = 'new';
+    e.hidden = false;
+    clearTimeout(gemT);
+    gemT = setTimeout(() => (e.hidden = true), 4200);
+    gemWait = 4.8;
+  }
+  // and anywhere else: the covered dish on a card
+  function lidCard() {
+    const d = D[S.study.id];
+    card(`<div class="post recipe"><button class="lidded" aria-label="Lift the lid"><i data-i="food:${d.id}:170"></i><svg viewBox="0 0 200 150" aria-hidden="true"><path d="M12 132a88 92 0 0 1 176 0z" fill="#d5e2ea"/><path d="M38 118c4-34 20-54 42-62" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".8"/><circle cx="100" cy="31" r="12" fill="#f2cf7a"/><rect x="4" y="128" width="192" height="13" rx="6.500" fill="#f2cf7a"/></svg></button><h2>What’s under the lid?</h2><small></small></div><button class="go">Lift the lid</button>`);
+    nav();
+    Sound.play('open');
+    let off = false;
+    $('card').onclick = (e) => {
+      if (!e.target.closest('.go, .lidded')) return;
+      if (off) {
+        if (!e.target.closest('.go')) return;
+        Sound.play('tap');
+        card();
+        nav();
+        return;
+      }
+      off = true;
+      const r = studied(),
+        c = $('card');
+      c.querySelector('.lidded').classList.add('off');
+      c.querySelector('h2').textContent = d.name + '!';
+      c.querySelector('small').textContent = r.word;
+      c.querySelector('.go').textContent = 'Lovely!';
+      Sound.play('whoosh');
+      later(0.3, () => Sound.play('level'));
+      burst(innerWidth / 2, innerHeight * 0.4, '#ffd24d', 40);
+      buzz([18, 40, 34]);
+      dirty = true;
+    };
+  }
+  // the top of the recipe page
+  function studyRow() {
+    const s = S.study;
+    if (!s) return '';
+    const d = D[s.id],
+      ok = Study.done(s),
+      n = S.bag[d.uses];
+    return `<h3 class="sec">${ok ? 'It’s ready!' : 'You’re finding out'}</h3><div class="study ${ok ? 'ok' : ''}"><i data-i="${ok ? 'icon:tray' : 'food:' + d.id}:92"></i><span><h3>${ok ? 'What’s under the lid?' : d.name}</h3>${ok ? '' : `<div class="bar"><i data-part style="width:${Study.part(s) * 100}%"></i></div><b data-left>${Study.words(Study.left(s))}</b><small>Every guest you serve makes it quicker.</small>`}</span>${ok ? '<button class="buy" data-lid="1">Lift the lid</button>' : s.fed < Study.FED ? `<button class="buy alt" data-help="1" ${n ? '' : 'disabled'} aria-label="Add one from your bag to make it quicker"><i data-i="icon:${itemPic(d.uses, S.season)}:28"></i>${n ? `Add one <small>${n}</small>` : 'None left'}</button>` : ''}</div>`;
+  }
+  setInterval(() => {
+    const e = sheetOn && page === 'menu' && S.study && $('sheet').querySelector('[data-left]');
+    if (!e) return;
+    if (Study.done(S.study)) return sheet('menu');
+    e.textContent = Study.words(Study.left(S.study));
+    $('sheet').querySelector('[data-part]').style.width = Study.part(S.study) * 100 + '%';
+  }, 1000);
 
   /* ---------- small jobs ---------- */
   // one for the cafe and one for the town, so the job on screen can always be done where you are
@@ -1467,7 +1613,7 @@
         later(0.5, () => Sound.play('coin'));
         return say(b, `This pig is yours! I put ${BANK.START} coins in it.`);
       }
-      say(b, Shops.id === 'work' && !S.own.table2 ? 'Only one table in your cafe? Let’s fix that!' : Shops.id === 'work' && !S.own.stove2 && coveLevel() > 1 ? 'One ring for all those guests? Look at my stoves!' : Shops.id === 'work' && !S.own.table3 && coveLevel() < 5 ? 'Sorry, I haven’t finished the next table yet!' : rnd(SHOPTALK[Shops.theme.who].hi));
+      say(b, Shops.id === 'work' && !S.own.table2 ? 'Only one table in your cafe? Let’s fix that!' : Shops.id === 'work' && coveLevel() > 1 && !UPGRADES.some((u) => u.kit && S.own[u.id] && !['kettle', 'jar'].includes(u.kit)) ? 'Only a kettle and a jar? Look at my toasters!' : Shops.id === 'work' && !S.own.table3 && coveLevel() < 5 ? 'Sorry, I haven’t finished the next table yet!' : rnd(SHOPTALK[Shops.theme.who].hi));
     });
   }
   // the owner is glad about every sale
@@ -1920,7 +2066,7 @@ let n = 0;
     const was = run?.day === S.total ? run : null;
     for (const id of Object.values(S.shift)) S.dawn.crew[id] = 1;
     run = { coins: 0, served: 0, perfect: 0, hearts: 0, xp: S.xp, lv: coveLevel(), n: 0, best: 0, seen: {}, ...was, day: S.total, next: 0.8, rush: 0, shut: 0, last: 0, closing: 0 };
-    pans = Array(4).fill(null);
+    pans = Array(8).fill(null);
     if (!was) Service.empty();
     held = [];
     ready = [];
@@ -1978,6 +2124,29 @@ let n = 0;
       if (phase === 'decor') toast('Drag it to where you’d like it!', 'icon:u-table2');
     });
   }
+  // the same for something for the counter: it stands in the best free place, and you may move it along or paint it
+  function placeKit(id) {
+    const y = Town.you,
+      at = { x: y.x, y: y.y, z: y.z, ry: y.ry },
+      gap = S.bar.indexOf(''),
+      need = onMenu().map((d) => kitOf(d.id)),
+      kind = Kitchen.BY[id].kit,
+      swap = gap >= 0 ? gap : S.bar.findIndex((q) => (need.includes(kind) ? Kitchen.BY[q].kit === kind || !need.includes(Kitchen.BY[q].kit) : !need.includes(Kitchen.BY[q].kit)));
+    if (swap >= 0) S.bar[swap] = id;
+    const fresh = DISHES.find((d) => kitOf(d.id) === kind && !S.dish[d.id] && open(d));
+    veil(() => {
+      decorate(false, {
+        kit: id,
+        back() {
+          if (!inside(at.x)) return;
+          Object.assign(y, at, { path: [] });
+          y.R.g.position.set(y.x, y.y, y.z);
+        },
+        then: () => fresh && !onMenu().some((d) => kitOf(d.id) === kind) && later(0.6, () => toast(`New recipe: ${fresh.name}!`, 'food:' + fresh.id)),
+      });
+      if (phase === 'decor') toast(swap >= 0 ? 'Slide it along, or change its colour!' : 'It’s in your cupboard for now', 'kit:' + id);
+    });
+  }
   function decorate(home = Nest.here(Town.you.x), o = {}) {
     if (phase === 'open') return toast('After closing!', 'icon:cup');
     if (!['morning', 'evening'].includes(phase)) return;
@@ -1993,7 +2162,16 @@ let n = 0;
     else Town.toCounter();
     const spot = [Town.you.x, Town.you.z];
     Decorate.open({
-      room: home ? Nest : Room, toast, icons, calm, table: o.table,
+      room: home ? Nest : Room, toast, icons, calm, table: o.table, kit: o.kit,
+      // the things on the counter (not at home)
+      bar: home ? null : {
+        get list() { return S.bar; },
+        get tint() { return S.tint; },
+        spare: () => UPGRADES.filter((u) => u.kit && S.own[u.id] && !S.bar.includes(u.id)),
+        needed: (id) => onMenu().some((d) => kitOf(d.id) === Kitchen.BY[id].kit) && S.bar.filter((q) => q && Kitchen.BY[q].kit === Kitchen.BY[id].kit).length < 2,
+        word: (id) => KIT_NAMES[Kitchen.BY[id].kit],
+        save,
+      },
       // what is yours and does not stand in the other place
       mine: () => (home ? [...HOMEWARE.filter((x) => !x.lv || S.things[x.id]), ...DECOR.filter((x) => S.things[x.id] && !S.decor.some((p) => p.id === x.id))] : DECOR.filter((x) => S.things[x.id] && !S.nest.put.some((p) => p.id === x.id))),
       more: () => sheet(home ? 'house' : 'decor'),
@@ -2050,7 +2228,10 @@ let n = 0;
     y.path = [];
   }
   const pickDish = () => {
-    const o = onMenu();
+    // most of them fancy something that can be made right away
+    const all = onMenu(),
+      idle = all.filter((d) => folk.filter((c) => ['walk', 'look', 'order', 'cook'].includes(c.st) && kitOf(c.dish) === kitOf(d.id)).length < kitsFor(d.id).length),
+      o = idle.length && Math.random() < 0.7 ? idle : all;
     const w = o.map((d, i) => (1 + i * 0.5) * (d.id === S.special ? 3 : 1) * (d.season === S.season ? 1.5 : 1));
     let r = Math.random() * w.reduce((a, b) => a + b, 0);
     for (let i = 0; i < o.length; i++) if ((r -= w[i]) <= 0) return o[i].id;
@@ -2090,23 +2271,26 @@ let n = 0;
     folk.push(c);
     return true;
   }
-  const cooking = () => pans.filter(Boolean).length + jobs.filter((j) => j.k === 'cook').length,
-    freeRing = () => {
-      for (let i = 0; i < rings(); i++) if (!pans[i]) return i;
-      return -1;
+  const makes = (i) => Kitchen.BY[S.bar[i]] || {},
+    // an idle one for this dish, the quickest first
+    freeRing = (dish) => kitsFor(dish).filter((i) => !pans[i]).sort((a, b) => (makes(a).quick || 1) - (makes(b).quick || 1))[0] ?? -1,
+    // are all of its kind at work, or about to be?
+    allBusy = (dish) => {
+      const L = kitsFor(dish);
+      return L.filter((i) => pans[i]).length + jobs.filter((j) => j.k === 'cook' && kitOf(j.o.dish) === kitOf(dish)).length >= L.length;
     },
     hands3 = () => S.tool.tray || 1, // how many plates you can carry
-    windowLen = () => (S.total === 0 ? 4 : 2.3) + bonus('easy') * 2 + (stove().gold || 0), // seconds that food stays golden
+    windowLen = (i) => (S.total === 0 ? 4 : 2.3) + bonus('easy') * 2 + (makes(i).gold || 0), // seconds that food stays golden
     BROWN = 3; // and then before it burns
   // raw → cue (turn it now!) → raw → gold → brown → burnt
   function panState(p) {
     const k = p.t / p.len;
     if (k < 1) return !p.turned && k > 0.42 && k < 0.86 ? 'cue' : 'raw';
     const w = p.t - p.len;
-    return w < windowLen() ? 'gold' : w < windowLen() + BROWN * (S.total === 0 ? 3 : 1) ? 'brown' : 'burnt';
+    return w < windowLen(p.i) ? 'gold' : w < windowLen(p.i) + BROWN * (S.total === 0 ? 3 : 1) ? 'brown' : 'burnt';
   }
   function startPan(c, i, chef) {
-    pans[i] = { c, dish: c.dish, t: 0, len: Math.max(3, D[c.dish].cook * 1.5) * (stove().quick || 1) * (run.rush > 0 ? 0.6 : 1), chef };
+    pans[i] = { c, i, dish: c.dish, t: 0, len: Math.max(3, D[c.dish].cook * 1.5) * (makes(i).quick || 1) * (run.rush > 0 ? 0.6 : 1), chef };
     if (chef) {
       // how well this one will go
       const sk = S.staff[chef];
@@ -2187,6 +2371,7 @@ let n = 0;
     S.served++;
     run.served++;
     served(c.dish);
+    if (S.study) Study.serve(S.study);
     addXp(XP.serve + (perfect ? XP.perfect : 0));
     bump('serve');
     if (c.dish === S.special) bump('special');
@@ -2235,12 +2420,13 @@ let n = 0;
   }
   const spotOf = (j) => {
     const y = Town.you;
-    if (j.k === 'cook') return Room.toRing(Math.max(0, freeRing()));
+    if (j.k === 'cook') return Room.toRing(Math.max(0, freeRing(j.o.dish)));
     if (j.k === 'ring') return Room.toRing(j.i);
     if (j.k === 'drop') return Room.toPass(Math.min(3, ready.length), y.x, y.z);
     if (j.k === 'pick') return Room.toPass(Math.max(0, ready.indexOf(j.o)), y.x, y.z);
     if (j.k === 'serve') return Room.toTable(j.o.tb, y.x, y.z);
     if (j.k === 'clean') return j.o.tb === undefined ? Room.collide(j.o.x - 0.45, j.o.z + 0.3) : Room.toTable(j.o.tb, y.x, y.z);
+    if (j.k === 'lid') return [Room.OX + Study.AT[0] - 0.95, Room.CHEF - 0.2]; // beside it, so that you can see it too
     if (j.k === 'water') return Room.collide(Room.OX + j.o.x + (j.o.x > 0 ? -0.7 : 0.7), j.o.z + 0.35);
     return Room.collide(...j.at);
   };
@@ -2263,6 +2449,7 @@ let n = 0;
       (j.k === 'serve' && !(fits(j.o) && folk.includes(j.o))) ||
       (j.k === 'clean' && !soil.includes(j.o)) ||
       (j.k === 'water' && !dryness(j.o.id)) ||
+      (j.k === 'lid' && !S.study) ||
       (j.k === 'bin' && !S.bin && bagBy !== y)
     ) {
       jobs.shift();
@@ -2315,9 +2502,10 @@ let n = 0;
     if (j.k === 'drop' && ready.length > 3 && jobs.length < 2) return; // no room yet: wait there
     jobs.shift();
     if (j.k === 'go') return;
+    if (j.k === 'lid') return liftLid();
     if (['cook', 'ring'].includes(j.k)) y.ry = 0;
     if (j.k === 'cook') {
-      const i = freeRing();
+      const i = freeRing(j.o.dish);
       if (i < 0) return refuse('c' + j.o.id);
       startPan(j.o, i);
       gesture(y, 'pick', 0.45);
@@ -2790,8 +2978,8 @@ let n = 0;
       }
       return;
     }
-    const c = folk.filter((c) => c.st === 'order' && c.t > 2.6 - sk * 0.4 && !jobs.some((j) => j.o === c)).sort((a, b) => b.t - a.t)[0],
-      free = freeRing();
+    const c = folk.filter((c) => c.st === 'order' && c.t > 2.6 - sk * 0.4 && freeRing(c.dish) >= 0 && !jobs.some((j) => j.o === c)).sort((a, b) => b.t - a.t)[0],
+      free = c ? freeRing(c.dish) : -1;
     if (c && free >= 0) {
       if (!sendTo(b, 'n' + free, ...Room.toRing(free), dt, sp)) return;
       b.ry = 0;
@@ -2872,7 +3060,7 @@ let n = 0;
       showFlow();
       jobs = [];
       ready = [];
-      pans = Array(4).fill(null);
+      pans = Array(8).fill(null);
       for (const b of line) hands(b, []), (b.off = null);
       held = [];
       if (runner) runner.L = [];
@@ -3391,8 +3579,8 @@ let n = 0;
   // the next thing to buy, in the order the cove level unlocks them
   function nextBuy() {
     const L = [
-      ...DISHES.filter((d) => !S.dish[d.id] && knows(d)).map((d) => ({ t: d.name, lv: d.lv, cost: d.cost, page: 'menu', i: `food:${d.id}` })),
-      ...UPGRADES.filter((u) => !S.own[u.id] && !needs(u)).map((u) => ({ t: u.name, lv: u.lv, cost: u.cost, page: 'cafe', shop: isTable(u) ? 'work.tables' : u.stove ? 'work.stoves' : 'work.build', i: `icon:u-${u.id}` })),
+      ...(S.study ? [] : DISHES.filter((d) => !S.dish[d.id] && knows(d) && hasKit(d.id))).map((d) => ({ t: d.name, lv: d.lv, cost: d.cost, page: 'menu', i: `food:${d.id}` })),
+      ...UPGRADES.filter((u) => !S.own[u.id] && !needs(u) && (!u.kit || nextKits().includes(u))).map((u) => ({ t: u.name, lv: u.lv, cost: u.cost, page: 'cafe', shop: isTable(u) ? 'work.tables' : u.kit ? 'work.stoves' : 'work.build', i: `icon:u-${u.id}` })),
       ...STAFF.filter((s) => !S.staff[s.id]).map((s) => ({ t: `Hire ${s.name}`, lv: s.lv, cost: s.cost, page: 'staff', i: `staff:${s.id}` })),
       ...Object.keys(TOOLS)
         .filter((id) => toolStep(id) && toolNext(id))
@@ -3418,6 +3606,7 @@ let n = 0;
       ...(c ? [{ t: 'Fishing contest', i: 'icon:t-rod', r: c.mine ? `${c.mine} cm` : 'Today', v: Math.min(1, c.mine / c.R[0][1]), page: 'bait', now: 1 }] : []),
       ...(S.pet && phase !== 'open' && !(fedNow() && sipNow()) ? [{ t: fedNow() ? `Water for ${pet().name}` : `Feed ${pet().name}`, i: 'pet:' + S.pet, r: 'Now', v: 0, now: 1, page: 'pets' }] : []),
       ...(S.letter ? [{ t: `Letter for ${(REG[S.letter.to] || KEEPERS.find((k) => k.id === S.letter.to))?.name}`, i: 'gift:letter', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
+      ...(Study.done(S.study) ? [{ t: 'Something’s under the lid', i: 'icon:tray', r: 'Look!', v: 1, now: 1, page: 'menu' }] : []),
       ...(eclDay() && clock < NOON * DAY_LEN ? [{ t: 'Eclipse', i: 'icon:eclipse', r: 'Noon', v: 0, now: 1, page: 'set' }] : []),
       ...(gigOn() ? [{ t: 'Rory’s concert', i: 'folk:rory', r: 'Now', v: 0, now: 1, page: 'map' }] : []),
       ...(Gran.at ? [{ t: 'Uncle Zak’s recipe', i: 'folk:gran', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
@@ -3493,16 +3682,19 @@ let n = 0;
       }),
     first = (st) => folk.find((c) => st.includes(c.st)),
     bagged = () => Object.values(S.bag).reduce((a, b) => a + b, 0),
-    bought = () => Object.keys(S.dish).length > 1 || Object.keys(S.own).length > 0 || Object.keys(S.staff).length > 0 || S.tool.basket + S.tool.axe + S.tool.rod > 2 || Object.keys(S.pets).length > 0,
+    bought = () => Object.keys(S.dish).length > 2 || Object.keys(S.own).length > 2 || Object.keys(S.staff).length > 0 || S.tool.basket + S.tool.axe + S.tool.rod > 2 || Object.keys(S.pets).length > 0,
     bub = (c) => c && around(c.b, c.b.R.tall + 1.1);
+  // the big moment of each thing on the counter, in the words of the hand
+  const TURN = { kettle: 'Pour it!', jar: 'Pop the lid!', toaster: 'Pop it up!', stove: 'Time to flip!', oven: 'Open the oven!', blender: 'Pour it!', icer: 'Catch it!', coffee: 'Paint the foam!' },
+    cueing = () => pans.find((p) => p && panState(p) === 'cue');
   Guide.init(
     [
       { id: 'walk', text: 'Tap to walk', when: () => free() && !S.total, at: () => [innerWidth * 0.64, innerHeight * 0.78], done: () => phase === 'morning' && Town.you?.far > 1.6 },
       { id: 'pick', text: 'Tap to pick up', when: () => free() && !S.total && lie(), at: () => around(lie(), 0.2), secs: 25, done: () => bagged() > 2 },
       { id: 'open', text: 'Open your cafe', when: () => free() && !S.total && S.hints.pick, at: () => $('main'), done: () => phase === 'open' },
       { id: 'cook', text: 'Tap to cook', when: () => phase === 'open' && first(['order']) && !jobs.length && !pans.some(Boolean), at: () => bub(first(['order'])), done: () => S.served > 0 || pans.some(Boolean) },
-      { id: 'flip', text: () => (pans.some((p) => p && panState(p) === 'cue') ? 'Time to flip!' : 'Wait...'), mode: () => (pans.some((p) => p && panState(p) === 'cue') ? 'tap' : 'wait'), when: () => phase === 'open' && pans.some((p) => p && !p.turned && p.t < p.len), at: () => dial(pans.findIndex(Boolean)), done: () => S.served > 0 || pans.some((p) => p?.turned) },
-      { id: 'gold', text: () => (pans.some((p) => p && panState(p) === 'gold') ? 'It’s ready!' : 'Wait for gold'), mode: () => (pans.some((p) => p && panState(p) === 'gold') ? 'tap' : 'wait'), when: () => phase === 'open' && pans.some(Boolean) && !held.length, at: () => dial(pans.findIndex(Boolean)), done: () => S.served > 0 || held.length > 0 },
+      { id: 'flip', low: 1, text: () => (pans.some((p) => p && panState(p) === 'cue') ? TURN[kitOf(cueing().dish)] : 'Wait...'), mode: () => (pans.some((p) => p && panState(p) === 'cue') ? 'tap' : 'wait'), when: () => phase === 'open' && pans.some((p) => p && !p.turned && p.t < p.len), at: () => dial(pans.findIndex(Boolean)), done: () => S.served > 0 || pans.some((p) => p?.turned) },
+      { id: 'gold', low: 1, text: () => (pans.some((p) => p && panState(p) === 'gold') ? 'It’s ready!' : 'Wait for gold'), mode: () => (pans.some((p) => p && panState(p) === 'gold') ? 'tap' : 'wait'), when: () => phase === 'open' && pans.some(Boolean) && !held.length, at: () => dial(pans.findIndex(Boolean)), done: () => S.served > 0 || held.length > 0 },
       { id: 'carry', text: 'Carry it over', when: () => phase === 'open' && held.length && first(['cook', 'order']), at: () => bub(folk.find((c) => fits(c))), done: () => S.served > 0 },
       { id: 'bin', text: 'The bin is full!', when: () => phase === 'open' && binFull() && !maid && !bagBy, at: () => World.project(Room.BIN()[0], 1, Room.BIN()[1]), done: () => S.scrubbed > BIN_FULL && S.bin < 2 },
       { id: 'scrub', text: 'Tap to scrub', when: () => phase === 'open' && soil.length && !maid, at: () => World.project(soil[0].x, soil[0].tb === undefined ? 0.1 : 0.9, soil[0].z), done: () => S.scrubbed > 0 },
@@ -3659,8 +3851,8 @@ let n = 0;
       tools = (shop) => Object.keys(TOOLS).filter((id) => !TOOLS[id].shop === !shop && toolStep(id) && toolNext(id) && can(toolStep(id))),
       ids = (L) => L.map((x) => x.id);
     payable = {
-      menu: ids(DISHES.filter((d) => !S.dish[d.id] && can(d))),
-      cafe: [...ids(UPGRADES.filter((u) => !S.own[u.id] && can(u) && !needs(u))), ...tools()],
+      menu: S.study ? (Study.done(S.study) ? ['study' + S.study.at] : []) : ids(DISHES.filter((d) => !S.dish[d.id] && can(d) && hasKit(d.id))),
+      cafe: [...ids(UPGRADES.filter((u) => !S.own[u.id] && can(u) && !needs(u) && (!u.kit || nextKits().includes(u)))), ...tools()],
       bait: tools(1),
       decor: ids(DECOR.filter((d) => !S.things[d.id] && can(d))),
       pets: ids(PETS.filter((p) => !S.pets[p.id] && can(p))),
@@ -3704,6 +3896,8 @@ let n = 0;
       return [...L.filter((x) => mine(x) || open(x)).sort((a, b) => rank(a) - rank(b)), ...L.filter((x) => !mine(x) && !open(x)).slice(0, n)];
     },
     pips = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+  // for the counter he sells the next make of every kind
+  const nextKits = () => Object.keys(KIT_NAMES).flatMap((k) => UPGRADES.find((u) => u.kit === k && !S.own[u.id]) || []).sort((a, b) => a.lv - b.lv);
   // a table needs a room it fits in
   const needs = (u) => (u.crew > Object.keys(S.staff).length ? { name: 'Two staff' } : u.needs && !S.own[u.needs] && UPGRADES.find((x) => x.id === u.needs));
   // the picture of anything that can be bought (see UNLOCKS)
@@ -3767,7 +3961,7 @@ let n = 0;
         can = step && toolNext(id) && open(step);
       return tile(`icon:t-${id}:80`, step ? toolName(id, S.tool[id]) : TOOLS[id].name, dots(S.tool[id], toolTop(id)), !step ? onNow('Finest') : offer(step, `data-tool="${id}"`), !step || can ? '' : 'locked');
     },
-    up: (u) => tile(`icon:u-${u.id}:92`, u.name, open(u) && (u.charm || u.room || u.stove) ? `<small>${u.stove ? u.note : u.room ? `Up to ${Room.SIZES[u.room][2]} tables` : `+${u.charm * 8}% coins`}</small>` : '', !needs(u) ? offer(u, `data-up="${u.id}"`) : `<span class="lock">${needs(u).name} first</span>`, open(u) && !needs(u) ? '' : 'locked'),
+    up: (u) => tile(`icon:u-${u.id}:92`, u.name, open(u) && (u.charm || u.room || u.kit) ? `<small>${u.kit ? u.note : u.room ? `Up to ${Room.SIZES[u.room][2]} tables` : `+${u.charm * 8}% coins`}</small>` : '', !needs(u) ? offer(u, `data-up="${u.id}"`) : `<span class="lock">${needs(u).name} first</span>`, open(u) && !needs(u) ? '' : 'locked'),
     seat(x) {
       const m = biggerNow(x);
       return tile(`seats:${x.n}.${S.tset}.${S.cset}:112`, x.name, open(x) ? `<small>You have ${haveSeats(x.n)}</small>` : '', !open(x) ? offer(x, '') : m ? offer({ ...x, cost: m.cost }, `data-seat="${x.n}"`) : `<span class="lock">Needs more room</span>`, open(x) && m ? '' : 'locked');
@@ -3834,9 +4028,9 @@ let n = 0;
     },
     chairs: () => box(wares(CHAIRS, 1, (c) => S.csets[c.id]).map(LOOK3.cset)),
     tools: () => box(Object.keys(TOOLS).filter((id) => !TOOLS[id].shop).map(GOODS.tool), 'three'),
-    build: () => box(wares(UPGRADES.filter((u) => !isTable(u) && !u.stove && !S.own[u.id]), 2).map(GOODS.up)),
-    // the next stove, and the one after that to dream of
-    stoves: () => box(UPGRADES.filter((u) => u.stove && !S.own[u.id]).slice(0, 2).map(GOODS.up)),
+    build: () => box(wares(UPGRADES.filter((u) => !isTable(u) && !u.kit && !S.own[u.id]), 2).map(GOODS.up)),
+    // kettles, toasters, ovens: what you can have now, and one or two to dream of
+    stoves: () => box(wares(nextKits(), 2).map(GOODS.up)),
     ...Object.fromEntries(Object.keys(SLOTS).map((k) => [k, () => box(clothesFor(k).map(GOODS.wear))])),
     pets: () => box(wares(PETS, 2, (p) => S.pets[p.id]).map(GOODS.pet)),
     food: () => box(careFor(PET_FOOD).map(GOODS.care('food'))),
@@ -3880,6 +4074,8 @@ let n = 0;
   // four dishes at most are served: put one on, take one off, or swap
   let swapIn = null;
   const recipeTiles = (t, L, f) => (L.length ? `<h3 class="sec">${t}</h3><div class="tiles">${L.map(f).join('')}</div>` : '');
+  // a recipe that nothing of yours could make: where to find what does
+  const kitFirst = (d) => `<small>Made with ${/^[aeio]/.test(kitWord(d.id)) ? 'an' : 'a'} ${kitWord(d.id)}</small>` + (shown2('cafe') ? useBtn('data-shop="work.stoves"', 'See the shop') : '<span class="lock">Soon in the shop</span>');
   const menuBtn = (id) => (S.menu.includes(id) ? onNow('On the menu') : useBtn(`data-serve="${id}"`, 'Put on menu'));
   const PAGES = {
     map: () => [
@@ -3922,7 +4118,7 @@ let n = 0;
       `<h3 class="sec">${swapIn ? `Swap which one for ${D[swapIn].name}?` : 'Today’s menu'}</h3><div class="pick four menu${swapIn ? ' swap' : ''}">${Array.from({ length: MENU_MAX }, (_, i) => {
         const d = D[S.menu[i]];
         return d ? `<button data-unserve="${d.id}" aria-label="${swapIn ? 'Swap' : 'Take off'}: ${d.name}"><i data-i="food:${d.id}:66"></i><span>${num(price(d.id, false))}</span></button>` : '<button disabled aria-label="Empty"><b>+</b></button>';
-      }).join('')}</div>${recipeTiles('New recipes', soon(DISHES.filter((d) => !S.dish[d.id] && (knows(d) || S.here[d.need])), 2), (d) => tile(`food:${d.id}:100`, d.name, '', offer(d, `data-learn="${d.id}"`), open(d) ? '' : 'locked'))}${recipeTiles(
+      }).join('')}</div>${studyRow()}${recipeTiles('New recipes', soon(DISHES.filter((d) => !S.dish[d.id] && d.id !== S.study?.id && (knows(d) || S.here[d.need])), 2), (d) => tile(`food:${d.id}:100`, d.name, open(d) && !S.study && hasKit(d.id) ? `<small class="clock">Takes ${Study.words(Study.ms(S.studied))}</small>` : '', open(d) && !hasKit(d.id) ? kitFirst(d) : S.study && open(d) ? '<span class="lock">One at a time</span>' : offer(d, `data-learn="${d.id}"`), open(d) ? '' : 'locked'))}${recipeTiles(
         'Your recipes',
         DISHES.filter((d) => S.dish[d.id]).reverse(),
         (d) => {
@@ -4320,6 +4516,7 @@ let n = 0;
       else M.splice(at, 1);
       swapIn = null;
       if (!onMenu().some((x) => x.id === S.special)) S.special = onMenu()[0].id;
+      setBar();
       Sound.play('tink', 3);
       save();
       nav();
@@ -4372,10 +4569,19 @@ let n = 0;
         return seeBuilt(p.id, says);
       }
     } else if (d.learn) {
-      if (!pay(D[d.learn].cost)) return;
-      const on = learnt(d.learn);
-      xpPart(XP_PART.buy);
-      toast(`${D[d.learn].name}: ${on ? 'on the menu!' : 'learned!'}`, 'food:' + d.learn);
+      if (S.study || !pay(D[d.learn].cost)) return;
+      S.study = Study.begin(d.learn, S.studied);
+      Sound.play('paper');
+      toast(`Ready in ${Study.words(Study.left(S.study))}`, 'food:' + d.learn);
+      $('sheet').querySelector('main').scrollTop = 0; // it lies at the top
+    } else if (d.help) {
+      const k = D[S.study?.id]?.uses;
+      if (!k || S.bag[k] < 1 || S.study.fed >= Study.FED || Study.done(S.study)) return Sound.play('no');
+      S.bag[k]--;
+      Study.feed(S.study);
+      Sound.play('plop');
+    } else if (d.lid) {
+      if (Study.done(S.study)) return closeSheet(), lidCard();
     } else if (d.up) {
       const u = UPGRADES.find((u) => u.id === d.up);
       if (!pay(u.cost)) return;
@@ -4386,6 +4592,10 @@ let n = 0;
       if (u.table) {
         save();
         return placeTable(i, () => u.id === 'table2' && later(0.6, () => toast('Now open up!', 'icon:cup')));
+      }
+      if (u.kit) {
+        save();
+        return placeKit(u.id);
       }
       toast(`${u.name}: built!`, 'icon:u-' + u.id);
       repaint();
@@ -5573,8 +5783,9 @@ let n = 0;
     if (dirty || grown !== World.grown) {
       dirty = false;
       World.grown = grown;
+      S.bar = fill(S.bar, S, pans); // a bigger room has a longer counter
       World.setTown?.(S.town, (id) => S.town[id] > 0 || (PROJECT[id].lv <= coveLevel() + 2 && knows(PROJECT[id])));
-      World.buildRoom({ own: S.own, cloth: S.cloth, set: S.tset, chair: S.cset, seats: S.seats, told: S.told, season: s, tables: tables(), places: S.places, decor: S.decor, dry: dryness, loose: phase === 'decor' && !Decorate.home, wall: WALLS.find((w) => w.id === S.wall) || WALLS[0], floor: FLOORS.find((f) => f.id === S.floor) || FLOORS[0] });
+      World.buildRoom({ own: S.own, cloth: S.cloth, set: S.tset, chair: S.cset, seats: S.seats, told: S.told, season: s, tables: tables(), places: S.places, decor: S.decor, dry: dryness, bar: S.bar, tint: S.tint, loose: phase === 'decor' && !Decorate.home, wall: WALLS.find((w) => w.id === S.wall) || WALLS[0], floor: FLOORS.find((f) => f.id === S.floor) || FLOORS[0] });
       World.buildCafe({ own: S.own, cloth: S.cloth, set: S.tset, chair: S.cset, name: S.name, told: S.told, season: s, wall: WALLS.find((w) => w.id === S.wall) || WALLS[0], out: [...Room.now.T, ...Room.now.decor].filter((p) => Room.outside(p.z)).map((p) => ({ ...p, z: p.z - Room.d })) });
       World.openBait(S.finlo > 2);
       World.setHomes(standing());
@@ -5584,6 +5795,7 @@ let n = 0;
       Decorate.fresh();
       painted = '';
     }
+    Room.kits(S.bar, S.tint);
     if (key !== painted) {
       painted = key;
       World.setEnv({ season: s, weather: wt, t });
@@ -5654,6 +5866,7 @@ let n = 0;
       Town.pose(b, t, dt, { carry: runner?.b === b && runner.L.length > 0 });
     }
     if (phase === 'open') {
+      Study.draw(S.study, t, lifted?.t, lifted?.id);
       Room.hob(pans.map((p) => p && { dish: p.dish, k: p.t / p.len, flip: p.flip, burnt: panState(p) === 'burnt' }), t, dt);
       Room.pass(ready);
       Room.dirt(soil);
@@ -5732,7 +5945,6 @@ let n = 0;
       wait.length = 0;
       for (const c of folk) if (['order', 'talk', 'cook'].includes(c.st) && !(c.st === 'talk' && Bubbles.over(c.b))) wait.push(c);
       Service.place(wait, folk, you, 62, World.h - ($('crave').hidden ? 20 : 196), dt, busyKitchen());
-      const full = freeRing() < 0;
       for (const c of wait) {
         const mine = fits(c),
           up = jobs.some((j) => j.o === c),
@@ -5741,7 +5953,7 @@ let n = 0;
           'c' + c.id,
           c.hx + c.ox,
           c.hy + c.oy,
-          'bub ' + (c.st === 'cook' && !mine ? 'soon' : c.st === 'talk' ? 'talk' : 'order') + (mine ? ' mine' : '') + mood + (c.lucky ? ' lucky' : '') + (up ? ' up' : '') + (c.st === 'order' && full && !mine ? ' wait' : '') + (nope['c' + c.id] > T ? ' nope' : ''),
+          'bub ' + (c.st === 'cook' && !mine ? 'soon' : c.st === 'talk' ? 'talk' : 'order') + (mine ? ' mine' : '') + mood + (c.lucky ? ' lucky' : '') + (up ? ' up' : '') + (c.st === 'order' && allBusy(c.dish) && !mine ? ' wait' : '') + (nope['c' + c.id] > T ? ' nope' : ''),
           c.st === 'talk' ? `<i data-i="icon:c-${c.fav}:48"></i>` : `<i data-i="food:${c.dish}:58"></i>`,
           () => hitTable(c),
         );
@@ -5750,18 +5962,18 @@ let n = 0;
         if (e.tail !== tail) e.style.setProperty('--tail', (e.tail = tail));
       }
       // a dial on the front of the stove for every pan
-      for (let i = 0; i < rings(); i++) {
+      for (let i = 0; i < pans.length; i++) {
         const p = pans[i];
         if (!p) continue;
         const st = panState(p),
           [x, y] = dial(i),
-          w = windowLen();
+          w = windowLen(i);
         tag(
           'r' + i,
           x,
           y,
           'dial ' + st + (p.turned ? ' turned' : '') + (nope['r' + i] > T ? ' nope' : '') + (jobs.some((j) => j.k === 'ring' && j.i === i) ? ' up' : ''),
-          `<svg viewBox="0 0 24 24">${{ cue: '<path d="M5 13a7 7 0 0 1 12.500-5M18 3v5.500h-5.500M19 12a7 7 0 0 1-12.500 4.500M6 21v-5h5"/>', gold: '<path d="M12 19V6M6 11.500L12 5l6 6.500"/>', brown: '<path d="M12 5v9M12 18.500v.1"/>', burnt: '<path d="M6 6l12 12M18 6L6 18"/>', raw: p.turned ? '<path d="M5 13l4.500 4.500L19 7"/>' : '' }[st]}</svg>`,
+          `<svg viewBox="0 0 24 24">${{ cue: kitOf(p.dish) !== 'stove' ? '<path d="M9 13V5.500a2 2 0 0 1 4 0V11l5.500 1.500v4L16 21h-5.500L5 15.200 6.800 13.500 9 15z"/>' : '<path d="M5 13a7 7 0 0 1 12.500-5M18 3v5.500h-5.500M19 12a7 7 0 0 1-12.500 4.500M6 21v-5h5"/>', gold: '<path d="M12 19V6M6 11.500L12 5l6 6.500"/>', brown: '<path d="M12 5v9M12 18.500v.1"/>', burnt: '<path d="M6 6l12 12M18 6L6 18"/>', raw: p.turned ? '<path d="M5 13l4.500 4.500L19 7"/>' : '' }[st]}</svg>`,
           () => hitRing(i),
           (st === 'gold' ? 100 * (1 - (p.t - p.len) / w) : clamp(p.t / p.len, 0, 1) * 100).toFixed(1) + '%',
         );
@@ -5775,6 +5987,13 @@ let n = 0;
         const [a, b] = Room.BIN(),
           [x, y] = World.project(a, 1.25, b);
         tag('bin', x, y, 'mop' + (binFull() ? ' full' : '') + (nope.bin > T ? ' nope' : '') + (jobs.some((j) => j.k === 'bin') ? ' up' : ''), '<i data-i="icon:bin:36"></i>', hitBin, ((S.bin / BIN_FULL) * 100).toFixed(0) + '%');
+      }
+      // the recipe you are finding out, on the bench behind the counter
+      if (S.study) {
+        const [a, b, c] = Study.AT,
+          [x, y] = World.project(Room.OX + a, b + 1.2, c),
+          ok = Study.done(S.study);
+        tag('study', x, y, 'mop study' + (ok ? ' ok' : '') + (jobs.some((j) => j.k === 'lid') ? ' up' : ''), `<i data-i="${ok ? 'icon:tray' : 'food:' + S.study.id}:36"></i>`, hitStudy, (Study.part(S.study) * 100).toFixed(1) + '%');
       }
       // thirsty plants ask for a drink
       for (const p of dryPlants()) {
@@ -6956,7 +7175,7 @@ let n = 0;
         y = World.project(Room.OX + from, 0.52, z + Room.COUNTER.d + 0.05)[1];
       return [a[0], Math.min(a[1], b[1]), b[0], y + (pans.some(Boolean) ? 24 : 0)];
     };
-    return [box(Room.RING(0)[0] - 0.4, Room.RING(rings() - 1)[0] + 0.4), ...(ready.length ? [box(Room.PASS(0)[0] - 0.3, Room.PASS(ready.length - 1)[0] + 0.3)] : [])];
+    return [box(Room.RING(0)[0] - 0.4, Room.RING(S.bar.findLastIndex(Boolean))[0] + 0.4), ...(ready.length ? [box(Room.PASS(0)[0] - 0.3, Room.PASS(ready.length - 1)[0] + 0.3)] : [])];
   };
   const dial = (i) => {
     const [x, z] = Room.RING(Math.max(0, i));
@@ -6976,6 +7195,8 @@ let n = 0;
     }
     todo({ k: 'ring', i }, true);
   }
+  const LID = {}, // one job, however often you tap
+    hitStudy = () => (Study.done(S.study) ? todo({ k: 'lid', o: LID }) : S.study && toast(`Ready in ${Study.words(Study.left(S.study))}`, 'food:' + S.study.id, 1));
   const hitBin = () => (S.bin ? todo({ k: 'bin', o: BIN_JOB }) : toast('The bin is empty', 'icon:bin', 1)),
     BIN_JOB = {};
   function hitDirt(d) {
@@ -7007,8 +7228,9 @@ let n = 0;
       todo({ k: 'serve', o: c });
     }
     else if (c.st === 'order') {
-      if (cooking() >= rings()) {
-        if (rings() < 2 && !S.hints.ring) (S.hints.ring = 1), toast('One ring, one dish at a time', 'icon:stove');
+      if (allBusy(c.dish)) {
+        const id = S.bar[kitsFor(c.dish)[0]];
+        if (id && (S.hints.ring || 0) < 3) (S.hints.ring = (S.hints.ring || 0) + 1), toast(`The ${kitWord(c.dish)} is busy`, 'kit:' + id, 1);
         return refuse('c' + c.id);
       }
       Sound.play('tap');
@@ -7049,7 +7271,7 @@ let n = 0;
         best = fn;
       }
     };
-    for (let i = 0; i < 4; i++)
+    for (let i = 0; i < pans.length; i++)
       if (pans[i]) {
         const [x, z] = Room.RING(i);
         see(Room.OX + x, 1.25, z, 34, () => hitRing(i));
@@ -7064,6 +7286,7 @@ let n = 0;
         see(c.b.x, c.b.y + 1.1, c.b.z, r, () => hitTable(c));
         see(tx, 0.8, tz, r, () => hitTable(c));
       }
+    if (S.study) see(Room.OX + Study.AT[0], Study.AT[1] + 0.15, Study.AT[2], 34, hitStudy);
     see(Room.BIN()[0], 0.4, Room.BIN()[1], 36, hitBin);
     for (const p of dryPlants()) see(...plantAt(p), 44, () => todo({ k: 'water', o: p }));
     for (const o of Pets.all) if (o.g.visible) see(o.x, o.y + 0.4, o.z, 36, () => (Pets.pat(o), buzz(12)));
@@ -7288,6 +7511,7 @@ let n = 0;
       const got = payIn();
       row('icon:pig' + S.bank.pig, 'Your piggy bank grew!', `+${num(got)} <i data-i="icon:coin:24"></i> from Penny’s bank`);
     }
+    if (h >= 0.08 && Study.done(S.study)) (rang = S.study.at), row('icon:tray', 'Your new recipe is ready!', 'It’s waiting under its lid.');
     if (n < 1 && !L.length) return;
     if (n > 0) S.last = Date.now();
     save();
@@ -7386,6 +7610,7 @@ let n = 0;
       save();
     }
     tickBag(dt);
+    studyTick(dt);
     for (const f of floats) f.t += dt;
     floats = floats.filter((f) => f.t < 1.35);
     for (const b of bits) {
@@ -7755,7 +7980,7 @@ let n = 0;
           if (s) return hitTable(s), 'serve';
           if (ready.length && !runner && held.length < hands3()) return hitPass(ready[0]), 'pick';
           const o = !S.shift.cook && folk.find((c) => c.st === 'order' && !jobs.some((j) => j.o === c));
-          if (o && cooking() < rings()) return hitTable(o), 'order';
+          if (o) return hitTable(o), 'order';
           if (binFull() && !maid) return hitBin(), 'bin';
           if (soil.length && !maid) return hitDirt(soil[0]), 'clean';
           return '';
@@ -7776,8 +8001,12 @@ let n = 0;
         trainCost,
         toolStep,
         UNLOCKS,
-        cooking,
-        rings,
+        equip,
+        kitsFor,
+        allBusy,
+        setBar,
+        placeKit,
+        nextKits,
         get run() {
           return run;
         },

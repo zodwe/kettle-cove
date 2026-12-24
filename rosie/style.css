@@ -462,10 +462,12 @@ input {
 #guide.words > b {
   bottom: 4px;
 }
-#guide.words.low > b,
-#guide.wait.low > b {
+#guide.words.low > b {
   top: auto;
   bottom: 34px;
+}
+#guide.wait.low > b {
+  top: 34px;
 }
 @keyframes poke {
   0%,
@@ -4191,4 +4193,93 @@ body.shoot :is(#tags, #hud, #tag, #hint, #guide, #crave, #act, #nav, #sweep, #sn
   #gift p span {
     display: block; /* the kisses get a line of their own on a phone */
   }
+}
+
+/* a recipe being found out */
+.study {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 14px;
+  border-radius: 22px;
+  background: #fffdf6;
+  box-shadow: 0 2px 0 #0000000f;
+}
+.study.ok {
+  background: #fff3cf;
+}
+.study h3 {
+  margin: 0 0 6px;
+}
+.study b {
+  display: block;
+  margin-top: 6px;
+  font-size: 17px;
+}
+.study small {
+  font-size: 14px;
+  text-wrap: balance;
+}
+.study > .buy {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.study > .buy:disabled {
+  opacity: 0.55;
+}
+.mop.study {
+  display: grid;
+  box-shadow: none;
+  gap: 0;
+  grid-template-columns: none;
+  background:
+    radial-gradient(circle closest-side, #fffdf6 78%, transparent 80%),
+    conic-gradient(#f0b23c var(--p, 0%), #ffffffc0 0);
+}
+.mop.study.ok {
+  animation: lidhop 1.6s infinite;
+}
+@keyframes lidhop {
+  0%, 70%, 100% { transform: none; }
+  80% { transform: translateY(-9px) rotate(-5deg); }
+  90% { transform: translateY(0) scale(1.08, 0.94); }
+}
+.lidded {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.lidded svg {
+  position: absolute;
+  left: -26px;
+  bottom: 2px;
+  width: calc(100% + 52px);
+  transform-origin: 90% 90%;
+  animation: lidhop 1.6s infinite;
+}
+.lidded canvas {
+  transform: translateY(14px) scale(0.8);
+  transition: transform 0.4s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+.lidded.off canvas {
+  transform: none;
+}
+.lidded.off svg {
+  animation: lidoff 0.8s cubic-bezier(0.3, 0, 0.3, 1) forwards;
+}
+@keyframes lidoff {
+  45% { transform: translateY(-70px) rotate(8deg); opacity: 1; }
+  100% { transform: translate(90px, -110px) rotate(38deg); opacity: 0; }
+}
+.calm .lidded svg, .calm .mop.study.ok { animation: none; }
+.calm .lidded.off svg { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .lidded svg, .mop.study.ok { animation: none; }
+  .lidded.off svg { visibility: hidden; }
 }

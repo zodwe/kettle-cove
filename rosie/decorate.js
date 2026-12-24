@@ -11,6 +11,8 @@ const Decorate = (() => {
   let on = false,
     R = Room,
     G = null, // what game.js gives: { S, sheet, toast, icons, keep, done, cheer, calm }
+    slide = null, // something on the counter under the finger: { u: which, i: its place, x, sx, far, out }
+    pick = -1, // the place on the counter that is chosen
     held = null, // the piece under the finger: { p, dx, dz, h, at: last good spot, ok, fresh, sx, sy, far }
     press = null, // a finger on the tray or on the floor
     sel = null, // the piece with the two buttons
@@ -100,6 +102,90 @@ const Decorate = (() => {
     }
     return null;
   };
+  /* ---------- what stands on the counter: it slides from place to place and never leaves it ---------- */
+  const kits = () => (G?.bar ? R.units : []),
+    TOP = 1.3;
+  // which place is under this finger: the thing itself, or close beside it
+  function place(px, py) {
+    if (!kits().length) return -1;
+    aim(px, py);
+    const hit = ray.intersectObjects(kits().filter((u) => u.id).map((u) => u.g), true)[0];
+    if (hit) for (let o = hit.object; o; o = o.parent) { const i = kits().findIndex((u) => u.g === o); if (i >= 0) return i; }
+    return -1;
+  }
+  const nearestPlace = (x) => clamp(Math.round((x - R.RING(0)[0]) / 1.02), 0, kits().length - 1);
+  function swap(i, j) {
+    const B = G.bar.list;
+    [B[i], B[j]] = [B[j], B[i]];
+    // the things themselves change places too, so that they can glide
+    [R.units[i], R.units[j]] = [R.units[j], R.units[i]];
+  }
+  function slideTo(px, py) {
+    const s = slide;
+    s.px = px;
+    if (!s.far && Math.hypot(px - s.sx, py - s.sy) < 7) return;
+    s.far = true;
+    pick = -1;
+    s.x = clamp(level(px, py, TOP)[0] + s.dx, R.RING(0)[0], R.RING(kits().length - 1)[0]);
+    s.out = overTray(py);
+    const j = nearestPlace(s.x);
+    if (j !== s.i && !s.out) swap(s.i, j), (s.i = j), Sound.play('tap');
+  }
+  function slideEnd(cancel) {
+    const { i, far, out } = slide;
+    slide = null;
+    if (!far) return (pick = i), Sound.play('tap');
+    if (out && !cancel) return (pick = i), stow();
+    pick = i;
+    Sound.play('thud');
+    navigator.vibrate?.(10);
+    G.cheer();
+    G.bar.save();
+  }
+  // back into the cupboard, unless a dish on the menu needs it
+  function stow() {
+    const id = G.bar.list[pick];
+    if (!id) return;
+    if (G.bar.needed(id)) return Sound.play('no'), G.toast(`Your menu needs the ${G.bar.word(id)}`, 'kit:' + id, 1);
+    G.bar.list[pick] = '';
+    pick = -1;
+    Sound.play('close');
+    G.bar.save();
+    R.kits(G.bar.list, G.bar.tint);
+    tray();
+  }
+  // out of the cupboard: onto an empty place, or instead of something the menu can do without
+  function unstow(id) {
+    const B = G.bar.list,
+      kind = (q) => Kitchen.BY[q]?.kit;
+    let i = B.indexOf('');
+    if (i < 0 && pick >= 0 && (kind(B[pick]) === kind(id) || !G.bar.needed(B[pick]))) i = pick;
+    if (i < 0) i = B.findIndex((q) => kind(q) === kind(id));
+    if (i < 0) i = B.findIndex((q) => !G.bar.needed(q));
+    if (i < 0) return Sound.play('no'), G.toast('The counter is full', 'kit:' + id, 1);
+    B[i] = id;
+    R.kits(B, G.bar.tint);
+    R.units[i].pop = 0;
+    pick = i;
+    sel = null;
+    want = R.RING(i)[0];
+    Sound.play('thud');
+    G.cheer();
+    G.bar.save();
+    tray();
+  }
+  // the next colour
+  function paint() {
+    const id = G.bar.list[pick],
+      L = Object.keys(Kitchen.COLOURS),
+      was = G.bar.tint[id] || Kitchen.FIRST[Kitchen.BY[id].kit];
+    G.bar.tint[id] = L[(L.indexOf(was) + 1) % L.length];
+    R.kits(G.bar.list, G.bar.tint);
+    R.units[pick].pop = 0.4;
+    Sound.play('plop');
+    G.bar.save();
+  }
+
   function under(px, py) {
     aim(px, py);
     const hit = ray.intersectObjects(R.parts.map((p) => p.g), true)[0];
@@ -182,12 +268,13 @@ const Decorate = (() => {
   /* ---------- the tray ---------- */
   function tray() {
     const L = boxed(),
-      key = L.map((d) => d.id).join() + LOOK.season;
+      K = G.bar?.spare() || [],
+      key = [...K, ...L].map((d) => d.id + (G.bar?.tint[d.id] || '')).join() + LOOK.season;
     if (key === sig) return;
     sig = key;
     const e = $('tray'),
       was = e.querySelector('div')?.scrollLeft || 0;
-    e.innerHTML = `<button data-more aria-label="Buy decor"><i data-i="icon:plus:34"></i></button>${R.home ? '<button data-walls aria-label="Wallpaper and floor"><i data-i="icon:paint:38"></i></button>' : ''}<div>${L.map((d) => `<button data-get="${d.id}" aria-label="${d.name}"><i data-i="decor:${d.id}:66"></i></button>`).join('')}</div><button class="go" data-done>Done</button>`;
+    e.innerHTML = `<button data-more aria-label="Buy decor"><i data-i="icon:plus:34"></i></button>${R.home ? '<button data-walls aria-label="Wallpaper and floor"><i data-i="icon:paint:38"></i></button>' : ''}<div>${K.map((u) => `<button data-kit="${u.id}" aria-label="${u.name}"><i data-i="kit:${u.id}${G.bar.tint[u.id] ? '.' + G.bar.tint[u.id] : ''}:62"></i></button>`).join('')}${L.map((d) => `<button data-get="${d.id}" aria-label="${d.name}"><i data-i="decor:${d.id}:66"></i></button>`).join('')}</div><button class="go" data-done>Done</button>`;
     G.icons(e);
     e.querySelector('div').scrollLeft = was;
   }
@@ -354,13 +441,20 @@ const Decorate = (() => {
   };
   function down(e) {
     touch.set(e.pointerId, [e.clientX, e.clientY]);
-    if (touch.size === 2 && !held?.far && !press?.row) {
+    if (touch.size === 2 && !held?.far && !slide?.far && !press?.row) {
       // a second finger: closer, further off, or along
-      held = press = null;
+      held = press = slide = null;
       pinch = { ...two(), zoom, pan, deep };
       return;
     }
-    if (held || press || pinch) return;
+    if (held || press || pinch || slide) return;
+    const i = place(e.clientX, e.clientY);
+    if (i >= 0) {
+      slide = { id: e.pointerId, i, sx: e.clientX, sy: e.clientY, x: R.RING(i)[0], dx: R.RING(i)[0] - level(e.clientX, e.clientY, TOP)[0] };
+      sel = null;
+      return;
+    }
+    pick = -1;
     const u = under(e.clientX, e.clientY);
     // a rug fills half the floor: it only comes along once you have chosen it
     if (u && R.onRug(u.p) && sel !== u.p) press = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: want, deep: wantDeep, rug: u.p };
@@ -384,9 +478,10 @@ const Decorate = (() => {
       deep = wantDeep = pinch.deep - ((n.y - pinch.y) * k) / sin;
       return;
     }
+    if (slide?.id === e.pointerId) return slideTo(e.clientX, e.clientY);
     if (held?.id === e.pointerId) return drag(e.clientX, e.clientY);
     if (press?.id !== e.pointerId) {
-      if (e.pointerType === 'mouse' && e.target.tagName === 'CANVAS') e.target.style.cursor = under(e.clientX, e.clientY) ? 'grab' : '';
+      if (e.pointerType === 'mouse' && e.target.tagName === 'CANVAS') e.target.style.cursor = place(e.clientX, e.clientY) >= 0 || under(e.clientX, e.clientY) ? 'grab' : '';
       return;
     }
     if (!press.get && !press.row) {
@@ -418,11 +513,13 @@ const Decorate = (() => {
     touch.delete(e.pointerId);
     if (!on) return;
     if (pinch) return void (touch.size || (pinch = null));
+    if (slide?.id === e.pointerId) return slideEnd(e.type !== 'pointerup');
     if (held?.id === e.pointerId) return drop(e.type !== 'pointerup');
     if (press?.id !== e.pointerId) return;
     const q = press;
     press = null;
     if (q.rug && !q.slid && e.type === 'pointerup' && R.parts.includes(q.rug)) return (sel = q.rug), Sound.play('tap');
+    if (q.kit && e.type === 'pointerup' && (!q.slid || !overTray(e.clientY))) return unstow(q.kit);
     if (q.get && e.type === 'pointerup' && !q.slid && Math.hypot(e.clientX - q.x, e.clientY - q.y) < 12) take(q.get);
   }
   function nearer(k) {
@@ -436,10 +533,10 @@ const Decorate = (() => {
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
     e.addEventListener('pointerdown', (v) => {
-      const b = v.target.closest('[data-get]'),
+      const b = v.target.closest('[data-get], [data-kit]'),
         row = e.querySelector('div');
       if (held || press || !row.contains(v.target)) return;
-      press = { id: v.pointerId, x: v.clientX, y: v.clientY, get: b?.dataset.get, el: b, row, at: row.scrollLeft };
+      press = { id: v.pointerId, x: v.clientX, y: v.clientY, get: b?.dataset.get, kit: b?.dataset.kit, el: b, row, at: row.scrollLeft };
     });
     e.addEventListener('wheel', (v) => {
       e.querySelector('div').scrollLeft += v.deltaY || v.deltaX;
@@ -448,6 +545,7 @@ const Decorate = (() => {
       const b = v.target.closest('button');
       if (!b) return;
       if (b.dataset.get && !v.detail) take(b.dataset.get); // from the keyboard
+      if (b.dataset.kit && !v.detail) unstow(b.dataset.kit);
       if ('more' in b.dataset) G.more();
       if ('walls' in b.dataset) G.walls();
       if ('done' in b.dataset) Sound.play('tap'), G.done();
@@ -464,11 +562,14 @@ const Decorate = (() => {
       if ('out' in d) nearer(1 / 0.75);
     };
     document.querySelector('canvas').addEventListener('wheel', (v) => on && nearer(v.deltaY > 0 ? 1.12 : 1 / 1.12), { passive: true });
-    $('hold').innerHTML = '<button data-turn aria-label="Turn"><i data-i="icon:turn:32"></i></button><button data-box aria-label="Put away"><i data-i="icon:crate:36"></i></button>';
+    $('hold').innerHTML = '<button data-paint aria-label="Another colour"><i data-i="icon:paint:36"></i></button><button data-turn aria-label="Turn"><i data-i="icon:turn:32"></i></button><button data-box aria-label="Put away"><i data-i="icon:crate:36"></i></button>';
     G.icons($('hold'));
     $('hold').onclick = (v) => {
       const d = v.target.closest('button')?.dataset;
-      if (d) 'turn' in d ? turn() : box();
+      if (!d) return;
+      if ('paint' in d) return paint();
+      if (pick >= 0) return stow();
+      'turn' in d ? turn() : box();
     };
   }
   function key(e) {
@@ -480,7 +581,8 @@ const Decorate = (() => {
     if (e.key === '+' || e.key === '=') nearer(0.75);
     if (e.key === '-') nearer(1 / 0.75);
     if (e.key === 'r' || e.key === 'R') turn();
-    if (e.key === 'Delete' || e.key === 'Backspace') box();
+    if (e.key === 'c' || e.key === 'C') pick >= 0 && paint();
+    if (e.key === 'Delete' || e.key === 'Backspace') pick >= 0 ? stow() : box();
   }
 
   /* ---------- every picture ---------- */
@@ -503,6 +605,14 @@ const Decorate = (() => {
     if (!on) return;
     if (grid?.parent !== R.group) helpers(); // the room was built anew
     if (sel && !R.parts.includes(sel)) sel = null;
+    if (sel || held) pick = -1;
+    if (G.kit) {
+      // and so is what you have just bought for the counter
+      const i = G.bar?.list.indexOf(G.kit) ?? -1;
+      if (i >= 0) (pick = i), (R.units[i].pop = 0), (want = pan = R.RING(i)[0]);
+      if (i >= 0 && lim.out > 1.05) wantZoom = zoom = 1;
+      G.kit = null;
+    }
     if (G.table !== undefined) {
       // the table that has just been bought is the one you have in hand
       const p = R.parts.find((p) => !p.id && p.table === G.table);
@@ -544,10 +654,29 @@ const Decorate = (() => {
         if (p.pop === 1) delete p.pop;
       }
     }
+    // the counter: everything glides to its place, the one in your hand follows the finger
+    kits().forEach((u, i) => {
+      const o = u.g,
+        mine = slide?.far && slide.i === i;
+      o.position.x += ((mine ? slide.x : R.RING(i)[0]) - o.position.x) * (mine ? 1 : k);
+      o.position.y += (R.COUNTER.top + (mine ? 0.16 : 0) - o.position.y) * k;
+      if (u.pop !== undefined) {
+        u.pop = Math.min(1, u.pop + dt * 4);
+        o.scale.setScalar((u.size || 1) * (G.calm ? 1 : 0.6 + 0.4 * u.pop + Math.sin(u.pop * Math.PI) * 0.12));
+        if (u.pop === 1) delete u.pop;
+      }
+    });
+    if (slide?.far && lim.side > 0 && (slide.px < 44 || slide.px > World.w - 44)) pan = want += Math.sign(slide.px - 50) * dt * 4;
     // the patch below: green where it may stand
     const p = held?.far ? held.p : sel;
     grid.material.opacity += ((held?.far && !R.onWall(held.p) ? 0.34 : 0) - grid.material.opacity) * k;
-    ring.visible = !!p;
+    ring.visible = !!p || pick >= 0 || !!slide?.far;
+    if (ring.visible && !p) {
+      ring.material.color.set(slide?.far ? (slide.out ? '#8fb3c4' : '#7fdc78') : '#ffe08a');
+      ring.rotation.set(-Math.PI / 2, 0, 0);
+      ring.position.set(R.RING(slide?.far ? slide.i : pick)[0], R.COUNTER.top + 0.025, R.COUNTER.z);
+      ring.scale.set(1.0, 0.98, 1);
+    }
     if (p) {
       const wall = R.onWall(p);
       ring.material.color.set(held ? (held.out ? '#8fb3c4' : held.ok ? '#7fdc78' : '#ff6a5a') : '#ffe08a');
@@ -567,13 +696,20 @@ const Decorate = (() => {
     }
     // two buttons over the chosen piece
     const h = $('hold');
-    h.hidden = !sel?.id || !!held;
-    if (!h.hidden) {
+    h.hidden = (!sel?.id && pick < 0) || !!held || !!slide?.far;
+    const [brush, spin, crate] = h.children;
+    brush.hidden = pick < 0 || !!sel;
+    if (!h.hidden && pick >= 0 && !sel) {
+      const [x, y] = World.project(R.RING(pick)[0] + R.OX, 2.15, R.COUNTER.z);
+      spin.hidden = true;
+      crate.hidden = false;
+      h.style.translate = `${clamp(x, 70, World.w - 70).toFixed(1)}px ${clamp(y, 66, World.h - $('tray').offsetHeight - 8).toFixed(1)}px`;
+    } else if (!h.hidden) {
       const o = sel.g.position,
         wall = R.onWall(sel),
         [x, y] = World.project(o.x + R.OX, o.y + (wall ? Decor.BY[sel.id].top + 0.2 : R.onRug(sel) ? 0.5 : kindOf(sel.id) === 'bed' ? 1.2 : 1.9), o.z);
-      h.firstChild.hidden = wall;
-      h.lastChild.hidden = stays(sel);
+      spin.hidden = wall;
+      crate.hidden = stays(sel);
       h.style.translate = `${clamp(x, 70, World.w - 70).toFixed(1)}px ${clamp(y, 66, World.h - $('tray').offsetHeight - 8).toFixed(1)}px`;
     }
   }
@@ -583,7 +719,8 @@ const Decorate = (() => {
     R = o.room;
     if (!on && !wire.done) wire(), (wire.done = 1);
     on = true;
-    held = press = sel = grid = null;
+    held = press = sel = slide = grid = null;
+    pick = -1;
     pan = want = deep = wantDeep = 0;
     zoom = wantZoom = 1;
     pinch = null;
@@ -595,6 +732,8 @@ const Decorate = (() => {
   function close() {
     if (!on) return;
     if (held) drop(true);
+    if (slide) slideEnd(true);
+    pick = -1;
     on = false;
     held = press = sel = grid = null;
     $('tray').hidden = $('hold').hidden = $('look').hidden = true;
@@ -602,8 +741,8 @@ const Decorate = (() => {
   }
   // the room was built again, with something new in it
   function fresh() {
-    held = sel = null;
+    held = sel = slide = null;
     if (on) tray();
   }
-  return { open, close, fresh, get at() { return { pan, deep, zoom, ...lim }; }, view, down, key, tick, take, turn, box, get on() { return on; }, get home() { return R === Nest; }, get sel() { return sel; }, get held() { return held; } };
+  return { open, close, fresh, get at() { return { pan, deep, zoom, ...lim }; }, view, down, key, tick, take, turn, box, get on() { return on; }, get home() { return R === Nest; }, get sel() { return sel; }, get pick() { return pick; }, paint, stow, unstow, get held() { return held; } };
 })();

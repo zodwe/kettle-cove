@@ -169,7 +169,7 @@ const Shops = (() => {
         { id: 'chairs', word: 'Chairs', pic: 'cset:ladder', at: [2.6, 2.6], x: 3.2, y: 0.9, z: 1.05, r: 78, up: 0.95 },
         { id: 'tools', word: 'Tools', pic: 'icon:t-axe', at: [2.9, 4.1], x: 4.2, y: 1.0, z: 3.95, r: 62, up: 0.7 },
         { id: 'build', word: 'Building work', pic: 'icon:p-bridge', at: [-2.9, 4.7], x: -3.95, y: 0.9, z: 4.7, r: 70, up: 1.05 },
-        { id: 'stoves', word: 'Stoves', pic: 'icon:stove', at: [-2.6, 6.2], x: -3.95, y: 0.9, z: 6.35, r: 66, up: 0.55 },
+        { id: 'stoves', word: 'For the counter', pic: 'kit:kettle1', at: [-2.6, 6.2], x: -3.95, y: 0.9, z: 6.35, r: 66, up: 0.55 },
         { id: 'house', word: 'For your house', pic: 'decor:hbed', at: [2.7, 5.9], x: 3.85, y: 0.6, z: 5.95, r: 74, up: 0.95 },
       ],
       build(P) {
@@ -264,18 +264,21 @@ const Shops = (() => {
         // sawdust, a saw horse
         const r = rng(5);
         for (let i = 0; i < 26; i++) low(k, i % 2 ? '#f6dcae' : '#ecc893', [-1.2 + r() * 3.3, 0.006, 2.25 + r() * 0.6], 0.04 + r() * 0.13, 0.008, 1, 9);
-        // a copper range that still has to be fetched
-        k.push(-4.05, 0, 6.4, HALF);
-        k.lo('#c9764e', [0, 0.5, 0], 1.25, 0.8, 0.8, 0.07);
-        k.lo('#5a4a48', [0, 0.93, 0], 1.33, 0.09, 0.88, 0.04);
-        for (const s of [-1, 1]) for (const z of [-0.28, 0.28]) k.lo('#5a4a48', [s * 0.5, 0.06, z], 0.12, 0.14, 0.12, 0.03);
-        for (const x of [-0.33, 0.33]) low(k, '#2f3442', [x, 0.99, 0], 0.24, 0.03, 1, 18), low(k, '#ffb37e', [x * 1.4, 0.8, 0.42], 0.05, 0.04, 1, 8, [HALF, 0, 0]);
-        k.lo('#ffb37e', [0, 0.42, 0.4], 0.72, 0.44, 0.04, 0.05);
-        k.lo('#ffc04c', [0, 0.4, 0.425], 0.54, 0.26, 0.03, 0.04, [0, 0, 0], 'glow', 0);
-        rod(k, '#fff0c0', [[-0.3, 0.71, 0.46], [0.3, 0.71, 0.46]], 0.028, 6);
-        low(k, '#8fb3d9', [0.33, 1.11, 0], 0.2, 0.2, 1.05, 14);
-        low(k, '#6f95bf', [0.33, 1.22, 0], 0.21, 0.03, 1, 14);
+        // things for the counter, on a bench with a cloth
+        k.push(-4.05, 0, 6.35, HALF);
+        k.lo('#c98f5c', [0, 0.62, 0], 1.75, 0.1, 0.84, 0.04);
+        for (const x of [-0.78, 0.78]) for (const z of [-0.32, 0.32]) k.lo(WOOD, [x, 0.3, z], 0.1, 0.6, 0.1, 0.03);
+        k.lo('#7fa9c0', [0, 0.68, 0], 1.3, 0.03, 0.88, 0.012);
+        k.lo('#fff3dc', [0, 0.6, 0.445], 1.3, 0.16, 0.02, 0.008);
+        k.lo('#d9a05b', [0.1, 0.2, 0], 1.2, 0.3, 0.55, 0.04);
         k.pop();
+        for (const [id, z] of [['toaster1', 6.85], ['kettle1', 6.3], ['jar2', 5.85]]) {
+          const u = Kitchen.unit(id).g;
+          u.position.set(-4.05, 0.69, z);
+          u.rotation.y = HALF;
+          u.scale.setScalar(0.72);
+          P.g.add(u);
+        }
         low(k, '#c99463', [-1.45, 0.24, 0.62], 0.27, 0.48, 1.12, 14);
         for (let i = 0; i < 5; i++) rod(k, ['#e6bd88', '#c98f5c', '#d9a876'][i % 3], [[-1.45 + (i - 2) * 0.06, 0.3, 0.62], [-1.45 + (i - 2) * 0.13, 1.0 + (i % 3) * 0.12, 0.57 + (i % 2) * 0.1]], 0.036, 6);
         for (const x of [-0.45, 1.15]) lamp(k, x, 2.45, 1.7, '#5f8fae');
