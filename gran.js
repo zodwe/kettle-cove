@@ -246,7 +246,7 @@ const Gran = (() => {
     on.g = G.body('gran', ...on.at);
     on.k = G.body('you', ...on.at);
     if (!now) on.k.R.g.scale.setScalar(0.7);
-    on.todo = SCENES[i]();
+    on.todo = SCENES[i]().sort((a, b) => a[0] - b[0]); // tick takes them from the front
     if (tin) tin.visible = false;
     Gather.hush(true);
     document.getElementById('catch').hidden = true;

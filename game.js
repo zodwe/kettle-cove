@@ -1175,11 +1175,20 @@
   function veil(fn) {
     const v = $('veil');
     v.classList.add('on');
-    const go = () => (fn(), camera(1), v.classList.remove('on'));
+    const go = () => {
+      try {
+        fn();
+        camera(1);
+      } finally {
+        v.classList.remove('on'); // whatever happens, the screen never stays white
+      }
+    };
     calm || location.hash === '#test' ? go() : setTimeout(go, 260);
   }
+  let homing = false; // a scene of hers is about to begin
   function granScene(i, then) {
     const y = Town.you;
+    if (sheetOn) closeSheet();
     walk = false;
     dest = null;
     near = null;
@@ -1190,6 +1199,7 @@
       y.R.g.visible = false;
       $('hud').hidden = $('nav').hidden = $('main').hidden = $('act').hidden = true;
       Gran.start(i, () => {
+        homing = false;
         Town.showPals(true);
         y.R.g.visible = true;
         walk = true;
@@ -1204,7 +1214,8 @@
   function granTin() {
     const i = S.gran.clue,
       y = Town.you;
-    if (!Gran.at || Gran.on) return;
+    if (!Gran.at || Gran.on || homing) return;
+    homing = true;
     y.ry = Math.atan2(Gran.at[0] - y.x, Gran.at[1] - y.z);
     gesture(y, 'pick', 0.8);
     Sound.play('star');
@@ -1227,8 +1238,10 @@
     );
   }
   function granHome() {
-    S.gran.home = 1;
+    if (homing) return;
+    homing = true;
     granScene(4, () => {
+      S.gran.home = 1; // only now: somebody who leaves halfway sees her come home next time
       S.clothes.granapron = 1;
       card(`<div class="post recipe"><i data-i="wear:granapron:170"></i><h2>Gran’s apron</h2><p>Wear it whenever you miss me, dear.</p><em>Love, Gran May</em><small>It hangs in your wardrobe at home.</small></div><button class="go">Thank you, Gran!</button>`);
       nav();
@@ -1556,6 +1569,7 @@
     Sound.play('bell');
     dest = null;
     setTimeout(() => {
+      v.classList.remove('on');
       const y = Town.you,
         room = id === 'home' ? Nest : Shops,
         s = STOPS.find((s) => s.id === id);
@@ -1573,9 +1587,8 @@
       near = null;
       room.light();
       camera(1);
-      v.classList.remove('on');
       nav();
-      if (enter && id === 'home' && !S.hints.nest) (S.hints.nest = 1), later(0.8, () => !Night.on && toast(Object.keys(S.gems).length ? 'Tap a treasure' : 'Your treasures will go on the shelf', 'icon:gem'));
+      if (enter && id === 'home' && !S.hints.nest) (S.hints.nest = 1), later(0.8, () => !Night.on && phase !== 'decor' && toast(Object.keys(S.gems).length ? 'Tap a treasure' : 'Your treasures will go on the shelf', 'icon:gem'));
       if (enter && id !== 'home') welcome();
       if (toBuild && !enter && id !== 'home') {
         const b = toBuild;
@@ -1864,7 +1877,8 @@
             .join('')}</div>`,
       };
     const e = $('me'),
-      old = e.querySelector('.opts')?.scrollTop || 0;
+      old = e.querySelector('.opts')?.scrollTop || 0,
+      left = e.querySelector('.blots')?.scrollLeft || 0;
     if (!e.firstChild) {
       e.innerHTML = `<div class="spin"></div><section role="dialog" aria-label="Who are you?"><input id="who" maxlength="12" autocomplete="off" enterkeyhint="done" placeholder="Your name" aria-label="Your name" value="${esc(S.you)}"${mir.at ? ' hidden' : ''}><div class="tabs"></div><div class="opts"></div><div class="row">${mir.at ? '<button class="go alt" data-no>Never mind</button>' : '<button class="go alt" data-dice>Surprise me</button>'}<button class="go" data-ok>${mir.first ? 'That’s me!' : 'Done'}</button></div></section>`;
       const g = e.firstChild;
@@ -1890,6 +1904,7 @@
     o.innerHTML = html[tab]();
     icons(o);
     o.scrollTop = old;
+    if (left && o.querySelector('.blots')) o.querySelector('.blots').scrollLeft = left;
   }
   $('me').addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -3857,7 +3872,7 @@ let n = 0;
     for (const k in payable) dot[k] = payable[k].some((id) => !S.saw[id]);
     for (const k in dot) if (!shown2(k)) dot[k] = false;
     navDot = dot;
-    $('nav').hidden = !walk || !!bench || !!Care.game.on || !!Bond.on || Stars.on || phase === 'me' || phase === 'arrive' || (Fish.on && Fish.state !== 'ready' && Fish.state !== 'show') || phase === 'title' || phase === 'fest' || !$('card').hidden;
+    $('nav').hidden = !walk || phase === 'decor' || !!bench || !!Care.game.on || !!Bond.on || Stars.on || phase === 'me' || phase === 'arrive' || (Fish.on && Fish.state !== 'ready' && Fish.state !== 'show') || phase === 'title' || phase === 'fest' || !$('card').hidden;
     $('menuBtn').classList.toggle('dot', OWN.some((k) => dot[k]) || !!dot.today);
     const m = $('main'),
       word = phase === 'evening' ? 'Bed' : phase === 'open' ? 'Close' : 'Open';
@@ -5412,6 +5427,7 @@ let n = 0;
       v.classList.add('on');
       card();
       setTimeout(() => {
+        v.classList.remove('on');
         bench = null;
         const y = this.you;
         y.sit = 0;
@@ -5424,7 +5440,6 @@ let n = 0;
         walk = true;
         if (phase === 'evening' && !this.pals.length) this.showPals(true);
         camera(1);
-        v.classList.remove('on');
         nav();
         p.then?.();
         if (p.page)
@@ -5831,6 +5846,17 @@ let n = 0;
     e.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`; // not transform, so that a bubble can grow and shake in place
     if (style) e.style.setProperty('--p', style);
   }
+  // The big buttons sit still at the bottom: a label that would slide under one of them stops above it
+  let fixed = [],
+    fixedT = 0;
+  function above(x, y, half) {
+    if (T > fixedT || T < fixedT - 1) {
+      fixedT = T + 0.2;
+      fixed = ['deco', 'main', 'act', 'menuBtn', 'snap', 'sweep'].map((i) => $(i)?.offsetWidth && $(i).getBoundingClientRect()).filter(Boolean);
+    }
+    for (const r of [...fixed].sort((a, b) => b.top - a.top)) if (x + half > r.left - 4 && x - half < r.right + 4 && y - 4 > r.top && y - 50 < r.bottom) y = r.top - 2;
+    return Math.max(y, 122); // and never under the top row
+  }
   let warmth = 0,
     lightT = 0;
   const wait = []; // guests with a bubble, this frame
@@ -5995,7 +6021,7 @@ let n = 0;
         const R = Shops.here(you.x) ? Shops : Nest,
           [ox, oy] = World.project(R.OX, 0.1, R.D + 0.7);
         // the big button often says it already, and a pointing hand needs the room
-        if (Math.hypot(you.x - R.OX, you.z - R.D + 0.9) > 1.2 && near?.word !== 'Go out' && !['again', 'open', 'bed'].includes(Guide.on)) tag('exit', clamp(ox + (R === Nest && World.w < 700 ? 46 : 0), 70, World.w - 70), Math.min(oy, World.h - (World.w < 700 ? 118 : 40)), 'shelf exit', '<i data-i="icon:house:26"></i>Go out', goOut);
+        if (Math.hypot(you.x - R.OX, you.z - R.D + 0.9) > 1.2 && near?.word !== 'Go out' && !['again', 'open', 'bed'].includes(Guide.on)) tag('exit', clamp(ox + (R === Nest && World.w < 700 ? 46 : 0), 70, World.w - 70), above(clamp(ox + (R === Nest && World.w < 700 ? 46 : 0), 70, World.w - 70), Math.min(oy, World.h - (World.w < 700 ? 118 : 40)), 56), 'shelf exit', '<i data-i="icon:house:26"></i>Go out', goOut);
         // labels keep clear of each other and of the owner's heart
         const taken = [],
           room = (x, y, w) => {
@@ -6011,7 +6037,7 @@ let n = 0;
           // what stands where, and a dot where something new can be paid
           const [x, y, f] = World.project(Shops.OX + s.x, s.y + (s.up ?? 1), s.z);
           const half = 34 + s.word.length * 4.6; // half the label, so that it never leaves the screen
-          if (f) tag('s' + s.id, clamp(x, half, World.w - half), room(clamp(x, half, World.w - half), y, half), 'shelf' + (Shops.deals?.[s.id] ? ' dot' : ''), `<i data-i="${s.pic}:26"></i>${s.word}`, () => toStand(s.id));
+          if (f) tag('s' + s.id, clamp(x, half, World.w - half), above(clamp(x, half, World.w - half), room(clamp(x, half, World.w - half), y, half), half), 'shelf' + (Shops.deals?.[s.id] ? ' dot' : ''), `<i data-i="${s.pic}:26"></i>${s.word}`, () => toStand(s.id));
         }
       }
       for (const b of Town.host ? [Town.host] : Town.pals)
@@ -6122,7 +6148,7 @@ let n = 0;
     } catch {}
   };
   const busy = () => !!Eclipse.on || !!Music.on || Projects.busy || !!Movein.on || !!Gran.on || !!Oom.on || !!Night.on || Photo.on;
-  const canWalk = () => walk && !Stars.on && !Care.game.on && !['sit', 'song'].includes(Bond.on?.k) && !sheetOn && !talkOn && !busy() && phase !== 'title' && phase !== 'open' && phase !== 'fest' && phase !== 'me' && $('card').hidden;
+  const canWalk = () => walk && !$('veil').classList.contains('on') && !Stars.on && !Care.game.on && !['sit', 'song'].includes(Bond.on?.k) && !sheetOn && !talkOn && !busy() && phase !== 'title' && phase !== 'open' && phase !== 'fest' && phase !== 'me' && $('card').hidden;
   /* pictures for the big button */
   const HANDS = {
     talk: '<path d="M5 8c0-3 2-5 5-5h12c3 0 5 2 5 5v8c0 3-2 5-5 5h-7l-6 6v-6c-3 0-4-2-4-5z" fill="#fffdf6"/><path d="M11 12h.1M16 12h.1M21 12h.1" stroke-width="3.4"/>',
@@ -7395,16 +7421,27 @@ let n = 0;
     document.addEventListener(t, (e) => {
       if (!/input/i.test(e.target.tagName)) e.preventDefault();
     });
+  // but whatever is longer than its box follows the finger: a list of hats, the album, a long evening on a phone on its side
+  const slides = (e) => {
+    if (e.closest?.('#sheet, #card, #title, #tray')) return true;
+    for (; e && e !== document.body; e = e.parentElement) {
+      if (e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1) continue;
+      const c = getComputedStyle(e);
+      if (/auto|scroll/.test(c.overflowX + c.overflowY)) return true;
+    }
+    return false;
+  };
   document.addEventListener(
     'touchmove',
     (e) => {
-      if (e.cancelable && (e.touches.length > 1 || !e.target.closest?.('#sheet, #card, #title, #tray'))) e.preventDefault();
+      if (e.cancelable && (e.touches.length > 1 || !slides(e.target))) e.preventDefault();
     },
     { passive: false },
   );
   $('main').onclick = () => {
     Sound.play('tap');
     if (bench) stand();
+    else if (phase !== 'open' && !walk) return;
     else if (phase === 'open') {
       run.closing = 1;
       nav();
