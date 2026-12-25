@@ -326,7 +326,7 @@ const Room = (() => {
     for (const early of [true, false])
       for (let i = 0; i < count; i++) {
         if (!!places[i] !== early) continue;
-        const [x, z] = places[i] || PLACES[i] || spare(places),
+        const [x, z] = places[i] || PLACES[i] || (seats[i] > 1 ? [0, D - 2.5] : spare(places)),
           rest = [...T.filter(Boolean), ...L];
         let p = { x, z, n: seats[i] || 1 };
         if (!fits(p, rest)) {
@@ -386,6 +386,27 @@ const Room = (() => {
       L = ok ? P : setOut(own, count, seats);
     if (base) settle(...was);
     return L;
+  }
+  // a place for one more table, that seats n, where nothing else has to move: [x, z] or null
+  function spot(own, count, places, decor, seats, n = 1) {
+    const { T, decor: L } = settle(own, count, places, decor, seats),
+      q = L.length === decor.length && nearest({ x: 0, z: n > 1 ? D - 2.5 : 6, n }, [...T, ...L], base, (q) => q.z < D && (stand([...T, q], L), open()));
+    if (base) settle(...was);
+    return q ? [q.x, q.z] : null;
+  }
+  // the same when one small table may move over for it: where all of them stand then, or null
+  function squeeze(own, count, places, decor, seats, n) {
+    const { T, decor: L } = settle(own, count, places, decor, seats);
+    let P = null;
+    for (let j = count; j-- > 0 && !P && L.length === decor.length; ) {
+      if ((seats[j] || 1) > 1 || T[j].z > D) continue;
+      const rest = T.filter((_, i) => i !== j),
+        q = nearest({ x: T[j].x, z: T[j].z, n }, [...rest, ...L], base, (q) => q.z < D && (stand([...rest, q], L), open())),
+        o = q && nearest(T[j], [...rest, q, ...L], base, (o) => o.z < D && (stand([...rest, q, o], L), open()));
+      if (o) P = { ...places, [j]: [o.x, o.z], [count]: [q.x, q.z] };
+    }
+    if (base) settle(...was);
+    return P;
   }
   // the big tables first, each as snug as it can stand while everybody still finds the way
   function setOut(own, count, seats) {
@@ -1149,7 +1170,7 @@ const Room = (() => {
   }
   const api = {
     OX, SIZES, get PLACES() { return SPOTS[base.size]; }, WERE, COUNTER, BENCH, BACK, SLOTS, menu: Counters.menu, RING, PASS, CHEF, TB, HOME, H,
-    here, shut, path, YARDS, leave, outside: (z) => z > D, collide, seat, face, SEAT, holds, beside, toTable, toRing, toPass, comeIn, goOut, rest, piano, toPiano, offPiano, build, shell, light,
+    here, shut, path, YARDS, leave, outside: (z) => z > D, collide, seat, face, SEAT, holds, spot, squeeze, beside, toTable, toRing, toPass, comeIn, goOut, rest, piano, toPiano, offPiano, build, shell, light,
     bits: { rug, pot },
     hob, kits, pass, dirt, clear, move, rubbish, BIN,
     binned: () => (binPop = 1),

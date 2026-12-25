@@ -36,7 +36,8 @@ const Together = (() => {
   // arms folded, nose in the air. R.pulls: the side the other one sits on
   ACTS.hmph = (u, R) => {
     const s = R.pulls || 1,
-      k = env(u, 0, 0.3, R.crossed - 0.3, R.crossed),
+      T = R.crossed || 60,
+      k = env(u, 0, 0.3, T - 0.3, T),
       v = u % 5.2,
       p = env(v, 2.5, 2.8, 3.5, 3.62); // a look over the shoulder, and quickly away again
     arm(0, k, -0.95, -0.42, -1.35);

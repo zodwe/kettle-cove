@@ -433,8 +433,8 @@ const KIT_OF = {
   KIT_NAMES = { kettle: 'kettle', jar: 'biscuit jar', toaster: 'toaster', stove: 'stove', oven: 'oven', blender: 'blender', icer: 'ice cream machine', coffee: 'coffee machine' },
   kitOf = (dish) => KIT_OF[dish] || 'stove';
 const UPGRADES = [
-  { id: 'table2', name: 'Second table', note: '', lv: 1, cost: { coins: 45 }, table: 1 },
-  { id: 'table3', name: 'Third table', note: '', lv: 5, cost: { coins: 560 }, table: 1 },
+  { id: 'table2', name: 'Table for one', note: '', lv: 1, cost: { coins: 45 }, table: 1 },
+  { id: 'table3', name: 'Table for one', note: '', lv: 5, cost: { coins: 560 }, table: 1 },
   { id: 'boxes', name: 'Flower boxes', note: 'Bees approve.', lv: 3, cost: { coins: 130 }, charm: 1 },
   // What makes the food (kitchen.js). Each takes one place on the counter and makes one dish at a time; two of a kind make two.
   // quick: how long a dish takes; gold: how many seconds longer it stays golden.
@@ -496,29 +496,29 @@ const UPGRADES = [
   { id: 'room4', name: 'Palace of a cafe', note: '', lv: 23, cost: { coins: 48500 }, room: 3 },
   { id: 'tower', name: 'Upstairs tearoom', note: 'Best view in the cove.', lv: 28, cost: { coins: 105000 }, charm: 2 },
   { id: 'glass', name: 'Glasshouse', note: 'Lemons in winter!', lv: 36, cost: { coins: 206000 }, charm: 2 },
-  { id: 'table4', name: 'Fourth table', note: '', lv: 8, cost: { coins: 1900 }, table: 1 },
-  { id: 'table5', name: 'Fifth table', note: '', lv: 10, cost: { coins: 3000 }, table: 1 },
-  { id: 'table6', name: 'Sixth table', note: '', lv: 12, cost: { coins: 5200 }, table: 1 },
+  { id: 'table4', name: 'Table for one', note: '', lv: 8, cost: { coins: 1900 }, table: 1 },
+  { id: 'table5', name: 'Table for one', note: '', lv: 10, cost: { coins: 3000 }, table: 1 },
+  { id: 'table6', name: 'Table for one', note: '', lv: 12, cost: { coins: 5200 }, table: 1 },
   // the front of the cafe is bare until you lay a terrace; it takes two pairs of helping hands to serve out there too
   { id: 'terrace', name: 'Terrace', note: 'Serve food outside too.', lv: 11, cost: { coins: 4000 }, crew: 2 },
   { id: 'otable1', name: 'Garden table', note: '', lv: 11, cost: { coins: 1800 }, table: 1, out: 1, needs: 'terrace' },
-  { id: 'otable2', name: 'Second garden table', note: '', lv: 14, cost: { coins: 6000 }, table: 1, out: 1, needs: 'terrace' },
-  { id: 'otable3', name: 'Third garden table', note: '', lv: 19, cost: { coins: 18000 }, table: 1, out: 1, needs: 'terrace' },
-  { id: 'otable4', name: 'Fourth garden table', note: '', lv: 25, cost: { coins: 42000 }, table: 1, out: 1, needs: 'terrace' },
-  { id: 'table7', name: 'Seventh table', note: '', lv: 13, cost: { coins: 6800 }, table: 1, needs: 'room2' },
-  { id: 'table8', name: 'Eighth table', note: '', lv: 15, cost: { coins: 9800 }, table: 1, needs: 'room2' },
-  { id: 'table9', name: 'Ninth table', note: '', lv: 17, cost: { coins: 14500 }, table: 1, needs: 'room2' },
-  { id: 'table10', name: 'Tenth table', note: '', lv: 18, cost: { coins: 18000 }, table: 1, needs: 'room2' },
-  { id: 'table11', name: 'Eleventh table', note: '', lv: 20, cost: { coins: 24000 }, table: 1, needs: 'room3' },
-  { id: 'table12', name: 'Twelfth table', note: '', lv: 21, cost: { coins: 29000 }, table: 1, needs: 'room3' },
-  { id: 'table13', name: 'Thirteenth table', note: '', lv: 23, cost: { coins: 38000 }, table: 1, needs: 'room3' },
-  { id: 'table14', name: 'Fourteenth table', note: '', lv: 24, cost: { coins: 45000 }, table: 1, needs: 'room3' },
-  { id: 'table15', name: 'Fifteenth table', note: '', lv: 26, cost: { coins: 58000 }, table: 1, needs: 'room4' },
-  { id: 'table16', name: 'Sixteenth table', note: '', lv: 28, cost: { coins: 74000 }, table: 1, needs: 'room4' },
-  { id: 'table17', name: 'Seventeenth table', note: '', lv: 29, cost: { coins: 85000 }, table: 1, needs: 'room4' },
-  { id: 'table18', name: 'Eighteenth table', note: '', lv: 31, cost: { coins: 104000 }, table: 1, needs: 'room4' },
-  { id: 'table19', name: 'Nineteenth table', note: '', lv: 33, cost: { coins: 128000 }, table: 1, needs: 'room4' },
-  { id: 'table20', name: 'Twentieth table', note: '', lv: 35, cost: { coins: 155000 }, table: 1, needs: 'room4' },
+  { id: 'otable2', name: 'Garden table', note: '', lv: 14, cost: { coins: 6000 }, table: 1, out: 1, needs: 'terrace' },
+  { id: 'otable3', name: 'Garden table', note: '', lv: 19, cost: { coins: 18000 }, table: 1, out: 1, needs: 'terrace' },
+  { id: 'otable4', name: 'Garden table', note: '', lv: 25, cost: { coins: 42000 }, table: 1, out: 1, needs: 'terrace' },
+  { id: 'table7', name: 'Table for one', note: '', lv: 13, cost: { coins: 6800 }, table: 1, needs: 'room2' },
+  { id: 'table8', name: 'Table for one', note: '', lv: 15, cost: { coins: 9800 }, table: 1, needs: 'room2' },
+  { id: 'table9', name: 'Table for one', note: '', lv: 17, cost: { coins: 14500 }, table: 1, needs: 'room2' },
+  { id: 'table10', name: 'Table for one', note: '', lv: 18, cost: { coins: 18000 }, table: 1, needs: 'room2' },
+  { id: 'table11', name: 'Table for one', note: '', lv: 20, cost: { coins: 24000 }, table: 1, needs: 'room3' },
+  { id: 'table12', name: 'Table for one', note: '', lv: 21, cost: { coins: 29000 }, table: 1, needs: 'room3' },
+  { id: 'table13', name: 'Table for one', note: '', lv: 23, cost: { coins: 38000 }, table: 1, needs: 'room3' },
+  { id: 'table14', name: 'Table for one', note: '', lv: 24, cost: { coins: 45000 }, table: 1, needs: 'room3' },
+  { id: 'table15', name: 'Table for one', note: '', lv: 26, cost: { coins: 58000 }, table: 1, needs: 'room4' },
+  { id: 'table16', name: 'Table for one', note: '', lv: 28, cost: { coins: 74000 }, table: 1, needs: 'room4' },
+  { id: 'table17', name: 'Table for one', note: '', lv: 29, cost: { coins: 85000 }, table: 1, needs: 'room4' },
+  { id: 'table18', name: 'Table for one', note: '', lv: 31, cost: { coins: 104000 }, table: 1, needs: 'room4' },
+  { id: 'table19', name: 'Table for one', note: '', lv: 33, cost: { coins: 128000 }, table: 1, needs: 'room4' },
+  { id: 'table20', name: 'Table for one', note: '', lv: 35, cost: { coins: 155000 }, table: 1, needs: 'room4' },
 ];
 // What helpers say when they go out for a break, and when they come back in. How many breaks a day: by stars, see game.js
 const BREAKS = {
@@ -747,7 +747,7 @@ const CHAIRS = [
   { id: 'shell', name: 'Shell chairs', lv: 18, cost: { coins: 13000 } },
   { id: 'velvet', name: 'Velvet armchairs', lv: 25, cost: { coins: 52000 } },
 ];
-// Bigger tables take the place of one you have. Each one more costs `more` times as much.
+// Bigger tables come on top of the ones you have. Each one more costs `more` times as much.
 const SEATS = [
   { n: 2, name: 'Table for two', lv: 7, cost: 1050, more: 1.75 },
   { n: 4, name: 'Table for four', lv: 13, cost: 7600, more: 1.8 },
