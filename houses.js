@@ -231,15 +231,20 @@ const Houses = (() => {
     P.push([w / 2, 0]);
     k.shape(c, P, depth, [0, 0, z], [0, 0, 0], bucket, 0);
   };
-  function door(k, x, y, z, c, o = {}) {
-    const { w = 1, h = 1.95, ry = 0, frame = TIMBER, tilt = 0 } = o;
-    k.push(x, y, z, ry, 1, 0, tilt);
-    arch(k, frame, w + 0.28, h + 0.14, 0.02, 0.16);
+  // the leaf of a door: on its own as well, for doors.js, where it swings
+  function leaf(k, w, h, c, frame) {
     arch(k, c, w, h, 0.09, 0.1);
     for (const s of [-1, 1]) k.lo(mixc(c, '#1b2a3a', 0.25), [s * w * 0.17, h * 0.4, 0.145], 0.035, h * 0.76, 0.02, 0.01);
     low(k, frame, [0, h - w * 0.5, 0.13], w * 0.27, 0.06, 1, 12, FLAT);
     low(k, '#ffffff', [0, h - w * 0.5, 0.15], w * 0.2, 0.06, 1, 12, FLAT, 'win', -0.2);
     k.e('#ffd24d', [w * 0.34, h * 0.42, 0.19], 0.065);
+  }
+  function door(k, x, y, z, c, o = {}) {
+    const { w = 1, h = 1.95, ry = 0, frame = TIMBER, tilt = 0 } = o;
+    k.push(x, y, z, ry, 1, 0, tilt);
+    (k.doors ||= []).push({ m: k.m.clone(), w, h, c, frame }); // where it is, for doors.js
+    arch(k, frame, w + 0.28, h + 0.14, 0.02, 0.16);
+    leaf(k, w, h, c, frame);
     k.lo('#c3b6b4', [0, 0.05, 0.4], w + 0.45, 0.2, 0.62, 0.09);
     k.pop();
   }
@@ -314,6 +319,15 @@ const Houses = (() => {
     k.lo('#8a5a45', [0, 1.1, -1.27], 3.8, 2.4, 0.06, 0.02); // warm dark inside
     for (const x of [-1.86, 0.5]) k.lo(TIMBER, [x, 1.08, 1.5], 0.2, 2.26, 0.16, 0.06, [0, 0, x > 0 ? -0.02 : 0.03]);
     k.lo(TIMBER, [-0.68, 2.2, 1.52], 2.75, 0.22, 0.2, 0.07, [0, 0, 0.02]);
+    // two half doors that swing when somebody walks through (doors.js), and swing a little longer
+    k.push(-0.68, 0.12, 1.42);
+    (k.doors ||= []).push({ m: k.m.clone(), w: 1.9, h: 2, c: B, frame: TIMBER });
+    k.pop();
+    for (const s of [-1, 1])
+      H.part(-0.68 + s * 1.0, 0.62, 1.44, (v) => {
+        for (let i = 0; i < 4; i++) v.lo(vary(B, [0.3, 0.8, 0.5, 0.9][i], 0.4), [-s * (0.13 + i * 0.235), 0.08 - Math.cos((i / 3) * 1.4) * 0.06, 0], 0.22, 0.86 - i * 0.05, 0.07, 0.03);
+        for (const y of [-0.2, 0.28]) v.lo(TIMBER, [-s * 0.48, y, 0.05], 0.92, 0.1, 0.05, 0.02);
+      }, (g) => (g.rotation.y = H.ry + s * 1.75 * Doors.gate));
     for (const x of [0.85, 1.22, 1.6, 1.96]) k.lo('#d3ab78', [x, 1.35, 1.5], 0.04, 2.5, 0.02, 0.01);
     for (const [a, b, y0, y1] of T) {
       const L = Math.hypot(b - a, y1 - y0) + 0.3,
@@ -1821,6 +1835,7 @@ const Houses = (() => {
         W,
       );
       if (k.door) layStones(k, o, W, height);
+      o.door = k.doors?.[0];
       lightFrom(k.b.win, o);
       W.panes.push(...o.panes);
       const g = k.mesh('house');
@@ -1897,6 +1912,6 @@ const Houses = (() => {
     };
   }
   // shapes other buildings may use
-  const parts = { loft, body, rod, tile, vary, hat, low, door, pane, porthole, barrel, smokeCloud };
+  const parts = { loft, body, rod, tile, vary, hat, low, arch, leaf, door, pane, porthole, barrel, smokeCloud };
   return { build, parts };
 })();

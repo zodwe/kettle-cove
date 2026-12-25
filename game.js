@@ -1825,15 +1825,32 @@
     else Town.travel({ at: [at[0] - 0.8, at[1] + 0.5, Math.PI], then: () => Projects.raise(id, done) });
   }
   // through a door, one way or the other, behind the dark. id: which building; then: once you stand in it
+  const swings = () => !calm && (location.hash !== '#test' || Doors.seen); // tests go straight through, except the one that looks at the doors
   function doorway(enter, id = 'home', then) {
+    const y = Town.you;
+    if ($('veil').classList.contains('on') || Doors.busy) return;
+    if (enter && swings() && !inside(y.x)) {
+      if (bench) stand();
+      // you are seen walking in; the white comes with your last step
+      const go = () => (['morning', 'evening'].includes(phase) ? through(1, id, then) : Doors.finish());
+      if (Doors.play(id, 'in', y, go)) {
+        Fish.leave();
+        dest = onArrive = null;
+        view.close = T + 1.6;
+        return;
+      }
+    }
+    through(enter, id, then);
+  }
+  function through(enter, id, then) {
     const v = $('veil');
-    if (v.classList.contains('on')) return;
     v.classList.add('on');
     Sound.play('bell');
     Fish.leave(); // the rod stays at the water
     dest = null;
     setTimeout(() => {
       v.classList.remove('on');
+      Doors.finish();
       const y = Town.you,
         room = id === 'home' ? Nest : Shops,
         s = STOPS.find((s) => s.id === id);
@@ -1849,6 +1866,12 @@
       for (const o of Pets.all) if (o.along) o.fetch = 1;
       if (!enter && Town.host) Town.host = void Town.kill(Town.host);
       near = null;
+      Doors.shut(enter ? null : id);
+      if (swings()) {
+        // a few steps in from the door, or out of it into the street
+        if (enter) (y.z = room.D + 0.3), reach(room.OX, room.D - 0.9, 0.1);
+        else Doors.play(id, 'out', y, null, s.at);
+      }
       room.light();
       camera(1);
       nav();
@@ -1863,7 +1886,30 @@
       then?.();
     }, 260);
   }
-  const visit = (s) => (s.id === 'home' || Shops.THEMES[s.id] ? doorway(1, s.id) : sheet(s.page));
+  const visit = (s) => {
+    if (s.id === 'home' || Shops.THEMES[s.id]) return doorway(1, s.id);
+    if (swings()) Doors.play(s.id, 'peek', Town.you);
+    sheet(s.page);
+  };
+  // the front door of your cafe, or a tap on the house
+  function visitCafe() {
+    if (swings()) Doors.play('cafe', 'peek', Town.you);
+    $(phase === 'morning' ? 'main' : 'cafeBtn').click();
+  }
+  // doors you can walk into where you are: those a tap would open as well
+  const openDoors = () => (['morning', 'evening'].includes(phase) ? ['cafe', ...STOPS.filter((s) => Doors.LOOK[s.id] && s.page && s.id !== 'cafe' && stopUp(s)).map((s) => s.id)] : []);
+  function walkIn(y, dx, dz, dt) {
+    if (inside(y.x)) {
+      // out again: straight on over the doormat
+      const room = Nest.here(y.x) ? Nest : Shops;
+      outT = y.z > room.D - 0.05 && dz > Math.abs(dx) * 1.2 && Math.abs(y.x - room.OX) < 1 ? outT + dt : 0;
+      if (outT > 0.09) (outT = 0), goOut();
+      return;
+    }
+    const id = Doors.near(y, dx, dz, dt, openDoors());
+    if (id) halt(y), id === 'cafe' ? visitCafe() : visit(STOPS.find((s) => s.id === id));
+  }
+  let outT = 0;
   // which stands hold something new that you can pay for
   // what can be paid for right now on a stand; pet food always can, so it does not count
   const onSale = (stand) => stand === 'save' ? [] : [...SHELF[stand]().matchAll(/class="buy " data-\w+="([^"]+)"/g)].map((m) => m[1]).filter((id) => !['kib', 'bis', 'stew', 'feast'].includes(id));
@@ -2370,6 +2416,9 @@ let n = 0;
     if (clock > (CLOSE - 0.04) * DAY_LEN) return toast('Closed for tonight!', 'icon:moon');
     card();
     hint();
+    // standing at your own front door you walk in through it
+    if (walk && swings() && !Doors.busy && !inside(Town.you.x) && Doors.play('cafe', 'in', Town.you, () => (Doors.finish(), openCafe()))) return void ((dest = onArrive = null), (view.close = T + 1.6));
+    Doors.finish();
     phase = 'open';
     walk = false;
     bench = null;
@@ -6859,11 +6908,11 @@ let n = 0;
     U.uCutY.value = you.y + 0.3;
     U.uCutZ.value = 999;
     U.uCutN.value = walk && !inside(you.x) ? 5.2 : 8.6;
-    Peek.houses(World.cam.position, dt, walk && !bench && !Photo.on && !inside(you.x));
+    Peek.houses(World.cam.position, dt, walk && !Doors.busy && !bench && !Photo.on && !inside(you.x));
     if (walk && !bench && !Photo.on && $('card').hidden && !inside(you.x)) {
       const q = World.project(you.x, you.y + 1, you.z),
         pr = World.R.getPixelRatio();
-      const k = Peek.look(you.x, you.y, you.z, World.cam.position, dt);
+      const k = Doors.busy ? 0 : Peek.look(you.x, you.y, you.z, World.cam.position, dt); // the wall you walk through stays shut
       cut.set(q[0] * pr, (World.h - q[1]) * pr, Math.max(1.5, 150 * pr * k), k ? World.cam.position.distanceTo(you.R.g.position) - 1.3 : 0);
       if (Math.abs(you.x) > 8 || you.z < -9 || you.z > 2) U.uCutZ.value = you.z + 1; // on the cafe deck there is nothing below to look through
     } else {
@@ -7128,7 +7177,7 @@ let n = 0;
     } catch {}
   };
   const busy = () => !!Eclipse.on || !!Music.on || Projects.busy || !!Movein.on || !!Gran.on || !!Oom.on || Sights.on || !!Night.on || Photo.on;
-  const canWalk = () => walk && !$('veil').classList.contains('on') && !Stars.on && !Care.game.on && !['sit', 'song'].includes(Bond.on?.k) && !sheetOn && !talkOn && !busy() && phase !== 'title' && phase !== 'open' && phase !== 'fest' && phase !== 'me' && $('card').hidden;
+  const canWalk = () => walk && !Doors.busy && !$('veil').classList.contains('on') && !Stars.on && !Care.game.on && !['sit', 'song'].includes(Bond.on?.k) && !sheetOn && !talkOn && !busy() && phase !== 'title' && phase !== 'open' && phase !== 'fest' && phase !== 'me' && $('card').hidden;
   /* pictures for the big button */
   const HANDS = {
     talk: '<path d="M5 8c0-3 2-5 5-5h12c3 0 5 2 5 5v8c0 3-2 5-5 5h-7l-6 6v-6c-3 0-4-2-4-5z" fill="#fffdf6"/><path d="M11 12h.1M16 12h.1M21 12h.1" stroke-width="3.4"/>',
@@ -7575,6 +7624,7 @@ let n = 0;
         Gather.take(l);
       }
     y.far = (y.far || 0) + went;
+    if (!dest && L) walkIn(y, dx, dz, dt);
   }
   // What is under the finger. Exactly what is seen counts: a house hides what stands behind it, and bare ground is never
   // mistaken for the shop next to it. Small things get a wider reach than they look, the closest to the finger wins.
@@ -7653,7 +7703,7 @@ let n = 0;
       const s = STOPS.find((s) => s.id === house.id);
       if (s?.page && stopUp(s)) return { x: s.at[0], z: s.at[1], r: 0.4, look: World.PLACES[s.id], fn: () => visit(s) };
       if (house.id === 'cafe' && ground && World.y(ground[0], ground[1]) > 0.9 && Cafe.floor(ground[0], ground[1]) != null && house.y < 1.6) return { x: ground[0], z: ground[1], r: 0.1 };
-      if (house.id === 'cafe') return { x: 1.2, z: 2, r: 0.5, look: World.PLACES.cafe, fn: phase === 'morning' ? () => $('main').click() : phase === 'evening' ? () => $('cafeBtn').click() : null };
+      if (house.id === 'cafe') return { x: 1.2, z: 2, r: 0.5, look: World.PLACES.cafe, fn: ['morning', 'evening'].includes(phase) ? visitCafe : null };
       // no shop: walk up to the wall that was tapped
       return { x: house.x, z: house.z, r: 0.1 };
     }
@@ -8578,7 +8628,7 @@ let n = 0;
   $('main').onclick = () => {
     Sound.play('tap');
     if (bench) stand();
-    else if (phase !== 'open' && !walk) return;
+    else if (Doors.busy || (phase !== 'open' && !walk)) return;
     else if (phase === 'open') {
       run.closing = 1;
       nav();
@@ -8797,6 +8847,7 @@ let n = 0;
     passTime(dt);
     if (!sheetOn && !talkOn) step(dt);
     move(dt);
+    Doors.tick(dt);
     Bubbles.tick(dt);
     tickSoon(dt);
     crave();
@@ -9025,6 +9076,7 @@ let n = 0;
       body: (look, x, z) => Town.body(look, x, z),
       kill: (b) => Town.kill(b),
     });
+    Doors.init({ calm });
     Oom.init({ calm, veil, you: () => Town.you });
     Sights.init({ emote, blocked: eyeBlocked, you: () => Town.you });
     Night.init({

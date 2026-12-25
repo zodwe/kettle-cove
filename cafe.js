@@ -503,6 +503,7 @@ const Cafe = (() => {
       ...feet,
     ];
     W.blocks.push(...W.cafeBlocks);
+    api.door = k.doors[0]; // for doors.js
     return { g, at: chairs.map(([, , x, , z], i) => [x, z, out.filter((p) => !p.id)[i].n || 1]) };
   }
   // Closing time: 0 every chair on the floor, 1 all of them upside down on their tables, hopping up one after another.
