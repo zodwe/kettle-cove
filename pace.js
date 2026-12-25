@@ -9,7 +9,8 @@ const Pace = (() => {
     N = 60, // refreshes looked at in one go
     ROUND = 1500, // ms: a slow phone is not made to wait for all of them
     FEW = 16, // but one or two late ones prove nothing
-    LONG = 60000; // so long without a touch, ms: somebody is only looking, and 30 pictures a second will do
+    WARM = 3000, // ms after the start that prove nothing: everything is seen for the first time
+    LONG = 150000; // so long without a touch, ms: somebody is only looking, and 30 pictures a second will do
   const P = { level: 1, half: false, saver: false, thrift: false }; // half: 30 pictures a second; thrift: asked for on the settings page
   const gaps = new Float32Array(N), // between screen refreshes
     sorted = new Float32Array(N);
@@ -26,7 +27,11 @@ const Pace = (() => {
     settled = 0, // seconds in which stepping down is known not to help
     still = 90, // how long that is believed; longer every time it proves true
     restful = LOW - 1, // the sharpest step that keeps up at 30 pictures a second
-    cool = 120, // seconds of rest before full speed is tried again; longer every time it was too much
+    cool = 25, // seconds of rest before full speed is tried again; longer every time it was too much
+    warm = 0, // until when nothing is judged
+    fast = false, // a computer with a quick screen gets up to 120 pictures a second, as long as it keeps up
+    slowT = 0, // seconds until that is tried again
+    mean = 0, // ms from one picture to the next, lately
     halfT = 0,
     touched = 0,
     idle = false;
@@ -57,6 +62,13 @@ const Pace = (() => {
       secs = (avg * m) / 1000;
     if (quick < refresh) refresh = Math.max(6.5, quick);
     if (settled > 0) settled -= secs;
+    if (slowT > 0 && (slowT -= secs) <= 0) fast = quickHand();
+    if (fast && refresh < 11 && avg > refresh * 1.25) {
+      // too much for it: an even 60 first, before anything gets less sharp
+      fast = false;
+      slowT = 240;
+      return forget();
+    }
     if (P.half && !P.saver && (halfT -= secs) < 0) {
       P.half = false; // cooled down? try full speed again
       return forget();
@@ -119,7 +131,7 @@ const Pace = (() => {
   const rest = () => {
     P.half = true;
     halfT = cool;
-    cool = Math.min(600, cool * 2);
+    cool = Math.min(200, cool * 2);
   };
   const again = () => {
     n = took = 0;
@@ -129,26 +141,33 @@ const Pace = (() => {
     n = -8; // the first frames after a change are always slow
   };
   // Every screen refresh asks: draw now? At most about 60 times a second, 30 when resting.
-  P.due = (ms) => {
+  // blank: a page lies over the town, and nothing is drawn. That says nothing about how quick this phone is.
+  P.due = (ms, blank) => {
     const gap = prev ? ms - prev : 0;
     prev = ms;
     idle = ms - touched > LONG;
     // one long wait is a hiccup and does not count; several in a row are a tablet that cannot keep up
-    if (!gap || idle) forget(); // half the work says nothing about how sharp it may be
+    if (!gap || idle || blank || ms < warm) forget(); // half the work says nothing about how sharp it may be
     else if (gap <= 250 || held) {
       if (n >= 0) took += gaps[n] = Math.min(gap, 250);
       if (++n >= N || (n >= FEW && took > ROUND)) judge();
     }
     held = gap > 250;
-    const every = P.half || idle ? 1000 / 30 : 1000 / 60,
+    const every = P.half || idle ? 1000 / 30 : fast && refresh < 11 ? 1000 / 120 : 1000 / 60,
       skip = Math.max(1, Math.round(every / refresh)) * refresh;
     if (ms - drawn < skip - refresh * 0.5) return false;
+    if (drawn && !blank && ms - drawn < 250) mean += (ms - drawn - mean) * (mean ? 0.01 : 1);
     drawn = ms;
     return true;
   };
+  // how many pictures a second there were lately, and what holds them back
+  P.rate = () => (mean ? Math.round(1000 / mean) : 0);
+  P.why = () => (P.thrift ? 'Save battery is on' : P.saver ? 'Your battery is nearly empty' : refresh > 29 ? 'Your device holds it at 30' : P.half ? 'Taking a short rest' : '');
+  const quickHand = () => !!window.matchMedia?.('(pointer: fine)').matches;
   P.wake = () => {
     prev = drawn = 0;
     touched = performance.now();
+    warm = touched + WARM / 2;
     forget();
   };
   P.begin = () => {
@@ -157,6 +176,8 @@ const Pace = (() => {
       l = +(localStorage.getItem(KEY) ?? 1) || 0;
     } catch {}
     use(l);
+    fast = quickHand();
+    warm = performance.now() + WARM;
     // a nearly empty battery: 30 pictures a second
     navigator.getBattery?.().then(
       (b) => {

@@ -4899,6 +4899,7 @@ let n = 0;
         .map(([k, n, i]) => `<label class="aim"><i data-i="${i}:44"></i><span><h3>${n}</h3><input type="range" data-vol="${k}" min="0" max="10" value="${Math.round(Sound[k] * 10)}" aria-label="How loud: ${n}"></span></label>`)
         .join('')}
       ${[['big', 'Bigger text', 'icon:emo-star'], ['thrift', 'Save battery', 'icon:moon'], ...(Full.can ? [['full', 'Full screen', 'icon:full']] : []), ...(Sound.apple ? [['hush', 'Sound in silent mode', 'icon:sound']] : [])].map(([k, n, i]) => `<button class="aim" data-opt="${k}" aria-pressed="${optOn(k)}"><i data-i="${i}:44"></i><span><h3>${n}</h3></span><b>${optOn(k) ? 'On' : 'Off'}</b></button>`).join('')}
+      ${Pace.rate() ? `<p class="none">Pictures a second: ${Pace.rate()}${Pace.why() ? `. ${Pace.why()}.` : ''}</p>` : ''}
       <h3 class="sec">Your cafe</h3><label for="nm">Cafe name</label><div class="named"><input id="nm" maxlength="20" autocomplete="off" value="${esc(S.name)}"><button class="buy alt" data-name>Save</button></div>
       <h3 class="sec">Save code</h3><p class="none">Carry your cafe to another phone or browser.</p>
       <button class="buy" data-copy>Copy my save code</button><button class="buy alt" data-paste>Use a save code</button>
@@ -8754,7 +8755,7 @@ let n = 0;
   function frame(ms) {
     if (!running) return;
     requestAnimationFrame(frame);
-    if (!Pace.due(ms)) return; // pace.js: at most 60 pictures a second
+    if (!Pace.due(ms, sheetOn)) return; // pace.js: at most 60 pictures a second, or 120 on a quick computer
     const now = ms / 1000,
       dt = lastT ? Math.min(0.05, now - lastT) : 0;
     lastT = now;
