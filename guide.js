@@ -5,7 +5,11 @@ const Guide = (() => {
   const HAND =
     '<svg width="62" height="66" viewBox="0 0 62 66" fill="#fffdf6" stroke="#1f4657" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 8c0-7 10-7 10 0v18c3-3 8-2 9 1 4-2 7 0 8 3 4-1 7 1 7 5v9c0 11-7 18-18 18-9 0-14-4-18-11L8 37c-3-6 4-10 8-5l6 7z"/><path d="M41 28v8M49 31v6" fill="none" stroke-width="2.4"/><path d="M27 5.500v5" stroke="#ffb7a8" stroke-width="4"/></svg>';
   const ARROW = '<svg width="44" height="44" viewBox="0 0 44 44" fill="#ffd24d" stroke="#1f4657" stroke-width="3" stroke-linejoin="round"><path d="M8 4l32 18L8 40l5-18z"/></svg>';
-  let veiled = () => false, // something lies over the place the hand would point at
+  let keep = () => [], // what must stay readable: boxes on the screen
+    flip = false, // the words go to the other side of the hand
+    cede = 0, // seconds the hand stays away, because there is no room for it
+    look = 0,
+    veiled = () => false, // something lies over the place the hand would point at
     steps = [],
     seen = null,
     on = null,
@@ -49,7 +53,27 @@ const Guide = (() => {
     // the words sit over the hand's target, or under the hand when there is no room above
     const w = e.lastChild.offsetWidth / 2 + 10;
     e.lastChild.style.left = Math.max(w - x, Math.min(W - w - x, 0)).toFixed(0) + 'px';
-    e.classList.toggle('low', !!s.low || y < 210); // low: there is something to see just above
+    const low = !!s.low || y < 210; // low: there is something to see just above
+    if ((look -= dt) <= 0) {
+      look = 0.15;
+      const R = keep();
+      if (!R.length) flip = false;
+      else {
+        // the hand hangs under what it points at, or over it (down); its words above it, or below (low)
+        const b = e.lastChild,
+          cx = x + (parseFloat(b.style.left) || 0),
+          hw = b.offsetWidth / 2,
+          hh = b.offsetHeight,
+          hits = (L, T, W, H) => R.some((q) => q.width && L < q.right && L + W > q.left && T < q.bottom && T + H > q.top),
+          words = (under) => !b.hidden && hits(cx - hw, under ? y + 74 : y - (below ? 84 : far ? 30 : 46) - hh, hw * 2, hh),
+          hand = hits(x - 24, below ? y - 62 : y - 4, 56, 62);
+        if (!hand && !words(low !== flip)) cede = 0;
+        else if (!hand && !below && !far && !words(low === flip)) flip = !flip;
+        else cede = 0.5;
+      }
+    }
+    if ((cede -= dt) > 0) return hide(), false;
+    e.classList.toggle('low', low !== flip);
     e.classList.toggle('down', !!below);
     return true;
   }
@@ -57,8 +81,9 @@ const Guide = (() => {
     if (e) e.hidden = true;
   }
   return {
-    init(list, el, over) {
+    init(list, el, over, clear) {
       steps = list;
+      keep = clear || keep;
       veiled = over || veiled;
       e = el;
     },

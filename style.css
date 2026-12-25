@@ -5296,3 +5296,34 @@ body:has(#night:not([hidden])) #toast {
 .tile .worth small {
   font-size: 15px;
 }
+
+.rate > div {
+  flex: 1 1 0;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  text-align: center;
+  color: var(--soft);
+}
+.rate:has(> div) {
+  align-items: start;
+}
+.rate > div.on {
+  color: var(--ink);
+}
+.rate b {
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.15;
+}
+.rate small {
+  white-space: nowrap;
+  font-size: 15px;
+  line-height: 1.2;
+}
+@media (max-height: 640px) {
+  .rate > div canvas {
+    width: 44px !important;
+    height: 44px !important;
+  }
+}
