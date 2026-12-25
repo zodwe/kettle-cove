@@ -211,7 +211,7 @@ const Banter = (() => {
     return Math.atan2(sin(d), cos(d));
   };
   // nobody talks who is being served, eats, sulks or is on the way out
-  const free = (c) => c.b.sit && !c.sad && !c.nap && !c.banter && ['order', 'cook'].includes(c.st) && c.b.R.g.visible;
+  const free = (c) => c.b.sit && !c.sad && !c.nap && !c.banter && !Together.soon(c) && ['order', 'cook'].includes(c.st) && c.b.R.g.visible;
   function start(a, b, L) {
     for (const c of [a, b]) c.b.ry0 = c.b.ry;
     const s = { a, b, t: 0, i: 0, L: L.slice(0, -1).sort((x, y) => x[0] - y[0]), end: L.at(-1) };
@@ -283,7 +283,7 @@ const Banter = (() => {
     },
     // two who have something to say to each other in words; the answer comes after `wait` seconds
     words(a, b, wait) {
-      for (const c of [a, b]) if (c.banter) stop(c.banter);
+      for (const c of [a, b]) if (on.includes(c.banter)) stop(c.banter);
       if (calm) return;
       start(a, b, WORDS(wait));
     },

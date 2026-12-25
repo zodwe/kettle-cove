@@ -369,13 +369,71 @@ const Decorate = (() => {
     want = q.at[0];
     settled(sel);
   }
+  // down it comes: it drops the last bit, squashes, and dust flies out from under it
+  const DROP = 0.17, // seconds until it touches
+    WOBBLE = 0.75, // and until it stands still
+    LIFT = 0.3; // how high a piece hangs in your hand
   function settled(p) {
-    Sound.play('thud');
-    navigator.vibrate?.(10);
+    if (G.calm) {
+      Sound.play('thud');
+      navigator.vibrate?.(10);
+    } else {
+      p.land = { t: 0, h: R.onWall(p) ? 0 : p.pop === 0 ? (Fittings.on(p) ? 0.2 : 0.62) : Fittings.on(p) ? 0.1 : undefined, grow: p.pop === 0 };
+      delete p.pop;
+    }
     if (p.id) G.cheer();
     keep();
   }
 
+  function touchdown(p) {
+    Sound.play('thud');
+    navigator.vibrate?.(10);
+    const o = p.g.position,
+      wall = R.onWall(p),
+      small = Fittings.on(p),
+      f = wall || small ? null : R.foot(p),
+      flat = !wall && !small && p.id && Decor.BY[p.id]?.on === 'rug'; // a rug only breathes out
+    if (wall) {
+      const { w, low } = Decor.BY[p.id];
+      for (let i = 0; i < 4; i++) {
+        const s = (i / 3 - 0.5) * w;
+        Service.puff(o.x + R.OX + (p.r ? 0 : s), o.y - low, o.z + (p.r ? s : 0.06), s * 0.5, -0.12, 0.12, 0.2, 0.8, '#f3e6cc', 0.7);
+      }
+      return;
+    }
+    const n = small ? 5 : clamp(Math.round((f[2] + f[3]) * 7), 7, 14),
+      hw = small ? 0.12 : f[2],
+      hd = small ? 0.1 : f[3],
+      [x, z] = small ? [o.x, o.z] : f;
+    for (let i = 0; i < n; i++) {
+      const a = ((i + Math.random() * 0.5) / n) * TAU,
+        c = Math.cos(a),
+        s = Math.sin(a);
+      Service.puff(x + R.OX + c * hw, (small ? o.y : 0) + 0.07, z + s * hd, c * (small ? 0.25 : 0.75), 0.16 + Math.random() * 0.14, s * (small ? 0.2 : 0.6), small ? 0.14 : flat ? 0.24 : 0.44 + Math.random() * 0.14, 0.7 + Math.random() * 0.25, '#fff4de', 0.8);
+    }
+  }
+  // how high it is and how squashed, so many seconds after you let go. y: where it stands, was0: where it was
+  function landing(p, y, was0, dt) {
+    const L = p.land,
+      o = p.g,
+      was = L.t,
+      thin = o.scale.z; // some windows are flat (room.js)
+    L.t += dt;
+    const u = Math.min(1, L.t / DROP),
+      w = L.t - DROP;
+    L.h ??= Math.max(0, was0 - y);
+    o.position.y = y + L.h * (1 - u * u);
+    if (was < DROP && w >= 0) touchdown(p);
+    const wall = R.onWall(p),
+      flat = p.id && Decor.BY[p.id].on === 'rug',
+      big = wall ? 0.06 : flat ? 0.05 : Fittings.on(p) ? 0.2 : 0.17,
+      q = w < 0 ? -0.06 * u : big * Math.exp(-w * 7) * Math.cos(w * 24), // stretched while it falls
+      s = L.grow ? 0.7 + 0.3 * u : 1;
+    wall ? o.scale.set(s * (1 + q), s * (1 + q), thin) : o.scale.set(s * (1 + q * 0.6), s * (1 - q), s * (1 + q * 0.6));
+    if (w < WOBBLE) return;
+    o.scale.set(1, 1, wall ? thin : 1);
+    delete p.land;
+  }
   /* ---------- the hand ---------- */
   function grab(p, px, py, h, fresh) {
     const w = R.onWall(p) || Fittings.on(p),
@@ -734,11 +792,18 @@ const Decorate = (() => {
         mine = held?.p === p && held.far;
       R.place(o, p);
       const small = Fittings.on(p);
-      if (mine) o.position.y += R.onWall(p) || small ? 0 : 0.14;
+      if (mine && p.land) delete p.land, o.scale.set(1, 1, R.onWall(p) ? o.scale.z : 1);
+      const floor = o.position.y,
+        spotOf = o.position.toArray();
+      if (mine) o.position.y += R.onWall(p) || small ? 0 : LIFT;
       const q = o.position,
         turnBy = Math.atan2(Math.sin(o.rotation.y - r), Math.cos(o.rotation.y - r));
       if (Math.abs(q.x - x) + Math.abs(q.y - y) + Math.abs(q.z - z) > 0.002 && !(R.onWall(p) && Math.abs(turnBy) > 0.01) && !(small && !mine) /* it goes with its shelf */) q.set(x + (q.x - x) * k, y + (q.y - y) * k, z + (q.z - z) * k);
       if (!R.onWall(p)) o.rotation.y = r + turnBy * k;
+      if (p.land) {
+        if (p.land.grow && !p.land.t) o.position.set(...spotOf); // new: it comes down where it belongs, it does not fly in
+        landing(p, floor, y, dt);
+      }
       if (p.pop !== undefined) {
         p.pop = Math.min(1, p.pop + dt * 4);
         const z = p.id && Decor.BY[p.id].window ? o.scale.z : 1; // some windows are flat (room.js)

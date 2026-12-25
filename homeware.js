@@ -848,5 +848,5 @@ const Homeware = (() => {
   for (const id in BEDS) Decor.LIVE[id] = [{ object: () => blanket(BEDS[id]), tick() {} }];
   Decor.BY.hpet = { id: 'hpet', name: 'Pet corner', on: 'floor', w: 1.95, d: 1.15 }; // nest.js draws it: the bed is care.js's
   for (const h of HOMEWARE) Decor.BY[h.id] = h;
-  return { quilt, BEDS, FEET, MADE, COVER, OPEN };
+  return { cloth, quilt, BEDS, FEET, MADE, COVER, OPEN };
 })();

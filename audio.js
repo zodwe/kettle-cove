@@ -474,6 +474,21 @@ const Sound = (() => {
       }
       return done(x, 0.02, 0.06);
     },
+    // a glass jar that has had too much: down it goes, wobbling, and out of an open mouth
+    burp() {
+      const x = blank(0.46);
+      let p = 0;
+      for (let i = 0; i < x.length; i++) {
+        const t = i / SR,
+          k = i / x.length,
+          f = 178 - 74 * k + 16 * Math.sin(TAU * (19 - 6 * k) * t),
+          open = 380 + 520 * Math.sin(Math.PI * k ** 0.7);
+        p += (TAU * f) / SR;
+        for (let n = 1; n < 10; n++) x[i] += Math.sin(p * n) * n ** -0.3 * Math.exp(-(((f * n - open) / 300) ** 2));
+        x[i] *= Math.sin(Math.PI * Math.min(1, k * 1.02)) ** 0.5 * (0.7 + 0.3 * Math.sin(TAU * (19 - 6 * k) * t));
+      }
+      return done(x, 0.02, 0.05);
+    },
     // a soft reed that opens and closes: a duck, and slower a goose
     quack() {
       const x = blank(0.2);
@@ -1245,6 +1260,7 @@ const Sound = (() => {
       run('uke', [79, 84], t + 0.03, 0.09, 0.4, 0.24);
       dip(0.6, 0.6);
     },
+    burp: (t) => X('burp', t, 0.2, { rate: vary(0.06) }),
     nibble: (t) => X('plop', t, 0.09, { rate: 1.7 * vary(0.05) }),
     // small moments around town (sights.js)
     quack: (t) => [0, 0.2].forEach((d) => X('quack', t + d, 0.075, { rate: 1.1 * vary(0.05) })),

@@ -70,7 +70,9 @@ const Moods = (() => {
       breath = y.mv ? 1.5 : 2.6;
       const s = sin(y.ry),
         c = cos(y.ry);
-      Life.puff('puff', ...mouth(y, 0.5), s * 0.35, 0.16, c * 0.35, 0.1, 1.1, '#ffffff', -0.05);
+      // a wisp that sinks away to the side: a white ball would stand before the eyes
+      const [mx, my, mz] = mouth(y, 0.5);
+      Life.puff('puff', mx, my - 0.3, mz, s * 0.3 + c * 0.3, -0.04, c * 0.3 - s * 0.3, 0.07, 1, '#b4bfcc', 0);
     }
     still = y.mv || y.act || !o.free ? 0 : still + dt;
     if (still < 0.9) return;

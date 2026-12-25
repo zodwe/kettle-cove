@@ -333,7 +333,9 @@ const Gran = (() => {
       u = G.calm ? 0.5 : Math.min(1, on.t / end()),
       D = [6.2, 7.4, 6.2, 6.2, 5.6][on.i] * (a < 1 ? 1.5 : 1) - u * 0.9,
       s = (u - 0.5) * 1.1;
-    return [[x + s, y + 1.3 + D * 0.4, z + D * 0.9], [x, y + (a < 1 ? 0.55 : 0.75), z], [x, y, z]];
+    // the homecoming is seen from beside the fountain, not through its steam
+    const [side, far] = on.now ? [0.62, 0.66] : [0, 0.9];
+    return [[x + s + D * side, y + 1.3 + D * 0.4, z + D * far], [x, y + (a < 1 ? 0.55 : 0.75), z], [x, y, z]];
   }
   const api = { PAGES, HELLO, init: (g) => (G = g), show, move, start, tick, view, folk, at: null, get on() { return on; } };
   return api;

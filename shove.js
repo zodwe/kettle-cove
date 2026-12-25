@@ -680,5 +680,5 @@ const Shove = (() => {
       q.shown = at;
     }
   }
-  return { sit, leave, back, tick, BELLY, SHOW, BYE, SHOWS, S };
+  return { parts, sit, leave, back, tick, BELLY, SHOW, BYE, SHOWS, S, BIG };
 })();

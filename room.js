@@ -280,6 +280,9 @@ const Room = (() => {
     lay();
     way = null;
   }
+  // Friends have pushed their tables together (together.js): feet, plates and chairs follow, what you arranged stays as it is.
+  // off: table number: [dx, dz]
+  const nudge = (off) => stand(now.T.map((p, i) => (off[i] ? { ...p, x: p.x + off[i][0], z: p.z + off[i][1] } : p)), now.decor);
   // What can be reached from the door: the hob, the plates, where staff wait, every chair, every table.
   function reached() {
     const can = (way ||= flood(...gate()));
@@ -819,7 +822,8 @@ const Room = (() => {
     lamps = [];
     live = [];
     parts = [];
-    const tops = [];
+    const tops = [],
+      legs = []; // the chairs of each table
     const g = new THREE.Group(),
       k = new Kit();
     floor(k, fl);
@@ -848,6 +852,8 @@ const Room = (() => {
       let to;
       Furnish.table(own, { set: o.set, chair: o.chair, n: many, season, mark: () => (to = count()) });
       if (!o.loose) tops.push(Object.keys(to).filter((q) => to[q] > (from[q] || 0)).map((q) => ({ mesh: q, n: from[q] || 0, end: to[q] })));
+      const all = count();
+      if (!o.loose) legs.push(Object.keys(all).filter((q) => all[q] > (to[q] || 0)).map((q) => ({ mesh: q, n: to[q] || 0, end: all[q] })));
       own.pop();
       if (o.loose) {
         const m = new THREE.Group();
@@ -886,12 +892,13 @@ const Room = (() => {
     yield;
     const whole = k.mesh('dry'),
       names = Object.keys(k.b);
-    for (const L of tops) for (const q of L) q.mesh = whole.children[names.indexOf(q.mesh)];
+    for (const L of [...tops, ...legs]) for (const q of L) q.mesh = whole.children[names.indexOf(q.mesh)];
     g.add(green, whole);
     g.position.x = OX;
     scene.add(g);
     all = g;
     api.tops = o.loose ? null : tops; // which corners of the room are whose table (shove.js)
+    api.legs = o.loose ? null : legs; // and whose chairs (together.js)
     units = []; // the old ones went with the old room
     row = null;
     const text = Counters.writing();
@@ -1146,6 +1153,7 @@ const Room = (() => {
     bits: { rug, pot },
     hob, kits, pass, dirt, clear, move, rubbish, BIN,
     binned: () => (binPop = 1),
+    nudge,
     get lamps() { return lamps; },
     sized,
     under,
