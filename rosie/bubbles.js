@@ -108,9 +108,9 @@ const Bubbles = {
       if (b.on !== on) (b.on = on), (b.e.style.visibility = on ? '' : 'hidden');
       if (!on) continue;
       b.w ||= b.i.offsetWidth / 2 + 8;
-      const px = b.kind === 'say' ? Math.max(b.w, Math.min(World.w - b.w, x)) : x;
+      const px = b.kind !== 'feel' ? Math.max(b.w, Math.min(World.w - b.w, x)) : x;
       // a feeling pops above the words
-      const words = b.kind === 'feel' && this.list.find((q) => q.body === o && q.kind === 'say');
+      const words = b.kind !== 'say' && this.list.find((q) => q.body === o && (q.kind === 'say' || (b.kind === 'feel' && q.kind === 'paid')));
       const lift = words ? (words.h ||= words.i.offsetHeight + 4) : 0;
       const at = `translate(${px.toFixed(1)}px,${(y - lift).toFixed(1)}px)`;
       if (b.at !== at) b.e.style.transform = b.at = at;
