@@ -1957,6 +1957,13 @@
     if (g?.out || outFront(q, Shops)) return goOut();
     if (q) reach(...Shops.collide(q[0], q[1]), 0.1);
   }
+  // Is a wave enough? For guests strolling about always; for a friend the first time each day, unless there is something to hand over or to talk about.
+  const greets = (b) => {
+    const id = (b.r || b.k)?.id;
+    if (b.host || (b.mine && Bond.on?.b === b)) return false;
+    if (!id) return true;
+    return !!b.r && !S.chatted.includes(id) && !(S.errand && !S.errand.done && S.errand.who === id) && !(id === 'finlo' && S.finlo < 3) && S.letter?.to !== id && Life.gifter !== b && !storyDue(b.r);
+  };
   const toHost = () => Town.host && reach(Shops.OX + Shops.theme.owner[0], 2.6, 0.3, () => Town.talk(Town.host), null, [Town.host.x, Town.host.z]);
   const homely = {
     bed: { word: 'Sleep', pic: 'moon', fn: () => (phase === 'morning' && isNight() && (S.dayIn === DAYS_PER_SEASON - 1 || contestOn()?.mine) ? ((clock = CLOSE * DAY_LEN), dawn(), nightfall()) : phase === 'evening' || (phase === 'morning' && isNight()) ? sleep() : (toast('Not sleepy yet', 'icon:moon'), emote(Town.you, 'question', 1.4))) },
@@ -2643,6 +2650,13 @@ let n = 0;
   }
   let trailT = 0; // steam behind whatever is carried
   const tray3 = new THREE.Vector3();
+  // what they paid, over their head until you have seen it; the tip drops in a moment later
+  function leftCoins(b, n, tip, lucky) {
+    const e = document.createElement('span');
+    e.innerHTML = `<i data-i="icon:coin:30"></i><b>${num(n)}</b>${tip ? `<em><i data-i="icon:heart:20"></i>+${num(tip)} tip</em>` : ''}`;
+    icons(e);
+    Bubbles.add('paid', b, 3.6, 'paid' + (lucky ? ' lucky' : ''), e);
+  }
   function serve(c, L, staff) {
     const i = L.findIndex((p) => p.dish === c.dish);
     if (i < 0) return false;
@@ -2654,19 +2668,20 @@ let n = 0;
       else if (plate.c.st === 'cook') plate.c.st = 'order';
     }
     const perfect = plate.q === 2,
-      quick = c.w < 17 ? 1.15 : c.w < 34 ? 1 : 0.8;
+      quick = c.w < 17 ? 1 : c.w < 34 ? 0.6 : 0.15;
     if (!staff) flow = perfect ? Math.min(15, flow + 1) : flow >> 1;
     // something fresh from the bag goes in, and the guest pays for it
     const uses = D[c.dish].uses,
       good = Math.min(FRESH_MAX, S.bag[uses]);
     S.bag[uses] -= good;
-    let p = price(c.dish) * (1 + FRESH * good) * [1, 1.35, 1.9][plate.q] * plate.m * quick * (0.8 + 0.25 * clean()) * (filthy() ? 0.8 : 1) * (1 + 0.03 * flow) * (c.lucky ? 5 : 1);
+    let p = price(c.dish) * (1 + FRESH * good) * [1, 1.35, 1.9][plate.q] * plate.m * FAIR * (1 + 0.03 * flow) * (c.lucky ? 5 : 1);
     p = Math.max(1, Math.round(p));
     c.st = 'eat';
     c.t = 0;
     c.happy = true;
-    if (filthy()) S.dawn.mess = (S.dawn.mess || 0) + Math.round(p / 4);
     c.pay = p; // left on the table when they go
+    // how the visit was, from 0 to 1: the wait, how clean it is, the plate, and whether they got what they fancied
+    c.visit = clamp(0.5 * quick + 0.3 * (filthy() ? 0 : clean()) + 0.2 * [0, 0.6, 1][plate.q] - (c.right === false ? 0.15 : 0) - (c.sorry ? 0.15 : 0), 0, 1);
     S.served++;
     run.served++;
     served(c.dish);
@@ -2954,15 +2969,36 @@ let n = 0;
     emote(c.b, c.lucky ? 'star' : 'note', 1.1);
     buzz(12);
   }
+  // Tips: for a good visit, and for how much they like you. Shared equally between you and whoever works with you.
+  const FAIR = 1.09, // speed and a clean floor are thanked with the tip, not on the bill
+    likes = (c) => clamp(c.reg ? 0.3 + (S.told[c.reg.id] || 0) * 0.175 : c.who ? 0.2 + (S.guest.visits[c.who] || 0) * 0.1 : 0.2 + coveLevel() * 0.01, 0, 1),
+    tipOf = (c) => (c.visit < 0.3 ? 0 : Math.round(c.pay * 0.34 * c.visit * (0.4 + 0.6 * likes(c) + (c.chat ? 0.15 : 0)) + 0.3)),
+    tipsToday = () => (S.dawn.tips ||= { all: 0, you: 0, by: {} });
+  function share(n) {
+    // coin by coin, round the table, so that everybody has the same to the coin at most
+    const L = ['', ...Town.crew.map((b) => b.id).filter((id) => STF[id])],
+      t = tipsToday();
+    let you = 0;
+    for (let i = 0; i < n; i++) {
+      const id = L[(t.turn = ((t.turn || 0) + 1) % L.length)];
+      if (id) t.by[id] = (t.by[id] || 0) + 1;
+      else you++;
+    }
+    t.all += n;
+    t.you += you;
+    return you;
+  }
   function settle(c) {
     // the coins they leave hop along to the jar on the counter
     const p = c.pay;
     if (!p) return;
+    const tip = tipOf(c);
     c.pay = 0;
-    earn(p);
+    if (filthy()) S.dawn.mess = (S.dawn.mess || 0) + Math.round(p * 0.12);
+    run.tips = (run.tips || 0) + tip;
+    earn(p + (tip ? share(tip) : 0));
+    leftCoins(c.b, p, tip, c.lucky);
     if (!c.at) return;
-    const [x, y] = World.project(...c.at);
-    float(x, y - 10, '+' + num(p), c.lucky ? '#ffd24d' : '#fff', c.lucky ? 30 : 23);
     Service.pay(...c.at, c.lucky ? 9 : c.gold ? 5 : 3, Service.tink);
   }
   function heart(n, x, y) {
@@ -3243,7 +3279,7 @@ let n = 0;
         run.moan = clock + 14;
         hush = 5;
         say(c.b, c.who ? GUESTS[c.who].mess : GRUMBLES[(run.grumbles = (run.grumbles || 0) + 1) - 1]);
-        if (!S.hints.mess) (S.hints.mess = 1), toast('Guests pay less in a messy cafe', 'icon:broom');
+        if (!S.hints.mess) (S.hints.mess = 1), toast('Guests tip less in a messy cafe', 'icon:broom');
         return;
       }
     }
@@ -3774,6 +3810,14 @@ let n = 0;
     if (S.season === 0) S.year++;
     return true;
   }
+  // the tips of the day, and who gets what
+  function tipLine() {
+    const t = S.dawn.tips;
+    if (!t?.all) return '';
+    const L = Object.entries(t.by).filter(([id]) => STF[id]);
+    if (!L.length) return `<div class="tips"><i data-i="icon:heart:24"></i><b>Tips ${num(t.all)}, all yours</b></div>`;
+    return `<div class="tips"><i data-i="icon:heart:24"></i><b>Tips ${num(t.all)}</b><span><i data-i="icon:coin:24"></i>You ${num(t.you)}</span>${L.map(([id, n]) => `<span><i data-i="staff:${id}:30"></i>${STF[id].name} ${num(n)}</span>`).join('')}</div>`;
+  }
   // how it went, when the cafe has shut
   function shutCard(won) {
     const good = run.served ? 1 + (run.perfect >= run.served * 0.4) + (run.perfect >= run.served * 0.7) : 0,
@@ -3781,7 +3825,7 @@ let n = 0;
       from = up ? 0 : clamp((run.xp - XP_TO[coveLevel()]) / LEVEL_XP(coveLevel()), 0, 1);
     card(`<div class="rate" aria-label="${good} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < good ? 'on' : ''}" style="--i:${i}"><i data-i="icon:star:${i === 1 ? 76 : 60}"></i></span>`).join('')}</div>
   <div class="stats"><div><i data-i="icon:coin:34"></i><b data-n="${run.coins}">${num(run.coins)}</b></div><div><i data-i="icon:tray:34"></i><b data-n="${run.served}">${run.served}</b></div><div><i data-i="icon:heart:34"></i><b data-n="${run.hearts}">${run.hearts}</b></div></div>
-  <div class="lvl ${up ? 'up' : ''}"><b>${coveLevel()}</b>${`<div class="bar big"><i style="--from:${from * 100}%;width:${levelPart() * 100}%"></i></div>`}</div>
+  ${tipLine()}<div class="lvl ${up ? 'up' : ''}"><b>${coveLevel()}</b>${`<div class="bar big"><i style="--from:${from * 100}%;width:${levelPart() * 100}%"></i></div>`}</div>
   ${winCard(won)}${S.boxes + S.gold ? boxBtn('id="box"') : ''}
   <button class="go" id="next">${clock < CLOSE * DAY_LEN ? 'Back to town' : 'Done'}</button>`);
     $('card').classList.toggle('still', !!won);
@@ -3895,6 +3939,11 @@ let n = 0;
     sum.mess = S.dawn.mess || 0;
     Object.assign(sum, bedtime());
     S.best = Math.max(S.best, till);
+    const t = S.dawn.tips;
+    if (t?.all) {
+      sum.tips = { all: t.all, you: t.you };
+      for (const c of sum.crew) c.tip = t.by[c.id] || 0;
+    }
     S.till = 0;
     S.dawn = { pts: { ...S.pts }, got: {}, served: S.served, crew: {} };
     return sum;
@@ -6017,6 +6066,23 @@ let n = 0;
       emote(b, S.town.lamps ? 'heart' : 'icon:moon', 2);
       say(b, line);
     },
+    // the first hello of the day, from where you stand
+    hello(b) {
+      if (Fish.on) {
+        if (!Fish.free) return;
+        Fish.leave();
+      }
+      dest = null;
+      this.you.path = [];
+      hail(b);
+      if (!b.r || S.chatted.includes(b.r.id)) return;
+      S.chatted.push(b.r.id);
+      S.pts[b.r.id] = (S.pts[b.r.id] || 0) + 1;
+      S.hearts++;
+      addXp(XP.heart);
+      later(0.5, () => Sound.play('heart'));
+      save();
+    },
     talk(b) {
       // one tap: they turn, gesture, say one tiny line, and that is all
       const y = this.you,
@@ -6884,7 +6950,7 @@ let n = 0;
                   : G
                   ? '<span><i data-i="icon:parcel:36"></i></span>'
                   : '<span>♥</span>',
-                b.host ? toHost : () => reach(b.x, b.z, 1.7, () => Town.talk(b), b),
+                b.host ? toHost : greets(b) ? () => Town.hello(b) : () => reach(b.x, b.z, 1.7, () => Town.talk(b), b),
               );
           }
         }
@@ -7476,7 +7542,7 @@ let n = 0;
         treeT = d;
       }
     }
-    for (const b of Town.pals) see(b.x, b.z, 0.85, 0.85, { x: b.x, z: b.z, r: 1.7, o: b, fn: () => Town.talk(b) }, 34);
+    for (const b of Town.pals) see(b.x, b.z, 0.85, 0.85, { x: b.x, z: b.z, r: 1.7, wave: greets(b), o: b, fn: () => (greets(b) ? Town.hello(b) : Town.talk(b)) }, 34);
     for (const b of Pets.all) if (b.g.visible) see(b.x, b.z, 0.4, 0.5, { x: b.x, z: b.z, r: 1.1, o: b, look: [b.x, b.z], fn: () => stroke(b) }, 30);
     for (const l of Town.loot)
       if (l.on && l.what !== 'tree') see(l.x, l.z, 0.3, 0.65, { x: l.x, z: l.z, r: l.r > 1 ? l.r : 0.4, fn: () => Town.use(l) });
@@ -8071,7 +8137,8 @@ let n = 0;
     if (Nest.here(Town.you.x)) return tapHome(px, py);
     if (Shops.here(Town.you.x)) return tapShop(px, py);
     const g = under(px, py);
-    if (g) reach(g.x, g.z, g.r, g.fn, g.o, g.look);
+    if (g?.wave) g.fn();
+    else if (g) reach(g.x, g.z, g.r, g.fn, g.o, g.look);
   }
   // A finger (or mouse) goes down: a drag becomes the stick, a short touch is a tap.
   function hold(e, src) {
@@ -8169,6 +8236,27 @@ let n = 0;
     if (jobs.filter((j) => j.k === 'pick' && j.o !== p).length >= hands3()) return refuse('p');
     todo({ k: 'pick', o: p });
   }
+  // Hello from where you stand: you turn, wave and make a happy sound, and they wave back. Nobody walks anywhere.
+  function hail(b) {
+    const y = Town.you,
+      busy = phase === 'open' && (jobs.length || held.length);
+    if (T < (b.waved || 0)) return;
+    b.waved = T + 2;
+    if (!busy) {
+      if (!bench) y.ry = Math.atan2(b.x - y.x, b.z - y.z);
+      gesture(y, 'wave', 1.3);
+    }
+    Sound.voice?.('you', 'happy');
+    buzz(8);
+    later(0.45, () => {
+      if (b.gone || !b.R?.g.parent) return;
+      if (!b.sit && !b.path?.length) b.ry = Math.atan2(y.x - b.x, y.z - b.z);
+      b.wait = Math.max(b.wait || 0, 1.6);
+      gesture(b, 'wave', 1.3);
+      emote(b, 'heart', 1.5);
+      Sound.voice?.(b.look, 'happy');
+    });
+  }
   function hitTable(c) {
     if (run.shut) return;
     if (c.sad && c.st !== 'eat') soothe(c);
@@ -8198,17 +8286,9 @@ let n = 0;
       } else if (i >= 0) hitRing(i);
       else toast('It’s on its way!', 'food:' + c.dish, 1);
     } else if (c.st === 'eat') {
-      // a word with somebody who is eating: they light up, and leave a little more, once
-      const [x, y] = spot(c);
-      if (c.chat) return emote(c.b, 'heart', 0.9);
+      // hello to somebody who is eating: a wave each, and a slightly bigger tip
       c.chat = 1;
-      const tip = Math.max(1, Math.round((c.pay || 0) * 0.1));
-      c.pay += tip;
-      gesture(c.b, rnd(['wave', 'cheer', 'dance']), 1);
-      emote(c.b, rnd(['heart', 'note', 'star', 'spark']), 1.4);
-      float(x, y, '+' + num(tip), '#ffe27a', 22);
-      if (!c.reg) Sound.voice?.(c.look, 'happy');
-      else Sound.play('heart');
+      hail(c.b);
       S.hints.chat = 1;
       buzz(8);
     }
@@ -8234,7 +8314,8 @@ let n = 0;
     ready.forEach((p, i) => see(Room.OX + Room.PASS(i)[0], 1.15, Room.PASS(i)[1], 32, () => hitPass(p)));
     for (const d of soil) see(d.x, d.tb === undefined ? 0.05 : 0.85, d.z, d.tb === undefined ? 40 : 46, () => hitDirt(d));
     for (const c of folk)
-      if (c.b.sit) {
+      if (!c.b.sit) see(c.b.x, c.b.y + 0.9, c.b.z, 36, () => hail(c.b)); // on their way in or out
+      else {
         const [tx, tz] = Room.TB[c.tb],
           r = c.st === 'eat' ? 36 : 54;
         see(c.b.x, c.b.y + 1.1, c.b.z, r, () => hitTable(c));
