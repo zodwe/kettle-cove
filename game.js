@@ -107,6 +107,7 @@
     bin: 0, // what is in the cafe's bin
     letter: null, // from Pell: { to, day }
     next: Tomorrow.fresh(), // what waits for another real day (tomorrow.js)
+    sights: { seen: {}, last: -9 }, // small moments around town (sights.js): the day you first saw each, and the last of those days
     oom: { n: 0, last: -9, hi: -1 }, // how far Oom has woken (oom.js), the day of the last step, and the day you last said hello
     gran: { hello: 0, clue: -1, found: {}, last: 0, home: 0, post: -1 }, // her first letter, the last postcard, the recipes found and the day of the last one, whether she came back, and the day of the last letter
     care: { full: 0, sip: -1, food: { kib: 5 }, toys: {}, toy: null, beds: {}, bed: null, wear: {}, on: {}, love: {}, did: {} }, // pets: full until (days), last day with water, meals left, what each wears and how fond it is of you
@@ -259,7 +260,7 @@
     if (o.own.table7) o.own.room2 ||= 1; // tables that were bought before there was a room
     if (o.own.table11) o.own.room3 ||= 1; // the same tables that need these rooms in the shop
     // what a later version added, and numbers that were lost (JSON writes them as null)
-    for (const k of ['bag', 'tool', 'care', 'nest', 'ecl', 'gig', 'snap', 'metal', 'dug', 'fountain', 'gift', 'lamps', 'bank', 'oom', 'gran', 'next', 'guest', 'dawn']) {
+    for (const k of ['bag', 'tool', 'care', 'nest', 'ecl', 'gig', 'snap', 'metal', 'dug', 'fountain', 'gift', 'lamps', 'bank', 'oom', 'sights', 'gran', 'next', 'guest', 'dawn']) {
       o[k] = { ...f[k], ...o[k] };
       for (const q in f[k]) if (f[k][q] !== null && (o[k][q] === null || typeof o[k][q] !== typeof f[k][q])) o[k][q] = f[k][q];
     }
@@ -306,6 +307,8 @@
       for (const k in o.bag) o.bag[k] += 4 * l;
       if (o.pot) o.boxes++;
     }
+    if (!o.sights.seen || typeof o.sights.seen !== 'object' || Array.isArray(o.sights.seen)) o.sights.seen = {};
+    for (const id in o.sights.seen) if (!Number.isFinite(o.sights.seen[id])) delete o.sights.seen[id];
     o.why = [0, 1].map((i) => (Array.isArray(o.why?.[i]) ? o.why[i].filter((w) => typeof w === 'string').slice(-60) : []));
     return o;
   };
@@ -1096,7 +1099,7 @@
   function caller() {
     const who = mover();
     if (who) return moveIn(who), true;
-    if (S.moved === S.total || S.letter || S.oom.last === S.total) return false; // one thing a morning
+    if (S.moved === S.total || S.letter || S.oom.last === S.total || S.sights.last === S.total) return false; // one thing a morning
     if (S.gran.hello && oomNext() >= 0 && onBeach()) return oomWakes(), true;
     granPost();
     return homing || !$('card').hidden;
@@ -1187,6 +1190,46 @@
         save();
         nav();
       });
+    });
+  }
+  /* ---------- small moments around town (sights.js): one begins where you happen to be, and lets you go on to where you were going ---------- */
+  let sightT = 0,
+    encore = {}; // what already happened a second time today
+  function sight() {
+    if (Sights.busy || (sightT = (sightT + 1) % 8)) return;
+    const y = Town.you;
+    if ((phase !== 'morning' && phase !== 'evening') || !canWalk() || bench || Bond.on || Fish.on || homing || jobs.length || !$('catch').hidden || Room.here(y.x) || inside(y.x)) return;
+    const s = Sights.here({ x: y.x, z: y.z, lv: coveLevel(), season: S.season, night: World.night || 0, snow: U.uSnow.value > 0.4 });
+    if (!s) return;
+    const Q = S.sights;
+    if (s.id in Q.seen) {
+      // seen before: now and then it simply happens, without words
+      if (Q.seen[s.id] === S.total || encore[s.id] === S.total || (S.total + s.lv) % 3) return;
+      encore[s.id] = S.total;
+      return Sights.start(s.id, false);
+    }
+    if (S.total < Math.max(2, Q.last + 2) || S.oom.last === S.total || S.gran.last === S.total || S.gran.post === S.total || S.moved === S.total || S.letter || (s.id === 'turtles' && oomNext() >= 0)) return;
+    const on = dest,
+      path = y.path;
+    walk = false;
+    dest = null;
+    near = null;
+    y.path = [];
+    hint();
+    offstage();
+    Q.seen[s.id] = Q.last = S.total; // at once: the page may be closed at any moment
+    parcelFor(s.pic, s.why);
+    xpPart(XP_PART.story);
+    save();
+    Sights.start(s.id, true, () => {
+      walk = true;
+      $('hud').hidden = false;
+      hudWas = '';
+      y.path = path;
+      dest = on;
+      toast('A parcel, for keeping so still!', 'icon:parcel');
+      Sound.play('find');
+      nav();
     });
   }
   // hello from the beach; the first one of a day, Oom blows something ashore
@@ -6332,6 +6375,7 @@ let n = 0;
     }
     if (Music.on) return World.aim(...Music.view(a), snap ? 1 : 1 - Math.exp(-3 * dt));
     if (Movein.on) return World.aim(...Movein.view(a), snap ? 1 : 1 - Math.exp(-5 * dt));
+    if (Sights.on) return (view.t = 0), World.aim(...Sights.view(a), snap ? 1 : 1 - Math.exp(-2.6 * dt));
     if (Oom.on) return World.aim(...Oom.view(a), snap ? 1 : 1 - Math.exp(-5 * dt));
     if (Gran.on) return World.aim(...Gran.view(a), snap ? 1 : 1 - Math.exp(-5 * dt));
     if (Fish.on || Projects.busy) {
@@ -6910,7 +6954,7 @@ let n = 0;
       if (!calm) navigator.vibrate?.(ms);
     } catch {}
   };
-  const busy = () => !!Eclipse.on || !!Music.on || Projects.busy || !!Movein.on || !!Gran.on || !!Oom.on || !!Night.on || Photo.on;
+  const busy = () => !!Eclipse.on || !!Music.on || Projects.busy || !!Movein.on || !!Gran.on || !!Oom.on || Sights.on || !!Night.on || Photo.on;
   const canWalk = () => walk && !$('veil').classList.contains('on') && !Stars.on && !Care.game.on && !['sit', 'song'].includes(Bond.on?.k) && !sheetOn && !talkOn && !busy() && phase !== 'title' && phase !== 'open' && phase !== 'fest' && phase !== 'me' && $('card').hidden;
   /* pictures for the big button */
   const HANDS = {
@@ -8577,6 +8621,8 @@ let n = 0;
     metalTick(dt);
     eclipse();
     Eclipse.on ? Eclipse.tick(dt, T) : Music.on ? Music.tick(dt, T) : Movein.on ? Movein.tick(dt) : Gran.on ? Gran.tick(dt) : Oom.on ? Oom.tick(dt) : comer(dt);
+    Sights.tick(dt);
+    sight();
     Night.tick(dt);
     if (saveSoon && (saveSoon -= dt) <= 0) {
       saveSoon = 0;
@@ -8791,6 +8837,7 @@ let n = 0;
       kill: (b) => Town.kill(b),
     });
     Oom.init({ calm, veil, you: () => Town.you });
+    Sights.init({ emote, blocked: eyeBlocked, you: () => Town.you });
     Night.init({
       code: () => (Code.forgets() ? Code.now : ''),
       calm, buzz, emote, icons, esc, num,
