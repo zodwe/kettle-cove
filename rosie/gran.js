@@ -49,7 +49,7 @@ const Gran = (() => {
     Moves.NOW.shut += 1;
     Moves.NOW.sq -= 0.05;
   };
-  const BEAT = 3.4;
+  const BEAT = 5.6; // seconds a line stands: time to read it twice, and to watch; a tap goes on
   let G = null,
     on = null, // the scene that plays: { i, at, t, beat, g: Gran, k: you when small, props, then }
     tin = null,
@@ -144,13 +144,16 @@ const Gran = (() => {
       return [
         [0.2, () => (gesture(g, 'shake', 1.3), Sound.play('shake'))],
         [1.4, () => (gesture(k, 'cheer', 1.5), Life.puff('puff', b.position.x, b.position.y + 0.7, b.position.z, 0, 0.5, 0, 0.2, 0.7, '#ffe27a'))],
+        [3.4, () => gesture(g, 'laugh', 2)],
         [BEAT, () => (gesture(k, 'eat-rabbit', 3), G.emote(k, 'food:crumble', 0.01))],
         [BEAT + 0.6, () => b.apples.scale.setScalar(0.8)],
         [BEAT + 1.2, () => gesture(g, 'laugh', 3)],
         [BEAT + 1.8, () => b.apples.scale.setScalar(0.001)],
         [BEAT * 2, () => (carry(g, food3('crumble'), 1.25), (g.ry = 0.35), (k.ry = -0.5), gesture(k, 'cheer', 2.2), G.emote(k, 'heart', 2))],
         [BEAT * 3, () => ((g.ry = 0.5), (k.ry = -0.2), g.R.inner.remove(on.props[1]), gesture(g, 'treat', 2.4), Benji.then(on.dog, { to: spot(0.3, 1.45), v: 3 }, { face: 0.2 }, 'beg', 'spin', 'paw'))],
-        [BEAT * 3 + 2.5, () => gesture(g, 'twirl', 2)],
+        [BEAT * 2 + 3, () => gesture(g, 'laugh', 2.2)],
+        [BEAT * 3 + 2.8, () => gesture(g, 'twirl', 2)],
+        [BEAT * 3 + 4.6, () => gesture(k, 'cheer', 1.5)],
         [BEAT * 3 + 0.8, () => gesture(k, 'cheer', 1.5)],
         [BEAT * 3 + 2, () => gesture(k, 'clap', 2)],
       ];
@@ -167,11 +170,14 @@ const Gran = (() => {
       });
       return [
         [0.1, () => on.more.forEach((b) => gesture(b, 'shiver', 3))],
+        [3.2, () => on.more.forEach((b) => gesture(b, 'shiver', 2.2))],
+        [BEAT + 2.6, () => gesture(k, 'cheer', 1.6)],
+        [BEAT * 2 + 2.6, () => gesture(g, 'laugh', 2.4)],
         [BEAT, () => (carry(g, food3('buns'), 1.3), on.more.forEach((b) => gesture(b, 'gasp', 1.5)))],
         [BEAT * 2, () => (g.R.inner.remove(on.props[0]), carry(k, on.props[0], 1.2), (k.ry = 0.9), on.more.forEach((b) => (gesture(b, 'cheer', 2.6), G.emote(b, 'heart', 2))))],
         [BEAT * 2 + 1.3, () => (k.ry = -0.8)],
         [BEAT * 3 - 1.9, () => Benji.then(on.dog, { to: spot(1.15, 1.3), v: 3.4 }, { face: 1.1 }, 'toot')],
-        [BEAT * 3 + 1.1, () => ((g.ry = 0.4), gesture(g, 'pew', 3.4), say(g, 'Peeeyoooo, Benji!', 2.6))],
+        [BEAT * 3 + 1.1, () => ((g.ry = 0.4), gesture(g, 'pew', 3.4), say(g, 'Peeeyoooo, Benji!', 4))],
         [BEAT * 3 + 1.4, () => ((k.ry = 0.5), k.R.inner.remove(on.props[0]), gesture(k, 'pew', 2.6), on.more.forEach((b) => gesture(b, 'gasp', 2)))],
       ];
     },
@@ -203,7 +209,9 @@ const Gran = (() => {
           G.emote(g, 'heart', 2.2);
           Benji.then(on.dog, { to: spot(-0.35, 1.25), v: 3 }, { face: 0.9 }, 'lick', 'lick', 'hop');
         }],
+        [BEAT * 2 + 3, () => gesture(k, 'cheer', 1.6)],
         [BEAT * 3 + 0.6, () => ((g.ry = -0.5), gesture(g, 'laugh', 2.6))],
+        [BEAT * 3 + 3.6, () => gesture(k, 'cheer', 1.6)],
       ];
     },
     // the island that snores; they look out to sea, so we see their backs
@@ -212,6 +220,10 @@ const Gran = (() => {
       put(g, -0.6, 0, Math.PI - 0.25);
       put(k, 0.45, 0.05, Math.PI + 0.25);
       return [
+        [2.4, () => gesture(g, 'look', 2)],
+        [BEAT + 3.2, () => gesture(g, 'laugh', 2.2)],
+        [BEAT * 2 + 2.6, () => G.emote(g, 'heart', 2.2)],
+        [BEAT * 3 + 3.4, () => gesture(g, 'laugh', 2.2)],
         [BEAT, () => (gesture(k, 'wave', 1.8), G.emote(k, 'question', 2.2), (k.ry = Math.PI + 0.9))],
         [BEAT + 1.2, () => Sound.play('oom')],
         [BEAT * 2, () => {
@@ -235,7 +247,11 @@ const Gran = (() => {
       return [
         [0.4, () => gesture(k, 'gasp', 1.6)],
         [1.8, () => ((g.ry = 0.9), gesture(g, 'wave', 1.6), Sound.play('bell'))],
+        [3.8, () => gesture(k, 'wave', 1.6)],
         [BEAT, () => ((g.ry = Math.PI - 0.5), gesture(g, 'look', 2))],
+        [BEAT + 3, () => gesture(k, 'cheer', 1.6)],
+        [BEAT * 2 + 3.2, () => gesture(k, 'clap', 1.8)],
+        [BEAT * 4 + 3, () => gesture(k, 'cheer', 1.6)],
         [BEAT * 2, () => ((g.ry = 0.9), gesture(g, 'laugh', 3), G.emote(k, 'food:crumble', 2.2))],
         [2.6, () => Benji.then(on.dog, { to: spot(1.3, 1.2), v: 3.6 }, { to: spot(0.2, 1.5), v: 3 }, 'spin', 'hop')],
         [BEAT * 3 - 0.3, () => Benji.then(on.dog, { fetch: spot(1.7, 1.7), back: spot(0.35, 1.25) })],
@@ -274,7 +290,7 @@ const Gran = (() => {
     e.className = now ? 'now' : '';
     line();
   }
-  const end = () => BEAT * on.lines.length + 0.3;
+  const end = () => BEAT * on.lines.length + 1.4;
   // a tap: the next line, with everything that belongs before it
   function next() {
     if (!on || on.t < 0.5) return;
