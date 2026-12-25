@@ -78,7 +78,8 @@
     decor: [...Fittings.windows(0), Fittings.step(0)], // and where it stands: { id, x, z, r: quarter turns, or which wall }, on a shelf also s: which, i: which place
     winAt: 0, // the size of the cafe when its first windows were put there
     now: 0, // how much of today has gone
-    till: 0, // what the cafe took today: yours at bedtime
+    till: 0, // what the cafe took today, for the look back at bedtime; the coins themselves are in your purse
+    owe: 0, // wages the purse could not pay last night: the next coins go there first
     mid: 0, // saved while the cafe was open: whoever closes the game then left guests sitting
     lent: [-1, 0], // Finlo's rod: which day, and how many casts it had
     dawn: { pts: {}, got: {}, served: 0, crew: {}, shone: 0, n: 0, glad: 0, just: 0 }, // how things stood this morning, what you gathered since, and who worked; shone: a clean cafe has been paid for today; guests seen off today, how happy all together, and how many perfect plates
@@ -215,6 +216,7 @@
   };
   const merge = (o) => {
     const f = fresh();
+    if (o.owe === undefined && o.till > 0) o.coins = (o.coins || 0) + o.till; // a day's takings used to wait for bedtime
     if (o.extra === undefined && o.seats) o.owed = Object.values(o.seats).filter((n) => n > 1).length;
     // a day or a date that was lost is worked out from what is left of the calendar: a cafe never begins again by itself
     const is = (k) => Number.isFinite(o[k]),
@@ -696,13 +698,19 @@
       if (L.length) S.shift[role] = L;
       else delete S.shift[role];
     };
-  const jarRate = () => avg() * 10 * (1 + onShift('keep').reduce((n, id) => n + 1.2 * S.staff[id], 0)); // coins an hour while away
+  // what guests leave while you are away: most of it in the first hours, a whole night about as much as a good day at the cafe,
+  // and with night keepers up to three times that (measured with tools/econ.js)
+  const AWAY = 24, // plates in eight hours
+    awayPay = (h) => Math.round((avg() * AWAY * (1 - Math.exp(-h / 2.5)) * Math.min(3, 1 + 0.35 * onShift('keep').reduce((n, id) => n + S.staff[id], 0))) / (1 - Math.exp(-8 / 2.5)));
   function earn(n) {
     n = Math.round(n);
-    if (phase === 'open') (run.coins += n), (S.till += n); // in the jar until you go to bed
-    else S.coins += n;
+    if (phase === 'open') (run.coins += n), (S.till += n); // what the cafe took today, looked back on at bedtime
+    // yours at once; only what the helpers still get from last night goes to them first
+    const back = Math.min(S.owe, Math.max(0, n));
+    S.owe -= back;
+    S.coins += n - back;
     hud();
-    const c = $(phase === 'open' ? 'till' : 'coins');
+    const c = $('coins');
     c.classList.remove('pop');
     void c.offsetWidth;
     c.classList.add('pop');
@@ -1810,7 +1818,7 @@
       S.dug.dry = lucky ? 0 : S.dug.dry + 1;
       Dig.show(null);
       if (lucky) return treasure(rnd(L).id);
-      const n = Math.round(avg() * 8); // there is something every day, so a little less than when some days had nothing
+      const n = Math.round(avg() * 5); // there is something every day, so less than a morning at the cafe
       earn(n);
       Sound.play('find');
       burst(x, py, '#ffd24d', 20);
@@ -3119,7 +3127,7 @@ let n = 0;
     buzz(12);
   }
   // Tips: for a good visit, and for how much they like you. Shared equally between you and whoever works with you.
-  const FAIR = 1.09, // speed and a clean floor are thanked with the tip, not on the bill
+  const FAIR = 1.35, // a guest served is worth more than a coin found; speed and a clean floor are thanked with the tip, not on the bill
     likes = (c) => clamp(c.reg ? 0.3 + (S.told[c.reg.id] || 0) * 0.175 : c.who ? 0.2 + (S.guest.visits[c.who] || 0) * 0.1 : 0.2 + coveLevel() * 0.01, 0, 1),
     tipOf = (c) => (c.visit < 0.3 ? 0 : Math.round(c.pay * 0.34 * c.visit * (0.4 + 0.6 * likes(c) + (c.chat ? 0.15 : 0)) + 0.3)),
     tipsToday = () => (S.dawn.tips ||= { all: 0, you: 0, by: {} });
@@ -4180,7 +4188,7 @@ let n = 0;
     if (away || Nest.here(Town.you.x)) return go();
     doorway(1, 'home', go);
   }
-  // the jar goes into your purse, and the day is looked back on
+  // the day is looked back on; what it brought is in your purse already
   function takings() {
     const { pts, got, served, crew = {} } = S.dawn,
       till = S.till,
@@ -4192,22 +4200,27 @@ let n = 0;
       sum = {
         title: `${SEASONS[S.season].name} ${S.dayIn + 1}`,
         till,
-        had: S.coins,
+        had: S.coins, // the takings are in there
         served: S.served - served,
         best: till > S.best && S.best > 0,
         got: Object.entries(got).filter(([, n]) => n > 0).map(([k, n]) => ['icon:' + itemPic(k, S.season), n]),
         pals: L.sort((a, b) => Math.abs(b.n) - Math.abs(a.n)).slice(0, 3).map(({ r, n }) => ({ id: r.id, name: r.name, n, from: part(r.id, pts[r.id] || 0), to: part(r.id, S.pts[r.id] || 0) })),
         more: Math.max(0, L.length - 3),
       };
-    // wages come out of the jar, then out of the purse, and never leave you owing anything
+    // wages come out of the purse. What it cannot pay comes first out of what you earn next, so spending early saves nothing,
+    // but never more than one evening's wages: nobody starts the day deep in debt
     for (const id of onShift('keep')) crew[id] = 1;
-    let left = till + S.coins;
+    let left = S.coins,
+      due = 0;
     sum.crew = Object.keys(crew).filter((id) => S.staff[id]).map((id) => {
-      const n = Math.min(left, Math.round(wageOf(STF[id]) * Math.min(1, crew[id] || 0)));
+      const n = Math.round(wageOf(STF[id]) * Math.min(1, crew[id] || 0));
+      due += n;
       left -= n;
       return { id, n };
     }).filter((x) => x.n);
-    S.coins = left;
+    S.owe = Math.min(due, S.owe + Math.max(0, -left));
+    S.coins = Math.max(0, left);
+    sum.owe = S.owe;
     sum.mess = S.dawn.mess || 0;
     Object.assign(sum, bedtime());
     S.best = Math.max(S.best, till);
@@ -4317,10 +4330,10 @@ let n = 0;
     }
     out ||=
       k === 'gold'
-        ? coins(30, 'Treasure!', 'icon:coin:64')
+        ? coins(24, 'Treasure!', 'icon:coin:64')
         : k === 'mid'
-          ? coins(8, 'A purse!', 'icon:coin:56')
-          : coins(4, 'Pocket change', 'icon:coin:46');
+          ? coins(6, 'A purse!', 'icon:coin:56')
+          : coins(3, 'Pocket change', 'icon:coin:46');
     if (k === 'find' || k === 'stuff') out.from = sender(); // friends never send money
     out.why = why;
     Sound.play(k === 'gold' ? 'bell' : k === 'small' ? 'serve' : 'find');
@@ -4556,7 +4569,7 @@ let n = 0;
     toastT = setTimeout(() => e.classList.remove('on'), toastFor + 700);
   }
   $('coins').append(icon('icon', 'coin', 26), document.createElement('span'));
-  $('till').append(icon('icon', 'moon', 20), document.createElement('span'));
+  $('till').append(icon('icon', 'tray', 20), document.createElement('span'));
   // the clock: a wheel with the sun on one side and the moon on the other turns behind a little window. The day starts at 7 in the morning; the cafe closes at 9.
   const CLOCK = `<i class="sky"><u></u><s><svg viewBox="-50 -50 100 100"><g class="sun"><path d="M0-45l4 8h-8zM11-41l0 8-7-4zM-11-41l7 4-7 4z"/><circle cy="-31" r="9"/><path class="f" d="M-3.5-32v1.6M3.5-32v1.6M-2.6-28.2q2.6 2.4 5.2 0"/></g><g class="moon" transform="rotate(180)"><path d="M4-40a10 10 0 1 0 5 13 8 8 0 0 1-5-13z"/><path class="f" d="M-3-31q1.4 1.2 2.6 0M-2.4-26.6q1.6 1.2 3.2 0"/></g></svg></s><svg class="sea" viewBox="0 0 84 14" preserveAspectRatio="none"><path d="M0 6q7-5 14 0t14 0 14 0 14 0 14 0 14 0V14H0z"/></svg></i><b><span></span></b>`,
     DUSK = [[0, '#ffd9a8'], [0.08, '#a9e0ee'], [0.42, '#8fd3ee'], [0.54, '#ffc48a'], [0.62, '#c98bb0'], [0.7, '#4c5599'], [1, '#2a3270']];
@@ -4580,16 +4593,16 @@ let n = 0;
   }
   let goalWas = '';
   function hud() {
-    const k = [S.coins, S.till, S.xp | 0, S.season, S.dayIn, S.year, S.paintSeason, S.special, phase, ...Object.values(S.bag), S.task.cafe?.v, S.task.town?.v, S.finlo, S.letter?.to, Gran.at, Study.done(S.study), S.contest?.mine, S.pet, fedNow(), sipNow(), gigOn(), eclDay() && clock < NOON * DAY_LEN].join(); // and all that can put a goal on the strip
+    const k = [S.coins, S.owe, S.xp | 0, S.season, S.dayIn, S.year, S.paintSeason, S.special, phase, ...Object.values(S.bag), S.task.cafe?.v, S.task.town?.v, S.finlo, S.letter?.to, Gran.at, Study.done(S.study), S.contest?.mine, S.pet, fedNow(), sipNow(), gigOn(), eclDay() && clock < NOON * DAY_LEN].join(); // and all that can put a goal on the strip
     tellTime();
     if (k === hudWas) return;
     hudWas = k;
     $('coins').lastChild.textContent = num(S.coins);
-    $('till').hidden = !S.till;
-    $('till').lastChild.textContent = '+' + num(S.till);
+    $('till').hidden = !S.owe;
+    $('till').lastChild.textContent = '−' + num(S.owe);
     $('level').textContent = coveLevel();
     $('level').style.setProperty('--p', levelPart() * 100 + '%');
-    $('purse').setAttribute('aria-label', `Cove level ${coveLevel()}, ${num(S.coins)} coins${S.till ? `, and ${num(S.till)} more at bedtime` : ''}`);
+    $('purse').setAttribute('aria-label', `Cove level ${coveLevel()}, ${num(S.coins)} coins${S.owe ? `, and ${num(S.owe)} still to pay in wages` : ''}`);
     const se = S.paintSeason ?? S.season,
       d = $('dayBtn');
     if (d.dataset.s !== '' + se) {
@@ -5809,7 +5822,7 @@ let n = 0;
       S.gift.last = today();
       Sound.play('bell');
       if (g.k === 'coins') {
-        const n = Math.round(avg() * 15 * g.n);
+        const n = Math.round(avg() * 8 * g.n);
         earn(n);
         won = { i: 'icon:coin:56', t: g.t, s: num(n) + ' coins' };
       } else if (g.k === 'box') {
@@ -9073,7 +9086,7 @@ let n = 0;
     const N = S.next,
       day = N.day && N.day !== today(),
       h = Math.min(8, gone + owed),
-      n = h < 0.08 ? 0 : Math.round(jarRate() * h),
+      n = h < 0.08 ? 0 : awayPay(h),
       L = [],
       row = (pic, t, s) => L.push(`<div class="back"><i data-i="${pic}:64"></i><span><b>${t}</b>${s}</span></div>`);
     owed = 0;
@@ -9107,7 +9120,7 @@ let n = 0;
     }
     if (h >= 0.08 && Study.done(S.study)) (rang = S.study.id), row('icon:tray', 'Your new recipe is ready!', 'It’s waiting under its lid.');
     if (n < 1 && !L.length) return;
-    if (n > 0) (S.last = Date.now()), phase === 'open' ? ((run.coins += n), (S.till += n)) : (S.coins += n); // yours at once, seen after the tap
+    if (n > 0) (S.last = Date.now()), (S.coins += n); // yours at once, seen after the tap
     save();
     talk(
       `${L.join('')}${n > 0 ? `<p class="jar"><i data-i="icon:coin:34"></i>${num(n)} that guests left while you were away</p>` : ''}<button class="go">${end ? 'Read the letter' : 'Lovely'}</button>`,
@@ -9630,6 +9643,10 @@ let n = 0;
         closeSheet,
         stars,
         avg,
+        awayPay,
+        earn,
+        hud,
+        wageOf,
         goals,
         gain,
         harvest,

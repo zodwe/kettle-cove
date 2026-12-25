@@ -3677,7 +3677,7 @@ input {
 }
 #night .till {
   display: grid;
-  grid-template-columns: 1fr 46px 1fr;
+  grid-template-columns: 1fr 1fr;
   align-items: center;
   text-align: center;
 }
@@ -3703,7 +3703,7 @@ input {
   border-top: 5px dotted #1f465744;
   margin-bottom: 26px;
 }
-#night .purse.hop svg {
+#night .jar.hop svg {
   animation: gulp 0.2s;
 }
 @keyframes gulp {
@@ -5326,4 +5326,13 @@ body:has(#night:not([hidden])) #toast {
     width: 44px !important;
     height: 44px !important;
   }
+}
+#night .till small {
+  font-size: 15px;
+  color: #6b7f85;
+}
+#night .owe {
+  margin: 0;
+  text-align: center;
+  font-size: 16px;
 }
