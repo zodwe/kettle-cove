@@ -214,8 +214,7 @@ const Nest = (() => {
     big = stage(Object.keys(o.gems).length);
     const mine = settle(o.size, o.pets ? (o.put.some((p) => p.id === 'hpet') ? o.put : [...o.put, { id: 'hpet', x: W / 2 - 1, z: 5.6, r: 0 }]) : o.put.filter((p) => p.id !== 'hpet')),
       g = new THREE.Group(),
-      k = new Kit(),
-      out = new Kit();
+      k = new Kit();
     now = { T: [], places: {}, decor: mine };
     bunks = bunksOf(mine.find((p) => p.id === 'hbunk'));
     all = g;
@@ -224,7 +223,7 @@ const Nest = (() => {
     live = [];
     parts = [];
     cover = null;
-    g.add(Room.shell(k, out, { w: W, d: D, season: o.season, wall: o.wall, floor: o.floor, live }));
+    g.add(Room.shell(k, 'home', { w: W, d: D, season: o.season, wall: o.wall, floor: o.floor, live }));
     shelf(k);
     Object.keys(o.gems).filter((id) => Treasure.BY[id]).forEach((id, i) => {
       const [x, y, z] = place(i),
@@ -259,7 +258,7 @@ const Nest = (() => {
     const pane = Outlook.pane(1.05, 0.8, view, o.season);
     pane.position.set(win(), 2.0, 0.08);
     g.add(pane);
-    g.add(k.mesh('dry'), out.mesh('dry', true));
+    g.add(k.mesh('dry'));
     g.position.x = OX;
     g.userData.near = true; // World.inside leaves it alone
     g.userData.room = true;

@@ -155,6 +155,7 @@ const DISHES = [
     cost: { coins: 45 },
     kind: 'warm',
   },
+  { id: 'toastie', name: 'Cheese toastie', uses: 'wood', base: 15, cook: 3.2, lv: 5, cost: { coins: 440 }, kind: 'warm' },
   {
     id: 'icecream',
     name: 'Sea salt ice cream',
@@ -257,6 +258,7 @@ const DISHES = [
     cost: { coins: 4500 },
     kind: 'baked',
   },
+  { id: 'mocha', name: 'Marshmallow mocha', uses: 'wood', base: 35, cook: 3, lv: 11, cost: { coins: 5200 }, kind: 'warm', season: 0 },
   {
     id: 'smoothie',
     name: 'Berry smoothie',
@@ -278,6 +280,7 @@ const DISHES = [
     kind: 'warm',
     season: 0,
   },
+  { id: 'sundae', name: 'Shipwreck sundae', uses: 'fruit', base: 40, cook: 3.2, lv: 12, cost: { coins: 7300 }, kind: 'cold' },
   {
     id: 'blossom',
     name: 'Blossom soda',
@@ -289,6 +292,7 @@ const DISHES = [
     kind: 'cold',
     season: 2,
   },
+  { id: 'crumpet', name: 'Honey crumpets', uses: 'ground', base: 43, cook: 3.4, lv: 13, cost: { coins: 9300 }, kind: 'baked' },
   {
     id: 'omelette',
     name: 'Sunshine omelette',
@@ -335,6 +339,7 @@ const DISHES = [
     kind: 'cold',
     season: 2,
   },
+  { id: 'curry', name: 'Golden curry', uses: 'wood', base: 65, cook: 3.8, lv: 19, cost: { coins: 32000 }, kind: 'warm' },
   {
     id: 'parfait',
     name: 'Lighthouse parfait',
@@ -356,6 +361,7 @@ const DISHES = [
     cost: { coins: 51000 },
     kind: 'baked',
   },
+  { id: 'iceberg', name: 'Iceberg affogato', uses: 'shell', base: 77, cook: 3.4, lv: 23, cost: { coins: 56000 }, kind: 'cold' },
   {
     id: 'skewers',
     name: 'Prawn skewers',
@@ -367,6 +373,7 @@ const DISHES = [
     cost: { coins: 61000 },
     kind: 'warm',
   },
+  { id: 'tart', name: 'Tomato tart', uses: 'fruit', base: 80, cook: 3.6, lv: 24, cost: { coins: 63000 }, kind: 'baked', season: 3 },
   { id: 'coconut', name: 'Coconut cooler', uses: 'shell', base: 82, cook: 3, lv: 25, cost: { coins: 69000 }, kind: 'cold', season: 3 },
   {
     id: 'dumpling',
@@ -379,6 +386,8 @@ const DISHES = [
     cost: { coins: 78000 },
     kind: 'warm',
   },
+  { id: 'lolly', name: 'Rainbow lollies', uses: 'fruit', base: 88, cook: 3.2, lv: 27, cost: { coins: 83000 }, kind: 'cold', season: 3 },
+  { id: 'paella', name: 'Cove paella', uses: 'fish', base: 92, cook: 3.8, lv: 28, need: 'finlo', cost: { coins: 88000 }, kind: 'warm' },
   {
     id: 'lobster',
     name: 'Lobster supper',
@@ -390,6 +399,7 @@ const DISHES = [
     cost: { coins: 93000 },
     kind: 'warm',
   },
+  { id: 'souffle', name: 'Cloud souffle', uses: 'ground', base: 102, cook: 3.8, lv: 31, cost: { coins: 105000 }, kind: 'baked' },
   {
     id: 'star',
     name: 'Star jelly',
@@ -414,10 +424,11 @@ const DISHES = [
 
 // What makes which dish; everything else is cooked on a stove. And what you call it
 const KIT_OF = {
-    coffee: 'kettle', tea: 'kettle', chai: 'kettle', moonmilk: 'kettle', biscuit: 'jar', shell: 'jar', shortbread: 'jar', macaron: 'jar', toast: 'toaster', waffle: 'toaster',
-    pie: 'oven', pizza: 'oven', cupcake: 'oven', cake: 'oven', croissant: 'oven', crab: 'oven', crumble: 'oven', buns: 'oven', pretzel: 'oven', swirl: 'oven',
+    coffee: 'kettle', tea: 'kettle', chai: 'kettle', moonmilk: 'kettle', biscuit: 'jar', shell: 'jar', shortbread: 'jar', macaron: 'jar', toast: 'toaster', waffle: 'toaster', toastie: 'toaster', crumpet: 'toaster',
+    pie: 'oven', pizza: 'oven', cupcake: 'oven', cake: 'oven', croissant: 'oven', crab: 'oven', crumble: 'oven', buns: 'oven', pretzel: 'oven', swirl: 'oven', tart: 'oven', souffle: 'oven',
     lemonade: 'blender', smoothie: 'blender', blossom: 'blender', shake: 'blender', coconut: 'blender',
-    icecream: 'icer', peach: 'icer', parfait: 'icer', star: 'icer', trifle: 'icer', float: 'icer', cocoa: 'coffee', latte: 'coffee',
+    icecream: 'icer', peach: 'icer', parfait: 'icer', star: 'icer', trifle: 'icer', float: 'icer', cocoa: 'coffee', latte: 'coffee', mocha: 'coffee', iceberg: 'coffee',
+    sundae: 'icer', lolly: 'icer',
   },
   KIT_NAMES = { kettle: 'kettle', jar: 'biscuit jar', toaster: 'toaster', stove: 'stove', oven: 'oven', blender: 'blender', icer: 'ice cream machine', coffee: 'coffee machine' },
   kitOf = (dish) => KIT_OF[dish] || 'stove';
@@ -535,7 +546,7 @@ const STAFF = [
     lv: 5,
     cost: {}, lesson: 610, wage: 45,
     note: 'Wrote “tray” on his tray.',
-    look: { sp: 'hedgehog', col: '#e9c79f', acc: 'apron', ac: '#e8566f' },
+    look: { sp: 'hedgehog', col: '#e9c79f', acc: 'apron', ac: '#e8566f', walk: 'pip' },
   },
   {
     id: 'dot',
@@ -545,7 +556,7 @@ const STAFF = [
     lv: 9,
     cost: {}, lesson: 2500, wage: 90,
     note: 'Reads packets. Very well.',
-    look: { sp: 'mouse', col: '#c9c3d4', acc: 'chef', ac: '#ffffff' },
+    look: { sp: 'mouse', col: '#c9c3d4', acc: 'chef', ac: '#ffffff', walk: 'dot' },
   },
   {
     id: 'fern',
@@ -555,7 +566,7 @@ const STAFF = [
     lv: 12,
     cost: {}, lesson: 5200, wage: 150,
     note: 'Sleeps one eye open.',
-    look: { sp: 'frog', col: '#93c96b', acc: 'straw', ac: '#f1cf6b' },
+    look: { sp: 'frog', col: '#93c96b', acc: 'straw', ac: '#f1cf6b', walk: 'fern' },
   },
   {
     id: 'otto',
@@ -565,7 +576,7 @@ const STAFF = [
     lv: 18,
     cost: {}, lesson: 21500, wage: 360,
     note: 'Nine cups. No hands left.',
-    look: { sp: 'otter', col: '#a9785a', acc: 'scarf', ac: '#ffb52e' },
+    look: { sp: 'otter', col: '#a9785a', acc: 'scarf', ac: '#ffb52e', walk: 'otto' },
   },
   {
     id: 'saffron',
@@ -575,7 +586,7 @@ const STAFF = [
     lv: 25,
     cost: {}, lesson: 69000, wage: 700,
     note: 'City trained. Sea trained better.',
-    look: { sp: 'fox', col: '#ee8a4a', acc: 'chef', ac: '#ffffff' },
+    look: { sp: 'fox', col: '#ee8a4a', acc: 'chef', ac: '#ffffff', walk: 'saffron' },
   },
   {
     id: 'august',
@@ -585,7 +596,7 @@ const STAFF = [
     lv: 31,
     cost: {}, lesson: 165000, wage: 1600,
     note: 'Forty years. Never spilled.',
-    look: { sp: 'bear', col: '#b98563', acc: 'bow', ac: '#38455f' },
+    look: { sp: 'bear', col: '#b98563', acc: 'bow', ac: '#38455f', walk: 'august' },
   },
   {
     id: 'mop',
@@ -595,7 +606,7 @@ const STAFF = [
     lv: 7,
     cost: {}, lesson: 1100, wage: 70,
     note: 'Finds one more crumb.',
-    look: { sp: 'rabbit', col: '#f6ead9', acc: 'apron', ac: '#7fc4c8' },
+    look: { sp: 'rabbit', col: '#f6ead9', acc: 'apron', ac: '#7fc4c8', walk: 'mop' },
   },
   {
     id: 'suds',
@@ -605,7 +616,7 @@ const STAFF = [
     lv: 20,
     cost: {}, lesson: 27000, wage: 420,
     note: 'Leaves a smell of lemons.',
-    look: { sp: 'otter', col: '#c9a58a', acc: 'apron', ac: '#ffd24d' },
+    look: { sp: 'otter', col: '#c9a58a', acc: 'apron', ac: '#ffd24d', walk: 'suds' },
   },
   {
     id: 'basil',
@@ -615,7 +626,7 @@ const STAFF = [
     lv: 16,
     cost: {}, lesson: 13500, wage: 280,
     note: 'Named after the soup.',
-    look: { sp: 'bear', col: '#b98563', acc: 'chef', ac: '#ffffff' },
+    look: { sp: 'bear', col: '#b98563', acc: 'chef', ac: '#ffffff', walk: 'barley' },
   },
 ];
 // Clothes are only for looks: wear what you like.
@@ -718,37 +729,50 @@ const CLOTHS = [
 
 // Inside the cafe. a, b: the two tones; wood: the boards below; m, c: a small motif and its colour.
 // art: a printed pattern instead of a motif, pan: another shape of panel below (both in papers.js).
+// Six papers have a floor that goes with them, for sale at the same level: Garden house, Candy shop, Under the sea, Snow lodge, Old harbour, Observatory.
 const WALLS = [
   { id: 'cream', name: 'Butter cream', a: '#fff0cf', b: '#fbe4b8', wood: '#8fc0b4', cost: 0 },
   { id: 'lemon', name: 'Lemon garden', a: '#fffdf2', b: '#fbf8e4', wood: '#93c2a0', art: 'lemon', c: '#f7cf3e', pan: 'fence', lv: 2, cost: { coins: 90 } },
   { id: 'mint', name: 'Mint leaves', a: '#d8efdc', b: '#c8e6d0', wood: '#fff3dc', m: 'leaf', c: '#6fae86', lv: 4, cost: { coins: 260 } },
+  { id: 'glass', name: 'Garden house', a: '#e6f2e6', b: '#dcecdd', wood: '#c9795c', art: 'garden', c: '#7fb07a', pan: 'brick', lv: 5, cost: { coins: 430 } },
   { id: 'picnic', name: 'Picnic gingham', a: '#fffaf0', b: '#fffaf0', wood: '#fbf6ea', art: 'gingham', c: '#c3d6ee', d: '#93b3dc', pan: 'tile', lv: 6, cost: { coins: 620 } },
   { id: 'rose', name: 'Rose garden', a: '#ffe3e0', b: '#ffd3d3', wood: '#c97a78', m: 'bloom', c: '#ee7f95', lv: 8, cost: { coins: 1300 } },
   { id: 'shells', name: 'Seashell sand', a: '#fbeedb', b: '#f7e6cf', wood: '#e8a08c', art: 'shells', c: '#f3b09b', pan: 'shell', lv: 10, cost: { coins: 2400 } },
   { id: 'teacups', name: 'Tea party', a: '#bcd8d0', b: '#b1d0c8', wood: '#f7eedc', art: 'cups', c: '#6f9cc0', pan: 'frame', lv: 12, cost: { coins: 4300 } },
+  { id: 'sweets', name: 'Candy shop', a: '#fffaf4', b: '#ffe6e8', wood: '#a5d8c6', art: 'candy', c: '#ec7f9c', pan: 'mints', lv: 13, cost: { coins: 5500 } },
   { id: 'tide', name: 'Little fish', a: '#cfe8f2', b: '#bcdcec', wood: '#4f86a6', m: 'fish', c: '#ff9d6b', lv: 14, cost: { coins: 6800 } },
+  { id: 'reef', name: 'Under the sea', a: '#4c9fae', b: '#4797a8', wood: '#eccda4', art: 'reef', c: '#f4a9a0', pan: 'shell', lv: 16, cost: { coins: 10800 } },
   { id: 'toadstool', name: 'Mushroom wood', a: '#ecd8b0', b: '#e5cea2', wood: '#96684c', art: 'mushrooms', c: '#d9604f', pan: 'slat', lv: 17, cost: { coins: 13500 } },
   { id: 'waves', name: 'Rolling waves', a: '#c9e4ec', b: '#bfdde7', wood: '#d9c4a2', art: 'waves', c: '#5dabb8', pan: 'low', lv: 20, cost: { coins: 24000 } },
   { id: 'plum', name: 'Plum dots', a: '#cdb7dc', b: '#bfa6d2', wood: '#7a5a8c', m: 'dot', c: '#ffe9b8', lv: 22, cost: { coins: 34000 } },
+  { id: 'lodge', name: 'Snow lodge', a: '#dbe9f4', b: '#d4e4f1', wood: '#b98058', art: 'snow', c: '#c9584f', pan: 'log', lv: 24, cost: { coins: 48000 } },
   { id: 'wisteria', name: 'Hanging wisteria', a: '#eaf0dc', b: '#e2ead2', wood: '#8fa98c', art: 'wisteria', c: '#a68fd0', pan: 'trellis', lv: 26, cost: { coins: 66000 } },
   { id: 'forest', name: 'Deep forest', a: '#4f7a68', b: '#46705f', wood: '#a9714f', m: 'leaf', c: '#a8cf8c', lv: 30, cost: { coins: 118000 } },
+  { id: 'harbour', name: 'Old harbour', a: '#f5ecd8', b: '#f0e5cd', wood: '#4a6c88', art: 'harbour', c: '#c8604d', pan: 'hull', lv: 31, cost: { coins: 128000 } },
   { id: 'stars', name: 'Moon and stars', a: '#3c4a7c', b: '#364373', wood: '#5a4a78', art: 'stars', c: '#f8dd8c', pan: 'arch', trim: '#e2bd6a', lv: 34, cost: { coins: 165000 } },
+  { id: 'orrery', name: 'Observatory', a: '#35525c', b: '#314c56', wood: '#83553f', art: 'orrery', c: '#e0b468', pan: 'books', lv: 36, cost: { coins: 185000 } },
 ];
 // kind: how it is laid (plank and check in room.js, all others in floors.js). joint: what shows between the pieces.
 const FLOORS = [
   { id: 'oak', name: 'Old oak', kind: 'plank', a: '#dcae7e', b: '#c6905f', cost: 0 },
   { id: 'painted', name: 'Painted boards', kind: 'painted', a: '#f6ecd8', b: '#c3d9cd', joint: '#a08c78', lv: 2, cost: { coins: 75 } },
   { id: 'cobble', name: 'Harbour cobbles', kind: 'cobble', a: '#e0d0b8', b: '#bcb3a6', joint: '#978b76', lv: 4, cost: { coins: 230 } },
+  { id: 'brick', name: 'Garden house bricks', kind: 'weave', a: '#e2ab8a', b: '#cf8f70', joint: '#93a071', lv: 5, cost: { coins: 360 } },
   { id: 'honey', name: 'Honey pine', kind: 'plank', a: '#f3cf95', b: '#e6b873', lv: 6, cost: { coins: 520 } },
   { id: 'tatami', name: 'Straw mats', kind: 'tatami', a: '#eedcae', b: '#dcc793', c: '#7c9a78', joint: '#a8925f', lv: 9, cost: { coins: 1750 } },
   { id: 'herring', name: 'Herringbone oak', kind: 'herring', a: '#e6bd8a', b: '#c99663', joint: '#8a5f42', lv: 11, cost: { coins: 3100 } },
   { id: 'tea', name: 'Tea room tiles', kind: 'check', a: '#fff6e2', b: '#9fcfc6', lv: 12, cost: { coins: 4400 } },
+  { id: 'candy', name: 'Candy shop tiles', kind: 'candy', a: '#fff6ec', b: '#fbd3d8', c: '#cdeadd', d: '#f6b3c0', joint: '#e3b9ac', lv: 13, cost: { coins: 5600 } },
   { id: 'comb', name: 'Honeycomb tiles', kind: 'hex', a: '#fff5de', b: '#f3cd84', joint: '#c9a87c', lv: 15, cost: { coins: 8800 } },
+  { id: 'scale', name: 'Under the sea tiles', kind: 'scale', a: '#d7ece0', b: '#9ccfc8', c: '#f8d9cd', joint: '#7fb3b2', lv: 16, cost: { coins: 11000 } },
   { id: 'walnut', name: 'Dark walnut', kind: 'plank', a: '#8f5f49', b: '#764a3a', lv: 18, cost: { coins: 17000 } },
   { id: 'pebble', name: 'Pebble terrazzo', kind: 'terrazzo', a: '#f8f1e6', b: '#f1e7d9', joint: '#c79c55', chips: ['#bcd6c9', '#f2c8b6', '#c6d2dd', '#ead9b2', '#d8c9d4'], lv: 21, cost: { coins: 32000 } },
+  { id: 'birch', name: 'Snow lodge parquet', kind: 'parquet', a: '#eedcbe', b: '#e3cba6', c: '#cfab80', d: '#c2dbe9', joint: '#ab8a66', lv: 24, cost: { coins: 56000 } },
   { id: 'berry', name: 'Strawberry tiles', kind: 'check', a: '#fff3ea', b: '#f2a3a0', lv: 26, cost: { coins: 78000 } },
   { id: 'wave', name: 'Sea mosaic', kind: 'mosaic', a: '#e2efe6', b: '#bfded8', c: '#5b93a3', d: '#fff6e0', joint: '#8fb0b0', lv: 29, cost: { coins: 108000 } },
+  { id: 'deck', name: 'Old harbour deck', kind: 'deck', a: '#e2c39a', b: '#cfab7e', c: '#4a6c88', d: '#fbf0d8', e: '#c8604d', joint: '#5f5450', lv: 31, cost: { coins: 119000 } },
   { id: 'night', name: 'Starry night tiles', kind: 'stars', a: '#626a92', b: '#525a82', c: '#b9bdd6', d: '#ffe9ae', joint: '#3a4064', lv: 34, cost: { coins: 138000 } },
+  { id: 'dial', name: 'Observatory floor', kind: 'dial', a: '#66838a', b: '#587580', c: '#e9c37c', d: '#f6e6bd', joint: '#cda35f', lv: 36, cost: { coins: 158000 } },
 ];
 
 // Things to put up inside the cafe, one of each; models are in decor.js, you place them yourself (decorate.js).

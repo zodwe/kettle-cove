@@ -446,6 +446,7 @@ const Hair = (() => {
       w = white ? 0.058 : 0.067,
       h = type === 'sharp' ? 0.07 : white ? 0.079 : 0.09,
       y0 = white ? -0.002 : -0.003;
+    k.wet = 1; // it catches the light (paint.js)
     if (white) disc('#fffaf3', 0, 0, W * 0.96, T * 0.95, 0.005, 'lit', soft);
     else disc(INK, 0, 0, W, T, 0.005, 'lit', soft);
     const x0 = white ? -0.008 : 0;
@@ -453,6 +454,7 @@ const Hair = (() => {
     disc(o.iris, x0, y0 - h * 0.16, w * 0.9, h * 0.76, 0.0105);
     disc(pale, x0, y0 - h * 0.5, w * 0.62, h * 0.34, 0.013);
     disc(INK, x0, y0 + h * 0.06, w * 0.46, h * 0.46, 0.0155);
+    k.wet = 0;
     if (type === 'star') disc('#ffffff', lit(0.022), 0.034, 0.036, 0.042, 0.0185, 'glow', (a) => 0.36 + 0.64 * Math.abs(Math.cos(2 * a)) ** 3);
     else disc('#ffffff', x0 + lit(0.021), y0 + h * 0.42, w * 0.35, h * 0.3, 0.0185, 'glow');
     disc('#ffffff', x0 - lit(0.024), y0 - h * 0.46, w * 0.16, h * 0.13, 0.0185, 'glow');

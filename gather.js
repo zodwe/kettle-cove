@@ -425,9 +425,9 @@ const Gather = (() => {
   function empty(o) {
     o.on = false;
     o.back = Infinity; // comes back tomorrow, in the same place
-    const n = items.indexOf(o),
+    const n = o.what === 'keep' ? -1 : items.indexOf(o),
       L = api.taken();
-    if (o.what !== 'keep' && !L.includes(n)) L.push(n);
+    if (!L.includes(n)) L.push(n);
   }
   function fly(o, x, y, z, hop) {
     const u = api.you();

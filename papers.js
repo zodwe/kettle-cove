@@ -124,6 +124,82 @@ const Papers = (() => {
     },
     hung = (L) => L.map(([c, P]) => [c, P, 1]);
 
+  // the pictures of the papers that have a floor of their own
+  const pot1 = (c) => [[c, [[-0.075, 0.13], [0.075, 0.13], [0.052, 0], [-0.052, 0]]], [mixc(c, '#ffffff', 0.22), rect(0, 0.135, 0.176, 0.036)]],
+    POTS = [
+      [...[-0.09, -0.03, 0.04, 0.1].map((x, i) => ['#7fae74', stroke([[x * 0.3, 0.13], [x, 0.3 + (i % 2) * 0.05]], 0.014)]), ...[-0.1, 0, 0.1].map((x) => ['#93bf83', leaf(x * 0.3, 0.15, 0.14, 0.09, PI / 2 - x * 9)]), ...[[-0.095, 0.31], [0.0, 0.37], [0.1, 0.32]].flatMap(([x, y]) => flower(x, y, 0.066, '#e8776c', '#ffd98a')), ...pot1('#d18a68')],
+      [...[-1.15, -0.7, -0.25, 0.25, 0.7, 1.15].map((t, i) => [i % 2 ? '#6fa676' : '#86b985', leaf(0, 0.13, 0.31 - Math.abs(t) * 0.06, 0.07, PI / 2 + t)]), ...pot1('#f3e6cf')],
+      [['#79ab7d', soft([[-0.062, 0.12], [0.062, 0.12], [0.07, 0.24], [0, 0.35], [-0.07, 0.24]])], ...[-0.03, 0.0, 0.03].map((x) => ['#a3cb9c', stroke([[x, 0.15], [x * 1.1, 0.31]], 0.009)]), ...flower(0, 0.355, 0.05, '#f6b3bd', '#ffe39a'), ...pot1('#8db7bd')],
+      [['#7fae74', stroke([[0, 0.12], [0.012, 0.24], [0, 0.36]], 0.016)], ...oval(0, 0.36, 0.1, 0.1, 0, 5).map(([x, y], i) => [i % 2 ? '#8fbf82' : '#a4cd92', oval(x, y, 0.075, 0.07, 0, 9)]), ['#97c589', oval(0, 0.36, 0.08, 0.08, 0, 9)], ...[[-0.07, 0.32], [0.06, 0.4], [0.075, 0.3], [-0.03, 0.42]].map(([x, y]) => ['#f0a24e', oval(x, y, 0.03, 0.03, 0, 9)]), ...pot1('#d18a68')],
+    ],
+    twirl = (x, y, r, a, b, n = 6) => [[a, oval(x, y, r, r, 0, 18)], ...Array.from({ length: n }, (_, i) => {
+      const t = (i * TAU) / n,
+        on = (t, k) => [x + Math.cos(t) * r * k, y + Math.sin(t) * r * k];
+      return [b, [on(t, 0.04), on(t + 0.25, 0.55), on(t + 0.5, 0.97), on(t + 0.77, 0.99), on(t + 1.02, 0.97), on(t + 0.75, 0.55)]];
+    })],
+    SWEETS = [
+      [['#fffaf0', rect(0, -0.1, 0.018, 0.17)], ...twirl(0, 0.045, 0.095, '#fff4ec', '#ec7f9c')],
+      [['#8accb4', [[-0.05, 0], [-0.135, 0.06], [-0.115, 0], [-0.135, -0.06]]], ['#8accb4', [[0.05, 0], [0.135, -0.06], [0.115, 0], [0.135, 0.06]]], ...twirl(0, 0, 0.072, '#e9f7ee', '#8accb4', 5)],
+      [['#f2b95f', soft([[-0.085, -0.075], [0.085, -0.075], [0.07, 0.035], [0, 0.09], [-0.07, 0.035]])], ['#fbdc9c', oval(-0.028, 0.03, 0.016, 0.03, -0.35, 8)], ...[[-0.04, -0.03], [0.03, -0.045], [0.045, 0.02], [0.0, 0.0]].map(([x, y]) => ['#fff3d6', oval(x, y, 0.009, 0.009, 0, 6)])],
+    ],
+    CORAL = [[0, 0.02, 0.34, PI / 2], [0, 0.1, 0.2, 2.3], [0, 0.14, 0.2, 0.75], [-0.08, 0.18, 0.12, 1.4], [0.09, 0.22, 0.12, 1.9], [0, 0.24, 0.12, 0.9]].map(([x, y, l, t]) => ['#f0958c', soft([[x - Math.sin(t) * 0.024, y + Math.cos(t) * 0.024], [x + Math.sin(t) * 0.024, y - Math.cos(t) * 0.024], [x + Math.cos(t) * l + Math.sin(t) * 0.02, y + Math.sin(t) * l - Math.cos(t) * 0.02], [x + Math.cos(t) * l - Math.sin(t) * 0.02, y + Math.sin(t) * l + Math.cos(t) * 0.02]], 2)]),
+    FANCORAL = [['#f6cfa0', soft([[-0.03, 0], [0.03, 0], [0.16, 0.14], [0.13, 0.29], [0, 0.35], [-0.13, 0.29], [-0.16, 0.14]])], ...[-0.8, -0.4, 0, 0.4, 0.8].map((t) => ['#e6ae78', stroke([[0, 0.02], [Math.sin(t) * 0.18, 0.02 + Math.cos(t) * 0.27]], 0.011)])],
+    TURTLE = [
+      ...[[0.12, 0.1, 0.19, 1.0], [0.1, -0.09, 0.17, -0.9], [-0.13, 0.08, 0.12, 2.4], [-0.13, -0.08, 0.12, -2.4]].map(([x, y, l, t]) => ['#a5cf9b', leaf(x, y, l, 0.1, t)]),
+      ['#b4d9a6', oval(0.235, 0.0, 0.065, 0.05, 0, 12)],
+      ['#2f5a62', oval(0.255, 0.012, 0.01, 0.012, 0, 7)],
+      ['#5f9a74', oval(0, 0, 0.185, 0.14, 0, 16)],
+      ['#8dbd84', oval(0, 0, 0.05, 0.056, 0, 6)],
+      ...Array.from({ length: 6 }, (_, i) => ['#7aae7a', oval(Math.cos((i * TAU) / 6 + 0.5) * 0.115, Math.sin((i * TAU) / 6 + 0.5) * 0.088, 0.036, 0.03, 0, 6)]),
+    ],
+    JELLY = [
+      ...[-0.09, -0.03, 0.03, 0.09].map((x, i) => [i % 2 ? '#f7c6c4' : '#fbdcd4', stroke([0, 1, 2, 3, 4, 5].map((q) => [x + Math.sin(q * 1.4 + i) * 0.02, -0.01 - q * (0.05 + (i % 2) * 0.012)]), 0.018, 0.4)]),
+      ['#f5b3b4', soft([[-0.135, 0], [-0.11, 0.1], [0, 0.155], [0.11, 0.1], [0.135, 0], [0.07, 0.014], [0, -0.004], [-0.07, 0.014]])],
+      ['#fbd6d0', oval(-0.045, 0.085, 0.032, 0.02, 0.6, 9)],
+      ...[-0.04, 0.04].map((x) => ['#8a5a6a', oval(x, 0.045, 0.009, 0.011, 0, 7)]),
+    ],
+    // a fir with snow on every step of it
+    fir = (c, snow) => [['#9c7a66', rect(0, 0.02, 0.05, 0.12)], ...[[0.06, 0.24, 0.27], [0.2, 0.19, 0.24], [0.33, 0.135, 0.22]].flatMap(([y, r, h]) => [[c, soft([[-r, y], [0, y - 0.025], [r, y], [0.02, y + h], [-0.02, y + h]], 2)], [snow, [[-r * 0.42, y + h * 0.56], [-0.02, y + h * 1.0], [0.02, y + h * 1.0], [r * 0.42, y + h * 0.56], [r * 0.2, y + h * 0.63], [0, y + h * 0.5], [-r * 0.2, y + h * 0.63]]]])],
+    HUT = [['#a9714f', rect(0, 0.1, 0.34, 0.2)], ['#8a5a45', rect(0, 0.06, 0.34, 0.012)], ['#8a5a45', rect(0, 0.13, 0.34, 0.012)], ['#ffd98a', rect(-0.085, 0.105, 0.075, 0.08)], ['#7a4a3c', rect(0.085, 0.07, 0.075, 0.14)], ['#8a7a78', rect(0.1, 0.33, 0.055, 0.14)], ['#ffffff', soft([[-0.235, 0.185], [0.235, 0.185], [0.2, 0.25], [0.04, 0.37], [-0.04, 0.37], [-0.2, 0.25]], 2)]],
+    FLAKE = Array.from({ length: 3 }, (_, i) => ['#fff6e6', move([['', rect(0, 0, 0.17, 0.02)]], 0, 0, (i * PI) / 3 + PI / 2)[0][1]]).concat([['#fff6e6', oval(0, 0, 0.032, 0.032, 0, 6)]]),
+    round = (c, r, t, x = 0, y = 0) => [0, 1, 2, 3].map((q) => [c, stroke(arc(x, y, r, (q * PI) / 2, ((q + 1) * PI) / 2 + 0.01, 8), t)]),
+    QUAY = [
+      // an anchor
+      [...round('#4a6c88', 0.03, 0.016, 0, 0.17), ['#4a6c88', rect(0, 0.0, 0.03, 0.29)], ['#4a6c88', rect(0, 0.095, 0.15, 0.026)], ['#4a6c88', stroke(arc(0, -0.02, 0.13, PI + 0.25, TAU - 0.25, 10), 0.036, 0.5)], ...[-1, 1].map((s) => ['#4a6c88', [[s * 0.155, 0.0], [s * 0.15, -0.085], [s * 0.09, -0.045]]]), ['#c8604d', stroke([[-0.07, 0.13], [0.03, 0.04], [-0.03, -0.04], [0.06, -0.1]], 0.016)]],
+      // a lighthouse
+      [['#8fae9a', soft([[-0.16, -0.155], [0.16, -0.155], [0.1, -0.11], [-0.1, -0.11]], 2)], ['#fffaf0', [[-0.062, -0.12], [0.062, -0.12], [0.04, 0.07], [-0.04, 0.07]]], ['#c8604d', [[-0.058, -0.08], [0.058, -0.08], [0.051, -0.03], [-0.051, -0.03]]], ['#c8604d', [[-0.047, 0.015], [0.047, 0.015], [0.04, 0.07], [-0.04, 0.07]]], ['#4a6c88', rect(0, 0.077, 0.115, 0.018)], ['#f6cf74', rect(0, 0.108, 0.058, 0.05)], ['#4a6c88', [[-0.05, 0.13], [0.05, 0.13], [0, 0.185]]], ...[-1, 1].map((s) => ['#f6dfa2', [[s * 0.04, 0.108], [s * 0.17, 0.15], [s * 0.17, 0.066]]])],
+      // a wheel
+      [...[0, 1, 2, 3].map((q) => ['#a9714f', move([['', rect(0, 0, 0.34, 0.022)]], 0, 0, (q * PI) / 4)[0][1]]), ...round('#c08a5e', 0.107, 0.034), ['#c08a5e', oval(0, 0, 0.04, 0.04, 0, 12)], ['#e9b85c', oval(0, 0, 0.02, 0.02, 0, 9)]],
+    ],
+    SUNS = (c, dim) => [
+      ...[0.3, 0.48, 0.66].flatMap((r) => round(dim, r, 0.013)),
+      [c, star(0, 0, 0.2, 0, 12)],
+      ['#f8dd9a', oval(0, 0, 0.115, 0.115, 0, 18)],
+      ...[-0.035, 0.035].map((x) => ['#7a5a4a', oval(x, 0.012, 0.01, 0.013, 0, 7)]),
+      ['#7a5a4a', stroke(arc(0, 0.0, 0.035, PI + 0.5, TAU - 0.5, 5), 0.01)],
+      ...[[0.3, 0.9, 0.04, '#e7a98c'], [0.48, 2.6, 0.062, '#8fc0bd'], [0.48, 5.6, 0.034, '#f3e3bd'], [0.66, 5.0, 0.05, '#b9a6cf'], [0.66, 0.35, 0.085, '#e8c07a']].flatMap(([r, t, s, q], i) => {
+        const x = Math.cos(t) * r,
+          y = Math.sin(t) * r;
+        return [[q, oval(x, y, s, s, 0, 16)], [mixc(q, '#ffffff', 0.35), oval(x - s * 0.3, y + s * 0.32, s * 0.36, s * 0.26, 0.6, 8)], ...(i > 3 ? [['#fbeec6', stroke([[x - s * 1.8, y - s * 0.55], [x - s * 0.9, y - s * 0.48], [x, y - s * 0.2], [x + s * 0.9, y + s * 0.2], [x + s * 1.8, y + s * 0.55]], 0.02, 0.4)]] : [])];
+      }),
+    ],
+    // a little bear drawn from star to star, and a long glass that looks at it
+    SKIES = (c, dim) => {
+      const P = [[-0.52, 0.42], [-0.33, 0.5], [-0.17, 0.4], [0.02, 0.34], [0.06, 0.12], [0.32, 0.14], [0.36, 0.38]];
+      return [
+        ...P.slice(1).map((q, i) => [dim, stroke([P[i], q], 0.01)]),
+        [dim, stroke([P[6], P[3]], 0.01)],
+        ...P.map(([x, y], i) => ['#fbeec6', star(x, y, i % 3 ? 0.04 : 0.056, i, 5)]),
+        ...[-0.13, 0, 0.13].map((x) => ['#a9714f', stroke([[0, -0.36], [x * 1.3, -0.66]], 0.024)]),
+        ...move([[c, rect(-0.1, 0, 0.26, 0.1)], [mixc(c, '#ffffff', 0.3), rect(0.1, 0, 0.22, 0.13)], [c, rect(0.22, 0, 0.035, 0.155)], ['#a9714f', rect(-0.25, 0, 0.06, 0.07)]], 0, -0.32, 0.65),
+      ];
+    },
+    // a picture wider than one strip: its middle lies at strip number `at` of every n, each strip draws what falls on it
+    across = (L, i, n, at, w) => [-1, 0, 1].flatMap((k) => {
+      const x = (at + k * n - (i % n)) * w;
+      return Math.abs(x) > w * 2.5 ? [] : move(L, x, 0);
+    });
+
   /* ---------- whole strips: i counts them, w wide, from b up ---------- */
   // two pictures by turns, set like the squares of a chess board
   const turns = (A, B, i, w, b, gap = 0.5, s = 1) => {
@@ -179,6 +255,126 @@ const Papers = (() => {
         else out.push(...[[-0.1, 0.03], [0.07, -0.05]].map(([x, d]) => ['#aebbe2', oval(x, y + d, 0.012, 0.012, 0, 6)]));
       }
       return out;
+    },
+    // looking out of a glass house: white bars with round tops, pots on a shelf, ivy from above
+    garden(p, i, w, b) {
+      const y = b + 0.42,
+        far = ['#c9e0c4', '#bcd8ba'];
+      return [
+        ...[-0.15, 0.02, 0.16].map((x, q) => [far[(i + q) % 2], leaf(x, y - 0.1, 0.75 + ((i * 3 + q * 5) % 4) * 0.16, 0.17, PI / 2 + (q - 1) * -0.16)]),
+        ['#fffdf5', rect(0, y + 0.72, w, 0.022)],
+        ...move(POTS[i % 4], 0, y),
+        ['#d8b58a', rect(0, y - 0.022, w, 0.045)],
+        ['#b98f68', rect(0, y - 0.05, w, 0.014)],
+        ...hung([
+          ['#fffdf5', [[-w / 2, TOP], [-w / 2, TOP - 0.44], ...arc(0, TOP - 0.44, w / 2 - 0.016, PI, 0, 12), [w / 2, TOP - 0.44], [w / 2, TOP]]],
+          ...(i % 2 ? [] : [0, 1, 2, 3, 4, 5].map((j) => [j % 2 ? '#8fbc80' : '#a9cd93', leaf(0.02 * Math.sin(j * 2 + i), TOP - 0.1 - j * 0.06 * (1 + (i % 4) * 0.12), 0.11 - j * 0.006, 0.065, j % 2 ? -0.7 : PI + 0.7)])),
+        ]),
+        ['#fffdf5', rect(-w / 2, (y + TOP) / 2, 0.032, TOP - y)],
+        ['#fffdf5', rect(w / 2, (y + TOP) / 2, 0.032, TOP - y)],
+      ];
+    },
+    // an awning above, sweets below
+    candy(p, i, w, b) {
+      const out = [];
+      for (let j = 0, y = b + 0.42; y < TOP - 0.4; j++, y += 0.29) if ((i + j) % 2) out.push(...move(SWEETS[(((i + j) >> 1) + j) % 3], 0, y, Math.sin(i * 2.3 + j * 1.9) * 0.22, 1.1));
+      const c = i % 2 ? p.c : '#fffdf6',
+        dark = mixc(c, '#8a4058', 0.12);
+      return [...out, ...hung([[dark, oval(0, TOP - 0.3, w / 2, 0.115, 0, 12, PI, TAU)], [c, oval(0, TOP - 0.29, w / 2, 0.1, 0, 12, PI, TAU)], [c, rect(0, TOP - 0.15, w, 0.3)], [dark, rect(0, TOP - 0.285, w, 0.012)]])];
+    },
+    // weed that sways, corals, a turtle and a jellyfish, and light from above
+    reef(p, i, w, b) {
+      const T = ['#6db5bd', '#5aa9b4'],
+        weed = (x, h, c, q) => [
+          [c, stroke([0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => [x + Math.sin(t * 5 + q) * 0.05, b - 0.05 + t * h]), 0.026, 0.4)],
+          ...Array.from({ length: Math.floor(h / 0.13) }, (_, j) => [c, leaf(x + Math.sin((((j + 1) * 0.13) / h) * 5 + q) * 0.05, b - 0.05 + (j + 1) * 0.13, 0.15, 0.06, j % 2 ? 0.75 : PI - 0.75)]),
+        ],
+        k = i % 6;
+      return [
+        ...hung([[T[0], [[-w / 2, TOP], [w / 2, TOP], ...Array.from({ length: 7 }, (_, q) => [w / 2 - (q * w) / 6, TOP - 0.2 - 0.045 * Math.cos((q * TAU) / 6)])]]]),
+        [T[1], oval(-w / 2, b, 0.3, 0.32, 0, 10, 0, PI)],
+        ...(k === 1 || k === 4 ? weed(0.03, k === 1 ? 1.5 : 1.05, '#3f8f86', i) : []),
+        ...(k === 1 || k === 5 ? weed(-0.12, k === 1 ? 0.8 : 0.62, '#7cc49a', i + 2) : []),
+        ...(k === 0 || k === 3 ? move(k ? FANCORAL : CORAL, k ? 0.05 : -0.03, b - 0.02, 0, 1.25) : []),
+        ...across(move(TURTLE, 0, b + 1.12, 0.25, 1.2), i, 6, 2.5, w),
+        ...across(move(JELLY, 0, b + 1.4, -0.12, 1.15), i, 6, 5.4, w),
+        ...[[0.1, 0.55], [-0.08, 1.25], [0.02, 1.78]].flatMap(([x, y], q) => ((i + q) % 3 ? [] : [['#a9dadb', oval(x, b + y, 0.03, 0.03, 0, 10)], ['#6db5bd', oval(x + 0.004, b + y - 0.004, 0.021, 0.021, 0, 9)], ['#a9dadb', oval(x + 0.06, b + y + 0.08, 0.014, 0.014, 0, 8)]])),
+      ];
+    },
+    // firs in the snow, and a knitted edge
+    snow(p, i, w, b) {
+      const hill = (x) => 0.2 + 0.09 * Math.sin((x / (w * 6)) * TAU),
+        x0 = i * w,
+        top = [0.5, 0.25, 0, -0.25, -0.5].map((t) => [t * w, b + 0.26 + hill(x0 + t * w)]),
+        low = [0.5, 0.25, 0, -0.25, -0.5].map((t) => [t * w, b + 0.12 + hill(-(x0 + t * w) * 2) * 0.7]),
+        red = p.c,
+        out = [];
+      for (let j = 0; j < 5; j++) if ((i * 2 + j * 3) % 5 < 2) out.push(['#ffffff', oval(Math.sin(i * 3.1 + j * 2.3) * 0.13, b + 0.95 + j * 0.23, 0.02, 0.02, 0, 7)]);
+      out.push(...across(move(fir('#8fb2c8', '#eaf2f8'), 0, b + 0.3, 0, 1.25), i, 3, 1.5, w), ...across(move(fir('#8fb2c8', '#eaf2f8'), 0, b + 0.34, 0, 0.9), i, 3, 2.4, w));
+      out.push(['#e3edf5', [...top, [-w / 2, b - 0.05], [w / 2, b - 0.05]]]);
+      out.push(...across(move(fir('#578a7d', '#ffffff'), 0, b + 0.14, 0, 1.5), i, 5, 0.9, w), ...across(move(fir('#6f9c90', '#ffffff'), 0, b + 0.12, 0, 0.95), i, 5, 2.1, w), ...across(move(HUT, 0, b + 0.2, 0, 1.1), i, 10, 8.5, w));
+      out.push(['#ffffff', [...low, [-w / 2, b - 0.05], [w / 2, b - 0.05]]]);
+      return [
+        ...out,
+        ...hung([
+          [red, rect(0, TOP - 0.21, w, 0.42)],
+          ...[-0.375, -0.125, 0.125, 0.375].flatMap((t) => [['#fff6e6', rect(t * w, TOP - 0.115, w / 8, 0.022)], ['#fff6e6', rect(t * w, TOP - 0.36, w / 8, 0.022)]]),
+          ['#fff6e6', rect(0, TOP - 0.415, w, 0.02)],
+          ...(i % 2 ? FLAKE : [['#fff6e6', [[0, 0.085], [0.07, 0], [0, -0.085], [-0.07, 0]]], [red, [[0, 0.04], [0.034, 0], [0, -0.04], [-0.034, 0]]]]).map(([c, P]) => [c, P.map(([x, y]) => [x, y + TOP - 0.238])]),
+        ]),
+      ];
+    },
+    // a net of rope with something from the quay in every opening, little flags above
+    harbour(p, i, w, b) {
+      const out = [],
+        h = 0.94,
+        s = i % 2 ? 1 : -1;
+      for (let y = TOP - 0.42 - h / 2, j = 0; y > b - h; y -= h / 2, j++) {
+        const u = j % 2 ? s : -s;
+        for (const [c, t] of [['#c9a874', 0.034], ['#e3c996', 0.018]]) out.push([c, stroke([[(-u * w) / 2, y - h / 4], [(u * w) / 2, y + h / 4]], t)]);
+      }
+      const knot = (x, y) => [['#c9a874', oval(x, y, 0.036, 0.036, 0, 10)], ['#e3c996', oval(x, y, 0.024, 0.024, 0, 9)]];
+      for (let y = TOP - 0.42 - h / 4, j = 0; y > b - h; y -= h / 2, j++) out.push(...knot((j % 2 ? -s : s) * (w / 2), y), ...knot((j % 2 ? s : -s) * (w / 2), y + h / 2));
+      for (let j = -1; j < 4; j++) for (const side of [-1, 1]) if ((j % 2 !== 0) === (s === side)) {
+        const n = (i + side) >> 1; // the opening lies between two strips
+        out.push(...move(QUAY[(n + j + 9) % 3], (side * w) / 2, TOP - 0.42 - h / 4 - (j * h) / 2 - h / 2, 0, 1.12));
+      }
+      const F = [['#c8604d', '#fff8ea'], ['#fff8ea', '#4a6c88'], ['#e9b85c', '#4a6c88'], ['#4a6c88', '#fff8ea']];
+      return [
+        ...out,
+        ...hung([
+          ...[-0.25, 0.25].flatMap((t, q) => {
+            const [c, d] = F[(i * 2 + q) % 4],
+              x = t * w,
+              k = 0.082;
+            return [[c, [[x - k, TOP - 0.14], [x + k, TOP - 0.14], [x + k, TOP - 0.31], [x - k, TOP - 0.31]]], (i + q) % 2 ? [d, rect(x, TOP - 0.225, 0.07, 0.074)] : [d, [[x - k, TOP - 0.14], [x + k, TOP - 0.14], [x - k, TOP - 0.31]]]];
+          }),
+          ['#c9a874', rect(0, TOP - 0.135, w, 0.026)],
+        ]),
+      ];
+    },
+    // the sun and its planets in brass, a row of moons above them
+    orrery(p, i, w, b) {
+      const c = p.c,
+        dim = mixc(c, p.a, 0.5),
+        d = i % 8;
+      const out = [...across(move(SUNS(c, dim), 0, b + 1.02), i, 8, 2, w), ...across(move(SKIES(c, dim), 0, b + 1.0), i, 8, 6, w)];
+      for (let j = 0; j < 4; j++) if ((i * 3 + j * 5) % 7 < 2 && (d > 4 || j === 3 || d === 0)) out.push(['#d9e3dc', star(Math.sin(i * 2.7 + j * 4) * 0.13, b + 0.3 + j * 0.42, 0.03, 0, 4)]);
+      const f = ((i % 8) - 4) / 4, // new moon to full moon and back again
+        full = 1 - Math.abs(f),
+        y = TOP - 0.23,
+        r = 0.085,
+        lit = f < 0 ? 1 : -1;
+      return [
+        ...out,
+        ...hung([
+          ['#27404a', rect(0, TOP - 0.21, w, 0.42)],
+          [c, rect(0, TOP - 0.42, w, 0.022)],
+          [dim, oval(0, y, r, r, 0, 18)],
+          ...(full > 0.1 ? [['#fbeec6', [...arc(0, y, r, -PI / 2, PI / 2, 10).map(([x, q]) => [x * lit, q]), ...arc(0, y, r, PI / 2, -PI / 2, 10).slice(1, -1).map(([x, q]) => [x * lit * (1 - 2 * full), q])]]] : []),
+          ...[-1, 1].map((s) => [c, star((s * w) / 2, y, 0.034, 0, 4)]),
+        ]),
+      ];
     },
   };
   // the older ones, only for their samples
@@ -277,6 +473,30 @@ const Papers = (() => {
       for (let a = 0; a < 2; a++) for (let j = 0; j < 4; j++) low(0.2, (a + j) % 2 ? light : mixc(p.c, '#ffffff', 0.35), (a - 0.5) * s, 0.24 + j * 0.212, s - 0.012, 0.0, 0.03);
     } else if (p.pan === 'slat') {
       for (let a = 0; a < 3; a++) k.add(GEO.cyl(1, 8), a % 2 ? own : light, [(a - 1) * (w / 3), 0.58, 0], [w / 6.6, 0.88, 0.035], [0, 0, 0], 'lit', 0.12);
+    } else if (p.pan === 'brick') {
+      for (let j = 0; j < 5; j++) low(0.19, vary(c, (i * 0.31 + j * 0.47) % 1, 0.4), j % 2 ? -w / 2 : 0, 0.13 + j * 0.2, w - 0.02, 0, 0.03);
+    } else if (p.pan === 'mints') {
+      const y = 0.62;
+      k.add(GEO.cyl(1, 18), '#fffaf2', [0, y, 0], [0.15, 0.024, 0.15], disc, 'lit', 0);
+      k.add(GEO.cyl(1, 18), i % 2 ? '#f7b9c4' : '#fbe0a4', [0, y, 0.008], [0.115, 0.024, 0.115], disc, 'lit', 0);
+      k.add(GEO.cyl(1, 14), '#fffaf2', [0, y, 0.014], [0.05, 0.024, 0.05], disc, 'lit', 0);
+      low(0.05, light, 0, 0.3, w, 0, 0.03);
+    } else if (p.pan === 'log') {
+      for (let j = 0; j < 4; j++) k.add(GEO.cyl(1, 12), mixc(c, j % 2 ? '#ffffff' : '#7a4a3c', 0.1), [0, 0.15 + j * 0.252, -0.075], [0.13, w, 0.13], [0, 0, PI / 2], 'lit', 0.12);
+    } else if (p.pan === 'hull') {
+      for (let j = 0; j < 4; j++) low(0.225, mixc(c, j % 2 ? '#ffffff' : '#2b3e54', 0.08), 0, 0.2 + j * 0.24, w, -0.01, 0.04);
+      if (i % 3 === 1) for (const [r, q, z] of [[0.155, '#d9a95a', 0.012], [0.115, '#9fcbd6', 0.018], [0.06, '#c5e2e6', 0.022]]) k.add(GEO.cyl(1, 18), q, [0, 0.6, z], [r, 0.024, r], disc, 'lit', 0);
+    } else if (p.pan === 'books') {
+      const C = ['#b9685a', '#d9b06a', '#5f8f8c', '#7a6a98', '#e6d6b4', '#6b86a8'];
+      for (let q = 0; q < 2; q++) {
+        low(0.05, light, 0, 0.17 + q * 0.42, w, 0.01, 0.06);
+        low(0.36, mixc(c, '#2b1c28', 0.55), 0, 0.375 + q * 0.42, w, -0.012, 0.03);
+        for (let a = 0; a < 5; a++) {
+          const v = (i * 5 + a * 3 + q * 7) % 6,
+            tall = 0.24 + ((i * 3 + a * 5 + q) % 4) * 0.026;
+          if ((i + a * 2 + q * 3) % 9 !== 4) low(tall, C[v], ((a - 2) * w) / 5, 0.195 + q * 0.42 + tall / 2, w / 5 - 0.012, 0.004, 0.03);
+        }
+      }
     } else if (p.pan === 'trellis') {
       for (const s of [-1, 1]) for (let j = 0; j < 2; j++) k.add(GEO.box(0.035, w * 1.4, 0.02, 0.006, 1), light, [0, 0.16 + w * (j + 0.5), s > 0 ? 0.004 : 0.016], 1, [0, 0, (s * PI) / 4], 'lit', 0);
     }
@@ -286,7 +506,8 @@ const Papers = (() => {
     const w = 0.42,
       f = 34 / (w * 3), // three strips
       b = HIGH[p.pan] || 1.04,
-      y0 = p.art === 'waves' || !p.art ? b : TOP - 1.0 - 0.12, // what matters most: the edge at the top, or the sea
+      up = { garden: 0.32, reef: 0, snow: 0.05, orrery: 0.56, waves: 0 }[p.art], // some look best a certain way above the panels, the others at their edge at the top
+      y0 = p.art ? (up == null ? TOP - 1.12 : b + up) : b,
       put = (c, P) => {
         g.fillStyle = c.isColor ? '#' + c.getHexString() : c;
         g.beginPath();
@@ -297,7 +518,7 @@ const Papers = (() => {
       const x = (i - 1) * w * f;
       put(i % 2 ? p.a : p.b, rect(x, 0, w * f + 0.2, 34));
     }
-    for (let i = 0; i < 3; i++) for (const [c, P] of strip(p, i + 1, w, y0)) put(c, P.map(([x, y]) => [((i - 1) * w + x) * f, 9 - (y - y0) * f]));
+    for (let i = 0; i < 3; i++) for (const [c, P] of strip(p, i + 1, w, up == null ? y0 : b)) put(c, P.map(([x, y]) => [((i - 1) * w + x) * f, 9 - (y - y0) * f]));
     put(p.wood, rect(0, 13.5, 36, 9));
     put(mixc(p.wood, '#ffffff', 0.4), rect(0, 9, 36, 1.8));
     for (let i = 0; i < 6; i++) put(mixc(p.wood, '#3a2430', 0.14), rect(-14.2 + i * 5.67, 14, 0.5, 8.4));

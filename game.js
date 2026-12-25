@@ -5,7 +5,8 @@
     clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const num = (n) => {
     n = Math.floor(n);
-    return n < 10000 ? n.toLocaleString('en') : n < 1e6 ? (n / 1e3).toFixed(n < 1e5 ? 1 : 0) + 'k' : (n / 1e6).toFixed(2) + 'm';
+    // always rounded down: 99,960 must not look like 100k when that is the price
+    return n < 1e4 ? n.toLocaleString('en') : n < 1e5 ? (Math.floor(n / 100) / 10).toFixed(1) + 'k' : n < 1e6 ? Math.floor(n / 1e3) + 'k' : (Math.floor(n / 1e4) / 100).toFixed(2) + 'm';
   };
   const D = Object.fromEntries([...DISHES, ...GRANS].map((d) => [d.id, d])),
     PROJECT = Object.fromEntries(PROJECTS.map((p) => [p.id, p])),
@@ -49,6 +50,7 @@
     hat: null,
     me: null, // how you look: see mirror.js
     saw: {}, // what you could pay for and have looked at: no more red dots for that
+    known: {}, // decor that has lain before you in a shop (1), or waits in its box since you bought it (2)
     mirror: 0, // 1 once you have said who you are
     you: '', // your own name
     top: 'teal',
@@ -87,6 +89,7 @@
     contest: null, // the last one: { day, mine: cm, R: [[who, cm] x 3], place }
     cups: 0,
     gems: {}, // treasures: { id: the day you got it }
+    feast: -1, // the last festival you saw to the end
     ecl: { day: -1, n: 0 }, // the last eclipse you watched, and how many
     gig: { day: -1, n: 0, hum: -1, keys: 0 }, // Rory’s concerts: the last evening you went, how many, the day after one, and whether you have seen a guest at the piano
     snap: { got: 0, n: 0, day: -1, id: '', done: [], paid: -1 }, // the camera: yours yet, photos taken, today's wish and which one, wishes granted, the last day one was
@@ -194,6 +197,14 @@
   }
   const merge = (o) => {
     const f = fresh();
+    // a day or a date that was lost is worked out from what is left of the calendar: a cafe never begins again by itself
+    const is = (k) => Number.isFinite(o[k]),
+      yr = DAYS_PER_SEASON * 4;
+    if (!is('total')) o.total = Math.max((o.year || 0) * yr + (o.season || 0) * DAYS_PER_SEASON + (o.dayIn || 0), o.moved || 0, o.gran?.last || 0, o.oom?.last || 0, 0) || 0;
+    if (!is('year')) o.year = Math.floor(o.total / yr);
+    if (!is('season')) o.season = Math.floor((o.total % yr) / DAYS_PER_SEASON);
+    if (!is('dayIn')) o.dayIn = o.total % DAYS_PER_SEASON;
+    if (o.total > 0) o.started = true;
     if (o.baitOn === undefined) o.baitOn = o.tool?.bait || 0;
     if (!o.menu && o.dish) o.menu = [...DISHES, ...GRANS].filter((d) => o.dish[d.id]).sort((a, b) => b.base - a.base).slice(0, 4).map((d) => d.id); // everything used to be on the menu
     if (!o.seats && o.total !== undefined) o.own = { ...o.own, table2: 1 }; // the cafe used to begin with two
@@ -223,7 +234,7 @@
     for (const k in f) if (o[k] === undefined || (o[k] === null && f[k] !== null)) o[k] = f[k];
     if (oneStove) equip(o);
     if (o.own.table7) o.own.room2 ||= 1; // tables that were bought before there was a room
-    if (o.own.table6) o.own.room3 ||= 1;
+    if (o.own.table11) o.own.room3 ||= 1; // the same tables that need these rooms in the shop
     // what a later version added, and numbers that were lost (JSON writes them as null)
     for (const k of ['bag', 'tool', 'care', 'nest', 'ecl', 'gig', 'snap', 'metal', 'dug', 'fountain', 'gift', 'lamps', 'bank', 'oom', 'gran', 'next', 'guest', 'dawn']) {
       o[k] = { ...f[k], ...o[k] };
@@ -231,6 +242,11 @@
     }
     for (const k in f) if (typeof f[k] === 'number' ? !Number.isFinite(o[k]) : f[k] && typeof f[k] === 'object' && (typeof o[k] !== 'object' || Array.isArray(f[k]) !== Array.isArray(o[k]))) o[k] = f[k];
     o.coins = Math.max(0, Math.round(o.coins));
+    // what names something that does not exist is let go, or the page could not open
+    if (typeof o.me !== 'string') o.me = null;
+    if (!CLOTHS.some((c) => c.id === o.cloth)) o.cloth = f.cloth;
+    if (!PETS.some((p) => p.id === o.pet)) o.pet = null;
+    if (!D[o.study?.id]) o.study = null;
     // presents of a friend that were on their way when the game was closed
     if (o.told.iris > 1) o.snap.got = 1;
     if (o.told.rusty > 1) o.metal.got = 1;
@@ -262,37 +278,56 @@
     }
     return o;
   };
-  try {
-    const raw = (wrote = localStorage.getItem(KEY));
+  // a saved cafe from its text; null when it cannot be read or is from an earlier round
+  const readSave = (raw) => {
     try {
       const x = JSON.parse(raw);
-      if (x?.v === 1 && current(x)) S = merge(x);
+      if (x && x.v === undefined && x.coins !== undefined) x.v = 1;
+      return x?.v === 1 && (x.round === ROUND || location.hash === '#test') ? merge(x) : null;
     } catch {
-      // a save that cannot be read: put it aside, and go on from the newest copy
-      S = fresh();
+      return null;
+    }
+  };
+  try {
+    const raw = (wrote = localStorage.getItem(KEY)),
+      x = raw && readSave(raw);
+    if (x) S = x;
+    else if (raw) {
+      let old = null;
       try {
-        localStorage.setItem(KEY + '-unread', raw);
+        old = JSON.parse(raw);
       } catch {}
-      const c = JSON.parse(localStorage.getItem(KEY + '-copies'))?.map((c) => JSON.parse(c.save)).filter((x) => x?.v === 1 && current(x)).sort((a, b) => b.last - a.last)[0];
-      if (c) S = merge(c);
+      if (old?.v !== 1 || current(old)) {
+        // it cannot be read: put it aside, and go on from the newest copy
+        try {
+          localStorage.setItem(KEY + '-unread', raw);
+        } catch {}
+        S = (JSON.parse(localStorage.getItem(KEY + '-copies')) || []).map((c) => readSave(c?.save)).filter(Boolean).sort((a, b) => b.last - a.last)[0] || S;
+      }
     }
   } catch {}
   lastSeen = S.last;
+  // the save when another tab has written it since, or null. A tab that slept or was put away hears nothing of it
+  const newer = () => {
+    try {
+      const is = localStorage.getItem(KEY);
+      return is && is !== wrote ? is : null;
+    } catch {
+      return null;
+    }
+  };
   function save(now) {
     if (elsewhere) return; // another tab is playing
-    try {
-      // a tab that slept through the news: never write an old cafe over a newer one
-      const is = localStorage.getItem(KEY);
-      if (is && is !== wrote) return void (phase !== 'title' && aside());
-    } catch {}
+    if (newer()) return void (phase !== 'title' && aside()); // never an old cafe over a newer one
     S.last = phase === 'title' ? lastSeen : Date.now(); // not back until the door opens: the honesty jar still counts from then
     if (['morning', 'open', 'evening'].includes(phase)) S.now = clock / DAY_LEN;
     try {
       const s = JSON.stringify(S);
       localStorage.setItem(KEY, s);
       wrote = s;
+      saveFail = false;
     } catch {
-      if (Photo.thin()) return save(now); // full: the oldest photo makes room for the cafe
+      if (Photo.thin() || Copies.thin()) return save(now); // full: the oldest photo makes room for the cafe, then the oldest copy
       if (!saveFail && !cloudReady && phase !== 'title') toast('This browser forgets. Keep the page open.');
       saveFail = true;
     }
@@ -306,10 +341,22 @@
     KEY: KEY + '-copies',
     list() {
       try {
-        return JSON.parse(localStorage.getItem(this.KEY)) || [];
+        return JSON.parse(localStorage.getItem(this.KEY)).filter((c) => typeof c?.save === 'string');
       } catch {
         return [];
       }
+    },
+    // the oldest one the game made by itself makes room; false when there is none
+    thin() {
+      const L = this.list(),
+        at = L.findLastIndex((c) => !c.own);
+      if (at < 0) return false;
+      L.splice(at, 1);
+      try {
+        localStorage.removeItem(this.KEY);
+        if (L.length) localStorage.setItem(this.KEY, JSON.stringify(L));
+      } catch {}
+      return true;
     },
     put(own) {
       const day = today();
@@ -349,7 +396,7 @@
     },
     // the game in a code, or null when it is not whole
     async read(text) {
-      const m = String(text).replace(/\s+/g, '').match(/KC([01])([\w-]+)\./);
+      const m = String(text).replace(/\s+/g, '').match(/KC([01])([\w-]{40,})/);
       if (!m) return null;
       try {
         let raw = this.u8(m[2]);
@@ -902,7 +949,7 @@
 
   function morning() {
     phase = 'morning';
-    run = null; // a day that begins anew, also after Start over, does not go on counting
+    run = toBuild = null; // a day that begins anew, also after Start over, does not go on counting
     $('intro').hidden = true;
     Wish.clear();
     clock = (S.now || 0) * DAY_LEN;
@@ -980,11 +1027,16 @@
   function comer(dt) {
     if (phase !== 'morning' || !canWalk() || bench || Fish.on || !$('catch').hidden || Room.here(Town.you.x) || inside(Town.you.x)) return void (calmT = 0);
     if ((calmT += dt) < 1.4) return;
+    caller();
+  }
+  // whoever is due this morning: true when something begins
+  function caller() {
     const who = mover();
-    if (who) moveIn(who);
-    else if (S.moved === S.total || S.letter || S.oom.last === S.total) return; // one thing a morning
-    else if (S.gran.hello && oomNext() >= 0) oomWakes();
-    else granPost();
+    if (who) return moveIn(who), true;
+    if (S.moved === S.total || S.letter || S.oom.last === S.total) return false; // one thing a morning
+    if (S.gran.hello && oomNext() >= 0) return oomWakes(), true;
+    granPost();
+    return homing || !$('card').hidden;
   }
   function moveIn(who) {
     const m = MOVES[who],
@@ -992,13 +1044,13 @@
       v = $('veil'),
       y = Town.you,
       back = [y.x, y.z, y.ry];
-    S.moved = S.total;
     walk = false;
     dest = null;
     near = null;
     card();
     hint();
     const go = () => {
+      S.moved = S.total; // both at once: the page may be closed at any moment
       S.here[who] = 1;
       Movein.start({
         ...m, who, name: p.name, role: p.role, line1: m.line, done: m.done || 'Moved in!',
@@ -1092,7 +1144,7 @@
       toast('It’s getting dark. Look up!', 'icon:eclipse');
       Sound.play('bell');
     }
-    if (f < NOON || busy() || sheetOn || talkOn || $('veil').classList.contains('on') || !(phase === 'open' ? !run.shut : canWalk() && !bench && !Fish.on)) return;
+    if (f < NOON || busy() || sheetOn || talkOn || $('veil').classList.contains('on') || !(phase === 'open' ? !run.shut : canWalk() && !bench && Fish.free)) return;
     const y = Town.you,
       back = [y.x, y.z, y.ry],
       open = phase === 'open',
@@ -1203,7 +1255,7 @@
     });
   }
   function granPost() {
-    if (S.finlo === 1 || S.finlo === 2 || S.letter) return;
+    if (((S.finlo === 1 || S.finlo === 2) && S.total - S.moved < 3) || S.letter) return; // his lesson first, but it holds up the post for a few days only
     if (!S.gran.hello) return granHello();
     const i = granNext();
     if (i < 0) return !S.gran.home && S.total > S.gran.last + 2 && granHome();
@@ -1458,7 +1510,7 @@
       y = Town.you,
       M = S.metal,
       i = metalMap().indexOf(at);
-    if (!at || i < 0) return;
+    if (!at || i < 0 || S.metal.done.includes(i)) return; // one press, one hole
     y.ry = Math.atan2(at[0] - y.x, at[1] - y.z);
     M.done.push(i);
     M.n++;
@@ -1531,6 +1583,7 @@
     return P.paid === S.total ? null : SHOTS.find((s) => s.id === P.id);
   }
   function camera_() {
+    if (Fish.on && Fish.free) Fish.leave();
     if (!canWalk() || bench || Fish.on || Photo.on || phase === 'open') return;
     Sound.play('tap');
     joy = null;
@@ -1602,6 +1655,11 @@
   }
   const inside = (x) => Nest.here(x) || Shops.here(x);
   let toBuild = null; // building work bought in the shop
+  // you went somewhere else than out of the door: only the words, no trip to it some time later
+  function skipBuilt() {
+    if (toBuild) later(0.6, toBuild.says);
+    toBuild = null;
+  }
   function seeBuilt(id, says) {
     const at = Projects.SITES[id].sign;
     if (Math.hypot(Town.you.x - at[0], Town.you.z - at[1]) < 5) Projects.raise(id, says);
@@ -1613,6 +1671,7 @@
     if (v.classList.contains('on')) return;
     v.classList.add('on');
     Sound.play('bell');
+    Fish.leave(); // the rod stays at the water
     dest = null;
     setTimeout(() => {
       v.classList.remove('on');
@@ -1622,7 +1681,7 @@
       bench = null;
       y.sit = 0;
       walk = true;
-      if (enter) id === 'home' ? nestNow() : shopNow(id);
+      if (enter) id === 'home' ? (skipBuilt(), nestNow()) : shopNow(id);
       [y.x, y.z] = enter ? [room.OX, room.D - 0.9] : s.at;
       y.y = World.y(y.x, y.z);
       y.ry = y.R.g.rotation.y = enter ? Math.PI : id === 'home' ? 0.1 : s.at[2] - Math.PI;
@@ -1634,6 +1693,7 @@
       room.light();
       camera(1);
       nav();
+      pressT = T + 0.4; // a second, impatient press on the big button does not lead straight out again
       if (enter && id === 'home' && !S.hints.nest) (S.hints.nest = 1), later(0.8, () => !Night.on && phase !== 'decor' && toast(Object.keys(S.gems).length ? 'Tap a treasure' : 'Your treasures will go on the shelf', 'icon:gem'));
       if (enter && id !== 'home') welcome();
       if (toBuild && !enter && id !== 'home') {
@@ -1714,6 +1774,7 @@
     const [id, stand] = where.split('.'),
       s = STOPS.find((s) => s.id === id);
     if (phase === 'decor') leaveDecor();
+    if (Fish.free) Fish.leave();
     if (phase === 'open' || !canGo()) return toast('After closing!', 'icon:cup');
     if (!stopUp(s)) return toast('Not open yet', 'icon:cup');
     closeSheet();
@@ -1725,9 +1786,23 @@
   // a tap on the ground in front of the house
   const outFront = (q, room) => q && q[1] > room.D + 0.15;
   const canGo = () => ['morning', 'evening'].includes(phase) && !Fish.on && !busy() && !Bond.on;
+  // a pet beside you in your house or a shop
+  function tapPet(px, py) {
+    let best = null,
+      bd = 34;
+    for (const b of Pets.all) {
+      if (!b.g.visible) continue;
+      const [x, y, f] = World.project(b.x, b.y + 0.4, b.z),
+        d = Math.hypot(x - px, y - py);
+      if (f && d < bd) (bd = d), (best = b);
+    }
+    if (best) reach(best.x, best.z, 1.1, () => stroke(best), best, [best.x, best.z]);
+    return !!best;
+  }
   // a tap inside a shop
   function tapShop(px, py) {
     const g = Shops.at(px, py);
+    if (!g?.stand && !g?.owner && !g?.out && tapPet(px, py)) return;
     if (g?.stand && standsNow().includes(g.stand)) return Sound.play('tap'), toStand(g.stand.id);
     if (g?.owner) return toHost();
     const q = World.pick(px, py);
@@ -1736,7 +1811,7 @@
   }
   const toHost = () => Town.host && reach(Shops.OX + Shops.theme.owner[0], 2.6, 0.3, () => Town.talk(Town.host), null, [Town.host.x, Town.host.z]);
   const homely = {
-    bed: { word: 'Sleep', pic: 'moon', fn: () => (phase === 'evening' || (phase === 'morning' && isNight()) ? sleep() : (toast('Not sleepy yet', 'icon:moon'), emote(Town.you, 'question', 1.4))) },
+    bed: { word: 'Sleep', pic: 'moon', fn: () => (phase === 'morning' && isNight() && (S.dayIn === DAYS_PER_SEASON - 1 || contestOn()?.mine) ? ((clock = CLOSE * DAY_LEN), dawn(), nightfall()) : phase === 'evening' || (phase === 'morning' && isNight()) ? sleep() : (toast('Not sleepy yet', 'icon:moon'), emote(Town.you, 'question', 1.4))) },
     wear: {
       word: 'Wardrobe',
       pic: 'star',
@@ -1757,6 +1832,7 @@
       reach(Nest.OX + g.gem.x, 1.35, 0.2);
       return toast(t.name, `gem:${id}`);
     }
+    if (!g && tapPet(px, py)) return;
     if (g?.spot.id === 'out') return goOut();
     if (g) return reach(Nest.OX + g.spot.at[0], g.spot.at[1], 0.25, homely[g.spot.id].fn, null, [Nest.OX + g.spot.x, g.spot.z]);
     const q = World.pick(px, py);
@@ -1796,7 +1872,7 @@
   let mir = null, // { tab, me, then, back }
     mirOffAt = -1e4; // when it was put away
   // the second half of a double tap on its buttons must not press what appears underneath
-  for (const k of ['pointerdown', 'click']) document.addEventListener(k, (e) => !atOnce && performance.now() - mirOffAt < 450 && (k !== 'click' || e.detail) && e.stopPropagation(), true);
+  for (const k of ['pointerdown', 'click']) document.addEventListener(k, (e) => performance.now() - mirOffAt < 450 && !atOnce && (k !== 'click' || e.detail) && e.stopPropagation(), true);
   function mirror(then) {
     const y = Town.you;
     mir = { tab: 'hair', then, first: !S.mirror, was: [y.x, y.z, y.ry], phase, walk, hat: S.hat, turn: 0 };
@@ -2239,6 +2315,8 @@ let n = 0;
       // what is yours and does not stand in the other place
       mine: () => (home ? [...HOMEWARE.filter((x) => !x.lv || S.things[x.id]), ...DECOR.filter((x) => S.things[x.id] && !S.decor.some((p) => p.id === x.id))] : DECOR.filter((x) => S.things[x.id] && !S.nest.put.some((p) => p.id === x.id))),
       more: () => sheet(home ? 'house' : 'decor'),
+      fresh: (id) => S.known['decor:' + id] === 2,
+      met: (id) => (S.known['decor:' + id] = 1),
       walls: () => sheet('nestlook'),
       keep(places, decor) {
         if (home) S.nest.put = decor;
@@ -3350,7 +3428,7 @@ let n = 0;
     toast(SLEEPY[k - 1][1], 'icon:moon', 1);
     emote(Town.you, 'sleep', 2.4);
   }
-  const nightfall = () => (S.dayIn === DAYS_PER_SEASON - 1 ? festival() : evening());
+  const nightfall = () => (S.dayIn === DAYS_PER_SEASON - 1 && S.feast !== S.total ? festival() : evening());
   // the hands of the clock, whatever you are doing
   let savedT = 0;
   function passTime(dt) {
@@ -3369,6 +3447,7 @@ let n = 0;
     }
   }
   function festival() {
+    bench && stand(); // or the camera stays with the empty bench
     phase = 'fest';
     walk = false;
     Town.dropStaff();
@@ -3388,6 +3467,7 @@ let n = 0;
         if (++fest.i < lines.length) return show();
         hint();
         $('hud').hidden = false;
+        S.feast = S.total; // opening the game again that evening does not play it once more
         evening();
       },
       show = () => {
@@ -3696,7 +3776,7 @@ let n = 0;
     return L.filter((x) => shown2(x.page)).sort((a, b) => a.lv - b.lv)[0];
   }
   const nextStage = () => {
-    const p = PROJECTS.find((p) => (S.town[p.id] || 0) < 3);
+    const p = PROJECTS.find((p) => (S.town[p.id] || 0) < 3 && knows(p));
     return p && { p, n: S.town[p.id] || 0, cost: p.stages[S.town[p.id] || 0] };
   };
   const JOB = { serve: 'tray', gather: 'fruit', perfect: 'ring', flow: 'flame' };
@@ -3710,16 +3790,16 @@ let n = 0;
     const c = contestOn();
     return [
       ...(c ? [{ t: 'Fishing contest', i: 'icon:t-rod', r: c.mine ? `${c.mine} cm` : 'Today', v: Math.min(1, c.mine / c.R[0][1]), page: 'bait', now: 1 }] : []),
-      ...(S.pet && phase !== 'open' && !(fedNow() && sipNow()) ? [{ t: fedNow() ? `Water for ${pet().name}` : `Feed ${pet().name}`, i: 'pet:' + S.pet, r: 'Now', v: 0, now: 1, page: 'pets' }] : []),
+      ...(S.pet && phase !== 'open' && !(fedNow() && sipNow()) ? [{ t: fedNow() ? `Water for ${pet().name}` : `Feed ${pet().name}`, i: 'pet:' + S.pet, r: 'Now', v: 0, now: 1, tend: 1 }] : []),
       ...(S.letter ? [{ t: `Letter for ${(REG[S.letter.to] || KEEPERS.find((k) => k.id === S.letter.to))?.name}`, i: 'gift:letter', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
       ...(Study.done(S.study) ? [{ t: 'Something’s under the lid', i: 'icon:tray', r: 'Look!', v: 1, now: 1, page: 'menu' }] : []),
       ...(eclDay() && clock < NOON * DAY_LEN ? [{ t: 'Eclipse', i: 'icon:eclipse', r: 'Noon', v: 0, now: 1, page: 'set' }] : []),
       ...(gigOn() ? [{ t: 'Rory’s concert', i: 'folk:rory', r: 'Now', v: 0, now: 1, page: 'map' }] : []),
       ...(Gran.at ? [{ t: 'Gran’s hidden recipe', i: 'folk:gran', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
-      ...(S.finlo === 1 ? [{ t: 'Cook for Finlo', i: 'folk:finlo', r: 'New', v: 0, now: 1 }] : S.finlo === 2 && S.here.finlo ? [{ t: 'Meet Finlo by the quay', i: 'folk:finlo', r: 'Go!', v: 0, now: 1 }] : []),
+      ...(S.finlo === 1 ? [{ t: 'Cook for Finlo', i: 'folk:finlo', r: 'New', v: 0, now: 1 }] : S.finlo === 2 && S.here.finlo ? [{ t: 'Meet Finlo by the quay', i: 'folk:finlo', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
       { t: TASKS.find((x) => x.id === k.id).t, i: k.id === 'special' ? `food:${S.special}` : `icon:${JOB[k.id] || 'star'}`, v: k.v / k.n, r: `${k.v}/${k.n}` },
       !b ? masteryGoal() : open(b) ? { ...buy(b.t, b.cost, b.page, b.i), shop: b.shop } : lvl(b.lv, b.t, b.i),
-      !s ? (coveLevel() < LEVEL_MAX ? lvl(LEVEL_MAX, 'A cove in full bloom', 'icon:s-2') : masteryGoal()) : open(s.p) ? buy(`${s.p.name} ${s.n + 1}/3`, s.cost, 'town', `icon:p-${s.p.id}`) : lvl(s.p.lv, s.p.name, `icon:p-${s.p.id}`),
+      ...(!s && !b && coveLevel() === LEVEL_MAX ? [] : [!s ? (coveLevel() < LEVEL_MAX ? lvl(LEVEL_MAX, 'A cove in full bloom', 'icon:s-2') : masteryGoal()) : open(s.p) ? buy(`${s.p.name} ${s.n + 1}/3`, s.cost, 'town', `icon:p-${s.p.id}`) : lvl(s.p.lv, s.p.name, `icon:p-${s.p.id}`)]), // the same line never twice
     ];
   }
   function masteryGoal() {
@@ -3736,6 +3816,7 @@ let n = 0;
       if (talkOn || ['fest', 'arrive', 'season', 'me'].includes(phase)) return;
       Sound.play('tap');
       const o = goalNow();
+      if (id === 'goal' && o.tend && o.now) return tend();
       if (id === 'goal' && o.done && o.shop && canWalk()) return goShop(o.shop); // off to the shop that has it
       sheet(id === 'dayBtn' ? 'set' : id === 'goal' && (o.done || o.now) && o.page ? o.page : 'goals'); // something ready to buy: straight to it
     };
@@ -3809,7 +3890,7 @@ let n = 0;
       { id: 'carry', text: 'Carry it over', when: () => phase === 'open' && held.length && first(['cook', 'order']), at: () => bub(folk.find((c) => fits(c))), done: () => S.served > 0 },
       { id: 'bin', text: 'The bin is full!', when: () => phase === 'open' && binFull() && !maid && !bagBy, at: () => World.project(Room.BIN()[0], 1, Room.BIN()[1]), done: () => S.scrubbed > BIN_FULL && S.bin < 2 },
       { id: 'scrub', text: 'Tap to scrub', when: () => phase === 'open' && soil.length && !maid, at: () => World.project(soil[0].x, soil[0].tb === undefined ? 0.1 : 0.9, soil[0].z), done: () => S.scrubbed > 0 },
-      { id: 'guess', text: 'Guess what they fancy', mode: 'words', when: () => phase === 'open' && craver, at: () => { const r = $('crave').getBoundingClientRect(); return r.width ? [innerWidth / 2, r.y - 6] : null; }, done: () => !!run?.guessed },
+      { id: 'guess', text: 'Guess what they fancy', mode: 'words', when: () => phase === 'open' && craver, at: () => { const r = $('crave').getBoundingClientRect(); return r.width ? [r.x + r.width / 2, r.y - 6] : null; }, done: () => !!run?.guessed },
       { id: 'chat', text: 'Say hi!', secs: 8, when: () => phase === 'open' && S.hints.gold && !first(['order', 'cook', 'talk']) && first(['eat'])?.t < Service.STAY - 1.5, at: () => bub(first(['eat'])), done: () => S.hints.chat },
       { id: 'out', text: 'Somebody’s outside!', when: () => free() && S.total > 0 && mover() === 'burl' && Nest.here(Town.you.x), at: () => (near?.word === 'Go out' ? $('act') : World.project(Nest.OX, 0.3, Nest.D - 0.2)), done: () => !!S.here.burl },
       { id: 'shop', text: 'Burl’s workshop', when: () => free() && S.here.burl && S.total > 0 && !S.own.table2 && canPay(UPGRADES[0].cost) && !inside(Town.you.x), at: () => (near?.word === 'Workshop' ? $('act') : around({ x: World.PLACES.work[0], z: World.PLACES.work[1] + 1.6, y: World.y(World.PLACES.work[0], World.PLACES.work[1] + 2) }, 1) || [innerWidth / 2, innerHeight + 300]) /* behind you */, secs: 40, done: () => !!S.own.table2 },
@@ -4011,7 +4092,7 @@ let n = 0;
   // for the counter he sells the next make of every kind
   const nextKits = () => Object.keys(KIT_NAMES).flatMap((k) => UPGRADES.find((u) => u.kit === k && !S.own[u.id]) || []).sort((a, b) => a.lv - b.lv);
   // a table needs a room it fits in
-  const needs = (u) => (u.crew > Object.keys(S.staff).length ? { name: 'Two staff' } : u.needs && !S.own[u.needs] && UPGRADES.find((x) => x.id === u.needs));
+  const needs = (u) => (u.crew > Object.keys(S.staff).length ? { name: 'Two staff' } : (u.needs && !S.own[u.needs] && UPGRADES.find((x) => x.id === u.needs)) || (crowded(u, true) && { full: 1 }));
   // the picture of anything that can be bought (see UNLOCKS)
   const picOf = (x) =>
     x.pic ? x.pic : x.on ? 'decor:' + x.id : WALLS.includes(WALLS.find((w) => w.name === x.name)) ? 'wall:' + x.id : FLOORS.some((w) => w.name === x.name) ? 'floor:' + x.id : TOOLS[x.id] ? 'icon:t-' + x.id : x.perk ? 'pet:' + x.id : x.slot ? 'wear:' + x.id : CLOTHS.includes(CLOTHS.find((c) => c.id === x.id && c.name === x.name)) ? 'cloth:' + x.id : D[x.id]?.name === x.name ? 'food:' + x.id : STF[x.id] ? 'staff:' + x.id : PROJECTS.some((p) => p.id === x.id) ? 'icon:p-' + x.id : 'icon:u-' + x.id;
@@ -4036,10 +4117,17 @@ let n = 0;
   // the smallest table that can still grow to that size, and what it costs; nothing when the room is full
   const haveSeats = (n) => Array.from({ length: tables() }, (_, i) => S.seats[i] || 1).filter((q) => q === n).length;
   const askedRoom = {}; // looking for room takes a while, and the shop asks again at every repaint
-  const roomFor = (places, seats) => {
-    const k = JSON.stringify([tables(), Object.keys(S.own).length, places, seats]);
-    return k in askedRoom ? askedRoom[k] : (askedRoom[k] = Room.holds(S.own, tables(), places, seats));
-  };
+  const roomKey = (n, places, seats) => JSON.stringify([n, Object.keys(S.own).length, places, seats]),
+    roomFor = (places, seats, n = tables()) => {
+      const k = roomKey(n, places, seats);
+      return k in askedRoom ? askedRoom[k] : (askedRoom[k] = Room.holds(S.own, n, places, seats));
+    },
+    // Tables for two and four take the place of others: no more tables than everybody can still walk round.
+    // old: only what the shop has found out already, without looking again
+    crowded = (u, old) => {
+      if (!u.table || u.out || !Object.values(S.seats).some((q) => q > 1)) return false;
+      return old ? askedRoom[roomKey(tables() + 1, S.places, S.seats)] === null : !roomFor(S.places, S.seats, tables() + 1);
+    };
   function biggerNow(x) {
     const T = Array.from({ length: tables() }, (_, i) => [S.seats[i] || 1, i]).filter(([q]) => q < x.n).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     for (const [, i] of T.filter(([q], k) => !k || q !== T[k - 1][0])) {
@@ -4066,6 +4154,7 @@ let n = 0;
   // what is in your arms already, over every shelf of the gift shop
   const ARMS = 3,
     armsRow = () => `<div class="arms">${Array.from({ length: ARMS }, (_, i) => (S.arms[i] ? `<i data-i="gift:${S.arms[i]}:56"></i>` : '<u></u>')).join('')}<small>${S.arms.length ? 'Now take it to a friend' : 'You can carry three'}</small></div>`;
+  const SEEN_ON = { wall: 1, floor: 1 }; // what can be seen in your cafe before you pay
   const GOODS = {
     present: (g) => tile(`gift:${g.id}:92`, g.name, '', offer(g, `data-present="${g.id}"`), open(g) ? '' : 'locked'),
     tool(id) {
@@ -4073,15 +4162,15 @@ let n = 0;
         can = step && toolNext(id) && open(step);
       return tile(`icon:t-${id}:80`, step ? toolName(id, S.tool[id]) : TOOLS[id].name, dots(S.tool[id], toolTop(id)), !step ? onNow('Finest') : offer(step, `data-tool="${id}"`), !step || can ? '' : 'locked');
     },
-    up: (u) => tile(`icon:u-${u.id}:92`, u.name, open(u) && (u.charm || u.room || u.kit) ? `<small>${u.kit ? u.note : u.room ? `Up to ${Room.SIZES[u.room][2]} tables` : `+${u.charm * 8}% coins`}</small>` : '', !needs(u) ? offer(u, `data-up="${u.id}"`) : `<span class="lock">${needs(u).name} first</span>`, open(u) && !needs(u) ? '' : 'locked'),
+    up: (u) => (needs(u) || crowded(u), tile(`icon:u-${u.id}:92`, u.name, open(u) && (u.charm || u.room || u.kit) ? `<small>${u.kit ? u.note : u.room ? `Up to ${Room.SIZES[u.room][2]} tables` : `+${u.charm * 8}% coins`}</small>` : '', !needs(u) ? offer(u, `data-up="${u.id}"`) : `<span class="lock">${needs(u).full ? 'Needs more room' : needs(u).name + ' first'}</span>`, open(u) && !needs(u) ? '' : 'locked')),
     seat(x) {
       const m = biggerNow(x);
       return tile(`seats:${x.n}.${S.tset}.${S.cset}:112`, x.name, open(x) ? `<small>You have ${haveSeats(x.n)}</small>` : '', !open(x) ? offer(x, '') : m ? offer({ ...x, cost: m.cost }, `data-seat="${x.n}"`) : `<span class="lock">Needs more room</span>`, open(x) && m ? '' : 'locked');
     },
     nest: (x) => tile('icon:u-room2:92', x.name, open(x) ? '<small>More room to decorate</small>' : '', offer(x, `data-roomy="${x.id}"`), open(x) ? '' : 'locked'),
     // a look for the whole cafe: k is what S calls it, pic its picture, attr what a tap does
-    look: (k, pic, attr) => (c) => tile(`${pic}:${c.id}:104`, c.name, '', S[k] === c.id ? onNow('In use') : S[k + 's'][c.id] ? useBtn(`data-${attr(c.id)}`, 'Use') : offer(c, `data-${attr(c.id)}`), S[k] === c.id ? 'on' : S[k + 's'][c.id] || open(c) ? '' : 'locked'),
-    thing: (x) => tile(`decor:${x.id}:112`, x.name, x.charm && (open(x) || S.things[x.id]) ? `<small>+${Math.round(x.charm * 100)}% coins</small>` : '', S.things[x.id] ? onNow('Yours') : offer(x, `data-thing="${x.id}"`), S.things[x.id] ? 'on' : open(x) ? '' : 'locked'),
+    look: (k, pic, attr) => (c) => tile(`${pic}:${c.id}:${page === 'shelf' && SEEN_ON[k] ? 100 : 104}`, c.name, (S[k + 's'][c.id] ? '' : newTag(`${k}:${c.id}`)) + (page === 'shelf' && SEEN_ON[k] && (S[k + 's'][c.id] || open(c)) ? `<button class="see" data-see="${k}:${c.id}" aria-pressed="${tried[k] === c.id}" aria-label="See ${c.name} in your cafe"></button>` : ''), S[k] === c.id ? onNow('In use') : S[k + 's'][c.id] ? useBtn(`data-${attr(c.id)}`, 'Use') : offer(c, `data-${attr(c.id)}`), S[k] === c.id ? 'on' : S[k + 's'][c.id] || open(c) ? '' : 'locked'),
+    thing: (x) => tile(`decor:${x.id}:112`, x.name, (S.things[x.id] ? '' : newTag('decor:' + x.id)) + (x.charm && (open(x) || S.things[x.id]) ? `<small>+${Math.round(x.charm * 100)}% coins</small>` : ''), S.things[x.id] ? onNow('Yours') : offer(x, `data-thing="${x.id}"`), S.things[x.id] ? 'on' : open(x) ? '' : 'locked'),
     wear(c) {
       const on = S[c.slot] === c.id;
       return tile(`wear:${c.id}:112`, c.name, '', page !== 'wear' && S.clothes[c.id] ? onNow(on ? 'Wearing' : 'In your wardrobe') : on ? (c.slot === 'top' ? onNow('Wearing') : useBtn(`data-off="${c.slot}"`, 'Take off')) : S.clothes[c.id] ? useBtn(`data-put="${c.id}"`, 'Wear') : offer(c, `data-put="${c.id}"`), on ? 'on' : S.clothes[c.id] || open(c) ? '' : 'locked');
@@ -4132,10 +4221,70 @@ let n = 0;
     decorFor = (on) => wares(DECOR.filter((x) => x.on === on), 2, (x) => S.things[x.id]),
     careFor = (L) => L.filter((x) => open(x)).concat(L.filter((x) => !open(x)).slice(0, 1)),
     isTable = (u) => !!u.table;
+  // decor you have not seen yet gets a mark for as long as you stay at its stand; nothing is marked the first time you come
+  const STOCK = { paper: ['wall', () => WALLS], boards: ['floor', () => FLOORS], cloth: ['cloth', () => CLOTHS], sofa: ['decor', () => DECOR.filter((x) => x.on === 'floor')], pics: ['decor', () => DECOR.filter((x) => x.on === 'wall')], rugs: ['decor', () => DECOR.filter((x) => x.on === 'rug')], house: ['decor', () => HOMEWARE.filter((x) => x.lv)] };
+  let marked = new Set();
+  function markNew(stand) {
+    marked = new Set();
+    if (!STOCK[stand]) return;
+    const [kind, list] = STOCK[stand],
+      L = list().filter(open),
+      mine = kind === 'decor' ? S.things : S[kind + 's'],
+      met = (x) => S.known[`${kind}:${x.id}`] || S.saw[x.id] || mine[x.id];
+    if (L.some(met)) for (const x of L) if (!met(x)) marked.add(`${kind}:${x.id}`);
+    for (const x of L) S.known[`${kind}:${x.id}`] ||= 1;
+  }
+  const newTag = (key) => (marked.has(key) ? '<em class="new">New</em>' : ''),
+    newFirst = (kind, L) => [...L.filter((x) => marked.has(`${kind}:${x.id}`) && canPay(x.cost)), ...L.filter((x) => !(marked.has(`${kind}:${x.id}`) && canPay(x.cost)))];
+  // many things on one page lie in groups, and a picture on top leads to each: [word, picture, what belongs there]; the last group takes the rest
+  const has = (ids) => { const L = ids.split(' '); return (x) => L.includes(x.id); },
+    SORTS = {
+      sofa: [
+        ['Plants', 'decor:fern', has('fern monstera palm tree cactus olivetree flowercart lemons chimearch')],
+        ['Seats', 'decor:armchair', has('armchair sofa swing whalebench nook toadstools bear')],
+        ['Lamps', 'decor:lamp', has('lamp moonlamp lanterntree startable fire')],
+        ['Big things', 'decor:bookcase', () => true],
+      ],
+      house: [
+        ['Beds', 'decor:hbed', (x) => x.kind === 'bed'],
+        ['Cosy', 'decor:hchair', has('hrock hknit hrecord hmusic hstar hwindow htub hbarrel hgreens haqua hcoat hnight')],
+        ['Useful', 'decor:htable', has('htable hdesk hstudy hkitchen hcook hdress hsew')],
+        ['Play', 'decor:htoy', () => true],
+      ],
+      all: [
+        ['Furniture', 'decor:armchair', (x) => x.on === 'floor'],
+        ['Walls', 'decor:seapic', (x) => x.on === 'wall'],
+        ['Rugs', 'decor:rugcat', (x) => x.on === 'rug'],
+      ],
+    };
+  function groups(sorts, L, draw, cls = '', first = '') {
+    const G = sorts.map(() => []);
+    for (const x of L) G[sorts.findIndex(([, , f]) => f(x))].push(x);
+    const full = sorts.map(([word, pic], i) => [word, pic, G[i]]).filter(([, , g]) => g.length);
+    if (full.length < 2) return first + box(L.map(draw), cls);
+    return jumps(full) + first + full.map(([word, , g]) => `<h3 class="sec" id="to-${word.replace(/\W/g, '')}">${word}</h3>${box(g.map(draw), cls)}`).join('');
+  }
+  const jumps = (L) => `<div class="jumps">${L.map(([word, pic]) => `<button data-jump="${word.replace(/\W/g, '')}"><i data-i="${pic}:40"></i>${word}</button>`).join('')}</div>`;
+  /* ---------- trying on ---------- */
+  // a wallpaper or floor you tap in the paint shop hangs in your cafe for as long as you look; S keeps what is yours
+  let tried = {}; // { wall, floor }: ids
+  const trying = () => page === 'shelf' && (shelfOn === 'paper' || shelfOn === 'boards') && !!(tried.wall || tried.floor),
+    lookOf = (L, w) => L.find((c) => c.id === (tried[w] || S[w])) || L[0];
+  function tryOn(w, id) {
+    tried[w] = id;
+    repaint();
+  }
+  function tryNone() {
+    if (!tried.wall && !tried.floor) return;
+    const same = (tried.wall || S.wall) === S.wall && (tried.floor || S.floor) === S.floor;
+    tried = {};
+    if (!same) repaint();
+  }
   // what lies on each stand of the shops (shops.js)
+  const tryHint = () => (S.hints.see ? '' : '<p class="none">Tap one to see it in your cafe</p>');
   const SHELF = {
     tables: () => {
-      const more = wares(UPGRADES.filter((u) => isTable(u) && !S.own[u.id] && !(u.out && needs(u))).sort((a, b) => a.lv - b.lv), 0).slice(0, 1); // he makes them one at a time
+      const more = wares(UPGRADES.filter((u) => isTable(u) && !S.own[u.id] && !(u.out && needs(u))).sort((a, b) => a.lv - b.lv), 0).filter((u, i, L) => !i || (u.out && u === L.find((q) => q.out) && crowded(L[0]))); // he makes them one at a time; no room indoors must not hide the ones for the terrace
       return S.own.table2 ? box(more.map(GOODS.up)) + part('Seat more people', SEATS.map(GOODS.seat)) + part('Table sets', wares(TABLES, 1, (c) => S.tsets[c.id]).map(LOOK3.tset)) : box(more.slice(0, 1).map(GOODS.up));
     },
     chairs: () => box(wares(CHAIRS, 1, (c) => S.csets[c.id]).map(LOOK3.cset)),
@@ -4149,13 +4298,13 @@ let n = 0;
     toys: () => box(careFor(PET_TOYS).map(GOODS.care('toys'))),
     hats: () => box(careFor(PET_WEAR).map(GOODS.care('wear'))),
     beds: () => box(careFor(PET_BEDS).map(GOODS.care('beds'))),
-    paper: () => box(wares(WALLS, 1, (c) => S.walls[c.id]).map(LOOK3.wall)),
-    boards: () => box(wares(FLOORS, 1, (c) => S.floors[c.id]).map(LOOK3.floor)),
-    cloth: () => box(wares(CLOTHS, 1, (c) => S.cloths[c.id]).map(LOOK3.cloth)),
-    sofa: () => box(decorFor('floor').map(GOODS.thing)),
-    pics: () => box(decorFor('wall').map(GOODS.thing)),
-    rugs: () => box(decorFor('rug').map(GOODS.thing)),
-    house: () => box([...NESTS.filter((x, i) => i === S.nest.size + 1).map(GOODS.nest), ...wares(HOMEWARE.filter((x) => x.lv), 2, (x) => S.things[x.id]).map(GOODS.thing)]),
+    paper: () => tryHint() + box(newFirst('wall', wares(WALLS, 1, (c) => S.walls[c.id])).map(LOOK3.wall), 'three'),
+    boards: () => tryHint() + box(newFirst('floor', wares(FLOORS, 1, (c) => S.floors[c.id])).map(LOOK3.floor), 'three'),
+    cloth: () => box(newFirst('cloth', wares(CLOTHS, 1, (c) => S.cloths[c.id])).map(LOOK3.cloth)),
+    sofa: () => groups(SORTS.sofa, newFirst('decor', decorFor('floor')), GOODS.thing),
+    pics: () => box(newFirst('decor', decorFor('wall')).map(GOODS.thing)),
+    rugs: () => box(newFirst('decor', decorFor('rug')).map(GOODS.thing)),
+    house: () => groups(SORTS.house, newFirst('decor', wares(HOMEWARE.filter((x) => x.lv), 2, (x) => S.things[x.id])), GOODS.thing, '', NESTS.filter((x, i) => i === S.nest.size + 1).map((x) => box([GOODS.nest(x)], 'wide')).join('')),
     rods: () => box([GOODS.rod()]),
     worms: () => box(TOOLS.bait.names.map((n, i) => (i > S.tool.bait ? '' : GOODS.bait(n, i)))),
     sell: () => {
@@ -4179,10 +4328,10 @@ let n = 0;
   };
   let shelfOn = null; // the stand you look at
   const tasteOf = (n) => ['No, thank you', 'It’s all right', 'Likes it', 'Loves it!'][n];
-  const papers = () =>
-    [['Wallpaper', WALLS, 'wall'], ['Floors', FLOORS, 'floor']]
-      .map(([t, L, w]) => `<h3 class="sec">${t}</h3><div class="tiles three">${L.filter((c) => S[w + 's'][c.id]).map((c) => tile(`${w}:${c.id}:84`, c.name, '', S.nest[w] === c.id ? onNow('In use') : useBtn(`data-nest="${w}:${c.id}"`, 'Use'), S.nest[w] === c.id ? 'on' : '')).join('')}</div>`)
-      .join('') + toShop('cot2', 'Paint shop', 'wall:rose');
+  const papers = () => {
+    const L = [['Wallpaper', WALLS, 'wall'], ['Floors', FLOORS, 'floor']].map(([t, L, w]) => [t, `${w}:${S.nest[w]}`, L.filter((c) => S[w + 's'][c.id]).reverse().map((c) => tile(`${w}:${c.id}:84`, c.name, `<button class="see" data-nest="${w}:${c.id}" aria-label="Use ${c.name}"></button>`, S.nest[w] === c.id ? onNow('In use') : useBtn(`data-nest="${w}:${c.id}"`, 'Use'), S.nest[w] === c.id ? 'on' : ''))]);
+    return jumps(L) + L.map(([t, , T]) => `<h3 class="sec" id="to-${t}">${t}</h3>${box(T, 'three')}`).join('') + toShop('cot2', 'Paint shop', 'wall:rose');
+  };
   // four dishes at most are served: put one on, take one off, or swap
   let swapIn = null;
   const recipeTiles = (t, L, f) => (L.length ? `<h3 class="sec">${t}</h3><div class="tiles">${L.map(f).join('')}</div>` : '');
@@ -4195,6 +4344,8 @@ let n = 0;
       b = Town.pals.find((q) => (q.r || q.k)?.id === id);
     return b ? [b.x, b.z] : KEEPERS.find((k) => k.id === id)?.at || HOMES[id] || [Town.you.x, Town.you.z];
   };
+  // friends a goal sends you to: their face stands out on the map
+  const wanted = () => Town.pals.filter((q) => q.r && ((q.r.id === 'finlo' && S.finlo === 2) || (q.r.id === 'rory' && gigOn())));
   const PAGES = {
     map: () => [
       'Town',
@@ -4202,18 +4353,15 @@ let n = 0;
         const at = World.PLACES[p.id] || p.at,
           [x, y] = onMap(at[0], at[1]);
         return `<button data-go="${p.id}" class="${navDot[p.page] ? 'dot' : ''}" style="left:${x * 100}%;top:${y * 100}%"><span>${{ cafe: 'Cafe', board: 'Notices', post: 'Post', beach: 'Beach', light: 'Lighthouse', bait: 'Bait shop', cot1: 'Pets', cot2: 'Paint', field: 'Flowers' }[p.id] || p.name}</span></button>`;
-      }).join('')}${Gran.at ? `<span class="glint" style="left:${onMap(...Gran.at)[0] * 100}%;top:${onMap(...Gran.at)[1] * 100}%"><i data-i="folk:gran:34"></i></span>` : ''}${Dig.at ? `<span class="glint" style="left:${onMap(...Dig.at)[0] * 100}%;top:${onMap(...Dig.at)[1] * 100}%"><i data-i="icon:spade:26"></i></span>` : ''}${S.letter ? `<span class="glint" style="left:${onMap(...postTo())[0] * 100}%;top:calc(${onMap(...postTo())[1] * 100}% - 26px)"><i data-i="gift:letter:34"></i></span>` : ''}</div>`,
+      }).join('')}${Gran.at ? `<span class="glint" style="left:${onMap(...Gran.at)[0] * 100}%;top:${onMap(...Gran.at)[1] * 100}%"><i data-i="folk:gran:34"></i></span>` : ''}${Dig.at ? `<span class="glint" style="left:${onMap(...Dig.at)[0] * 100}%;top:${onMap(...Dig.at)[1] * 100}%"><i data-i="icon:spade:26"></i></span>` : ''}${wanted().map((q) => `<span class="glint" style="left:${onMap(q.x, q.z)[0] * 100}%;top:${onMap(q.x, q.z)[1] * 100}%"><i data-i="folk:${q.r.id}:34"></i></span>`).join('')}${S.letter ? `<span class="glint" style="left:${onMap(...postTo())[0] * 100}%;top:calc(${onMap(...postTo())[1] * 100}% - 26px)"><i data-i="gift:letter:34"></i></span>` : ''}</div>`,
     ],
     goals: () => [
       `Cove level ${coveLevel()}`,
       barOf(levelPart(), 'big') +
         goals()
-          .map((o) => `<button class="aim ${o.done ? 'done' : ''}" ${o.shop ? `data-shop="${o.shop}"` : o.page ? `data-page="${o.page}"` : 'data-shut'}><i data-i="${o.i}:52"></i><span><h3>${o.t}</h3>${barOf(o.v)}</span><b>${o.r}</b></button>`)
+          .map((o) => `<button class="aim ${o.done ? 'done' : ''}" ${o.tend ? 'data-tend' : o.shop ? `data-shop="${o.shop}"` : o.page ? `data-page="${o.page}"` : 'data-shut'}><i data-i="${o.i}:52"></i><span><h3>${o.t}</h3>${barOf(o.v)}</span><b>${o.r}</b></button>`)
           .join('') +
-        `<h3 class="sec">Soon</h3><div class="tiles three">${UNLOCKS.filter((x) => x.lv > coveLevel() && knows(x))
-          .slice(0, 3)
-          .map((x) => tile(picOf(x) + ':64', x.name, '', `<span class="lock">Level ${x.lv}</span>`))
-          .join('')}</div>`,
+        part('Soon', UNLOCKS.filter((x) => x.lv > coveLevel() && knows(x)).slice(0, 3).map((x) => tile(picOf(x) + ':64', x.name, '', `<span class="lock">Level ${x.lv}</span>`)), 'three'),
     ],
     town: () => {
       const stage = (p) => S.town[p.id] || 0,
@@ -4248,7 +4396,8 @@ let n = 0;
     ],
     // one stand of a shop, beside the room
     shelf: (id) => {
-      if (typeof id === 'string') shelfOn = id;
+      if (typeof id === 'string') (shelfOn = id), markNew(id);
+      Shops.deals && (Shops.deals[shelfOn] = false);
       seen(onSale(shelfOn));
       return [Shops.stands.find((s) => s.id === shelfOn)?.word || 'Shelf', SHELF[shelfOn]().replace(/^<div class="tiles "><\/div>$/, '<p class="none">You have them all!</p>')];
     },
@@ -4264,14 +4413,14 @@ let n = 0;
       `${Nest.here(Town.you?.x) ? '' : '<button class="go" data-go="home">Go home</button>'}<h3 class="sec"><i data-i="icon:gem:26"></i>Treasures <em>${Object.keys(S.gems).length}</em></h3>${Object.keys(S.gems).length ? box(Object.keys(S.gems).filter((id) => Treasure.BY[id]).reverse().map((id) => tile(`gem:${id}:84`, Treasure.BY[id].name, '')), 'three') : '<p class="none">Nothing yet. They turn up where you least expect them.</p>'}<h3 class="sec">Places to look</h3>${TREASURE_SETS.map((s) => `<div class="aim set"><i data-i="${s.pic}:40"></i><span><h3>${s.how}</h3></span>${haveOf(s.id) === gemsOf(s.id).length ? '<b>All found!</b>' : ''}</div>`).join('')}${roomBtn}`,
     ],
     // decorating at home: what can still be had, and what the walls and the floor may look like
-    house: () => ['For your house', `<div class="row">${toShop('work.house', 'Furniture', 'decor:hbed')}${toShop('cot2', 'Decor shop', 'decor:armchair')}</div>` + part('Yours', [...HOMEWARE.filter((x) => !x.lv || S.things[x.id]), ...DECOR.filter((x) => S.things[x.id])].map((x) => tile(`decor:${x.id}:84`, x.name, S.decor.some((p) => p.id === x.id) ? '<small>In the cafe</small>' : '')), 'three')],
+    house: () => ['For your house', `<div class="row">${toShop('work.house', 'Furniture', 'decor:hbed')}${toShop('cot2', 'Decor shop', 'decor:armchair')}</div>` + groups(SORTS.all, [...HOMEWARE.filter((x) => !x.lv || S.things[x.id]), ...DECOR.filter((x) => S.things[x.id])], (x) => tile(`decor:${x.id}:84`, x.name, S.decor.some((p) => p.id === x.id) ? '<small>In the cafe</small>' : ''), 'three')],
     nestlook: () => ['Walls and floor', papers()],
     // your tackle: the contest while it is on, what you caught, the bait on the hook
     bait: () => [
       'Fishing',
       `${ranksRow()}${creelRow()}${toShop(creelOf().length ? 'bait.sell' : 'bait', creelOf().length ? 'Sell at the bait shop' : 'Bait shop', 'icon:t-rod')}` + part('Bait', TOOLS.bait.names.map((n, i) => (S.tool.bait > i ? GOODS.bait(n, i) : '')).filter(Boolean)),
     ],
-    decor: () => ['Decor', `<div class="row">${roomBtn}${toShop('cot2', 'Decor shop', 'decor:armchair')}</div>` + (part('Yours', DECOR.filter((x) => S.things[x.id]).map(GOODS.thing), 'three') || '<p class="none">Nothing yet</p>')],
+    decor: () => ['Decor', `<div class="row">${roomBtn}${toShop('cot2', 'Decor shop', 'decor:armchair')}</div>` + (DECOR.some((x) => S.things[x.id]) ? groups(SORTS.all, DECOR.filter((x) => S.things[x.id]), GOODS.thing, 'three') : '<p class="none">Nothing yet</p>')],
     // the wardrobe at home, the only place to change: you stand beside the sheet and turn to the camera
     wear: () => [
       'Wardrobe',
@@ -4395,6 +4544,7 @@ let n = 0;
       sheetAt = performance.now();
       Sound.play('open');
     }
+    if (id !== 'menu') swapIn = null; // looked elsewhere: the swap is off
     page = id;
     sheetOn = true;
     $('guide').hidden = true;
@@ -4402,6 +4552,7 @@ let n = 0;
     if (inBag) lastPage = id;
     if (id === 'opt') Code.make();
     const [t, h] = PAGES[id](arg);
+    if (!trying()) tryNone();
     const bag = inBagNow();
     if (e.hidden || !e.firstChild || e.dataset.n != bag.length) {
       e.hidden = false;
@@ -4413,7 +4564,7 @@ let n = 0;
     e.firstChild.style.transform = '';
     e.dataset.p = id;
     e.classList.toggle('bagged', inBag);
-    e.classList.toggle('low', id === 'shelf' || id === 'wear');
+    e.classList.toggle('low', id === 'shelf' || id === 'wear' || id === 'nestlook');
     e.classList.toggle('right', id === 'shelf' && Shops.stands.find((s) => s.id === shelfOn)?.x < 0);
     nav();
     e.querySelectorAll('footer [data-page]').forEach((b) => {
@@ -4434,7 +4585,7 @@ let n = 0;
         : `<h2>${t}</h2>`) +
       (inBag ? '<button class="x" aria-label="Close"><i data-i="icon:close:30"></i></button>' : '') +
       (SELLS.includes(id) ? `<div class="bag">${(id === 'menu' ? ['coins', ...MATERIALS] : ['coins']).map((k) => `<span aria-label="${num(have(k))} ${k}"><i data-i="icon:${k === 'coins' ? 'coin' : k}:24"></i>${num(have(k))}</span>`).join('')}</div>` : '') +
-      (id === 'shelf' && standsNow().length > 1 ? `<div class="stands">${standsNow().map((s) => `<button data-stand="${s.id}" aria-pressed="${s.id === shelfOn}"><i data-i="${s.pic}:26"></i>${s.word}</button>`).join('')}</div>` : '');
+      (id === 'shelf' && standsNow().length > 1 ? `<div class="stands${standsNow().length > 3 ? ' many' : ''}">${standsNow().map((s) => `<button data-stand="${s.id}" aria-label="${s.word}" aria-pressed="${s.id === shelfOn}"${Shops.deals?.[s.id] && s.id !== shelfOn ? ' class="dot"' : ''}><i data-i="${s.pic}:26"></i><span>${s.word}</span></button>`).join('')}</div>` : '');
     icons(top);
     const L = top.querySelector('.stands');
     if (L) {
@@ -4469,12 +4620,13 @@ let n = 0;
       }
     }
     m.scrollTop = typeof arg === 'object' ? 0 : (old ?? 0);
-    if (id === 'map') m.scrollLeft = onMap(S.letter ? postTo()[0] : Town.you.x, 0)[0] * $('mapBox').offsetWidth - m.clientWidth / 2;
+    if (id === 'map') m.scrollLeft = onMap(S.letter ? postTo()[0] : (wanted()[0] || Town.you).x, 0)[0] * $('mapBox').offsetWidth - m.clientWidth / 2;
   }
   function closeSheet() {
     if (!$('sheet').hidden) Sound.play('close');
     sheetOn = false;
     page = swapIn = null;
+    tryNone();
     $('sheet').hidden = true;
     nav();
     if (phase === 'morning' && !$('card').hidden) morningCard();
@@ -4572,6 +4724,20 @@ let n = 0;
       wornAt = performance.now();
     }
     if (d.stand) return toSection(d.stand);
+    if ('tend' in d) return Sound.play('tap'), closeSheet(), tend();
+    if (d.jump) {
+      const m = $('sheet').querySelector('main');
+      Sound.play('tap');
+      return m.scrollTo({ top: m.scrollTop + $('to-' + d.jump).getBoundingClientRect().top - m.getBoundingClientRect().top - 4, behavior: calm ? 'auto' : 'smooth' });
+    }
+    if (d.see) {
+      const [w, id] = d.see.split(':');
+      Sound.play('tap');
+      S.hints.see = 1;
+      if (tried[w] === id) tried = {}, repaint(); // once more: back into the shop
+      else tryOn(w, id);
+      return sheet('shelf');
+    }
     if (d.shop) return Sound.play('tap'), goShop(d.shop);
     if (d.page || d.pal) {
       Sound.play('tap');
@@ -4740,6 +4906,7 @@ let n = 0;
       if (S.things[x.id] || !pay(x.cost)) return;
       xpPart(XP_PART.buy / 2);
       S.things[x.id] = 1;
+      S.known['decor:' + x.id] = 2;
       if (HOMEWARE.includes(x)) {
         S.saw.deco = 0;
         later(0.5, () => toast('It’s waiting at your house', 'decor:' + x.id));
@@ -4830,6 +4997,7 @@ let n = 0;
         mine[c.id] = 1;
       }
       S[w] = c.id;
+      if (page === 'shelf') tried[w] = c.id; // there it hangs
       repaint();
     } else if (d.put) {
       const c = CLO[d.put];
@@ -4920,9 +5088,9 @@ let n = 0;
       const c = Copies.list()[d.back];
       if (!c) return;
       return ask('Go back?', `${c.name}, day ${c.day}. What you did since then will be gone.`, 'Go back', () => {
-        const x = JSON.parse(c.save);
-        if (x?.v !== 1) return;
-        S = merge(x);
+        const x = readSave(c.save);
+        if (!x) return toast('That copy cannot be read.');
+        S = x;
         S.last = Date.now();
         closeAll();
         clearFolk();
@@ -4954,6 +5122,7 @@ let n = 0;
   };
   const staffIn = () => {
     if (phase !== 'open') return;
+    for (const p of pans) if (p?.chef) p.chef = S.shift.cook; // a cook sent home leaves the pans to whoever is there now, or to you
     if (S.shift.run && !runner) runner = { b: Town.staff(S.shift.run, ...Room.HOME.run), L: [], c: null };
     if (S.shift.clean && !maid) maid = { b: Town.staff(S.shift.clean, ...Room.HOME.clean), d: null };
     if (S.shift.cook) Town.staff(S.shift.cook, ...Room.HOME.cook);
@@ -5029,7 +5198,9 @@ let n = 0;
       'you',
       t,
     );
+    const asked = performance.now();
     $('talk').onclick = (e) => {
+      if (e.detail && !atOnce && (performance.now() - asked < 900 || pressed.gap < 600)) return; // the button that asked may have been right here: never yes by tapping on and on
       if (e.target.closest('[data-y]')) {
         endTalk();
         fn();
@@ -5050,6 +5221,9 @@ let n = 0;
     },
   };
   let painted = '',
+    sky = 0, // what falls on people outside: 1 rain, 2 snow
+    roomIs = '', // what the cafe's room and its house were built from
+    houseIs = '',
     dirty = true,
     joy = null,
     dest = null,
@@ -5117,6 +5291,16 @@ let n = 0;
       // the ground under somebody who stands still is looked up only now and then
       if (b.gx !== b.x || b.gz !== b.z || !((b.gn = (b.gn || 0) - 1) > 0)) (b.gx = b.x), (b.gz = b.z), (b.gn = 20), (b.gy = World.y(b.x, b.z));
       const y = b.gy;
+      if (dt > 0) {
+        // how far the feet have to reach (gaits.js)
+        const m = b.wasX === undefined ? 0 : Math.min(Math.hypot(b.x - b.wasX, b.z - b.wasZ), 10 * dt),
+          R = b.R;
+        b.wasX = b.x;
+        b.wasZ = b.z;
+        R.gone = (R.gone || 0) + m;
+        R.pace = R.pace ? R.pace + (m / dt - R.pace) * Math.min(1, dt * 14) : m / dt;
+        R.sky = (Room.here(b.x) ? !Room.outside(b.z) : Shops.here(b.x) || Nest.here(b.x)) ? 0 : sky; // 1 rain, 2 snow
+      }
       if (!b.hop && b.mv && Math.abs(y - b.y) > 0.42) b.hop = 0.001; // up or down a wall in one jump
       if (b.hop && (b.hop += dt) > 0.36) b.hop = 0;
       b.y = near1(b.y, y, Math.min(1, dt * 12));
@@ -5442,6 +5626,8 @@ let n = 0;
       icons(e);
       e.className = 'junk';
       e.hidden = false;
+      clearTimeout(gemT);
+      if (!Fish.on) gemT = setTimeout(() => (e.hidden = true), 3800); // the next cast takes the others away
       later(0.5, () => emote(u, 'question', 1.6));
       saveSoon = 0.6;
     },
@@ -5554,6 +5740,7 @@ let n = 0;
     },
     travel(p) {
       const v = $('veil');
+      Fish.leave();
       v.classList.add('on');
       card();
       setTimeout(() => {
@@ -5571,6 +5758,7 @@ let n = 0;
         if (phase === 'evening' && !this.pals.length) this.showPals(true);
         camera(1);
         nav();
+        skipBuilt();
         p.then?.();
         if (p.page)
           setTimeout(() => {
@@ -5759,6 +5947,7 @@ let n = 0;
     foc[2] = v.z;
     World.aim(eye, aimAt, foc, v.t > 1.2 ? 1 : 1 - Math.exp(-dt * (4 + 40 * (v.t / 1.2) ** 3)));
   }
+  let saw = false; // the camera was in your cafe, from the paint shop
   function camera(snap, dt = 0.016) {
     const y = Town.you,
       a = World.w / World.h;
@@ -5805,6 +5994,19 @@ let n = 0;
       const up = a < 0.8 ? 0.68 : 0.5, // steeper on a phone, so that the room fills the height
         zz = z - (a < 0.8 ? 0.2 : 0);
       return World.aim([x, 1.35 + D * up, zz + D * Math.sqrt(1 - up * up)], [x, 1.35, zz], [Nest.OX, 0, 3], snap ? 1 : 1 - Math.exp(-4.7 * dt));
+    }
+    const see = trying();
+    if (see !== saw) (saw = see), (snap = true); // a cut, not a flight from the shop to the cafe
+    if (see) {
+      // your cafe with the wallpaper or floor you tapped: beside the paper in a wide window, above it on a phone
+      const wide = innerWidth > 899,
+        W = Room.w + 0.4,
+        up = shelfOn === 'boards' ? 0.72 : wide ? 0.5 : 0.48,
+        d = wide ? Math.max(11.5, W / (0.933 * a * 0.62)) : Math.max(9.5, Math.min(W, 8.6) / (0.933 * a)),
+        x = Room.OX + (wide ? 0.17 * a * d : 0),
+        ty = (shelfOn === 'boards' ? 0.2 : wide ? 1 : 1.8) - (wide ? 0 : d * 0.21),
+        z = shelfOn === 'boards' ? Room.d * 0.42 : Room.d * 0.3;
+      return World.aim([x, ty + d * up, z + d * Math.sqrt(1 - up * up)], [x, ty, z], [Room.OX, 0, 3], snap ? 1 : 1 - Math.exp(-5 * dt));
     }
     if (Shops.here(y.x) && $('card').hidden && phase !== 'me') {
       // a shop: like your house. While a shelf is open the camera leans in, and the thing stands beside (or above) the sheet
@@ -5907,28 +6109,43 @@ let n = 0;
     for (const id in S.here) if (MOVES[id] && !(Movein.on?.who === id && !Movein.on.up)) on[MOVES[id].house] = 1;
     return on;
   };
-  function world() {
+  const world = () => inOneGo(worldly());
+  function* worldly() {
     const s = (LOOK.season = S.paintSeason ?? S.season),
       t = dayT(),
       wt = phase === 'title' && !S.started ? 'sun' : S.paintSeason != null ? 'sun' : weather(),
       key = [s, wt, Math.round(t * 160), World.ecl ? [Math.round(World.ecl.k * 50), World.ecl.on && (World.ecl.x + (World.ecl.gem || 0) + World.ecl.tot).toFixed(2)] : ''].join();
+    sky = wt === 'rain' ? 1 : wt === 'snow' ? 2 : 0;
     const grown = s * 10 + Cafe.stageOf(S.own); // flowers follow the season, the house follows the room inside
     if (dirty || grown !== World.grown) {
       dirty = false;
       World.grown = grown;
       S.bar = fill(S.bar, S, pans); // a bigger room has a longer counter
       World.setTown?.(S.town, (id) => S.town[id] > 0 || (PROJECT[id].lv <= coveLevel() + 2 && knows(PROJECT[id])));
-      World.buildRoom({ own: S.own, cloth: S.cloth, set: S.tset, chair: S.cset, seats: S.seats, told: S.told, season: s, tables: tables(), places: S.places, decor: S.decor, dry: dryness, bar: S.bar, tint: S.tint, loose: phase === 'decor' && !Decorate.home, wall: WALLS.find((w) => w.id === S.wall) || WALLS[0], floor: FLOORS.find((f) => f.id === S.floor) || FLOORS[0] });
-      World.buildCafe({ own: S.own, cloth: S.cloth, set: S.tset, chair: S.cset, name: S.name, told: S.told, season: s, wall: WALLS.find((w) => w.id === S.wall) || WALLS[0], out: [...Room.now.T, ...Room.now.decor].filter((p) => Room.outside(p.z)).map((p) => ({ ...p, z: p.z - Room.d })) });
+      const look = { own: S.own, cloth: S.cloth, set: S.tset, chair: S.cset, told: S.told, season: s, wall: WALLS.find((w) => w.id === S.wall) || WALLS[0] },
+        o = { ...look, seats: S.seats, tables: tables(), places: S.places, decor: S.decor, loose: phase === 'decor' && !Decorate.home, wall: lookOf(WALLS, 'wall'), floor: lookOf(FLOORS, 'floor') }, // with what you are trying on
+        sees = () => JSON.stringify([o, S.decor.map((p) => dryness(p.id))]);
+      // a new day or something bought elsewhere changes nothing here: the room stays as it stands. While you decorate it is always set out afresh
+      if (o.loose || sees() !== roomIs) {
+        yield* World.buildRoom({ ...o, dry: dryness, bar: S.bar, tint: S.tint });
+        ({ places: S.places, decor: S.decor } = Room.now); // whatever had to move out of the way
+        Object.assign(o, { places: S.places, decor: S.decor });
+        roomIs = o.loose ? '' : sees();
+        yield;
+      }
+      const house = { ...look, name: S.name, out: [...Room.now.T, ...Room.now.decor].filter((p) => Room.outside(p.z)).map((p) => ({ ...p, z: p.z - Room.d })) },
+        is = JSON.stringify(house);
+      if (is !== houseIs) (houseIs = is), World.buildCafe(house);
       World.openBait(S.finlo > 2);
       World.setHomes(standing());
       Fish.show(canFish());
-      ({ places: S.places, decor: S.decor } = Room.now); // whatever had to move out of the way
+      yield;
       if (Town.you && Nest.here(Town.you.x)) nestNow();
       Decorate.fresh();
       painted = '';
     }
     Room.kits(S.bar, S.tint);
+    yield;
     if (key !== painted) {
       painted = key;
       World.setEnv({ season: s, weather: wt, t });
@@ -6064,7 +6281,8 @@ let n = 0;
     }
     World.floats.visible = !!fest;
     you.R.g.visible = !unseen();
-    World.near.position.set(...(phase === 'fest' ? [-5, 3, -13] : Room.here(you.x) ? [Room.OX, 3.6, 5.4] : Nest.here(you.x) ? [Nest.OX - 1.6, 2.8, 4] : Shops.here(you.x) ? [Shops.OX + Shops.theme.lampAt[0], ...Shops.theme.lampAt.slice(1)] : walk || phase === 'arrive' || phase === 'me' ? [you.x + 0.8, you.y + 3, you.z + 1.4] : [-5, 3.2, 3.5]));
+    World.near.userData.k = phase === 'fest' ? 13 : 6;
+    World.near.position.set(...(phase === 'fest' ? [-5, 3, -13] : Room.here(you.x) || trying() ? [Room.OX, 3.6, 5.4] : Nest.here(you.x) ? [Nest.OX - 1.6, 2.8, 4] : Shops.here(you.x) ? [Shops.OX + Shops.theme.lampAt[0], ...Shops.theme.lampAt.slice(1)] : walk || phase === 'arrive' || phase === 'me' ? [you.x + 0.8, you.y + 3, you.z + 1.4] : [-5, 3.2, 3.5]));
     const cut = U.uCut.value;
     U.uCutY.value = you.y + 0.3;
     U.uCutZ.value = 999;
@@ -6093,7 +6311,7 @@ let n = 0;
     if (phase === 'open') {
       wait.length = 0;
       for (const c of folk) if (['order', 'talk', 'cook'].includes(c.st) && !(c.st === 'talk' && Bubbles.over(c.b))) wait.push(c);
-      Service.place(wait, folk, you, 62, World.h - ($('crave').hidden ? 20 : 196), dt, busyKitchen());
+      Service.place(wait, folk, you, 62, World.h - ($('crave').hidden || World.h <= 480 ? 20 : 196), dt, busyKitchen());
       for (const c of wait) {
         const mine = fits(c),
           up = jobs.some((j) => j.o === c),
@@ -6230,7 +6448,7 @@ let n = 0;
     }
     // hungry or thirsty: a bowl over its head
     const m = Pets.mate;
-    if (cared?.r) cared.wait = Math.max(cared.wait || 0, 1.5);
+    if (cared) cared.wait = Math.max(cared.wait || 0, 1.5); // whoever's card is open stays with you
     if (cared && (!canWalk() || Math.hypot(cared.x - you.x, cared.z - you.z) > 2.6 || dest)) careOff();
     if (m && walk && !bench && !cared && !Care.game.on && !Fish.on && canWalk() && !(fedNow() && sipNow()) && !Bubbles.over(m)) {
       const [x, y, f] = World.project(m.x, m.y + m.m.tall + 0.35, m.z);
@@ -6359,6 +6577,16 @@ let n = 0;
     pressT = T;
     return true;
   };
+  // A tap on the water is meant for the line, never for a walk along the shore: it casts, or it was too early.
+  const tooSoon = () => ['wait', 'nibble'].includes(Fish.state) && toast('Wait until it goes under!', 'icon:t-rod', 1);
+  function waterTap(px, py) {
+    const s = Fish.at,
+      [x, y] = World.project(s.X, s.Y, s.Z),
+      m = Math.abs(y - World.project(s.X, s.Y + 1, s.Z)[1]); // pixels to a metre there
+    if (Math.hypot(px - x, py - y) > 3.2 * m) return false;
+    Fish.state === 'ready' || Fish.state === 'show' ? Fish.cast() : tooSoon();
+    return true;
+  }
   function fishNear() {
     if (Fish.state === 'ready' || Fish.state === 'show') return CAST;
     [REEL.word, REEL.pic] = LINE[Fish.state];
@@ -6452,7 +6680,8 @@ let n = 0;
   // a coin for the fountain
   const WISHAT = { x: Wish.AT[0], z: Wish.AT[1] };
   function wish() {
-    if (Wish.busy || !canWalk()) return;
+    if (!canWalk()) return;
+    if (Wish.busy) return toast('One wish at a time!', 'icon:coin');
     const y = Town.you,
       n = Math.max(3, Math.round(avg() * 0.5));
     if (S.coins < n) return toast('No coins to throw', 'icon:coin');
@@ -7332,8 +7561,18 @@ let n = 0;
     if (b === 'feed') feed();
     if (b === 'sip') water();
     if (b === 'play') playWith(cared);
-    if (b === 'dress') sheet('petshop');
+    if (b === 'dress') {
+      // clothes go on whoever's card this is
+      if (cared && !cared.r && cared !== Pets.mate) (S.pet = cared.id), petsNow(), save();
+      sheet('petshop');
+    }
   };
+  // from the goal: over to your pet, where food and water are
+  function tend() {
+    const m = Pets.mate;
+    if (!m || !canWalk() || bench || Fish.on) return sheet('pets');
+    reach(m.x, m.z, 1.1, () => stroke(m), null, [m.x, m.z]);
+  }
   function stroke(b) {
     const y = Town.you;
     y.ry = Math.atan2(b.x - y.x, b.z - y.z);
@@ -7348,7 +7587,7 @@ let n = 0;
     addXp(XP.heart);
   }
   function tapAt(px, py) {
-    if (Fish.on && !Fish.free) return;
+    if (Fish.on && (!Fish.free || waterTap(px, py))) return;
     if (Nest.here(Town.you.x)) return tapHome(px, py);
     if (Shops.here(Town.you.x)) return tapShop(px, py);
     const g = under(px, py);
@@ -7357,7 +7596,8 @@ let n = 0;
   // A finger (or mouse) goes down: a drag becomes the stick, a short touch is a tap.
   function hold(e, src) {
     // A phone sometimes never says that a finger was lifted. The first finger of a new touch proves it was: without this, no tap would count again.
-    if (joy && !e.isPrimary) return;
+    // And a hand that only rests on the edge of a tablet does not keep the other one from tapping.
+    if (joy && !e.isPrimary && (joy.on || e.timeStamp - joy.t < 500)) return;
     joy = { id: e.pointerId, x: e.clientX, y: e.clientY, px: 0, py: 0, push: 0, on: false, src, t: e.timeStamp, mouse: e.pointerType === 'mouse' };
     try {
       cv.setPointerCapture(e.pointerId);
@@ -7589,7 +7829,8 @@ let n = 0;
     save();
     nav();
   };
-  $('act').addEventListener('pointerdown', () => (Care.game.on ? Care.press() : canWalk() && fishPress()));
+  let reeling = false; // this finger went down for the line
+  $('act').addEventListener('pointerdown', () => (Care.game.on ? Care.press() : (reeling = canWalk() && fishPress())));
   const lift = (e) => {
     if (joy?.id !== e.pointerId) return;
     const j = joy;
@@ -7625,6 +7866,7 @@ let n = 0;
     }, { passive: true, capture: true });
   // The big button works on pointerup, because a second finger never makes a click while the first one steers.
   const use = () => {
+    if (near === REEL && canWalk() && T - pressT >= 0.35) return tooSoon();
     if (!near || !canWalk() || near === REEL || T - pressT < 0.35) return;
     const y = Town.you,
       n = near;
@@ -7636,12 +7878,29 @@ let n = 0;
     n.fn();
   };
   $('act').addEventListener('pointerup', (e) => {
+    if (reeling) return (reeling = false); // letting go of the line is no new cast
     const r = $('act').getBoundingClientRect();
     if (Math.hypot(e.clientX - r.x - r.width / 2, e.clientY - r.y - r.height / 2) < r.width * 0.75) use();
   });
   $('act').onclick = (e) => {
     if (!e.detail) use(); // keyboard and screen readers
   };
+  // The second half of a double tap never presses what the first half brought under the finger: a dearer rod, the button of the next card.
+  // Bubbles over heads and pans are left out: there quick hands are part of the game.
+  let pressed = {};
+  addEventListener('click', (e) => {
+    if (!e.detail || atOnce) return;
+    const b = e.target.closest?.('button:not(#tags *)'),
+      n = { b: b && b.id + b.className + JSON.stringify(b.dataset) + b.textContent, x: e.clientX, y: e.clientY, t: performance.now(), from: performance.now(), last: performance.now() };
+    n.gap = n.t - pressed.last;
+    // A finger that missed the button the first time is no double tap, and whoever keeps tapping gets through after a second.
+    if (n.b && pressed.b && n.b !== pressed.b && n.t - pressed.t < 450 && n.t - pressed.from < 900 && Math.hypot(n.x - pressed.x, n.y - pressed.y) < 30) {
+      e.stopPropagation();
+      e.preventDefault();
+      pressed.t = pressed.last = n.t;
+    } else pressed = n;
+  }, true);
+  addEventListener('click', () => (pressed.t = pressed.from = performance.now())); // counted from when the work of the first press is done
   // no page zoom, no long-press menu, no double-tap zoom while playing
   for (const t of ['gesturestart', 'dblclick', 'contextmenu'])
     document.addEventListener(t, (e) => {
@@ -7657,9 +7916,15 @@ let n = 0;
     }
     return false;
   };
+  let downX = 0,
+    downY = 0;
+  document.addEventListener('touchstart', (e) => ([downX, downY] = [e.touches[0].clientX, e.touches[0].clientY]), { passive: true, capture: true });
   document.addEventListener(
     'touchmove',
     (e) => {
+      const t = e.touches[0];
+      // Safari may make no click of a touch whose move was stopped, so a thumb that rolls a little on a button is left alone. Bubbles and the stick listen to the finger itself.
+      if (e.touches.length < 2 && e.target.closest?.('button:not(#tags *, #act)') && Math.hypot(t.clientX - downX, t.clientY - downY) < 10) return;
       if (e.cancelable && (e.touches.length > 1 || !slides(e.target))) e.preventDefault();
     },
     { passive: false },
@@ -7676,8 +7941,7 @@ let n = 0;
     else if (phase !== 'morning') return;
     else {
       if (!S.total) return openCafe(); // nothing to choose on the first day
-      const who = mover();
-      if (who === 'burl' || who === 'finlo') return moveIn(who); // no shops and no fishing without them: whoever goes straight to work meets them first
+      if (caller()) return; // whoever goes straight to work every day meets the newcomers too, and reads the post
       const go = () => (morningCard(), nav());
       inside(Town.you.x) ? veil(go) : go();
     }
@@ -7734,19 +7998,22 @@ let n = 0;
   }, { passive: true });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      if (S.started) save(true);
+      keepNow();
       Sound.rest(true);
       letGo();
       Decorate.letGo();
     } else {
-      Sound.rest(false);
-      if (!elsewhere) away();
+      const n = !elsewhere && newer();
+      if (n) phase === 'title' ? fromTab(n) : S.started && aside();
+      if (!elsewhere) Sound.rest(false), away();
       if (lost) curtain('The view got lost. Your cafe is safe.', 'Look again');
     }
     loop();
   });
+  // on the title nothing has happened yet, and a write would only send away the tab that plays
+  const keepNow = () => S.started && phase !== 'title' && save(true);
   // phones often end a page without another word: this is the last chance to save
-  addEventListener('pagehide', () => S.started && save(true));
+  addEventListener('pagehide', keepNow);
   // iPhones only allow sound after a finished tap, and stop it for calls
   for (const t of ['touchend', 'click', 'keydown']) addEventListener(t, () => phase !== 'title' && Sound.start(), { passive: true });
 
@@ -7841,6 +8108,7 @@ let n = 0;
   $('start').onsubmit = (e) => {
     e.preventDefault();
     if (!Town.you) return;
+    fromTab(newer());
     if (Look.full) Full.go(true);
     Sound.start();
     Sound.play('bell');
@@ -7949,7 +8217,7 @@ let n = 0;
   cv.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     lost = true;
-    if (S.started) save(true);
+    keepNow();
     loop();
     clearTimeout(lostT);
     lostT = setTimeout(() => lost && !document.hidden && curtain('The view got lost. Your cafe is safe.', 'Look again'), 2500);
@@ -7957,7 +8225,7 @@ let n = 0;
   cv.addEventListener('webglcontextrestored', () => {
     lost = false;
     clearTimeout(lostT);
-    $('curtain')?.remove();
+    if (!elsewhere) $('curtain')?.remove();
     painted = '';
     World.redo();
     loop();
@@ -7975,24 +8243,26 @@ let n = 0;
   function aside() {
     elsewhere = true;
     loop();
+    Sound.rest(true);
     curtain('Your cafe is open in another tab.', 'Play here');
   }
   // two tabs with one cafe: whoever saved last plays on, the other one steps aside instead of writing over it
   addEventListener('storage', (e) => {
     if (e.key !== KEY || !e.newValue || elsewhere) return;
     if (S.started && phase !== 'title') aside();
-    else
-      try {
-        wrote = e.newValue;
-        const x = JSON.parse(e.newValue);
-        if (x?.v === 1 && x.started && x.round === ROUND) {
-          S = merge(x);
-          lastSeen = S.last;
-          titleText();
-          repaint();
-        }
-      } catch {}
+    else fromTab(e.newValue);
   });
+  // on the title: the cafe as the other tab left it
+  function fromTab(raw) {
+    const x = raw && readSave(raw);
+    if (!x?.started) return;
+    wrote = raw;
+    S = x;
+    lastSeen = S.last;
+    delete S.paintSeason;
+    titleText();
+    repaint();
+  }
   delete S.paintSeason;
   titleText();
   wearNow(S);
@@ -8121,10 +8391,11 @@ let n = 0;
       town: () => S.town,
       season: () => S.paintSeason ?? S.season,
     });
-    world();
+    yield* worldly();
     yield;
     size();
     Town.dress();
+    yield;
     camera(1, 0);
     yield Start.far(0.92);
     // shaders are made ready on another thread where the phone can; without this the first steps would stutter
@@ -8319,9 +8590,12 @@ let n = 0;
       };
     // while the title is read: look at the whole town once, so the first walk is planned at once
     while (Walk.warm(400)) yield;
-    // and draw one portrait, because the first one makes a second set of shaders, which would hold up the first sheet
+    // and draw two portraits, a thing and a person: the first ones make a second set of shaders, which would hold up the first sheet
     if (test) return;
-    Pics.get('food', S.special);
+    // the gardens round the shops and round your house, so that the first door opens sooner
+    for (const [who, r] of [['shop', [Shops.W, Shops.D]], ['home', NESTS[S.nest.size].size]]) yield* Outlook.grow(who, { W: r[0], D: r[1], season: S.paintSeason ?? S.season });
+    Pics.when('food', S.special, cv, () => {});
+    Pics.when('folk', 'you', cv, () => {});
     yield* Sound.bake();
   }
 }

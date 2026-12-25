@@ -35,7 +35,10 @@ const Decorate = (() => {
   /* ---------- the camera ---------- */
   // steeper than on a working day, with the room above the tray
   function view(a) {
-    const low = $('tray').offsetHeight || 110,
+    // choosing a wallpaper at home: a low paper lies over the tray, or stands beside the room in a wide window
+    const paper = R.home && $('sheet').classList.contains('low') && !$('sheet').hidden && $('sheet').firstChild,
+      aside = paper && innerWidth > 899,
+      low = (paper && !aside ? paper.offsetHeight : $('tray').offsetHeight) || 110,
       H = World.h || 800,
       top = 14,
       free = (H - low - top) / H, // how much of the height is left
@@ -58,7 +61,7 @@ const Decorate = (() => {
     wantDeep = clamp(wantDeep, -back, back);
     deep = clamp(deep, -back, back);
     const z = long * 0.5 - 1.1 + deep;
-    const x = R.OX + pan,
+    const x = R.OX + pan - (aside ? ((paper.offsetWidth + 28) / World.w) * TAN * a * D : 0),
       y = 0.4 - off * cos,
       Z = z + off * sin;
     return [[x, y + D * sin, Z + D * cos], [x, y, Z], [R.OX, 0, R.d / 2]];
@@ -111,9 +114,12 @@ const Decorate = (() => {
     aim(px, py);
     const hit = ray.intersectObjects(kits().filter((u) => u.id).map((u) => u.g), true)[0];
     if (hit) for (let o = hit.object; o; o = o.parent) { const i = kits().findIndex((u) => u.g === o); if (i >= 0) return i; }
-    return -1;
+    // just missed: some of them are low or thin
+    const at = kits().map((u, i) => World.project(R.OX + R.RING(i)[0], TOP - 0.1, R.BENCH.z)),
+      near = Math.min(26, (at[1][0] - at[0][0]) * 0.55);
+    return at.findIndex((q, i) => kits()[i].id && Math.abs(q[0] - px) <= near && Math.abs(q[1] - py) <= near);
   }
-  const nearestPlace = (x) => clamp(Math.round((x - R.RING(0)[0]) / 1.02), 0, kits().length - 1);
+  const nearestPlace = (x) => clamp(Math.round((x - R.RING(0)[0]) / (R.RING(1)[0] - R.RING(0)[0])), 0, kits().length - 1);
   function swap(i, j) {
     const B = G.bar.list;
     [B[i], B[j]] = [B[j], B[i]];
@@ -234,6 +240,7 @@ const Decorate = (() => {
     const p = { id, x: 0, z: 5, r: 0, ...at, g: new THREE.Group() };
     p.g.add(Decor.model(id, LOOK.season || 0, R.live));
     if (!R.home && !R.onWall(p) && !R.onRug(p)) p.g.add(RoomLight.shade([RoomLight.foot(Decor.BY[id])]));
+    G.met(id);
     R.group.add(p.g);
     R.parts.push(p);
     R.place(p.g, p);
@@ -251,7 +258,12 @@ const Decorate = (() => {
     R.parts.splice(R.parts.indexOf(p), 1);
     if (sel === p) sel = null;
   }
-  const boxed = () => G.mine().filter((d) => !R.parts.some((p) => p.id === d.id) && held?.p.id !== d.id);
+  // what is still in its box: furniture, then for the walls, then rugs; what you have just bought in front
+  const KINDS = [['floor', 'Furniture', 'decor:armchair'], ['wall', 'Walls', 'decor:seapic'], ['rug', 'Rugs', 'decor:rugcat']],
+    boxed = () => {
+      const L = G.mine().filter((d) => !R.parts.some((p) => p.id === d.id) && held?.p.id !== d.id);
+      return KINDS.flatMap(([on]) => L.filter((d) => d.on === on).sort((a, b) => G.fresh(b.id) - G.fresh(a.id)));
+    };
 
   // close to a wall means right against it: the last bit that the grid leaves open
   function hug(q) {
@@ -275,7 +287,8 @@ const Decorate = (() => {
     sig = key;
     const e = $('tray'),
       was = e.querySelector('div')?.scrollLeft || 0;
-    e.innerHTML = `<button data-more aria-label="Buy decor"><i data-i="icon:plus:34"></i></button>${R.home ? '<button data-walls aria-label="Wallpaper and floor"><i data-i="icon:paint:38"></i></button>' : ''}<div>${K.map((u) => `<button data-kit="${u.id}" aria-label="${u.name}"><i data-i="kit:${u.id}${G.bar.tint[u.id] ? '.' + G.bar.tint[u.id] : ''}:62"></i></button>`).join('')}${L.map((d) => `<button data-get="${d.id}" aria-label="${d.name}"><i data-i="decor:${d.id}:66"></i></button>`).join('')}</div><button class="go" data-done>Done</button>`;
+    const some = KINDS.filter(([on]) => L.some((d) => d.on === on));
+    e.innerHTML = `${L.length > 6 && some.length > 1 ? `<nav>${some.map(([on, word, pic]) => `<button data-jump="${on}"><i data-i="${pic}:32"></i>${word}</button>`).join('')}</nav>` : ''}<button data-more aria-label="Buy decor"><i data-i="icon:plus:34"></i></button>${R.home ? '<button data-walls aria-label="Wallpaper and floor"><i data-i="icon:paint:38"></i></button>' : ''}<div>${K.map((u) => `<button data-kit="${u.id}" aria-label="${u.name}"><i data-i="kit:${u.id}${G.bar.tint[u.id] ? '.' + G.bar.tint[u.id] : ''}:62"></i></button>`).join('')}${L.map((d) => `<button data-get="${d.id}" data-on="${d.on}"${G.fresh(d.id) ? ' class="dot"' : ''} aria-label="${d.name}"><i data-i="decor:${d.id}:66"></i></button>`).join('')}</div><button class="go" data-done>Done</button>`;
     G.icons(e);
     e.querySelector('div').scrollLeft = was;
   }
@@ -556,6 +569,11 @@ const Decorate = (() => {
       if (!b) return;
       if (b.dataset.get && !v.detail) take(b.dataset.get); // from the keyboard
       if (b.dataset.kit && !v.detail) unstow(b.dataset.kit);
+      if (b.dataset.jump) {
+        const row = e.querySelector('div');
+        Sound.play('tap');
+        row.scrollTo({ left: row.querySelector(`[data-on=${b.dataset.jump}]`).offsetLeft - row.offsetLeft, behavior: G.calm ? 'auto' : 'smooth' });
+      }
       if ('more' in b.dataset) G.more();
       if ('walls' in b.dataset) G.walls();
       if ('done' in b.dataset) Sound.play('tap'), G.done();
@@ -597,6 +615,23 @@ const Decorate = (() => {
   }
 
   /* ---------- every picture ---------- */
+  // The n buttons over the chosen piece stay on the screen and step aside for those that look round the room.
+  function putHold(h, x, y, n) {
+    const half = n * 31 - 4;
+    x = clamp(x, half + 12, World.w - half - 12);
+    y = clamp(y, 66, World.h - $('tray').offsetHeight - 18);
+    for (const b of $('look').children) {
+      if (b.hidden) continue;
+      const l = b.offsetLeft - 8,
+        t = b.offsetTop - 8,
+        r = l + 68;
+      if (x + half <= l || x - half >= r || y <= t || y - 54 >= t + 68) continue;
+      if (b.dataset.left !== undefined) x = r + half;
+      else if (b.dataset.right !== undefined || x + half - l < y - t) x = l - half;
+      else y = t;
+    }
+    h.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+  }
   function helpers() {
     const P = [],
       w = R.w / 2,
@@ -714,14 +749,14 @@ const Decorate = (() => {
       const [x, y] = World.project(R.RING(pick)[0] + R.OX, 2.15, R.BENCH.z);
       spin.hidden = true;
       crate.hidden = false;
-      h.style.translate = `${clamp(x, 70, World.w - 70).toFixed(1)}px ${clamp(y, 66, World.h - $('tray').offsetHeight - 8).toFixed(1)}px`;
+      putHold(h, x, y, 2);
     } else if (!h.hidden) {
       const o = sel.g.position,
         wall = R.onWall(sel),
         [x, y] = World.project(o.x + R.OX, o.y + (wall ? Decor.BY[sel.id].top + 0.2 : R.onRug(sel) ? 0.5 : kindOf(sel.id) === 'bed' ? 1.2 : 1.9), o.z);
       spin.hidden = wall;
       crate.hidden = stays(sel);
-      h.style.translate = `${clamp(x, 70, World.w - 70).toFixed(1)}px ${clamp(y, 66, World.h - $('tray').offsetHeight - 8).toFixed(1)}px`;
+      putHold(h, x, y, wall || crate.hidden ? 1 : 2);
     }
   }
 

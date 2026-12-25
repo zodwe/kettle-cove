@@ -16,6 +16,7 @@ const U = {
   uFace: { value: new THREE.Color(0, 0, 0) }, // lifts people's faces
   uLamp: { value: new THREE.Color(0, 0, 0) }, // lamp light, strength included
   uSat: { value: 1 },
+  uMoon: { value: new THREE.Vector4(0.42, 0.8, 1.9, 0) }, // what moonlight makes of a grey, and how much of every colour it takes
   uNear: { value: null }, // map of the cove: R shade at the foot of things, G lamp light, B height of that lamp / 16
   uPlace: { value: new THREE.Vector4(-50, -62, 1 / 140.625, 0.01) }, // where that map begins, and one over its size
 };
@@ -69,7 +70,7 @@ function patch(m, o = {}) {
       }
       vec2 dd=wP.xz-uFocus.xz; wP.y-=dot(dd,dd)*uBend; vec4 mvPosition=viewMatrix*wP; gl_Position=projectionMatrix*mvPosition;`,
         );
-    let f = 'uniform vec4 uCut;uniform float uCutY,uCutZ,uSnow,uTime,uSat;uniform vec3 uRim,uSunD,uSoft,uFace,uLamp;varying float vPool;varying vec3 vWN,vWP;\n' + (o.paint ? 'uniform sampler2D uPaint;varying vec4 vT;\n' : '') + s.fragmentShader;
+    let f = 'uniform vec4 uCut;uniform float uCutY,uCutZ,uSnow,uTime,uSat;uniform vec3 uRim,uSunD,uSoft,uFace,uLamp;uniform vec4 uMoon;varying float vPool;varying vec3 vWN,vWP;\n' + (o.paint ? 'uniform sampler2D uPaint;varying vec4 vT;\n' : '') + s.fragmentShader;
     if (o.snow)
       f = f.replace(
         '#include <color_fragment>',
@@ -94,8 +95,10 @@ function patch(m, o = {}) {
     if (lit)
       f = f.replace(
         '#include <opaque_fragment>',
-        `{ float wr=.5+.5*dot(normalize(vWN),uSunD); vec3 ex=uSoft*wr*wr+uLamp*vPool;
+        `{ float ml=dot(outgoingLight,vec3(.3,.59,.11)); outgoingLight=mix(outgoingLight,ml*uMoon.rgb,uMoon.a*${o.paint === 'felt' ? '.15' : o.ground ? '1.' : o.plant === 'grass' ? '.85' : o.plant ? '.32' : '.45'}*(1.-min(vPool*1.3,1.))*(1.-smoothstep(.3,.8,ml)));
+      float wr=.5+.5*dot(normalize(vWN),uSunD); vec3 ex=uSoft*wr*wr+uLamp*vPool;
       ${o.paint === 'felt' ? 'ex+=uFace*(.35+.65*clamp(dot(normal,normalize(vViewPosition)),0.,1.));' : ''}
+      ${o.paint === 'felt' ? 'if(vT.w>5.5){ vec3 ve=normalize(cameraPosition-vWP),wn=normalize(vWN); float gl=max(dot(wn,normalize(ve+uSunD)),0.); outgoingLight+=(uSoft*2.+.12)*(pow(gl,90.)*2.2+pow(1.-max(dot(wn,ve),0.),3.)*.16); } // a wet eye: the sun runs over it as you walk by, the sky lies round its edge' : ''}
       outgoingLight+=diffuseColor.rgb*ex; outgoingLight=max(mix(vec3(dot(outgoingLight,vec3(.3,.59,.11))),outgoingLight,uSat),0.);
       outgoingLight=min(outgoingLight,.6)+.4*(1.-exp(-max(outgoingLight-.6,0.)/.4)); }
       #include <opaque_fragment>`,
@@ -128,6 +131,13 @@ const MAT = {
   folk: patch(new THREE.MeshLambertMaterial({ vertexColors: true }), { paint: 'felt' }),
   glow: patch(new THREE.MeshBasicMaterial({ vertexColors: true }), { rim: 0, cut: 1 }),
   win: patch(new THREE.MeshBasicMaterial({ vertexColors: true }), { rim: 0, w: 1, cut: 1 }),
+};
+// Work that can be cut in pieces is written as function*: at the start it is done bit by bit, everywhere else in one go.
+const inOneGo = (steps) => {
+  let r;
+  do r = steps.next();
+  while (!r.done);
+  return r.value;
 };
 const _geo = {};
 const G3 = (k, f) => (_geo[k] ||= f());
@@ -173,6 +183,27 @@ const madeOf = (geo, c) => {
   if (s < 0.16 && l > 0.45 && l < 0.86) return 4;
   return h > 0.03 && h < 0.11 && s > 0.12 && s < 0.62 && l < 0.72 && geo.type !== 'SphereGeometry' && geo.type !== 'LatheGeometry' ? 3 : 2;
 };
+// Colours by name, with what a piece of that colour is made of: [ball, anything else]. Rooms add thousands of pieces in a few dozen colours.
+const _tones = new Map();
+const toneOf = (c) => {
+  let t = _tones.get(c);
+  if (!t) {
+    const k = col(c);
+    if (_tones.size > 3000) _tones.clear();
+    _tones.set(c, (t = { k, ball: madeOf({ type: 'SphereGeometry' }, k), rest: madeOf({ type: '' }, k) }));
+  }
+  return t;
+};
+// Workbench of Kit.add and Kit.push: used again for every piece, so that building a room leaves little rubbish behind.
+const _m1 = new THREE.Matrix4(),
+  _m2 = new THREE.Matrix4(),
+  _nm = new THREE.Matrix3(),
+  _at = new THREE.Vector3(),
+  _sz = new THREE.Vector3(),
+  _qt = new THREE.Quaternion(),
+  _eu = new THREE.Euler();
+let _ys = new Float64Array(4096);
+const placed = (x, y, z, rx, ry, rz, s) => _m1.compose(_at.set(x, y, z), rx || ry || rz ? _qt.setFromEuler(_eu.set(rx, ry, rz)) : _qt.set(0, 0, 0, 1), Array.isArray(s) ? _sz.set(s[0], s[1], s[2]) : _sz.set(s, s, s));
 class Kit {
   constructor() {
     this.b = {};
@@ -181,13 +212,7 @@ class Kit {
   }
   push(x = 0, y = 0, z = 0, ry = 0, s = 1, rx = 0, rz = 0) {
     this.st.push(this.m.clone());
-    this.m.multiply(
-      new THREE.Matrix4().compose(
-        new THREE.Vector3(x, y, z),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
-        Array.isArray(s) ? new THREE.Vector3(...s) : new THREE.Vector3(s, s, s),
-      ),
-    );
+    this.m.multiply(placed(x, y, z, rx, ry, rz, s));
     return this;
   }
   pop() {
@@ -196,51 +221,80 @@ class Kit {
   }
   add(geo, c, p = [0, 0, 0], s = 1, r = [0, 0, 0], bucket = 'lit', ao = 0.22) {
     const B = (this.b[bucket] ||= { p: [], n: [], c: [], t: [], i: [] }),
-      M = this.m
-        .clone()
-        .multiply(
-          new THREE.Matrix4().compose(
-            new THREE.Vector3(...p),
-            new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)),
-            Array.isArray(s) ? new THREE.Vector3(...s) : new THREE.Vector3(s, s, s),
-          ),
-        ),
-      N = new THREE.Matrix3().getNormalMatrix(M);
-    const P = geo.attributes.position,
-      Q = geo.attributes.normal,
+      e = _m2.multiplyMatrices(this.m, placed(p[0], p[1], p[2], r[0], r[1], r[2], s)).elements,
+      w = _nm.getNormalMatrix(_m2).elements,
+      P = geo.attributes.position.array,
+      Q = geo.attributes.normal.array,
+      count = geo.attributes.position.count,
       base = B.p.length / 3,
-      v = new THREE.Vector3(),
-      k = c.isColor ? c : col(c);
+      ton = c.isColor ? null : toneOf(c),
+      k = ton ? ton.k : c;
     // paint space: the piece's own size in metres with its longest side first, starting somewhere different for every piece
     if (!geo.boundingBox) geo.computeBoundingBox();
-    const bb = geo.boundingBox,
-      S = (Array.isArray(s) ? s : [s, s, s]).map((x) => x * 256),
-      z3 = [0, 1, 2].map((a) => (bb.max.getComponent(a) - bb.min.getComponent(a)) * Math.abs(S[a])),
-      ax = z3[0] >= z3[1] && z3[0] >= z3[2] ? [0, 1, 2] : z3[1] >= z3[2] ? [1, 0, 2] : [2, 0, 1],
-      e = M.elements,
+    const { min, max } = geo.boundingBox,
+      many = Array.isArray(s),
+      S0 = (many ? s[0] : s) * 256,
+      S1 = (many ? s[1] : s) * 256,
+      S2 = (many ? s[2] : s) * 256,
+      zx = (max.x - min.x) * Math.abs(S0),
+      zy = (max.y - min.y) * Math.abs(S1),
+      zz = (max.z - min.z) * Math.abs(S2),
+      a0 = zx >= zy && zx >= zz ? 0 : zy >= zz ? 1 : 2,
+      a1 = a0 ? 0 : 1,
+      a2 = a0 === 2 ? 1 : 2,
+      s0 = a0 ? (a0 === 1 ? S1 : S2) : S0,
+      s1 = a0 ? S0 : S1,
+      s2 = a0 === 2 ? S1 : S2,
       hash = Math.abs(Math.sin(e[12] * 12.9 + e[13] * 78.2 + e[14] * 37.7) * 4375.5) % 1,
-      kind = this.made || madeOf(geo, k),
-      tone = bucket === 'lit' && kind === 3 ? 0.93 + hash * 0.14 : 1; // no two planks quite alike
+      kind = this.made || (ton ? (geo.type === 'SphereGeometry' || geo.type === 'LatheGeometry' ? ton.ball : ton.rest) : madeOf(geo, k)),
+      tone = bucket === 'lit' && kind === 3 ? 0.93 + hash * 0.14 : 1, // no two planks quite alike
+      h0 = hash * 2560,
+      h1 = hash * 5120,
+      Bp = B.p,
+      Bn = B.n,
+      Bt = B.t,
+      Bc = B.c,
+      Bi = B.i,
+      e0 = e[0], e1 = e[1], e2 = e[2], e4 = e[4], e5 = e[5], e6 = e[6], e8 = e[8], e9 = e[9], e10 = e[10], e12 = e[12], e13 = e[13], e14 = e[14],
+      w0 = w[0], w1 = w[1], w2 = w[2], w3 = w[3], w4 = w[4], w5 = w[5], w6 = w[6], w7 = w[7], w8 = w[8];
+    if (_ys.length < count) _ys = new Float64Array(count * 2);
+    const ys = _ys;
     let lo = 1e9,
       hi = -1e9;
-    const ys = [];
-    for (let i = 0; i < P.count; i++) {
-      v.fromBufferAttribute(P, i).applyMatrix4(M);
-      B.p.push(v.x, v.y, v.z);
-      ys.push(v.y);
-      lo = Math.min(lo, v.y);
-      hi = Math.max(hi, v.y);
-      v.fromBufferAttribute(Q, i).applyMatrix3(N).normalize();
-      B.n.push(v.x, v.y, v.z);
-      B.t.push(P.getComponent(i, ax[0]) * S[ax[0]] + hash * 2560, P.getComponent(i, ax[1]) * S[ax[1]] + hash * 5120, P.getComponent(i, ax[2]) * S[ax[2]], kind);
+    for (let i = 0, j = 0; i < count; i++, j += 3) {
+      const x = P[j],
+        y = P[j + 1],
+        z = P[j + 2],
+        Y = e1 * x + e5 * y + e9 * z + e13;
+      Bp.push(e0 * x + e4 * y + e8 * z + e12, Y, e2 * x + e6 * y + e10 * z + e14);
+      ys[i] = Y;
+      if (Y < lo) lo = Y;
+      if (Y > hi) hi = Y;
+      const u = Q[j],
+        v = Q[j + 1],
+        q = Q[j + 2],
+        nx = w0 * u + w3 * v + w6 * q,
+        ny = w1 * u + w4 * v + w7 * q,
+        nz = w2 * u + w5 * v + w8 * q,
+        l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+      Bn.push(nx * l, ny * l, nz * l);
+      Bt.push(P[j + a0] * s0 + h0, P[j + a1] * s1 + h1, P[j + a2] * s2, kind);
     }
-    const T = geo.attributes.color; // shades painted into the shape itself (hair.js)
-    for (let i = 0; i < ys.length; i++) {
-      const t = tone * (1 - ao * (1 - smooth(0, 0.75, (ys[i] - lo) / (hi - lo || 1)))) * (T ? T.getX(i) : 1);
-      B.c.push(k.r * t, k.g * t, k.b * (t * 0.75 + 0.25));
+    const T = geo.attributes.color, // shades painted into the shape itself (hair.js)
+      tall = hi - lo || 1,
+      kr = k.r,
+      kg = k.g,
+      kb = k.b;
+    for (let i = 0; i < count; i++) {
+      let f = (ys[i] - lo) / tall / 0.75; // smooth(0, .75, ...) written out
+      f = f > 1 ? 1 : f < 0 ? 0 : f;
+      const t = tone * (1 - ao * (1 - f * f * (3 - 2 * f))) * (T ? T.getX(i) : 1);
+      Bc.push(kr * t, kg * t, kb * (t * 0.75 + 0.25));
     }
-    if (geo.index) for (const i of geo.index.array) B.i.push(base + i);
-    else for (let i = 0; i < P.count; i++) B.i.push(base + i);
+    if (geo.index) {
+      const I = geo.index.array;
+      for (let i = 0; i < I.length; i++) Bi.push(base + I[i]);
+    } else for (let i = 0; i < count; i++) Bi.push(base + i);
     return this;
   }
   lo(c, p, w, h, d, rad, r, b, ao) {

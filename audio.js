@@ -600,7 +600,7 @@ const Sound = (() => {
   const HEAR = 'kettle-cove-sound';
   try {
     const x = JSON.parse(localStorage.getItem(HEAR));
-    if (x) [O.music, O.fx] = [x.music, x.fx].map((v) => (typeof v === 'number' ? clamp(v, 0, 1) : v === false ? 0 : 1)); // it used to be on or off
+    if (x) [O.music, O.fx] = [x.music, x.fx].map((v) => (typeof v === 'number' ? Math.max(0, Math.min(1, v)) : v === false ? 0 : 1)); // it used to be on or off. No clamp here: kit.js comes later
   } catch {}
   O.on = !!(O.music || O.fx);
 

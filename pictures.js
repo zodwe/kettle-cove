@@ -579,17 +579,23 @@
     }
     // faces: who is where today
     const head = (id, x, z, r, col) => {
-      lift(3, 6);
-      el(g, X(x), Y(z), r, r, col);
-      flat();
-      g.save();
-      g.beginPath();
-      g.arc(X(x), Y(z), r - 4, 0, TAU);
-      g.fillStyle = '#fffdf6';
-      g.fill();
-      g.clip();
-      g.drawImage(Pics.get('folk', id), X(x) - r * 1.15, Y(z) - r * 1.1, r * 2.3, r * 2.3);
-      g.restore();
+      const M = g.getTransform(),
+        face = (pic, late) => {
+          g.save();
+          g.setTransform(M);
+          late || lift(3, 6);
+          el(g, X(x), Y(z), r, r, col);
+          flat();
+          g.beginPath();
+          g.arc(X(x), Y(z), r - 4, 0, TAU);
+          g.fillStyle = '#fffdf6';
+          g.fill();
+          g.clip();
+          if (pic) g.drawImage(pic, X(x) - r * 1.15, Y(z) - r * 1.1, r * 2.3, r * 2.3);
+          g.restore();
+        };
+      face(null); // the portrait may come a moment later
+      Pics.when('folk', id, c, (pic) => face(pic, true));
     };
     for (const b of folk) if (b.r) head(b.r.id, b.x, b.z, 27, S.errand?.who === b.r.id && !S.errand.done ? '#ffcf4a' : '#fffdf6');
     if (you) head('you', you.x, you.z, 31, '#d93b56');
