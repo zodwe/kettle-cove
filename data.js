@@ -530,6 +530,9 @@ const BREAKS = {
   mop: ['I think I saw a crumb outside!', 'It was a pebble. Back to the floor!'],
   suds: ['My bubbles are all used up for now.', 'Fresh water, fresh bubbles, here I go!'],
   basil: ['A soup is best left alone a while.', 'Did the soup ask about me?'],
+  tilly: ['I have found a patch of sun. Excuse me.', 'The sun moved, so I came back.'],
+  bristle: ['My prickles are full of lather.', 'Combed out and ready to roll!'],
+  marjoram: ['Seventy years, and I still sit for my tea.', 'Now then, who has been stirring too fast?'],
 };
 // Staff: hiring is free; `wage` is paid every day they work, at bedtime. lesson: what training costs is reckoned from this. Skill runs from 1 to 5 stars. role: run = carries orders out, cook = starts orders, keep = minds the cafe while you are away.
 const ROLES = {
@@ -628,6 +631,36 @@ const STAFF = [
     cost: {}, lesson: 13500, wage: 280,
     note: 'Named after the soup.',
     look: { sp: 'bear', col: '#b98563', acc: 'chef', ac: '#ffffff', walk: 'barley' },
+  },
+  {
+    id: 'tilly',
+    name: 'Tilly',
+    role: 'run',
+    skill: 2,
+    lv: 11,
+    cost: {}, lesson: 4200, wage: 130,
+    note: 'Always lands on her feet.',
+    look: { sp: 'cat', col: '#9aa3b5', acc: 'apron', ac: '#f4b942', walk: 'tilly' },
+  },
+  {
+    id: 'bristle',
+    name: 'Bristle',
+    role: 'clean',
+    skill: 2,
+    lv: 14,
+    cost: {}, lesson: 9500, wage: 210,
+    note: 'Born with his own brush.',
+    look: { sp: 'hedgehog', col: '#e0b98a', acc: 'apron', ac: '#8fb96a', walk: 'bristle' },
+  },
+  {
+    id: 'marjoram',
+    name: 'Marjoram',
+    role: 'cook',
+    skill: 5,
+    lv: 36,
+    cost: {}, lesson: 250000, wage: 2200,
+    note: 'Taught half the coast to cook.',
+    look: { sp: 'rabbit', col: '#c9a58a', acc: 'chef', ac: '#ffffff', walk: 'marjoram' },
   },
 ];
 // Clothes are only for looks: wear what you like.
