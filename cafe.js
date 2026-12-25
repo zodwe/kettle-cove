@@ -438,6 +438,14 @@ const Cafe = (() => {
         dry.push(x, y, z, ((p.r || 0) * Math.PI) / 2);
         Decor.MAKE[p.id](dry, season);
         dry.pop();
+        if (Decor.LIVE[p.id]) {
+          // the parts that move indoors, standing still
+          const still = new THREE.Group();
+          still.position.set(x, y, z);
+          still.rotation.y = ((p.r || 0) * Math.PI) / 2;
+          Decor.alive(p.id, still, []);
+          g.add(still);
+        }
         if (Decor.BY[p.id].on !== 'rug') feet.push([x, z, Math.max(Decor.BY[p.id].w, Decor.BY[p.id].d) / 2]);
       }
     }

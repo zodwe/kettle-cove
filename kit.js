@@ -17,6 +17,7 @@ const U = {
   uLamp: { value: new THREE.Color(0, 0, 0) }, // lamp light, strength included
   uSat: { value: 1 },
   uNear: { value: null }, // map of the cove: R shade at the foot of things, G lamp light, B height of that lamp / 16
+  uPlace: { value: new THREE.Vector4(-50, -62, 1 / 140.625, 0.01) }, // where that map begins, and one over its size
 };
 const rng = (s) => () => ((s = (Math.imul(s ^ (s >>> 15), 1 | s) + 0x6d2b79f5) | 0), ((s ^ (s >>> 14)) >>> 0) / 4294967296);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
@@ -35,7 +36,7 @@ function patch(m, o = {}) {
     Object.assign(s.uniforms, U);
     const lit = !m.isMeshBasicMaterial;
     s.vertexShader =
-      'uniform vec3 uFocus;uniform float uBend,uTime,uWind;uniform sampler2D uNear;varying float vPool;varying vec3 vWN,vWP;\n' +
+      'uniform vec3 uFocus;uniform float uBend,uTime,uWind;uniform sampler2D uNear;uniform vec4 uPlace;varying float vPool;varying vec3 vWN,vWP;\n' +
       (o.paint ? 'attribute vec4 aT;varying vec4 vT;\n' : '') +
       s.vertexShader
         .replace(
@@ -63,7 +64,7 @@ function patch(m, o = {}) {
       #ifdef USE_INSTANCING
       wn=mat3(instanceMatrix)*wn;
       #endif
-      vWN=normalize(mat3(modelMatrix)*wn); vec3 nl=texture2D(uNear,(wP.xz-vec2(-50.,-62.))/vec2(140.625,100.)).rgb; float lh=wP.y-nl.b*16.; vPool=nl.g*exp(-lh*lh*.09)*(.6+.4*vWN.y);`
+      vWN=normalize(mat3(modelMatrix)*wn); vec3 nl=texture2D(uNear,(wP.xz-uPlace.xy)*uPlace.zw).rgb; float lh=wP.y-nl.b*16.; vPool=nl.g*exp(-lh*lh*.09)*(.6+.4*vWN.y);`
           : 'vWN=vec3(0.);'
       }
       vec2 dd=wP.xz-uFocus.xz; wP.y-=dot(dd,dd)*uBend; vec4 mvPosition=viewMatrix*wP; gl_Position=projectionMatrix*mvPosition;`,

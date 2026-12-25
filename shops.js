@@ -1128,7 +1128,7 @@ const Shops = (() => {
   }
   const light = () => World.ku && view.length && Room.light(World, view);
   function move(t, dt) {
-    if (!World.indoors || !all) return;
+    if (!World.indoors || !all?.visible) return;
     fed += dt;
     for (const [m, tick] of live) tick(m, t);
     for (const p of pets) {

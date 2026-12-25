@@ -700,9 +700,25 @@ const Plants = (() => {
       },
     });
 
+  // the same shape in a wrapping of its own: nothing is copied
+  const borrow = (g) => {
+    const q = new THREE.BufferGeometry();
+    q.index = g.index;
+    q.attributes = { ...g.attributes };
+    q.boundingSphere = g.boundingSphere;
+    q.boundingBox = g.boundingBox;
+    return q;
+  };
+
   /* ---------- drawing only what is seen ---------- */
   // Every kind has all its places in `all`; `pick` copies the visible ones to the front of the mesh.
-  const banks = [];
+  const banks = [],
+    side = new Float64Array(20), // the edges of the picture
+    REST = 1 << 7; // a layer no camera looks at
+  // called before a picture that makes new shadows
+  const cast = () => {
+    for (const b of banks) if (b.sh) b.sh.layers.set(2);
+  };
   const M4 = new THREE.Matrix4(),
     QU = new THREE.Quaternion(),
     EU = new THREE.Euler(),
@@ -721,7 +737,9 @@ const Plants = (() => {
       this.all = new Float32Array(n * 16);
       this.tint = tint ? new Float32Array(n * 3).fill(1) : null;
       this.keep = 1; // share of the places in use, less in winter
+      this.at = new Float64Array(n * 4); // x, z, height of the middle, size
       L.forEach((o, i) => {
+        this.at.set([o.x, o.z, o.y + h * o.s, r * o.s], i * 4);
         M4.compose(V(o.x, o.y, o.z), QU.setFromEuler(EU.set(o.rx || 0, o.r, 0)), V(o.s, o.s * (o.h || 1), o.s));
         M4.toArray(this.all, i * 16);
       });
@@ -744,7 +762,7 @@ const Plants = (() => {
         q.castShadow = true;
         q.instanceColor = this.m.instanceColor;
         q.onBeforeShadow = () => (q.count = q.userData.n);
-        q.onAfterShadow = () => (q.count = 0);
+        q.onAfterShadow = () => ((q.count = 0), (q.layers.mask = REST)); // and out of the way until the next shadow
         q.userData.n = 0;
       }
       banks.push(this);
@@ -758,30 +776,37 @@ const Plants = (() => {
       this.stale = true;
     }
     pick(P, fx, fz, bend, slack, sr) {
-      const { L, all, tint, m, sh } = this,
+      const { L, all, tint, m, sh, at, far } = this,
         A = m.instanceMatrix.array,
         C = tint && m.instanceColor.array,
         S = sh && sh.instanceMatrix.array,
         N = this.on ? Math.floor(L.length * this.keep) : 0;
+      // thousands of blades are asked while you walk: plain numbers side by side are read much faster than objects
+      for (let j = 0; j < 5; j++) {
+        const p = P[j];
+        side[j * 4] = p.normal.x;
+        side[j * 4 + 1] = p.normal.y;
+        side[j * 4 + 2] = p.normal.z;
+        side[j * 4 + 3] = p.constant;
+      }
       let n = 0,
         k = 0;
       for (let i = 0; i < N; i++) {
-        const o = L[i],
-          dx = o.x - fx,
-          dz = o.z - fz,
+        const x = at[i * 4],
+          z = at[i * 4 + 1],
+          dx = x - fx,
+          dz = z - fz,
           d2 = dx * dx + dz * dz;
-        if (d2 > this.far * this.far) continue;
-        const R = this.r * o.s,
-          y = o.y + this.h * o.s - d2 * bend,
+        if (d2 > far * far) continue;
+        const R = at[i * 4 + 3],
+          y = at[i * 4 + 2] - d2 * bend,
           pad = R + slack + Math.sqrt(d2) * 0.05;
         let see = true;
-        for (let j = 0; j < 5; j++) {
-          const p = P[j];
-          if (p.normal.x * o.x + p.normal.y * y + p.normal.z * o.z + p.constant < -pad) {
+        for (let j = 0; j < 20; j += 4)
+          if (side[j] * x + side[j + 1] * y + side[j + 2] * z + side[j + 3] < -pad) {
             see = false;
             break;
           }
-        }
         const f = i * 16;
         if (see) {
           for (let j = 0; j < 16; j++) A[n * 16 + j] = all[f + j];
@@ -799,12 +824,14 @@ const Plants = (() => {
         a.needsUpdate = true;
       };
       m.count = n;
+      m.visible = n > 0;
       if (n) {
         put(m.instanceMatrix, n * 16);
         if (C) put(m.instanceColor, n * 3);
       }
       if (sh) {
         sh.userData.n = k;
+        sh.visible = k > 0;
         if (k) put(sh.instanceMatrix, k * 16);
       }
     }
@@ -1203,7 +1230,7 @@ vC=color;vA=a+q*11.;vec2 d=p.xz-uFocus.xz;p.y-=dot(d,d)*uBend;vec4 m=viewMatrix*
     scene.add(drop);
 
     /* a single tree for Oom's head, in the same leaves */
-    const lone = new THREE.InstancedMesh(KINDS.cherry.geo, mats.tree, 1);
+    const lone = new THREE.InstancedMesh(borrow(KINDS.cherry.geo), mats.tree, 1);
     lone.setMatrixAt(0, new THREE.Matrix4());
     lone.setColorAt(0, col('#fff'));
     lone.frustumCulled = false;
@@ -1281,7 +1308,27 @@ vC=color;vA=a+q*11.;vec2 d=p.xz-uFocus.xz;p.y-=dot(d,d)*uBend;vec4 m=viewMatrix*
       m.userData.keep = 1; // the shape is shared
       return m;
     };
-    return { season, see, lone, tree: tree1, still, night: (n) => (du.dim.value = lerp(1, 0.5, n)), counts: () => banks.map((b) => [b.m.count, b.L.length]) };
+    // the trees round a room, every kind drawn together. L: [{ kind, x, y, z, ry, size }]. The shapes are borrowed from the town but keep a list of their own,
+    // or the graphics chip would be told again where everything lies each time another place draws the same tree
+    const mine = {};
+    const group = (L, s) => {
+      const g = new THREE.Group(),
+        up = new THREE.Vector3(0, 1, 0);
+      for (const k of new Set(L.map((o) => o.kind))) {
+        const own = L.filter((o) => o.kind === k),
+          m = new THREE.InstancedMesh((mine[k] ||= borrow(KINDS[k].geo)), mats.tree, own.length);
+        own.forEach((o, i) => {
+          m.setMatrixAt(i, new THREE.Matrix4().compose(V(o.x, o.y, o.z), new THREE.Quaternion().setFromAxisAngle(up, o.ry), V(o.size, o.size, o.size)));
+          m.setColorAt(i, col(KINDS[k].leaf[s][0]));
+        });
+        m.castShadow = true;
+        m.frustumCulled = false;
+        m.userData.keep = 1; // the shape is shared
+        g.add(m);
+      }
+      return g;
+    };
+    return { season, see, lone, group, cast, tree: tree1, still, night: (n) => (du.dim.value = lerp(1, 0.5, n)), counts: () => banks.map((b) => [b.m.count, b.L.length]) };
   }
   return { build, still };
 })();

@@ -22,7 +22,7 @@ const Study = (() => {
     const s = Math.ceil(t / 1000),
       m = Math.ceil(s / 60),
       h = Math.floor(m / 60);
-    return s < 60 ? `${s} seconds` : m < 60 ? `${m} minute${m > 1 ? 's' : ''}` : m % 60 && h < 5 ? `${h} h ${m % 60} min` : `${h} hour${h > 1 ? 's' : ''}`;
+    return s < 60 ? `${s} second${s === 1 ? '' : 's'}` : m < 60 ? `${m} minute${m > 1 ? 's' : ''}` : m % 60 && h < 5 ? `${h} h ${m % 60} min` : `${h} hour${h > 1 ? 's' : ''}`;
   };
 
   /* ---------- on the bench ---------- */

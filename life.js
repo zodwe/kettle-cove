@@ -1599,12 +1599,14 @@ const Life = (() => {
       const L = b.L;
       if (!L) continue;
       const show = !(Decorate.on && Decorate.home) && near(b.x, b.z, 30) && (b.mine || b.z < World.cam.position.z - 6.6); // nobody's head fills the picture
+      const seen = show && World.inView(b.x, b.y + 1, b.z, 6); // 6 metres: a long evening shadow may still reach into the picture
       b.R.g.visible = b.R.g.matrixWorldAutoUpdate = show; // no bones are worked out for people nobody sees
       if (!show || !near(b.x, b.z, 26)) continue;
       const who = id(b),
         free = !b.act || b.act === 'hold' || b.act === 'habit' || b.act === 'sleep',
         up = e.rain && DRY.includes(who) && free && !L.hold && L.st !== 'follow' && !(who === 'bram' && b.act === 'habit');
       b.brolly = (b.brolly || 0) + ((up ? 1 : 0) - (b.brolly || 0)) * Math.min(1, dt * 7);
+      POSED.away = !seen;
       POSED.happy = L.happy;
       POSED.hold = b.brolly > 0.4 || L.hold === 'letter' ? 1 : 0;
       POSED.sweep = L.hold === 'detector' && b.act !== 'sweep' ? t : 0;

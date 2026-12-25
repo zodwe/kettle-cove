@@ -73,6 +73,17 @@ const Photo = (() => {
     localStorage.removeItem(KEY);
     return true;
   }
+  // the oldest photo makes room; false when there is none
+  function thin() {
+    const L = album();
+    if (!L.length) return false;
+    L.pop();
+    try {
+      localStorage.removeItem(KEY);
+      if (L.length) localStorage.setItem(KEY, JSON.stringify(L));
+    } catch {}
+    return true;
+  }
   // the window of the finder: upright on a phone, lying down in a wide window
   function fit() {
     const W = World.w,
@@ -145,6 +156,7 @@ const Photo = (() => {
       pad = $('.pad');
     let gap = 0;
     pad.onpointerdown = (e) => {
+      if (e.isPrimary) P.clear(); // the first finger of a new touch: an older one got lost
       P.set(e.pointerId, [e.clientX, e.clientY]);
       pad.setPointerCapture?.(e.pointerId);
       gap = 0;
@@ -153,6 +165,7 @@ const Photo = (() => {
     pad.onpointermove = (e) => {
       const p = P.get(e.pointerId);
       if (!p) return;
+      if (e.pointerType === 'mouse' && !e.buttons) return void P.delete(e.pointerId); // let go outside the window
       const dx = e.clientX - p[0],
         dy = e.clientY - p[1];
       p[0] = e.clientX;
@@ -360,6 +373,7 @@ const Photo = (() => {
       if (k === '-') zoom(1.14);
       if (k === 'Enter' && document.activeElement?.tagName !== 'BUTTON') snap();
     },
+    thin,
     size: () => api.on && fit(),
     // eye, what it looks at, and what the shadows gather round
     view() {

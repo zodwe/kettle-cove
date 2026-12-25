@@ -233,6 +233,7 @@ const Decorate = (() => {
   function add(id, at) {
     const p = { id, x: 0, z: 5, r: 0, ...at, g: new THREE.Group() };
     p.g.add(Decor.model(id, LOOK.season || 0, R.live));
+    if (!R.home && !R.onWall(p) && !R.onRug(p)) p.g.add(RoomLight.shade([RoomLight.foot(Decor.BY[id])]));
     R.group.add(p.g);
     R.parts.push(p);
     R.place(p.g, p);
@@ -439,7 +440,15 @@ const Decorate = (() => {
     const [a, b] = [...touch.values()];
     return { d: Math.max(30, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
   };
+  // Another window, a call, or a finger that never said it was lifted: what was in hand is put down.
+  function letGo() {
+    touch.clear();
+    pinch = press = null;
+    if (slide) slideEnd(true);
+    if (held) drop(true);
+  }
   function down(e) {
+    if (e.isPrimary && e.pointerType !== 'mouse') letGo(); // the first finger: no other can be on the glass
     touch.set(e.pointerId, [e.clientX, e.clientY]);
     if (touch.size === 2 && !held?.far && !slide?.far && !press?.row) {
       // a second finger: closer, further off, or along
@@ -535,6 +544,7 @@ const Decorate = (() => {
     e.addEventListener('pointerdown', (v) => {
       const b = v.target.closest('[data-get], [data-kit]'),
         row = e.querySelector('div');
+      if (v.isPrimary && v.pointerType !== 'mouse') letGo();
       if (held || press || !row.contains(v.target)) return;
       press = { id: v.pointerId, x: v.clientX, y: v.clientY, get: b?.dataset.get, kit: b?.dataset.kit, el: b, row, at: row.scrollLeft };
     });
@@ -561,7 +571,8 @@ const Decorate = (() => {
       if ('in' in d) nearer(0.75);
       if ('out' in d) nearer(1 / 0.75);
     };
-    document.querySelector('canvas').addEventListener('wheel', (v) => on && nearer(v.deltaY > 0 ? 1.12 : 1 / 1.12), { passive: true });
+    // a pinch on a touchpad is a wheel with Ctrl: it is for the room, not for the page
+    document.querySelector('canvas').addEventListener('wheel', (v) => on && v.deltaY && (v.preventDefault(), nearer(v.deltaY > 0 ? 1.12 : 1 / 1.12)), { passive: false });
     $('hold').innerHTML = '<button data-paint aria-label="Another colour"><i data-i="icon:paint:36"></i></button><button data-turn aria-label="Turn"><i data-i="icon:turn:32"></i></button><button data-box aria-label="Put away"><i data-i="icon:crate:36"></i></button>';
     G.icons($('hold'));
     $('hold').onclick = (v) => {
@@ -744,5 +755,5 @@ const Decorate = (() => {
     held = sel = slide = null;
     if (on) tray();
   }
-  return { open, close, fresh, get at() { return { pan, deep, zoom, ...lim }; }, view, down, key, tick, take, turn, box, get on() { return on; }, get home() { return R === Nest; }, get sel() { return sel; }, get pick() { return pick; }, paint, stow, unstow, get held() { return held; } };
+  return { open, close, letGo, fresh, get at() { return { pan, deep, zoom, ...lim }; }, view, down, key, tick, take, turn, box, get on() { return on; }, get home() { return R === Nest; }, get sel() { return sel; }, get pick() { return pick; }, paint, stow, unstow, get held() { return held; } };
 })();

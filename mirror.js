@@ -1,7 +1,7 @@
 // Who you are: skin, hair, eyes, ears and marks. S.me keeps it as one short string (see Me.read), so that it can be part of a cache key.
 // Me.hair paints the hair on the head joint; models.js calls it. The screen itself is in game.js (mirror).
 const Me = (() => {
-  const { ears, onHead, smoothBall } = HEAD;
+  const { onHead, smoothBall } = HEAD;
   const SKIN = ['#fde3cf', '#f6cba6', '#e8b184', '#cf9062', '#a86b45', '#7c4a31', '#5a3526', '#bfe0c2', '#cbc8f0'],
     COLOUR = ['#6a463a', '#35303a', '#a9683f', '#d9a05b', '#f3d692', '#cf5a3c', '#ece7f0', '#f59ab5', '#6fb6c9', '#9a86d8', '#7fae6a'],
     EYES = ['#a8643f', '#4f79b8', '#5e9a5a', '#8a64b5', '#3b4654', '#d0922f'],
@@ -29,9 +29,12 @@ const Me = (() => {
       hair = at(COLOUR, m.colour);
     return { ...m, skin, hair, style: m.hair, dark: mixc(hair, '#3a2433', 0.28), brow: mixc(hair, '#3a2433', 0.4), eyeType: m.look, eyes: at(EYES, m.eyes), nose: mixc(skin, '#c4584e', 0.26), blush: mixc(skin, '#ff7088', m.marks.includes('r') ? 0.8 : 0.5) };
   };
-  const hair = (h, style, c, dark, A) => Hair.paint(h, style, c, A); // hair.js
-  // D: the doll; the ears move like everybody else's
-  function wild(D, kind, c, dark) {
+  const hair = (h, style, c, dark, A, far) => Hair.paint(h, style, c, A, far); // hair.js
+  // D: the doll; the ears move like everybody else's. seat: where they come out of a hat (Wear.seat)
+  function wild(D, kind, c, dark, seat) {
+    const ears = (D, x, y, z, make) => {
+      for (const i of [0, 1]) make(D.bone('ear' + i, 'head', ...seat((i ? 1 : -1) * x, y, z)).on('ear' + i), i ? 1 : -1);
+    };
     const rose = '#ffb9bd';
     if (kind === 'cat' || kind === 'fox')
       ears(D, 0.29, 0.32, -0.02, (k, s) => {
@@ -56,11 +59,15 @@ const Me = (() => {
         k.pop();
       });
   }
-  function tail(D, kind, c, dark) {
+  // tails that stand up go round what you carry: this much further back
+  const BULK = { hamper: 0.17, breadbag: 0.16, fishbag: 0.17, turtleshell: 0.1, satchel: 0.08 };
+  function tail(D, kind, c, dark, bag) {
+    const far = BULK[bag] || 0;
     const T = { to: 'tip', f: (x, y, z) => smooth(0.1, 0.5, Math.hypot(y, z)) };
     if (kind === 'cat' || kind === 'fox') {
-      D.bone('tail', 'body', 0, 0.38 - D.o.hip, -0.28).bone('tip', 'tail', 0, 0.12, -0.36);
+      D.bone('tail', 'body', 0, 0.38 - D.o.hip, -0.28 - far * (kind === 'fox' ? 1 : 0.4)).bone('tip', 'tail', 0, 0.12, -0.36);
       const k = D.on('tail', T);
+      if (far) k.tube(c, [[0, 0, far], [0, -0.03, far / 2], [0, 0, 0]], kind === 'fox' ? 0.075 : 0.055);
       if (kind === 'fox') {
         k.tube(c, [[0, 0, 0], [0, -0.04, -0.2], [0, 0.06, -0.38]], 0.075);
         k.s(c, [0, 0.13, -0.4], [0.15, 0.26, 0.16], [-0.35, 0, 0]);
@@ -70,8 +77,9 @@ const Me = (() => {
     if (kind === 'rabbit' || kind === 'bear') D.bone('tail', 'body', 0, 0.42 - D.o.hip, -0.33).on('tail').s(kind === 'bear' ? c : '#ffffff', [0, 0, -0.03], 0.115);
     if (kind === 'squirrel') {
       // up along the back, and curled over at the top
-      D.bone('tail', 'body', 0, 0.36 - D.o.hip, -0.28).bone('tip', 'tail', 0, 0.5, -0.3);
+      D.bone('tail', 'body', 0, 0.36 - D.o.hip, -0.28 - far).bone('tip', 'tail', 0, 0.5, -0.3);
       const k = D.on('tail', { to: 'tip', f: (x, y) => smooth(0.3, 0.8, y) });
+      if (far) k.tube(c, [[0, 0, far], [0, -0.02, far / 2], [0, 0, 0]], 0.08);
       k.s(c, [0, 0.02, -0.12], [0.1, 0.1, 0.14]);
       k.s(c, [0, 0.24, -0.27], [0.16, 0.27, 0.16], [0.2, 0, 0]);
       k.s(c, [0, 0.56, -0.33], [0.19, 0.24, 0.18]);

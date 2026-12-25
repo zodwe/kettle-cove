@@ -74,6 +74,7 @@ const LOOK = { hat: 'kerchief', top: 'teal', feet: null, back: null, face: null,
 // put on what the saved game says
 const wearNow = (S) => {
   for (const k in SLOTS) LOOK[k] = S[k] || null;
+  if (Night.bare) LOOK.hat = LOOK.back = LOOK.face = null; // asleep
   LOOK.me = S.me;
 };
 function face(g, y, sp, o = {}) {
@@ -451,7 +452,7 @@ const Pics = {
       look = kind === 'tail' ? [0.62, -0.1, 3.4] : kind === 'look' ? [1.3, 0.05, 2.2] : /long|braid/.test(id) ? [1.13, 0.2, 4.1] : [1.27, 0.25, 3.7];
     } else if (kind === 'food') {
       o = food3(id);
-      look = { chai: [0.31, 1, 1.95], moonmilk: [0.2, 1, 1.9], trifle: [0.4, 1, 2.05], float: [0.38, 1, 1.95], crumble: [0.24, 1, 2], swirl: [0.16, 1.35, 1.5], cake: [0.36, 1, 2.05], icecream: [0.4, 1, 2], noodles: [0.3, 1, 1.95], smoothie: [0.4, 1, 1.95], popcorn: [0.32, 1, 1.95], cupcake: [0.28, 1, 1.72], lemonade: [0.38, 1, 1.95] }[id] || [id === 'parfait' ? 0.42 : /blossom|cocoa|peach/.test(id) ? 0.3 : 0.17, 1.0, 1.72];
+      look = { macaron: [0.24, 1, 1.85], shake: [0.4, 1, 2.02], coconut: [0.33, 1, 2.1], chai: [0.31, 1, 1.95], moonmilk: [0.2, 1, 1.9], trifle: [0.4, 1, 2.05], float: [0.38, 1, 1.95], crumble: [0.24, 1, 2], swirl: [0.16, 1.35, 1.5], cake: [0.36, 1, 2.05], icecream: [0.4, 1, 2], noodles: [0.3, 1, 1.95], smoothie: [0.4, 1, 1.95], popcorn: [0.32, 1, 1.95], cupcake: [0.28, 1, 1.72], lemonade: [0.38, 1, 1.95] }[id] || [id === 'parfait' ? 0.42 : /blossom|cocoa|peach/.test(id) ? 0.3 : 0.17, 1.0, 1.72];
     } else if (kind === 'kit') {
       // something that stands on the counter, in its colour
       const [w, tint] = id.split('.'),
