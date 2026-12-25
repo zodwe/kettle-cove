@@ -67,6 +67,8 @@
     tsets: { pine: 1 },
     csets: { pine: 1 },
     seats: {}, // bigger tables: { which: how many it seats }
+    extra: 0, // tables that came on top of those in UPGRADES: the bigger ones
+    owed: 0, // small tables that bigger ones once took the place of: they come back (giveBack)
     walls: { cream: 1 },
     wall: 'cream',
     floors: { oak: 1 },
@@ -214,6 +216,7 @@
   };
   const merge = (o) => {
     const f = fresh();
+    if (o.extra === undefined && o.seats) o.owed = Object.values(o.seats).filter((n) => n > 1).length;
     // a day or a date that was lost is worked out from what is left of the calendar: a cafe never begins again by itself
     const is = (k) => Number.isFinite(o[k]),
       yr = DAYS_PER_SEASON * 4;
@@ -660,7 +663,7 @@
       const o = onMenu();
       return o.reduce((a, d) => a + price(d.id, false), 0) / o.length;
     };
-  const tables = () => Math.min(1 + UPGRADES.filter((u) => u.table && !u.out && S.own[u.id]).length, Room.SIZES[UPGRADES.filter((u) => u.room && S.own[u.id]).length][2]) + UPGRADES.filter((u) => u.out && S.own[u.id]).length,
+  const tables = () => Math.min(1 + UPGRADES.filter((u) => u.table && !u.out && S.own[u.id]).length, Room.SIZES[UPGRADES.filter((u) => u.room && S.own[u.id]).length][2]) + UPGRADES.filter((u) => u.out && S.own[u.id]).length + S.extra,
     seatsNow = () => Array.from({ length: tables() }, (_, i) => S.seats[i] || 1).reduce((a, b) => a + b, 0),
     // the things on the counter that can make this dish, as places
     kitsFor = (dish) => S.bar.flatMap((id, i) => (id && Kitchen.BY[id].kit === kitOf(dish) ? [i] : [])),
@@ -1064,6 +1067,7 @@
     granShow();
     // you fell asleep before they could give it to you
     if (S.told.iris > 1) later(3, cameraGift);
+    later(5, giveBack);
     if (S.told.rusty > 1) later(3, detectorGift);
     if (S.total) prizes();
     petsNow();
@@ -4632,29 +4636,53 @@ let n = 0;
     if (!o && !L.length) return '';
     return `<h3 class="sec">Pell’s catalogue <em>Takes a real day</em></h3><div class="tiles">${o ? tile(o.pic + ':112', o.name, '<small>On its way</small>', '<span class="lock">Tomorrow</span>', 'on') : L.map((x, i) => tile(x.pic + ':112', x.name, '<small>From far away</small>', offer(x, `data-far="${i}"`))).join('')}</div>`;
   }
-  // the smallest table that can still grow to that size, and what it costs; nothing when the room is full
-  const haveSeats = (n) => Array.from({ length: tables() }, (_, i) => S.seats[i] || 1).filter((q) => q === n).length;
-  const askedRoom = {}; // looking for room takes a while, and the shop asks again at every repaint
+  // how many of them there are; n = 1: without the ones on the terrace
+  const haveSeats = (n) => Array.from({ length: tables() }, (_, i) => S.seats[i] || 1).filter((q) => q === n).length,
+    haveOut = () => UPGRADES.filter((u) => u.out && S.own[u.id]).length,
+    singlesOf = (u) => (u.out ? haveOut() : Math.max(1, haveSeats(1) - haveOut()));
+  const spots = {},
+    askedRoom = {}; // looking for room takes a while, and the shop asks again at every repaint
   const roomKey = (n, places, seats) => JSON.stringify([n, Object.keys(S.own).length, places, seats]),
     roomFor = (places, seats, n = tables()) => {
       const k = roomKey(n, places, seats);
       return k in askedRoom ? askedRoom[k] : (askedRoom[k] = Room.holds(S.own, n, places, seats));
     },
-    // Tables for two and four take the place of others: no more tables than everybody can still walk round.
+    // Tables for two and four need floor as well: no more tables than everybody can still walk round.
     // old: only what the shop has found out already, without looking again
     crowded = (u, old) => {
-      if (!u.table || u.out || !Object.values(S.seats).some((q) => q > 1)) return false;
+      if (!u.table || u.out || (!S.extra && !Object.values(S.seats).some((q) => q > 1))) return false;
       return old ? askedRoom[roomKey(tables() + 1, S.places, S.seats)] === null : !roomFor(S.places, S.seats, tables() + 1);
     };
+  // one more of that size: which table it will be, where all of them stand then, and what it costs; nothing when the room is full
   function biggerNow(x) {
-    const T = Array.from({ length: tables() }, (_, i) => [S.seats[i] || 1, i]).filter(([q]) => q < x.n).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    for (const [, i] of T.filter(([q], k) => !k || q !== T[k - 1][0])) {
-      const places = { ...S.places };
-      delete places[i];
-      const L = roomFor(places, { ...S.seats, [i]: x.n });
-      if (L) return { i, places: L, cost: { coins: Math.round((x.cost * x.more ** haveSeats(x.n)) / 10) * 10 } };
+    const i = tables(),
+      seats = { ...S.seats, [i]: x.n },
+      k = roomKey(i + 1, S.places, seats) + S.decor.length,
+      // best where everything else stays as it is; or else one small table moves over, furniture makes way, or all the tables are set out afresh
+      at = (decor) => {
+        const q = Room.spot(S.own, i, S.places, decor, S.seats, x.n);
+        return q ? { ...S.places, [i]: q } : Room.squeeze(S.own, i, S.places, decor, S.seats, x.n);
+      },
+      L = (spots[k] ??= at(S.decor) || at([]) || 0) || roomFor(S.places, seats, i + 1);
+    return L && { i, places: L, cost: { coins: Math.round((x.cost * x.more ** haveSeats(x.n)) / 10) * 10 } };
+  }
+  // Bigger tables used to take the place of small ones. Those come back, as soon as there is a place for them where nothing of yours has to move.
+  function giveBack() {
+    if (!S.owed) return;
+    if (!canWalk() || phase !== 'morning' || inside(Town.you.x)) return later(4, giveBack);
+    let n = 0;
+    for (; S.owed > 0; n++) {
+      const i = tables(),
+        L = Room.spot(S.own, i, S.places, S.decor, S.seats);
+      if (!L) break;
+      S.places[i] = L;
+      S.extra++;
+      S.owed--;
     }
-    return null;
+    if (!n) return;
+    toast(n > 1 ? 'Your small tables are back!' : 'Your small table is back!', `seats:1.${S.tset}.${S.cset}`);
+    save();
+    repaint();
   }
   const PERK = { coins: 'Better takings', ground: 'More forage', guests: 'More guests', fruit: 'More fruit', xp: 'Faster levels', fish: 'More fish', easy: 'Longer gold', lucky: 'Golden guests', deal: 'Friend’s prices in the shop', bank: 'Your coins grow faster' };
   const roomBtn = '<button class="go alt" data-decorate><i data-i="icon:sofa:36"></i>Decorate</button>';
@@ -4680,10 +4708,10 @@ let n = 0;
         can = step && toolNext(id) && open(step);
       return tile(`icon:t-${id}:80`, step ? toolName(id, S.tool[id]) : TOOLS[id].name, dots(S.tool[id], toolTop(id)), !step ? onNow('Finest') : offer(step, `data-tool="${id}"`), !step || can ? '' : 'locked');
     },
-    up: (u) => (needs(u) || crowded(u), tile(`icon:u-${u.id}:92`, u.name, open(u) && (u.charm || u.room || u.kit) ? `<small>${u.kit ? u.note : u.room ? `Up to ${Room.SIZES[u.room][2]} tables` : `+${u.charm * 8}% coins`}</small>` : '', !needs(u) ? offer(u, `data-up="${u.id}"`) : `<span class="lock">${needs(u).full ? 'Needs more room' : needs(u).name + ' first'}</span>`, open(u) && !needs(u) ? '' : 'locked')),
+    up: (u) => (needs(u) || crowded(u), tile(u.table ? `seats:1.${S.tset}.${S.cset}:112` : `icon:u-${u.id}:92`, u.name, u.table && open(u) ? `<small>You have ${singlesOf(u)}</small>` : open(u) && (u.charm || u.room || u.kit) ? `<small>${u.kit ? u.note : u.room ? 'Room for more tables' : `+${u.charm * 8}% coins`}</small>` : '', !needs(u) ? offer(u, `data-up="${u.id}"`) : `<span class="lock">${needs(u).full ? 'Needs more room' : needs(u).name + ' first'}</span>`, open(u) && !needs(u) ? '' : 'locked')),
     seat(x) {
       const m = biggerNow(x);
-      return tile(`seats:${x.n}.${S.tset}.${S.cset}:112`, x.name, open(x) ? `<small>You have ${haveSeats(x.n)}</small>` : '', !open(x) ? offer(x, '') : m ? offer({ ...x, cost: m.cost }, `data-seat="${x.n}"`) : `<span class="lock">Needs more room</span>`, open(x) && m ? '' : 'locked');
+      return tile(`seats:${x.n}.${S.tset}.${S.cset}:112`, x.name, open(x) ? `<small>You have ${haveSeats(x.n)}</small>` : '', !open(x) ? offer(x, '') : m ? offer({ ...x, cost: m.cost }, `data-seat="${x.n}" data-nth="${m.i}"`) : `<span class="lock">Needs more room</span>`, open(x) && m ? '' : 'locked');
     },
     nest: (x) => tile('icon:u-room2:92', x.name, open(x) ? '<small>More room to decorate</small>' : '', offer(x, `data-roomy="${x.id}"`), open(x) ? '' : 'locked'),
     // a look for the whole cafe: k is what S calls it, pic its picture, attr what a tap does
@@ -4819,7 +4847,7 @@ let n = 0;
   const SHELF = {
     tables: () => {
       const more = wares(UPGRADES.filter((u) => isTable(u) && !S.own[u.id] && !(u.out && needs(u))).sort((a, b) => a.lv - b.lv), 0).filter((u, i, L) => !i || (u.out && u === L.find((q) => q.out) && crowded(L[0]))); // he makes them one at a time; no room indoors must not hide the ones for the terrace
-      return S.own.table2 ? box(more.map(GOODS.up)) + part('Seat more people', SEATS.map(GOODS.seat)) + part('Table sets', wares(TABLES, 1, (c) => S.tsets[c.id]).map(LOOK3.tset)) : box(more.slice(0, 1).map(GOODS.up));
+      return S.own.table2 ? box([...more.map(GOODS.up), ...SEATS.map(GOODS.seat)]) + part('Table sets', wares(TABLES, 1, (c) => S.tsets[c.id]).map(LOOK3.tset)) : box(more.slice(0, 1).map(GOODS.up));
     },
     chairs: () => box(wares(CHAIRS, 1, (c) => S.csets[c.id]).map(LOOK3.cset)),
     tools: () => box(Object.keys(TOOLS).filter((id) => !TOOLS[id].shop).map(GOODS.tool), 'three'),
@@ -5492,12 +5520,13 @@ let n = 0;
     } else if (d.seat) {
       const x = SEATS.find((x) => x.n === +d.seat),
         m = biggerNow(x);
-      if (!m || !pay(m.cost)) return;
+      if (!m || m.i !== +d.nth || !pay(m.cost)) return; // a second tap on the same card must not buy another
       xpPart(XP_PART.buy);
+      S.extra++;
       S.seats[m.i] = x.n;
       S.places = { ...m.places }; // it finds a place of its own, or all of them are set out afresh
-      toast(`${x.name}!`, `seats:${x.n}.${S.tset}.${S.cset}`);
-      repaint();
+      save();
+      return placeTable(m.i);
     } else if (d.lay) {
       const c = CLOTHS.find((c) => c.id === d.lay);
       if (!S.cloths[c.id]) {
@@ -8916,6 +8945,7 @@ let n = 0;
     Copies.put();
     const back = S.total > 0;
     morning();
+    later(5, giveBack);
     const went = () => {
       if (!back) return;
       S.last = Math.min(lastSeen, Date.now());
