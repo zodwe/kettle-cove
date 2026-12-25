@@ -545,7 +545,7 @@ const Fish = (() => {
     cast();
   }
   function cast() {
-    if (!on || (st !== 'ready' && (st !== 'show' || fresh()))) return;
+    if (!on || (st !== 'ready' && (st !== 'show' || fresh())) || !api.may()) return;
     const y = api.you();
     y.act = 'fish';
     y.actT = 0;

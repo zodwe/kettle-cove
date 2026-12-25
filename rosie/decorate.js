@@ -361,7 +361,7 @@ const Decorate = (() => {
     const q = Fittings.places(R.parts, R, { id }).sort((a, b) => Math.abs(a.at[0] - pan) - Math.abs(b.at[0] - pan) || b.at[1] - a.at[1])[0];
     if (!q) {
       Sound.play('no');
-      G.toast(R.parts.some((p) => p.id && Fittings.isShelf(p.id)) ? 'Your shelves are full!' : 'Put up a shelf first', 'decor:' + id);
+      G.toast(R.parts.some((p) => p.id && Fittings.isShelf(p.id)) ? 'Your shelves are full! Put up another one' : G.mine().some((d) => d.board) ? 'Put up your wall shelf first, then this fits on it' : 'It needs a wall shelf. The paint shop sells them', 'decor:' + id);
       return keep();
     }
     sel = add(id, { s: q.s, i: q.i });
@@ -509,6 +509,7 @@ const Decorate = (() => {
           return settled(p);
         }
         Sound.play('no');
+        if (!cancel) G.toast('It doesn’t fit there', 'decor:' + p.id, 1);
       } else Sound.play('close');
       remove(p);
       return keep();
@@ -519,6 +520,7 @@ const Decorate = (() => {
     }
     Object.assign(p, p.id ? at : { x: at.x, z: at.z }); // slides home
     Sound.play('no');
+    if (!cancel) G.toast('It doesn’t fit there', p.id ? 'decor:' + p.id : 'icon:sofa', 1);
     sel = p;
     keep();
   }
@@ -536,6 +538,7 @@ const Decorate = (() => {
       return keep();
     }
     Sound.play('no');
+    G.toast('No room to turn it here', 'decor:' + p.id, 1);
     keep();
   }
   function box() {

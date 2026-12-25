@@ -421,8 +421,29 @@
     const Q = World.QUAY;
     if (Q) {
       lift(4, 6);
-      rr(g, X(Q.x - Q.w / 2), Y(Q.z - Q.d / 2), (Q.w * w) / 113, (Q.d * h) / 62, 6, '#d9d2c6', '#8f8a90', 3);
+      const x0 = X(Q.x - Q.w / 2),
+        y0 = Y(Q.z - Q.d / 2),
+        qw = (Q.w * w) / 113,
+        qh = (Q.d * h) / 62;
+      // a wooden pier: planks, posts along both sides, a rod with its line in the water and a small boat
+      for (let i = 0; i < 4; i++) for (const s of [0, 1]) rr(g, x0 + s * qw - 5, y0 - 9 + (i * (qh - 12)) / 3, 10, 18, 5, '#8a5f3c');
+      rr(g, x0, y0, qw, qh, 5, '#d8a566', '#8a5f3c', 3);
       flat();
+      g.strokeStyle = '#b57f48';
+      g.lineWidth = 2.5;
+      g.beginPath();
+      for (let y = y0 + 11; y < y0 + qh - 4; y += 11) g.moveTo(x0 + 3, y), g.lineTo(x0 + qw - 3, y);
+      g.stroke();
+      at(g, x0 + qw * 0.62, y0 + 16, 1.5, () => {
+        line(g, 'M-9 14L9-14', '#7a4c30', 2.6);
+        line(g, 'M9-14Q15-13 15-2V3', '#fffdf6', 1.3);
+        el(g, 15, 4, 2.6, 2.6, '#e8566f', '#fffdf6', 1.2);
+      });
+      at(g, x0 - 24, y0 + 28, 1.2, () => {
+        lift(2, 4);
+        pa(g, 'M-14-3H14L9 7H-9Z', '#4aa3a8');
+        flat();
+      });
     }
     // grass tufts and flowers, thickest in the meadow
     for (let i = 0; i < 660; i++) {
