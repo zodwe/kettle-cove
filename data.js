@@ -814,12 +814,69 @@ const HOMEWARE = [
   { id: 'hshell', name: 'Seashell bed', lv: 21, cost: { coins: 17000 }, on: 'floor', w: 1.8, d: 2.46, kind: 'bed' },
   { id: 'hcook', name: 'Kitchen corner', lv: 22, cost: { coins: 20000 }, on: 'floor', w: 2.5, d: 1.62 },
   { id: 'hmoon', name: 'Cloud bed', lv: 24, cost: { coins: 26000 }, on: 'floor', w: 1.95, d: 2.5, kind: 'bed' },
+  // where your treasures stand; nest.js says how big it has grown
+  ...[['', 'Treasure shelf'], ['white', 'White treasure shelf', 4, 280], ['sea', 'Blue treasure shelf', 5, 380], ['rose', 'Rose treasure shelf', 7, 620], ['sage', 'Sage treasure shelf', 9, 1000], ['plum', 'Lilac treasure shelf', 11, 1700]].map(([id, name, lv, coins]) => ({ id: 'gshelf' + id, name, ...(lv && { lv, cost: { coins } }), on: 'wall', kind: 'gems', w: 1.95, d: 0.5, low: 0.4, top: 0.7 })),
 ];
 // your house by size: [width, depth]; each step is built by Burl
 const NESTS = [
   { size: [9.8, 7.4] },
   { id: 'nest2', name: 'Bigger house', lv: 9, cost: { coins: 2400 }, size: [12, 8.6] },
   { id: 'nest3', name: 'Grand house', lv: 18, cost: { coins: 15000 }, size: [14.4, 9.8] },
+];
+// The parts of a room that were once built in (fittings.js). FIXED is yours from the start, FITTINGS are sold.
+// many: the same thing can be bought more than once; each has an id of its own, and is only for sale once you have the one before it (of).
+const many = (x, n = 3) => Array.from({ length: n }, (_, i) => (i ? { ...x, id: x.id + (i + 1), of: x.id + (i > 1 ? i : ''), n: i + 1, cost: { coins: Math.round((x.cost.coins * (1 + i / 2)) / 5) * 5 } } : { ...x, n: 1 }));
+const FIXED = [
+  ...[1, 2, 3, 4].map((i) => ({ id: 'cwin' + i, name: 'Cafe window', on: 'wall', window: 1, w: 1.79, d: 0.4, low: 0.46, top: 1.07 })),
+  { id: 'hwin', name: 'Your first window', on: 'wall', window: 1, w: 1.9, d: 0.4, low: 0.5, top: 1.11 },
+  { id: 'hmat', name: 'Mossy doormat', on: 'rug', mat: 1, w: 1.44, d: 0.72 },
+  { id: 'cmat', name: 'Cafe doormat', on: 'rug', mat: 1, w: 1.36, d: 0.74 },
+];
+const SHELF_TINTS = [['oak', 'Oak', '#dba97c'], ['white', 'White', '#f7efe2'], ['sea', 'Sea blue', '#6fb0c4'], ['rose', 'Rose', '#f0a0ae'], ['sage', 'Sage', '#9dba84'], ['sun', 'Yellow', '#f5cc62'], ['plum', 'Lilac', '#b79ad0']];
+const FITTINGS = [
+  ...[
+    ['wrose', 'Rose window', 2, 90, 1.9, 0.5, 1.11],
+    ['wcot', 'Cottage window', 3, 140, 1.86, 0.62, 0.7],
+    ['wround', 'Porthole', 4, 220, 1.28, 0.6, 0.6],
+    ['wblue', 'Sea blue window', 5, 300, 1.9, 0.5, 1.11],
+    ['wsun', 'Sunny window', 7, 500, 1.9, 0.5, 1.11],
+    ['wwide', 'Wide window', 9, 1000, 2, 0.63, 0.62],
+    ['wleaf', 'Ivy window', 10, 1300, 1.9, 0.5, 1.11],
+    ['wheart', 'Heart window', 12, 2200, 1.3, 0.68, 0.64],
+    ['wcloud', 'Cloud window', 16, 5200, 1.46, 0.66, 0.55],
+    ['wstar', 'Fairy light window', 20, 12000, 1.9, 0.5, 1.11],
+  ].flatMap(([id, name, lv, coins, w, low, top]) => many({ id, name, lv, cost: { coins }, charm: 0, on: 'wall', window: 1, w, d: 0.4, low, top })),
+  ...SHELF_TINTS.flatMap(([id, name, tint], i) => many({ id: 'sb' + id, name: name + ' shelf', lv: 2 + i, cost: { coins: [45, 60, 90, 130, 190, 260, 340][i] }, charm: 0, on: 'wall', board: 'sb', tint, w: 1.36, d: 0.4, low: 0.36, top: 0.46 })),
+  ...[1, 2, 3, 6].flatMap((t, i) => many({ id: 'sl' + SHELF_TINTS[t][0], name: `Long ${SHELF_TINTS[t][1].toLowerCase()} shelf`, lv: 5 + i * 2, cost: { coins: [240, 460, 900, 1500][i] }, charm: 0, on: 'wall', board: 'sl', tint: SHELF_TINTS[t][2], w: 2.24, d: 0.4, low: 0.36, top: 0.46 }, 2)),
+  ...[0, 2, 3, 4].flatMap((t, i) => many({ id: 'sh' + SHELF_TINTS[t][0], name: `${SHELF_TINTS[t][1]} house shelf`, lv: 8 + i * 2, cost: { coins: [700, 1100, 1700, 2600][i] }, charm: 0, on: 'wall', board: 'sh', tint: SHELF_TINTS[t][2], w: 1.6, d: 0.42, low: 0.64, top: 0.96 }, 2)),
+  ...[
+    ['ocandle', 'Little candle', 2, 25, 0.3, 0.26],
+    ['ocactus', 'Tiny cactus', 2, 30, 0.28, 0.26],
+    ['oduck', 'Rubber duck', 3, 50, 0.36, 0.24],
+    ['obooks', 'Mouse on books', 3, 65, 0.36, 0.24],
+    ['ojar', 'Jar of shells', 3, 80, 0.26, 0.26],
+    ['ovase', 'Sweet peas', 4, 120, 0.3, 0.2],
+    ['ocup', 'Three cups', 4, 160, 0.3, 0.3],
+    ['ocat', 'Waving china cat', 5, 240, 0.28, 0.24],
+    ['oboat', 'Little sailing boat', 6, 340, 0.4, 0.2],
+    ['oclock', 'Alarm clock', 7, 460, 0.28, 0.2],
+    ['obear', 'Tiny teddy', 8, 650, 0.26, 0.26],
+    ['ogull', 'Wooden gull', 9, 900, 0.38, 0.18],
+    ['olight', 'Tiny lighthouse', 11, 1700, 0.26, 0.22],
+    ['oglobe', 'Oom in a globe', 12, 2300, 0.26, 0.26],
+    ['olamp', 'Mushroom lamp', 13, 2900, 0.3, 0.3],
+    ['oradio', 'Old radio', 15, 4300, 0.38, 0.2],
+    ['ofish', 'Goldfish bowl', 17, 6500, 0.28, 0.28],
+    ['opearl', 'Pearl in a shell', 21, 13000, 0.28, 0.26],
+  ].map(([id, name, lv, coins, w, d]) => ({ id, name, lv, cost: { coins }, charm: 0, on: 'shelf', w, d })),
+  ...[
+    ['mheart', 'Heart doormat', 2, 40],
+    ['mpaw', 'Paw doormat', 3, 75],
+    ['mwave', 'Wave doormat', 4, 130],
+    ['mdaisy', 'Daisy doormat', 6, 300],
+    ['mfish', 'Fish doormat', 9, 850],
+    ['mcat', 'Sleepy cat doormat', 13, 2600],
+  ].map(([id, name, lv, coins]) => ({ id, name, lv, cost: { coins }, charm: 0, on: 'rug', mat: 1, w: 1.44, d: 0.76 })),
 ];
 const DECOR = [
   { id: 'fern', name: 'Potted fern', lv: 2, cost: { coins: 30 }, charm: 0.01, on: 'floor', w: 0.7, d: 0.7 },
@@ -905,6 +962,7 @@ const DECOR = [
   { id: 'nook', name: 'Reading tent', lv: 17, cost: { coins: 7400 }, charm: 0, on: 'floor', w: 1.6, d: 1.25, back: 1.14 },
   { id: 'lanterntree', name: 'Lantern tree', lv: 23, cost: { coins: 23000 }, charm: 0, on: 'floor', w: 1.3, d: 1.2 },
   { id: 'startable', name: 'Star table', lv: 28, cost: { coins: 41000 }, charm: 0, on: 'floor', w: 1.1, d: 1.1 },
+  ...FITTINGS,
 ].sort((a, b) => a.lv - b.lv);
 
 // Regulars. `ch` is their story in four small moments: a gesture, a gift picture (moments.js), one clear sentence of 12 words at most, a keepsake sentence.

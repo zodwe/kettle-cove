@@ -180,9 +180,12 @@ const Cafe = (() => {
         if (own.boxes) planter(k, x, 0, z + 0.42, pane + 0.6, 0, '#d9a066');
       }
     door(k, 0, 0.02, z + 0.02, TEAL, { w: 1.08, h: 2.08, frame: WOOD });
-    // the mat, and a lantern post on either side: the gate you know from inside
-    k.lo('#c97a5c', [0, 0.03, z + 1.1], 1.7, 0.06, 0.7, 0.03);
-    k.lo('#f3dcae', [0, 0.05, z + 1.1], 1.4, 0.05, 0.46, 0.03);
+    // your doormat, and a lantern post on either side: the gate you know from inside
+    if (doormat) {
+      k.push(0, 0.03, z + 1.1);
+      Decor.MAKE[doormat](k);
+      k.pop();
+    }
     for (const s of [-1, 1]) {
       low(k, WOOD, [s * 0.98, 0.5, z + 0.62], 0.1, 1, 0.9, 8);
       low(k, '#ffd27a', [s * 0.98, 1.13, z + 0.62], 0.12, 0.26, 1.1, 8, [0, 0, 0], 'glow', 0.1);
@@ -258,9 +261,10 @@ const Cafe = (() => {
       }
   }
 
+  let doormat = null; // which one lies before the door
   /* ---------- everything together ---------- */
   function build(W, scene, o) {
-    const { own, name, told = {}, sign, set, chair, out = [], wall = WALLS[0] } = o,
+    const { own, name, mat, told = {}, sign, set, chair, out = [], wall = WALLS[0] } = o,
       stage = stageOf(own),
       i3 = stage - 1,
       g = new THREE.Group(),
@@ -268,6 +272,7 @@ const Cafe = (() => {
       dry = new Kit(),
       halo = [];
     season = o.season || 0;
+    doormat = mat;
     front = own.terrace ? 0.75 : -1.45; // the deck itself grows
     deck(k, dry, stage);
 
@@ -446,7 +451,7 @@ const Cafe = (() => {
           Decor.alive(p.id, still, []);
           g.add(still);
         }
-        if (Decor.BY[p.id].on !== 'rug') feet.push([x, z, Math.max(Decor.BY[p.id].w, Decor.BY[p.id].d) / 2]);
+        if (Decor.BY[p.id].on === 'floor') feet.push([x, z, Math.max(Decor.BY[p.id].w, Decor.BY[p.id].d) / 2]);
       }
     }
     g.add(k.mesh('cafe'), dry.mesh('dry'));

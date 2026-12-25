@@ -213,7 +213,7 @@ const Decorate = (() => {
   const tables = () => R.parts.filter((p) => !p.id).sort((a, b) => a.table - b.table),
     things = () => R.parts.filter((p) => p.id),
     others = (p) => R.parts.filter((q) => q !== p),
-    flat = (p) => R.onWall(p) || R.onRug(p);
+    flat = (p) => p.id && !R.solidOn(p) && kindOf(p.id) !== 'gems'; // nobody walks round it
   // everybody must still find the way
   function clearWay(q, p) {
     if (flat(q)) return true;
@@ -223,30 +223,34 @@ const Decorate = (() => {
     return R.open();
   }
   const good = (q, p) => R.fits(q, others(p)) && clearWay(q, p),
-    spot = ({ x, z, r }) => ({ x, z, r });
+    spot = Fittings.spot;
   // game.js saves it, and feet learn it
   function keep() {
     const T = tables(),
-      L = things().map(({ id, x, z, r }) => ({ id, x, z, r })),
+      L = Fittings.sync(things(), R).map((p) => ({ id: p.id, ...spot(p) })),
       P = { ...R.now.places };
     for (const { table: i, x, z } of T) if (P[i] || x !== R.PLACES[i]?.[0] || z !== R.PLACES[i]?.[1]) P[i] = [x, z];
     Object.assign(R.now, { T: T.map(({ x, z, n }) => ({ x, z, n })), places: P, decor: L });
     R.stand(R.now.T, L);
-    if (R.mat) R.mat.visible = !L.some(R.onRug);
+    if (R.mat) R.mat.visible = !L.some(R.bigRug);
     G.keep(P, L);
     tray();
   }
   function add(id, at) {
     const p = { id, x: 0, z: 5, r: 0, ...at, g: new THREE.Group() };
     p.g.add(Decor.model(id, LOOK.season || 0, R.live));
-    if (!R.onWall(p) && !R.onRug(p)) p.g.add(RoomLight.shade([RoomLight.foot(Decor.BY[id])]));
+    if (R.solidOn(p)) p.g.add(RoomLight.shade([RoomLight.foot(Decor.BY[id])]));
     G.met(id);
     R.group.add(p.g);
     R.parts.push(p);
     R.place(p.g, p);
+    R.dress?.(p);
+    if (Decor.BY[id].window) R.light(World); // it is night in this one too
     return p;
   }
-  function remove(p) {
+  function remove(p, swap = false) {
+    // what stands on it goes into the box too, unless another shelf takes its place
+    if (!swap && p.id && Fittings.isShelf(p.id)) for (const q of R.parts.filter((q) => Fittings.on(q) && q.s === Fittings.key(p))) remove(q);
     const L = R.live,
       mine = new Set();
     p.g.traverse((o) => {
@@ -259,7 +263,7 @@ const Decorate = (() => {
     if (sel === p) sel = null;
   }
   // what is still in its box: furniture, then for the walls, then rugs; what you have just bought in front
-  const KINDS = [['floor', 'Furniture', 'decor:armchair'], ['wall', 'Walls', 'decor:seapic'], ['rug', 'Rugs', 'decor:rugcat']],
+  const KINDS = [['floor', 'Furniture', 'decor:armchair'], ['wall', 'Walls', 'decor:seapic'], ['shelf', 'Trinkets', 'decor:ojar'], ['rug', 'Rugs', 'decor:rugcat']],
     boxed = () => {
       const L = G.mine().filter((d) => !R.parts.some((p) => p.id === d.id) && held?.p.id !== d.id);
       return KINDS.flatMap(([on]) => L.filter((d) => d.on === on).sort((a, b) => G.fresh(b.id) - G.fresh(a.id)));
@@ -267,7 +271,9 @@ const Decorate = (() => {
 
   // close to a wall means right against it: the last bit that the grid leaves open
   function hug(q) {
-    if (!q || R.onWall(q)) return q;
+    if (!q || R.onWall(q) || q.s) return q;
+    // a doormat before the door lies straight before it
+    if (R.STEP && Decor.BY[q.id]?.mat && q.z > R.d + 0.2 && q.z < R.d + 1.1 && Math.abs(q.x) < 1.1) return { ...q, x: 0, z: R.d + R.STEP, r: 0 };
     const [x, z, w, d] = R.foot(q),
       out = z > R.d,
       side = (out ? 4.15 : R.w / 2 - 0.055) - w,
@@ -326,17 +332,18 @@ const Decorate = (() => {
       // one bed, one wardrobe: the new one takes the place of the old one
       const q = [hug({ ...spot(twin), id }), { ...spot(twin), id }].find((q) => good(q, twin)) || R.nearest({ ...spot(twin), id }, others(twin), R.base, (q) => clearWay(q, twin));
       if (!q) return Sound.play('no'), G.toast('No room for it!', 'decor:' + id), keep();
-      remove(twin);
-      sel = add(id, spot(q));
+      sel = add(id, spot(q)); // first the new one: what stands on the old shelf moves over
+      remove(twin, true);
       sel.pop = 0;
       return settled(sel);
     }
+    if (Decor.BY[id].on === 'shelf') return shelve(id);
     const seen = pan,
       wall = Decor.BY[id].on === 'wall',
       q = (R.home && Decor.BY[id].on === 'floor' && byWall(id, seen)) || R.nearest({ id, x: R.snap(seen), z: wall ? 0 : 6, r: 0 }, R.parts, R.base, (q) => clearWay(q));
     if (!q) {
       Sound.play('no');
-      G.toast('No room for it!', 'decor:' + id);
+      G.toast(wall ? 'No free wall! Move something first' : 'No room for it!', 'decor:' + id);
       return keep();
     }
     {
@@ -349,6 +356,19 @@ const Decorate = (() => {
     else want = q.r === 1 ? -9 : 9;
     settled(sel);
   }
+  // the free place on a shelf closest to where you look
+  function shelve(id) {
+    const q = Fittings.places(R.parts, R, { id }).sort((a, b) => Math.abs(a.at[0] - pan) - Math.abs(b.at[0] - pan) || b.at[1] - a.at[1])[0];
+    if (!q) {
+      Sound.play('no');
+      G.toast(R.parts.some((p) => p.id && Fittings.isShelf(p.id)) ? 'Your shelves are full!' : 'Put up a shelf first', 'decor:' + id);
+      return keep();
+    }
+    sel = add(id, { s: q.s, i: q.i });
+    sel.pop = 0;
+    want = q.at[0];
+    settled(sel);
+  }
   function settled(p) {
     Sound.play('thud');
     navigator.vibrate?.(10);
@@ -358,7 +378,7 @@ const Decorate = (() => {
 
   /* ---------- the hand ---------- */
   function grab(p, px, py, h, fresh) {
-    const w = R.onWall(p),
+    const w = R.onWall(p) || Fittings.on(p),
       f = w ? null : level(px, py, h);
     held = { p, h, fresh, ok: !fresh, at: fresh ? null : spot(p), sx: px, sy: py, px, py, far: !!fresh, dx: w || fresh ? 0 : p.x - f[0], dz: w || fresh ? 0 : p.z - f[1], last: '' };
     if (w && !fresh) {
@@ -370,12 +390,33 @@ const Decorate = (() => {
   const overTray = (py) => py > World.h - $('tray').offsetHeight;
   function drag(px, py) {
     const { p } = held;
+    const small = Fittings.on(p);
     held.px = px;
     held.py = py;
     if (!held.far && Math.hypot(px - held.sx, py - held.sy) < 7) return;
     held.far = true;
     held.out = overTray(py);
     let q;
+    if (small) {
+      // it jumps to the closest free place on any shelf; anywhere else it hangs in the air
+      let best = null,
+        bd = 74;
+      for (const c of Fittings.places(R.parts, R, p)) {
+        const [x, y] = World.project(c.at[0] + R.OX, c.at[1] + 0.12, c.at[2]),
+          d = Math.hypot(x - px, y - py + (held.touch ? 26 : 0));
+        if (d < bd) (bd = d), (best = c);
+      }
+      const o = onto(px, py),
+        { origin: from, direction: to } = aim(px, py),
+        t = 0.82 * Math.max(4, (0.4 - from.z) / (to.z || -1)),
+        key = best ? best.s + best.i : 'air';
+      p.hover = best ? null : [from.x + to.x * t - R.OX, Math.max(0.1, from.y + to.y * t - 0.12), from.z + to.z * t, 0];
+      if (best) (p.s = best.s), (p.i = best.i), (p.r = o.r);
+      held.ok = !!best;
+      if (best && key !== held.last && held.last) Sound.play('tap');
+      held.last = key;
+      return;
+    }
     if (R.onWall(p)) {
       q = onto(px, py);
       const w = Decor.BY[p.id].w / 2;
@@ -384,7 +425,7 @@ const Decorate = (() => {
       else q.x = clamp(R.snap(q.x), -Math.floor((R.w / 2 - w) * 4) / 4, Math.floor((R.w / 2 - w) * 4) / 4);
     } else {
       const f = level(px, py, held.h);
-      q = { r: p.r, x: R.snap(clamp(f[0] + held.dx, -R.w / 2, R.w / 2)), z: R.snap(clamp(f[1] + held.dz, 0, R.far || R.d)) };
+      q = { r: p.r, x: R.snap(clamp(f[0] + held.dx, -R.w / 2, R.w / 2)), z: R.snap(clamp(f[1] + held.dz, 0, Math.max(R.far || R.d, R.STEP && Decor.BY[p.id]?.mat ? R.d + 0.75 : 0))) };
     }
     q = hug({ ...q, id: p.id, n: p.n });
     const key = [q.x, q.z, q.r].join();
@@ -397,12 +438,13 @@ const Decorate = (() => {
   function drop(cancel) {
     const { p, at, ok, far, out, fresh } = held;
     held = null;
+    p.hover = null;
     if (!far) return (sel = p), Sound.play('tap');
     if (out && stays(p)) (Object.assign(p, at), (sel = p), Sound.play('no'), keep());
     else if (p.id && (out || (fresh && (cancel || !ok)))) {
       // back in its box
       if (!out) {
-        const q = !cancel && R.nearest(p, others(p), R.base, (q) => clearWay(q, p));
+        const q = !cancel && !Fittings.on(p) && R.nearest(p, others(p), R.base, (q) => clearWay(q, p));
         if (q && Math.hypot(q.x - p.x, q.z - p.z) < 1.6 && q.r === p.r) {
           Object.assign(p, spot(q));
           sel = p;
@@ -426,7 +468,7 @@ const Decorate = (() => {
   const stays = (p) => !!kindOf(p.id) || p.id === 'hpet';
   function turn() {
     const p = sel;
-    if (!p?.id || R.onWall(p)) return;
+    if (!p?.id || R.onWall(p) || Fittings.on(p)) return;
     for (let i = 1; i < 4; i++) {
       const q = { id: p.id, x: p.x, z: p.z, r: ((p.r || 0) + i) % 4 },
         n = [hug(q), q].find((c) => good(c, p)) || (i < 2 && R.nearest(q, others(p), R.base, (c) => Math.hypot(c.x - p.x, c.z - p.z) < 1.3 && clearWay(c, p)));
@@ -483,6 +525,7 @@ const Decorate = (() => {
     else if (u) {
       grab(u.p, e.clientX, e.clientY, Math.min(u.h, 1.2));
       held.id = e.pointerId;
+      held.touch = e.pointerType === 'touch';
     } else {
       press = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: want, deep: wantDeep };
       sel = null;
@@ -523,6 +566,7 @@ const Decorate = (() => {
       press.el.classList.add('gone');
       const p = add(id, d.on === 'wall' ? { z: 0 } : {});
       grab(p, e.clientX, e.clientY, d.on === 'floor' ? 0.4 : 0, true);
+      held.touch = e.pointerType === 'touch';
       held.id = e.pointerId;
       press = null;
       drag(e.clientX, e.clientY);
@@ -689,10 +733,11 @@ const Decorate = (() => {
         r = o.rotation.y,
         mine = held?.p === p && held.far;
       R.place(o, p);
-      if (mine) o.position.y += R.onWall(p) ? 0 : 0.14;
+      const small = Fittings.on(p);
+      if (mine) o.position.y += R.onWall(p) || small ? 0 : 0.14;
       const q = o.position,
         turnBy = Math.atan2(Math.sin(o.rotation.y - r), Math.cos(o.rotation.y - r));
-      if (Math.abs(q.x - x) + Math.abs(q.y - y) + Math.abs(q.z - z) > 0.002 && !(R.onWall(p) && Math.abs(turnBy) > 0.01)) q.set(x + (q.x - x) * k, y + (q.y - y) * k, z + (q.z - z) * k);
+      if (Math.abs(q.x - x) + Math.abs(q.y - y) + Math.abs(q.z - z) > 0.002 && !(R.onWall(p) && Math.abs(turnBy) > 0.01) && !(small && !mine) /* it goes with its shelf */) q.set(x + (q.x - x) * k, y + (q.y - y) * k, z + (q.z - z) * k);
       if (!R.onWall(p)) o.rotation.y = r + turnBy * k;
       if (p.pop !== undefined) {
         p.pop = Math.min(1, p.pop + dt * 4);
@@ -715,7 +760,7 @@ const Decorate = (() => {
     if (slide?.far && lim.side > 0 && (slide.px < 44 || slide.px > World.w - 44)) pan = want += Math.sign(slide.px - 50) * dt * 4;
     // the patch below: green where it may stand
     const p = held?.far ? held.p : sel;
-    grid.material.opacity += ((held?.far && !R.onWall(held.p) ? 0.34 : 0) - grid.material.opacity) * k;
+    grid.material.opacity += ((held?.far && !R.onWall(held.p) && !Fittings.on(held.p) ? 0.34 : 0) - grid.material.opacity) * k;
     ring.visible = !!p || pick >= 0 || !!slide?.far;
     if (ring.visible && !p) {
       ring.material.color.set(slide?.far ? (slide.out ? '#8fb3c4' : '#7fdc78') : '#ffe08a');
@@ -732,6 +777,12 @@ const Decorate = (() => {
         ring.position.set(o.x + (p.r === 1 ? 0.03 : p.r === 3 ? -0.03 : 0), o.y + (top - low) / 2, o.z + (p.r ? 0 : 0.03));
         ring.rotation.set(0, ((p.r || 0) * Math.PI) / 2, 0);
         ring.scale.set(w + 0.16, low + top + 0.16, 1);
+      } else if (Fittings.on(p)) {
+        const o = p.g.position,
+          { w, d } = Decor.BY[p.id];
+        ring.rotation.set(-Math.PI / 2, 0, p.g.rotation.y);
+        ring.position.set(o.x, o.y + 0.012, o.z);
+        ring.scale.set(w + 0.06, d + 0.06, 1);
       } else {
         const f = R.foot(p),
           pad = p.id ? 0.14 : 0;
@@ -752,8 +803,8 @@ const Decorate = (() => {
       putHold(h, x, y, 2);
     } else if (!h.hidden) {
       const o = sel.g.position,
-        wall = R.onWall(sel),
-        [x, y] = World.project(o.x + R.OX, o.y + (wall ? Decor.BY[sel.id].top + 0.2 : R.onRug(sel) ? 0.5 : kindOf(sel.id) === 'bed' ? 1.2 : 1.9), o.z);
+        wall = R.onWall(sel) || Fittings.on(sel),
+        [x, y] = World.project(o.x + R.OX, o.y + (Fittings.on(sel) ? 0.5 : wall ? Decor.BY[sel.id].top + 0.2 : R.onRug(sel) ? 0.5 : kindOf(sel.id) === 'bed' ? 1.2 : 1.9), o.z);
       spin.hidden = wall;
       crate.hidden = stays(sel);
       putHold(h, x, y, wall || crate.hidden ? 1 : 2);

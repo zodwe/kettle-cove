@@ -169,15 +169,15 @@ const Outlook = (() => {
     return g;
   }
   // list gets what light() has to colour: the sky, and the painting in front of it
-  function pane(w, h, list, season) {
+  function pane(w, h, list, season, shape = null) { // shape: a sheet of glass of another form (fittings.js)
     const o = new THREE.Group(),
-      sky = arched(w, h);
+      sky = shape ? shape.clone() : arched(w, h);
     sky.setAttribute('color', new THREE.BufferAttribute(new Float32Array(sky.attributes.position.count * 3), 3));
     const m = new THREE.Mesh(sky, (pane.m ||= new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })));
-    m.userData.h = h + w / 2;
-    m.userData.low = -h / 2;
+    m.userData.h = shape ? shape.high : h + w / 2;
+    m.userData.low = shape ? shape.lo : -h / 2;
     const layer = (map, z) => {
-      const q = new THREE.Mesh(arched(w, h), new THREE.MeshBasicMaterial({ map, transparent: true, fog: false, depthWrite: false }));
+      const q = new THREE.Mesh(shape ? shape.clone() : arched(w, h), new THREE.MeshBasicMaterial({ map, transparent: true, fog: false, depthWrite: false }));
       q.position.z = z;
       q.renderOrder = 1;
       return q;

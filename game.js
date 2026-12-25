@@ -71,7 +71,8 @@
     places: {}, // tables you have moved: { which: [x, z] }
     laid: 1, // the first table begins in the middle of the room
     things: {}, // furniture you own (DECOR)
-    decor: [], // and where it stands: { id, x, z, r: quarter turns, or which wall }
+    decor: [...Fittings.windows(0), Fittings.step(0)], // and where it stands: { id, x, z, r: quarter turns, or which wall }, on a shelf also s: which, i: which place
+    winAt: 0, // the size of the cafe when its first windows were put there
     now: 0, // how much of today has gone
     till: 0, // what the cafe took today: yours at bedtime
     dawn: { pts: {}, got: {}, served: 0, crew: {} }, // how things stood this morning, what you gathered since, and who worked
@@ -107,7 +108,7 @@
     oom: { n: 0, last: -9, hi: -1 }, // how far Oom has woken (oom.js), the day of the last step, and the day you last said hello
     gran: { hello: 0, clue: -1, found: {}, last: 0, home: 0, post: -1 }, // her first letter, the last postcard, the recipes found and the day of the last one, whether she came back, and the day of the last letter
     care: { full: 0, sip: -1, food: { kib: 5 }, toys: {}, toy: null, beds: {}, bed: null, wear: {}, on: {}, love: {}, did: {} }, // pets: full until (days), last day with water, meals left, what each wears and how fond it is of you
-    nest: { wall: 'cream', floor: 'oak', size: 0, put: Nest.FIRST }, // your own house: put is what stands where
+    nest: { wall: 'cream', floor: 'oak', size: 0, put: Nest.FIRST, fit: 1 }, // your own house: put is what stands where
     xp: 0,
     made: {},
     tool: Object.fromEntries(Object.keys(TOOLS).map((id) => [id, TOOLS[id].from])),
@@ -240,6 +241,14 @@
     o.dawn ||= { pts: { ...o.pts }, got: {}, served: o.served || 0 };
     o.dawn.crew ||= {};
     const oneStove = !o.bar;
+    // windows, doormats and the treasure shelf were built in once: they become pieces, right where they were
+    const rooms = UPGRADES.filter((u) => u.room && o.own?.[u.id]).length;
+    if (o.winAt === undefined) (o.decor = [...(Array.isArray(o.decor) ? o.decor : []).filter((p) => p?.id !== 'cmat' && !/^cwin/.test(p?.id)), ...Fittings.windows(rooms), Fittings.step(rooms)]), (o.winAt = rooms);
+    if (o.nest && !o.nest.fit) {
+      const [w, d] = (NESTS[o.nest.size || 0] || NESTS[0]).size;
+      if (Array.isArray(o.nest.put)) o.nest.put = [Nest.first(o.nest.size || 0), ...o.nest.put, { id: 'hwin', x: w / 2 - 1.05, z: 0, r: 0 }, { id: 'hmat', x: 0, z: d - 0.62, r: 0 }];
+      o.nest.fit = 1;
+    }
     for (const k in f) if (o[k] === undefined || (o[k] === null && f[k] !== null)) o[k] = f[k];
     if (oneStove) equip(o);
     if (o.own.table7) o.own.room2 ||= 1; // tables that were bought before there was a room
@@ -1904,7 +1913,7 @@
         t = Treasure.BY[id];
       Sound.play('tap');
       Nest.show(g.gem);
-      reach(Nest.OX + g.gem.x, 1.35, 0.2);
+      reach(Nest.OX + g.gem.at[0], g.gem.at[1], 0.2);
       return toast(t.name, `gem:${id}`);
     }
     if ((!g || ['out', 'pet'].includes(g.spot?.id)) && tapPet(px, py)) return; // a pet at the door or in its bed is still a pet
@@ -2363,6 +2372,7 @@ let n = 0;
       if (phase === 'decor') toast(swap >= 0 ? 'Slide it along, or change its colour!' : 'It’s in your cupboard for now', 'kit:' + id);
     });
   }
+  const yours = () => [...FIXED, ...DECOR.filter((x) => S.things[x.id])]; // for the cafe or the house
   function decorate(home = Nest.here(Town.you.x), o = {}) {
     if (phase === 'open') return toast('After closing!', 'icon:cup');
     if (!['morning', 'evening'].includes(phase)) return;
@@ -2389,7 +2399,7 @@ let n = 0;
         save,
       },
       // what is yours and does not stand in the other place
-      mine: () => (home ? [...HOMEWARE.filter((x) => !x.lv || S.things[x.id]), ...DECOR.filter((x) => S.things[x.id] && !S.decor.some((p) => p.id === x.id))] : DECOR.filter((x) => S.things[x.id] && !S.nest.put.some((p) => p.id === x.id))),
+      mine: () => (home ? [...HOMEWARE.filter((x) => !x.lv || S.things[x.id]), ...yours().filter((x) => !S.decor.some((p) => p.id === x.id))] : yours().filter((x) => !S.nest.put.some((p) => p.id === x.id))),
       more: () => sheet(home ? 'house' : 'decor'),
       fresh: (id) => S.known['decor:' + id] === 2,
       met: (id) => (S.known['decor:' + id] = 1),
@@ -2964,11 +2974,11 @@ let n = 0;
           Sound.play('tap');
           if (c.reg) greet(c);
           Service.sat(c);
-          Shove.sit(c);
+          const fuss = Shove.sit(c);
           if (c.reg || c.who) {
             // first they settle in the chair, then they say hello
-            const wait = c.fid;
-            c.fid += 2;
+            const wait = Math.max(c.fid, fuss);
+            c.fid = wait + 2;
             later(wait, () => b.sit && c.st !== 'eat' && !b.act && Greet.play(b, 'hi'));
           }
         }
@@ -3007,7 +3017,7 @@ let n = 0;
         if (P) c.P = P;
         b.path = Shove.leave(c, P ? Room.toPiano(c.tb, P) : Room.goOut(c.tb));
         if (Visits.has(b, 'bye')) c.bye = b.path.length; // out from behind the table first, then the thanks
-        else (c.pause = 0.85), (b.ry = 0), gesture(b, c.gold ? 'cheer' : 'wave', 0.72);
+        else if (!(c.pause > 0)) (c.pause = 0.85), (b.ry = 0), gesture(b, c.gold ? 'cheer' : 'wave', 0.72);
         if (P) (c.st = 'keys'), (c.P = P);
       } else if (c.st === 'keys') recite(c, there);
       else if (c.st === 'leave' && there) c.gone = 1;
@@ -4234,7 +4244,7 @@ let n = 0;
       menu: S.study ? (Study.done(S.study) ? ['study' + S.study.at] : []) : ids(DISHES.filter((d) => !S.dish[d.id] && can(d) && hasKit(d.id))),
       cafe: [...ids(UPGRADES.filter((u) => !S.own[u.id] && can(u) && !needs(u) && (!u.kit || nextKits().includes(u)))), ...tools()],
       bait: tools(1),
-      decor: ids(DECOR.filter((d) => !S.things[d.id] && can(d))),
+      decor: ids(DECOR.filter((d) => !S.things[d.id] && can(d) && !d.of)), // a second one is no news
       pets: ids(PETS.filter((p) => !S.pets[p.id] && can(p))),
       staff: ids(STAFF.filter((q) => !S.staff[q.id] && can(q))),
       wear: ids(CLOTHES.filter((c) => !S.clothes[c.id] && !c.story && can(c))),
@@ -4358,7 +4368,7 @@ let n = 0;
     nest: (x) => tile('icon:u-room2:92', x.name, open(x) ? '<small>More room to decorate</small>' : '', offer(x, `data-roomy="${x.id}"`), open(x) ? '' : 'locked'),
     // a look for the whole cafe: k is what S calls it, pic its picture, attr what a tap does
     look: (k, pic, attr) => (c) => tile(`${pic}:${c.id}:${page === 'shelf' && SEEN_ON[k] ? 100 : 104}`, c.name, (S[k + 's'][c.id] ? '' : newTag(`${k}:${c.id}`)) + (page === 'shelf' && SEEN_ON[k] && (S[k + 's'][c.id] || open(c)) ? `<button class="see" data-see="${k}:${c.id}" aria-pressed="${tried[k] === c.id}" aria-label="See ${c.name} in your cafe"></button>` : ''), S[k] === c.id ? onNow('In use') : S[k + 's'][c.id] ? useBtn(`data-${attr(c.id)}`, 'Use') : offer(c, `data-${attr(c.id)}`), S[k] === c.id ? 'on' : S[k + 's'][c.id] || open(c) ? '' : 'locked'),
-    thing: (x) => tile(`decor:${x.id}:112`, x.name, (S.things[x.id] ? '' : newTag('decor:' + x.id)) + (x.charm && (open(x) || S.things[x.id]) ? `<small>+${Math.round(x.charm * 100)}% coins</small>` : ''), S.things[x.id] ? onNow('Yours') : offer(x, `data-thing="${x.id}"`), S.things[x.id] ? 'on' : open(x) ? '' : 'locked'),
+    thing: (x) => tile(`decor:${x.id}:112`, x.name, (S.things[x.id] ? '' : newTag('decor:' + x.id)) + (x.n > 1 || (x.n && S.things[x.id]) ? `<small>You have ${x.n - !S.things[x.id]}</small>` : '') + (x.charm && (open(x) || S.things[x.id]) ? `<small>+${Math.round(x.charm * 100)}% coins</small>` : ''), S.things[x.id] ? onNow('Yours') : offer(x, `data-thing="${x.id}"`), S.things[x.id] ? 'on' : open(x) ? '' : 'locked'),
     wear(c) {
       const on = S[c.slot] === c.id;
       return tile(`wear:${c.id}:112`, c.name, '', page !== 'wear' && S.clothes[c.id] ? onNow(on ? 'Wearing' : 'In your wardrobe') : on ? (c.slot === 'top' ? onNow('Wearing') : useBtn(`data-off="${c.slot}"`, 'Take off')) : S.clothes[c.id] ? useBtn(`data-put="${c.id}"`, 'Wear') : offer(c, `data-put="${c.id}"`), on ? 'on' : S.clothes[c.id] || open(c) ? '' : 'locked');
@@ -4406,11 +4416,13 @@ let n = 0;
     },
     wares = (L, n, mine) => soon(L, n, mine),
     clothesFor = (slot) => wares(CLOTHES.filter((c) => c.slot === slot && (!c.story || S.clothes[c.id])).sort((a, b) => (a.lv || 0) - (b.lv || 0)), 2, (c) => S.clothes[c.id]),
-    decorFor = (on) => wares(DECOR.filter((x) => x.on === on), 2, (x) => S.things[x.id]),
+    // what can be bought more than once: only the next one, or the last when you have them all
+    single = (L) => L.filter((x) => !x.n || ((!x.of || S.things[x.of]) && !(S.things[x.id] && L.some((y) => y.of === x.id)))),
+    decorFor = (on, f = () => true) => wares(single(DECOR.filter((x) => x.on === on && f(x))), 2, (x) => S.things[x.id]),
     careFor = (L) => L.filter((x) => open(x)).concat(L.filter((x) => !open(x)).slice(0, 1)),
     isTable = (u) => !!u.table;
   // decor you have not seen yet gets a mark for as long as you stay at its stand; nothing is marked the first time you come
-  const STOCK = { paper: ['wall', () => WALLS], boards: ['floor', () => FLOORS], cloth: ['cloth', () => CLOTHS], sofa: ['decor', () => DECOR.filter((x) => x.on === 'floor')], pics: ['decor', () => DECOR.filter((x) => x.on === 'wall')], rugs: ['decor', () => DECOR.filter((x) => x.on === 'rug')], house: ['decor', () => HOMEWARE.filter((x) => x.lv)] };
+  const STOCK = { paper: ['wall', () => WALLS], boards: ['floor', () => FLOORS], cloth: ['cloth', () => CLOTHS], sofa: ['decor', () => DECOR.filter((x) => x.on === 'floor')], pics: ['decor', () => DECOR.filter((x) => x.on === 'wall' || x.on === 'shelf')], rugs: ['decor', () => DECOR.filter((x) => x.on === 'rug')], house: ['decor', () => HOMEWARE.filter((x) => x.lv)] };
   let marked = new Set();
   function markNew(stand) {
     marked = new Set();
@@ -4437,12 +4449,24 @@ let n = 0;
       house: [
         ['Beds', 'decor:hbed', (x) => x.kind === 'bed'],
         ['Cosy', 'decor:hchair', has('hrock hknit hrecord hmusic hstar hwindow htub hbarrel hgreens haqua hcoat hnight')],
+        ['Treasure shelves', 'decor:gshelfsea', (x) => x.kind === 'gems'],
         ['Useful', 'decor:htable', has('htable hdesk hstudy hkitchen hcook hdress hsew')],
         ['Play', 'decor:htoy', () => true],
+      ],
+      pics: [
+        ['Windows', 'decor:wcot', (x) => x.window],
+        ['Shelves', 'decor:sbrose', (x) => x.board],
+        ['Trinkets', 'decor:ojar', (x) => x.on === 'shelf'],
+        ['Pictures and more', 'decor:seapic', () => true],
+      ],
+      rugs: [
+        ['Rugs', 'decor:rugcat', (x) => !x.mat],
+        ['Doormats', 'decor:mheart', () => true],
       ],
       all: [
         ['Furniture', 'decor:armchair', (x) => x.on === 'floor'],
         ['Walls', 'decor:seapic', (x) => x.on === 'wall'],
+        ['Trinkets', 'decor:ojar', (x) => x.on === 'shelf'],
         ['Rugs', 'decor:rugcat', (x) => x.on === 'rug'],
       ],
     };
@@ -4491,8 +4515,8 @@ let n = 0;
     boards: () => tryHint() + box(newFirst('floor', wares(FLOORS, 1, (c) => S.floors[c.id])).map(LOOK3.floor), 'three'),
     cloth: () => box(newFirst('cloth', wares(CLOTHS, 1, (c) => S.cloths[c.id])).map(LOOK3.cloth)),
     sofa: () => groups(SORTS.sofa, newFirst('decor', decorFor('floor')), GOODS.thing),
-    pics: () => box(newFirst('decor', decorFor('wall')).map(GOODS.thing)),
-    rugs: () => box(newFirst('decor', decorFor('rug')).map(GOODS.thing)),
+    pics: () => groups(SORTS.pics, newFirst('decor', [...decorFor('wall', (x) => x.window), ...decorFor('wall', (x) => x.board), ...decorFor('shelf'), ...decorFor('wall', (x) => !x.window && !x.board)]), GOODS.thing),
+    rugs: () => groups(SORTS.rugs, newFirst('decor', [...decorFor('rug', (x) => !x.mat), ...decorFor('rug', (x) => x.mat)]), GOODS.thing),
     house: () => groups(SORTS.house, newFirst('decor', wares(HOMEWARE.filter((x) => x.lv), 2, (x) => S.things[x.id])), GOODS.thing, '', NESTS.filter((x, i) => i === S.nest.size + 1).map((x) => box([GOODS.nest(x)], 'wide')).join('')),
     rods: () => box([GOODS.rod()]),
     worms: () => box(TOOLS.bait.names.map((n, i) => (i > S.tool.bait ? '' : GOODS.bait(n, i)))),
@@ -5115,7 +5139,7 @@ let n = 0;
       } else {
         const at = Room.auto(x.id, S.decor.length);
         S.decor = Room.now.decor;
-        toast(at ? `${x.name}!` : 'Your cafe is full! It’s in your box', 'decor:' + x.id);
+        toast(at ? `${x.name}!` : x.on === 'shelf' && !S.decor.some((p) => Fittings.isShelf(p.id)) ? 'It’s in your box. Put it on a shelf!' : 'Your cafe is full! It’s in your box', 'decor:' + x.id);
       }
       repaint();
     } else if (d.roomy) {
@@ -6356,6 +6380,8 @@ let n = 0;
       World.grown = grown;
       S.bar = fill(S.bar, S, pans); // a bigger room has a longer counter
       World.setTown?.(S.town, (id) => S.town[id] > 0 || (PROJECT[id].lv <= coveLevel() + 2 && knows(PROJECT[id])));
+      const rooms = UPGRADES.filter((u) => u.room && S.own[u.id]).length;
+      if (S.winAt !== rooms) (S.decor = Fittings.moved(S.decor, S.winAt, rooms)), (S.winAt = rooms);
       const look = { own: S.own, cloth: S.cloth, set: S.tset, chair: S.cset, told: S.told, season: s, wall: WALLS.find((w) => w.id === S.wall) || WALLS[0] },
         o = { ...look, seats: S.seats, tables: tables(), places: S.places, decor: S.decor, loose: phase === 'decor' && !Decorate.home, wall: lookOf(WALLS, 'wall'), floor: lookOf(FLOORS, 'floor') }, // with what you are trying on
         sees = () => JSON.stringify([o, S.decor.map((p) => dryness(p.id))]);
@@ -6369,7 +6395,7 @@ let n = 0;
         roomIs = o.loose ? '' : sees();
         yield;
       }
-      const house = { ...look, name: S.name, out: [...Room.now.T, ...Room.now.decor].filter((p) => Room.outside(p.z)).map((p) => ({ ...p, z: p.z - Room.d })) },
+      const house = { ...look, name: S.name, mat: Room.now.decor.find((p) => Room.onStep(p))?.id, out: [...Room.now.T, ...Room.now.decor].filter((p) => Room.outside(p.z) && !Room.onStep(p)).map((p) => ({ ...p, z: p.z - Room.d })) },
         is = JSON.stringify(house);
       if (is !== houseIs) (houseIs = is), World.buildCafe(house);
       World.openBait(S.finlo > 2);
@@ -7758,7 +7784,7 @@ let n = 0;
     let pic, what;
     if (k >= 0) {
       const can = (x) => typeof x.cost === 'object' && x.cost.coins && (x.lv || 1) <= coveLevel() + 3,
-        L = [...DECOR.filter((x) => !S.things[x.id] && can(x)).map((x) => ({ x, thing: 1 })), ...HOMEWARE.filter((x) => !S.things[x.id] && can(x)).map((x) => ({ x, thing: 1 })), ...CLOTHES.filter((x) => !S.clothes[x.id] && !x.story && can(x)).map((x) => ({ x }))].sort((p, q) => p.x.cost.coins - q.x.cost.coins),
+        L = [...DECOR.filter((x) => !S.things[x.id] && !x.of && can(x)).map((x) => ({ x, thing: 1 })), ...HOMEWARE.filter((x) => !S.things[x.id] && can(x)).map((x) => ({ x, thing: 1 })), ...CLOTHES.filter((x) => !S.clothes[x.id] && !x.story && can(x)).map((x) => ({ x }))].sort((p, q) => p.x.cost.coins - q.x.cost.coins),
         o = L[Math.min(L.length - 1, Math.floor(L.length * [0.12, 0.35, 0.6, 0.85][k]) + (who.length % 3))];
       if (o) {
         (o.thing ? S.things : S.clothes)[o.x.id] = 1;

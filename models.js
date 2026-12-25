@@ -3097,8 +3097,6 @@ function animate(R, t, o = NO) {
     M.k0 += Math.sin(t * 2.3) * 0.12;
     M.k1 -= Math.sin(t * 2.3) * 0.12;
     M.z -= (R.back || 0) + (R.scoot || 0); // a wide lap needs room before the table
-    const H = R.heave; // while the table gives way (shove.js)
-    if (H) (M.z += H.z), (M.sq += H.sq), (M.rz += H.rz), (M.bx += H.bx), (M.open += H.open), (M.joy += H.joy), (M.big = Math.max(M.big, H.big));
     if (R.perch) perch(t, o);
     else if (!o.act && !o.happy) {
       M.a0x -= 0.55;
@@ -3106,6 +3104,7 @@ function animate(R, t, o = NO) {
       M.a0e -= 0.5;
       M.a1e -= 0.5;
     }
+    if (!o.act) R.heave?.(); // how they come down on it, and what the belly does to the table (shove.js)
   }
   if (o.act === 'habit') {
     // their two favourite things, over and over
