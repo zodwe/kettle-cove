@@ -205,7 +205,7 @@ const Music = (() => {
     void p.offsetWidth;
     p.className = 'in';
   }
-  const SPEAK = 5.2; // he says hello first
+  const SPEAK = 8.6; // he says hello first
   // you clap along; when you keep it up everybody joins in
   function clap() {
     const o = on;
@@ -236,7 +236,7 @@ const Music = (() => {
       gesture(o.rory, 'wave', 1.5);
       el().className = 'in';
     }
-    if (past(2.8)) G.say(o.rory, HELLO[o.song % 3][1], 2.6);
+    if (past(4.5)) G.say(o.rory, HELLO[o.song % 3][1], 2.6);
     if (past(SPEAK)) {
       Sound.perform(o.notes, o.secs);
       gesture(o.rory, 'strum', INTRO * o.s.beat);
@@ -265,7 +265,7 @@ const Music = (() => {
       for (let i = 0; i < (G.calm ? 0 : 34); i++) Life.puff('puff', o.x + (i % 7) - 3, o.rory.y + 2.6 + (i % 3) * 0.3, o.z + 1 + (i % 4) * 0.7, Math.sin(i) * 0.5, 0.6, Math.cos(i) * 0.5, 0.075, 2.6, ['#ff9fbd', '#ffd98a', '#9fdcd6', '#ffb59a', '#c9b4f0'][i % 5], 1.4);
     }
     if (past(end + 1.7)) G.say(o.rory, ['Was that clapping? For me?', 'The sea stopped to listen. Did you hear?', 'You can laugh. It was meant to be funny!'][o.song % 3], 2.6), G.emote(o.rory, 'heart', 2.4);
-    if (o.t > end + 4.4) finish();
+    if (o.t > end + 6.6) finish();
   }
   function finish() {
     const o = on;

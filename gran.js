@@ -16,7 +16,7 @@ const Gran = (() => {
       dish: 'buns',
       at: [-6.8, -6],
       where: 'Beside the cafe',
-      card: ['It is snowing here too, and I thought of our big storm.', 'Look on the west side of the cafe, dear.'],
+      card: ['It is snowing here too. Remember when snow blocked every door?', 'Look on the west side of the cafe, dear.'],
       lines: ['One winter, snow blocked every single door in the cove.', 'So everybody came to us, and I baked all night.', 'You carried the buns round, one by one.'],
       note: 'Always bake two more than you need.',
     },
@@ -49,7 +49,7 @@ const Gran = (() => {
     Moves.NOW.shut += 1;
     Moves.NOW.sq -= 0.05;
   };
-  const BEAT = 3.4;
+  const BEAT = 5.6;
   let G = null,
     on = null, // the scene that plays: { i, at, t, beat, g: Gran, k: you when small, props, then }
     tin = null,
@@ -144,7 +144,10 @@ const Gran = (() => {
       return [
         [0.2, () => (gesture(g, 'shake', 1.3), Sound.play('shake'))],
         [1.4, () => (gesture(k, 'cheer', 1.5), Life.puff('puff', b.position.x, b.position.y + 0.7, b.position.z, 0, 0.5, 0, 0.2, 0.7, '#ffe27a'))],
+        [3.4, () => gesture(g, 'look', 1.8)],
         [BEAT, () => (gesture(k, 'eat-rabbit', 3), G.emote(k, 'food:crumble', 0.01))],
+        [BEAT + 3.4, () => gesture(k, 'cheer', 1.4)],
+        [BEAT * 2 + 3, () => gesture(g, 'clap', 1.8)],
         [BEAT + 0.6, () => b.apples.scale.setScalar(0.8)],
         [BEAT + 1.2, () => gesture(g, 'gasp', 1.6)],
         [BEAT + 1.8, () => b.apples.scale.setScalar(0.001)],
@@ -162,7 +165,9 @@ const Gran = (() => {
         return b;
       });
       return [
-        [0.1, () => on.more.forEach((b) => gesture(b, 'shiver', 3))],
+        [0.1, () => on.more.forEach((b) => gesture(b, 'shiver', 5))],
+        [2.4, () => gesture(k, 'wave', 1.4)],
+        [BEAT + 2.6, () => on.more.forEach((b) => gesture(b, 'clap', 1.8))],
         [BEAT, () => (carry(g, food3('buns'), 1.3), on.more.forEach((b) => gesture(b, 'gasp', 1.5)))],
         [BEAT * 2, () => (g.R.inner.remove(on.props[0]), carry(k, on.props[0], 1.2), (k.ry = 0.9), on.more.forEach((b) => (gesture(b, 'cheer', 2.6), G.emote(b, 'heart', 2))))],
         [BEAT * 2 + 1.3, () => (k.ry = -0.8)],
@@ -184,6 +189,8 @@ const Gran = (() => {
           Sound.play('no');
         }],
         [BEAT + 0.3, () => gesture(g, 'gasp', 2.4)],
+        [BEAT + 3.2, () => (gesture(g, 'cheer', 1.6), (k.ry = -1))],
+        [BEAT * 2 + 2.6, () => gesture(g, 'clap', 1.6)],
         [BEAT * 2, () => {
           on.fly = null;
           cake.removeFromParent();
@@ -203,7 +210,10 @@ const Gran = (() => {
       put(k, 0.45, 0.05, Math.PI + 0.25);
       return [
         [BEAT, () => (gesture(k, 'wave', 1.8), G.emote(k, 'question', 2.2), (k.ry = Math.PI + 0.9))],
+        [2.6, () => gesture(k, 'cheer', 1.4)],
         [BEAT + 1.2, () => Sound.play('oom')],
+        [BEAT + 2.4, () => gesture(k, 'gasp', 1.8)],
+        [BEAT * 2 + 2.8, () => gesture(k, 'cheer', 1.4)],
         [BEAT * 2, () => {
           g.ry = 0.5;
           k.ry = -0.4;
@@ -225,6 +235,8 @@ const Gran = (() => {
         [1.8, () => ((g.ry = 0.9), gesture(g, 'wave', 1.6), Sound.play('bell'))],
         [BEAT, () => ((g.ry = Math.PI - 0.5), gesture(g, 'look', 2))],
         [BEAT * 2, () => ((g.ry = 0.9), gesture(g, 'clap', 2), G.emote(k, 'food:crumble', 2.2))],
+        [BEAT * 2 + 3, () => gesture(k, 'clap', 1.6)],
+        [BEAT * 3 + 3, () => gesture(g, 'wave', 1.8)],
         [BEAT * 3, () => ((g.to = spot(-0.35, 0.1)), (k.ry = -1.2), gesture(k, 'cheer', 1.6), G.emote(g, 'heart', 3), G.emote(k, 'heart', 3), Sound.play('star'))],
       ];
     },
@@ -257,7 +269,7 @@ const Gran = (() => {
     e.className = now ? 'now' : '';
     line();
   }
-  const end = () => BEAT * on.lines.length + 0.3;
+  const end = () => BEAT * on.lines.length + 1.4;
   // a tap: the next line, with everything that belongs before it
   function next() {
     if (!on || on.t < 0.5) return;

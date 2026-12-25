@@ -109,7 +109,7 @@ const Rest = (() => {
       ok: () => !friend && !on.pet && api.night < 0.6 && near().length,
       start() {
         friend = near()[0];
-        Life.join(friend, on.free[0], on.free[1], on.ry, 16);
+        Life.join(friend, on.free[0], on.free[1], on.ry, 20);
       },
       go(u) {
         if (!friend || friend.wait > 0) return (friend = null), true;
@@ -123,10 +123,10 @@ const Rest = (() => {
         // a little talk: they say something, you nod, they say the rest
         const s = now.two ? u - now.two : 0;
         if (s > 1.3 && !now.a) (now.a = 1), api.say(friend, now.say[0]);
-        if (s > 3.9 && !now.b) (now.b = 1), gesture(you(), 'wave', 0.9), emote(you(), 'note', 1.3);
-        if (s > 5.2 && !now.c) (now.c = 1), api.say(friend, now.say[1]);
-        if (s > 7.6 && !now.d) (now.d = 1), emote(friend, 'heart', 1.8), emote(you(), 'heart', 1.8), api.together(friend);
-        return now.two ? s > 9.5 : u > 16;
+        if (s > 5 && !now.b) (now.b = 1), gesture(you(), 'wave', 0.9), emote(you(), 'note', 1.3);
+        if (s > 6.6 && !now.c) (now.c = 1), api.say(friend, now.say[1]);
+        if (s > 11.4 && !now.d) (now.d = 1), emote(friend, 'heart', 1.8), emote(you(), 'heart', 1.8), api.together(friend);
+        return now.two ? s > 13.4 : u > 16;
       },
     },
   };

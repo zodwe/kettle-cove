@@ -23,6 +23,8 @@ const U = {
   uPlace: { value: new THREE.Vector4(-50, -62, 1 / 140.625, 0.01) }, // where that map begins, and one over its size
 };
 const rng = (s) => () => ((s = (Math.imul(s ^ (s >>> 15), 1 | s) + 0x6d2b79f5) | 0), ((s ^ (s >>> 14)) >>> 0) / 4294967296);
+// how long words must stand to be read without hurry, in seconds: a moment to notice them, then about two words a second
+const READ = (s) => 1.9 + String(s).length * 0.08;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
   smooth = (a, b, x) => {
     x = clamp((x - a) / (b - a), 0, 1);
