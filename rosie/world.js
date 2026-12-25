@@ -39,7 +39,7 @@ const Whole = (() => {
     far.length = 0;
     seen.copy(cam.position);
     cam.getWorldDirection(dir);
-    const from = Math.max(8.6, lim) + MARGIN;
+    const from = Math.max(U.uCutN.value, lim) + MARGIN;
     scene.traverseVisible((o) => {
       if (!o.isMesh || !o.frustumCulled || !o.material.userData?.whole) return;
       const b = o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere; // three.js measures them for its own use
@@ -2031,6 +2031,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     const lit = Math.max(night, gold * 0.3, weather === 'rain' ? 0.45 : 0);
     W.hu.a.value = lit * 0.8;
     U.uLamp.value.set('#ffb45e').multiplyScalar(lit * (season === 1 ? 0.95 : 1.25));
+    W.lampK = lit * (season === 1 ? 0.95 : 1.25);
     for (const p of points) p.intensity = p.userData.k * Math.max(night, weather === 'rain' ? 0.35 : 0) * 0.65;
     if (W.lit !== W.lamps.length * 1000 + W.blocks.length) bakeNear();
     if (key !== last) {
@@ -2060,6 +2061,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     );
   };
   /* ---------- set up and draw ---------- */
+  const SOLID = new Float32Array([0, 0, 0, 1]);
   // Builds everything in small steps. The caller runs it with next() until it is done; what it yields now and then is how far it is, 0 to 1.
   W.load = function* (cv, o = {}) {
     R = W.R = new THREE.WebGLRenderer({
@@ -2073,6 +2075,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     R.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || kin(a.material) - kin(b.material) || a.z - b.z || a.id - b.id);
     R.shadowMap.enabled = true;
     R.shadowMap.type = THREE.PCFSoftShadowMap;
+    U.uCutS.value = R.capabilities.isWebGL2 && R.getContext().getParameter(R.getContext().SAMPLES) > 1 ? 1 : 0;
     scene = W.scene = new THREE.Scene();
     scene.fog = new THREE.Fog('#fff', 36, 165);
     cam = W.cam = new THREE.PerspectiveCamera(50, 1, 0.3, 420);
@@ -2241,7 +2244,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     let best = null;
     for (const id in PLACES) {
       const g = id === 'cafe' ? W.cafeHouse : W.houses?.[id];
-      if (!g || !g.visible) continue;
+      if (!g || !g.visible || g.userData.gone > 0.5) continue; // or gone, because it is right before the camera (Peek)
       // straighten the curved world for this one building
       o.y = lift.y + ((PLACES[id][0] - U.uFocus.value.x) ** 2 + (PLACES[id][1] - U.uFocus.value.z) ** 2) * U.uBend.value;
       hits.length = 0;
@@ -2373,6 +2376,13 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       hemi.color.copy(skyC).lerp(tmpC.set('#ffd0a0'), (shop ? 0.3 : 0.12) * W.night);
       W.near.intensity = (shop ? 20 : 14) * Math.max(W.night, W.gold * 0.3);
       RoomLight.env(W);
+      // lamps burn indoors by day too, and where they do not reach it is a little darker: that is what makes a room snug
+      const cafe = Room.here(W.focus.x);
+      U.uLamp.value.set('#ffb45e').multiplyScalar(Math.max(W.lampK, cafe ? 0.34 : 0.22));
+      U.uDim.value.set(0.56, 0.47, 0.56, (cafe ? 1 : 0.5) * lerp(0.62, 0.66, W.night));
+    } else {
+      U.uLamp.value.set('#ffb45e').multiplyScalar(W.lampK);
+      U.uDim.value.w = 0;
     }
     cam.position.copy(cp);
     cam.lookAt(cl);
@@ -2426,6 +2436,13 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     Whole.on(scene, cam, R);
     R.render(scene, cam);
     Whole.off();
+    // a dot that is half gone must not let the page shine through the picture
+    if (U.uCutS.value) {
+      const gl = R.getContext();
+      gl.colorMask(false, false, false, true);
+      gl.clearBufferfv(gl.COLOR, 0, SOLID);
+      gl.colorMask(true, true, true, true);
+    }
     seenBy.setFromProjectionMatrix(seenM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   };
   // compile every shader before it is needed, also those of things that are hidden now

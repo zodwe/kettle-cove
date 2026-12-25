@@ -1141,28 +1141,120 @@ const Houses = (() => {
     bush(k, 0.85, 0.2, 0.18, '#ff8fa3');
     H.block(0, 0, 1, 0.3);
   }
+  /* Water that moves: the pool of the fountain, what runs down into it, and the drops that jump up again.
+     Pool and jets are drawn with the light of everything else, so they follow the hours by themselves. */
+  const FALL = [1.08, 0]; // where the jet from the spout meets the pool
+  function spring(k, H, dish) {
+    const at = H.at(0, 0, 0),
+      own = { uAt: { value: new THREE.Vector3(at[0], at[2], at[1]) } },
+      water = (o, body, more) =>
+        patch(new THREE.MeshLambertMaterial({ vertexColors: true, ...more }), {
+          cut: 1, rim: 0.3, spring: o,
+          extra(s) {
+            Object.assign(s.uniforms, own);
+            s.fragmentShader = 'uniform vec3 uAt;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + body);
+          },
+        }),
+      add = (q, m, order) => {
+        const g = q.mesh('lit', false).children[0];
+        g.material = m;
+        g.castShadow = false;
+        g.renderOrder = order;
+        g.geometry.computeBoundingSphere();
+        g.geometry.boundingSphere.radius += 3; // for the curve of the world
+        H.scene.add(g);
+        H.keep(g);
+      },
+      kit = () => {
+        const q = new Kit();
+        q.push(...at);
+        return q;
+      };
+    // the pool: deep in the middle, a net of light on its floor, rings that run out from where the jet falls in
+    const pool = kit();
+    low(pool, '#ffffff', [0, 0.41, 0], 1.17, 0.05, 1, 36, [0, 0, 0], 'lit', 0);
+    add(pool, water('pool', `{ vec2 p=vWP.xz-uAt.xy; float r=length(p),d=length(p-vec2(${FALL.map((v) => v.toFixed(2))})),t=uTime;
+      vec2 q=p*4.6+vec2(sin(p.y*5.+t*.8),cos(p.x*5.-t*.7))*.35; float net=abs(sin(q.x+sin(q.y*1.3+t*.6)))*abs(sin(q.y*1.1+sin(q.x*.9-t*.5))); net=smoothstep(.22,.0,net);
+      float ring=sin(d*17.-t*6.5)*exp(-d*1.9),lap=sin(atan(p.y,p.x)*9.+t*1.4)*.012;
+      vec3 c=mix(vec3(.035,.36,.44),vec3(.25,.74,.74),smoothstep(.25,1.12,r)); c+=net*vec3(.16,.26,.22)*smoothstep(.2,.9,r); c+=ring*vec3(.12,.17,.17);
+      float foam=smoothstep(.2,.07,d+.03*sin(atan(p.y,p.x-1.08)*7.+t*9.))+smoothstep(1.1,1.135,r+lap)*.75;
+      c=mix(c,vec3(.93,1.,.98),min(foam,1.)); float gl=sin(p.x*21.+sin(p.y*8.)*2.+t*1.7)*sin(p.y*19.+sin(p.x*7.)*2.3-t*1.3); c+=smoothstep(.95,1.,gl)*.5; diffuseColor.rgb=c; }`), 0);
+    // the jet out of the spout, and thin threads over the edge of the dish
+    const jets = kit(),
+      jet = (L, r) => rod(jets, '#ffffff', L, r, 7);
+    jet([[0.98, 1.74, 0], [1.03, 1.74, 0], [1.075, 1.6, 0], [1.08, 1.2, 0], [1.08, 0.42, 0]], [0.05, 0.062, 0.065, 0.075, 0.12]);
+    for (const [x, z] of dish) jet([[x * 0.93, 1.17, z * 0.93], [x, 1.14, z], [x * 1.04, 0.9, z * 1.04], [x * 1.05, 0.42, z * 1.05]], [0.018, 0.026, 0.024, 0.04]);
+    add(jets, water('jets', `{ vec2 p=vWP.xz-uAt.xy; float a=atan(p.y,p.x-1.08),y=vWP.y-uAt.z; float s=.5+.5*sin(y*9.+uTime*15.+a*2.),f=.5+.5*sin(a*5.+y*2.2+uTime*4.);
+      diffuseColor.rgb=mix(vec3(.42,.83,.86),vec3(.96,1.,1.),max(s*s*.55,f*f*.6)+smoothstep(.75,.42,y)*.5); diffuseColor.a=.62+.34*max(f*f,smoothstep(.75,.42,y)); }`, { transparent: true, depthWrite: false }), 5);
+    // drops that jump where the jet falls in
+    const N = 14,
+      g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: N }, () => H.at(FALL[0], 0.45, FALL[1])).flat(), 3));
+    g.setAttribute('s', new THREE.Float32BufferAttribute(Array.from({ length: N }, (_, i) => (i * 0.618) % 1), 1));
+    g.computeBoundingSphere();
+    g.boundingSphere.radius += 3;
+    const px = { value: 700 },
+      drops = new THREE.Points(g, new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { uFocus: U.uFocus, uBend: U.uBend, uTime: still ? { value: 3 } : U.uTime, uRim: U.uRim, uCut: U.uCut, px },
+        vertexShader: `attribute float s;uniform vec3 uFocus;uniform float uBend,uTime,px;varying float f,w;void main(){ float q=fract(uTime*(1.1+s*.5)+s*7.),a=s*40.+floor(uTime*(1.1+s*.5)+s*7.)*2.4; vec3 p=position;
+          p.xz+=vec2(cos(a),sin(a))*q*(.16+.2*s); p.y+=(q-q*q)*(1.1+s*1.1); f=1.-q*q; vec2 d=p.xz-uFocus.xz; p.y-=dot(d,d)*uBend; vec4 m=viewMatrix*vec4(p,1.); w=-m.z; gl_Position=projectionMatrix*m; gl_PointSize=(.05+.035*s)*px/w; }`,
+        fragmentShader: 'uniform vec3 uRim;uniform vec4 uCut;varying float f,w;void main(){ float d=length(gl_PointCoord-.5); if(w<uCut.w&&length(gl_FragCoord.xy-uCut.xy)<uCut.z)discard; gl_FragColor=vec4(mix(vec3(.85,.97,1.),uRim,.35),smoothstep(.5,.3,d)*f*.9); }',
+      }));
+    drops.renderOrder = 6;
+    drops.onBeforeRender = (R, sc, cam) => (px.value = (R.domElement.height * cam.projectionMatrix.elements[5]) / 2);
+    H.scene.add(drops);
+    H.keep(drops);
+  }
   function fountain(k, H) {
     // A shell of water with a kettle that never runs dry
-    const lobes = (y, r, w) => Array.from({ length: 36 }, (_, i) => { const a = (i / 36) * TAU, R = r * (1 + w * Math.abs(Math.sin(a * 4.5))); return [Math.cos(a) * R, y, Math.sin(a) * R]; });
-    loft(k, '#e2d5cf', [lobes(-0.3, 1.2, 0.05), lobes(0.05, 1.32, 0.05), lobes(0.38, 1.4, 0.08), lobes(0.52, 1.38, 0.08), lobes(0.5, 1.16, 0.06), lobes(0.3, 1.08, 0)]);
-    low(k, '#8fdde0', [0, 0.42, 0], 1.16, 0.04, 1, 20, [0, 0, 0], 'lit', 0);
-    body(k, '#cdbfbd', [[0.2, 0.95, 0.95], [0.6, 0.6, 0.6], [1.0, 0.55, 0.55], [1.15, 0.85, 0.85], [1.24, 0.85, 0.85]], 1, 14);
-    k.push(-0.05, 1.2, 0, 0, 1.12, 0, -0.16);
-    k.lathe('#3f8f9a', [[0, 0], [0.36, 0], [0.55, 0.2], [0.56, 0.42], [0.38, 0.68], [0.16, 0.78], [0, 0.8]], [0, 0, 0]);
-    k.lathe('#ffc23d', [[0.56, 0.24], [0.585, 0.31], [0.56, 0.38]], [0, 0, 0]);
-    k.e('#ffc23d', [0, 0.86, 0], 0.1);
-    rod(k, '#3f8f9a', [[0.42, 0.25, 0], [0.72, 0.42, 0], [0.86, 0.68, 0], [1.0, 0.72, 0]], [0.13, 0.1, 0.08, 0.075], 8);
-    rod(k, '#a9714f', [[-0.4, 0.55, 0], [-0.36, 1.05, 0], [0, 1.24, 0], [0.36, 1.05, 0], [0.4, 0.55, 0]], 0.05, 6);
+    const ring = (y, r, w, n = 9, m = 54) => Array.from({ length: m }, (_, i) => { const a = (i / m) * TAU, R = r * (1 + w * Math.abs(Math.sin((a * n) / 2))); return [Math.cos(a) * R, y, Math.sin(a) * R]; });
+    // one round step, the shell on it with a rib in every fold, and a pale rim to sit on
+    low(k, '#cdbdb4', [0, 0.0, 0], 1.56, 0.2, 0.97, 30);
+    loft(k, '#ead9cc', [ring(0.08, 0.98, 0.03), ring(0.16, 1.14, 0.07), ring(0.32, 1.27, 0.1), ring(0.5, 1.35, 0.1), ring(0.54, 1.27, 0.09), ring(0.5, 1.17, 0.04), ring(0.3, 1.13, 0.02)]);
+    const rim = ring(0.52, 1.31, 0.095, 9, 63);
+    rod(k, '#fff6ea', [...rim, rim[0]], 0.066, 6);
+    // a turned foot and the dish the kettle stands in
+    body(k, '#e6d5c9', [[0.3, 0.52, 0.52], [0.44, 0.5, 0.5], [0.52, 0.34, 0.34], [0.78, 0.25, 0.25], [0.92, 0.32, 0.32], [1.0, 0.46, 0.46]], 1, 16);
+    k.t('#fbf1e4', [0, 0.56, 0], 0.36, 0.13, TAU, FLAT);
+    loft(k, '#fbf1e4', [ring(0.96, 0.4, 0.02, 7, 42), ring(1.03, 0.62, 0.08, 7, 42), ring(1.15, 0.77, 0.12, 7, 42), ring(1.18, 0.73, 0.12, 7, 42), ring(1.12, 0.62, 0.04, 7, 42)]);
+    low(k, '#8fdde0', [0, 1.12, 0], 0.68, 0.03, 1, 20, [0, 0, 0], 'lit', 0);
+    // the kettle: enamel with a gold belt, daisies and a gleam
+    k.push(-0.08, 1.12, 0, 0, 1.06, 0, -0.16);
+    const T = '#2f98a6';
+    k.lathe(T, [[0, 0], [0.36, 0], [0.52, 0.12], [0.59, 0.3], [0.55, 0.48], [0.4, 0.66], [0.3, 0.71]], [0, 0, 0]);
+    k.lathe('#ffc23d', [[0.3, 0], [0.4, 0.0], [0.44, 0.05], [0.4, 0.08]], [0, 0, 0]);
+    k.lathe('#57b9c2', [[0.33, 0.69], [0.34, 0.73], [0.2, 0.81], [0, 0.84]], [0, 0, 0]);
+    k.t('#ffc23d', [0, 0.7, 0], 0.33, 0.075, TAU, FLAT);
+    k.e('#ffc23d', [0, 0.9, 0], 0.085);
+    for (const a of [0.35, 1.25, 2.15, 3.6, 4.7, 5.6]) {
+      const y = 0.31,
+        r = 0.585,
+        X = Math.sin(a),
+        Z = Math.cos(a);
+      for (let i = 0; i < 5; i++) { const b = (i / 5) * TAU; k.e('#fff7ea', [X * r + Z * Math.cos(b) * 0.062, y + Math.sin(b) * 0.062, Z * r - X * Math.cos(b) * 0.062], [0.043, 0.043, 0.03], [0, a, 0], 'lit', 0); }
+      k.e('#ffc23d', [X * 0.605, y, Z * 0.605], [0.032, 0.032, 0.03], [0, a, 0], 'lit', 0);
+    }
+    k.e('#c9f1f1', [-0.28, 0.53, 0.35], [0.1, 0.035, 0.03], [-0.6, -0.65, 0.35], 'lit', 0);
+    rod(k, T, [[0.44, 0.2, 0], [0.7, 0.34, 0], [0.84, 0.6, 0], [0.98, 0.7, 0]], [0.15, 0.115, 0.085, 0.07], 10);
+    rod(k, '#ffc23d', [[0.93, 0.67, 0], [1.0, 0.71, 0], [1.03, 0.73, 0]], [0.09, 0.095, 0.085], 10);
+    rod(k, '#ffc23d', [[-0.42, 0.5, 0], [-0.42, 0.8, 0], [-0.33, 1.03, 0], [0, 1.15, 0], [0.33, 1.03, 0], [0.42, 0.8, 0], [0.42, 0.5, 0]], 0.034, 6);
+    rod(k, '#a9714f', [[-0.27, 1.07, 0], [-0.12, 1.14, 0], [0.12, 1.14, 0], [0.27, 1.07, 0]], [0.05, 0.066, 0.066, 0.05], 8);
     k.pop();
-    rod(k, '#c9f4f2', [[1.02, 1.8, 0], [1.14, 1.76, 0], [1.2, 1.4, 0], [1.2, 0.4, 0]].map(([x, y, z]) => [x - 0.12, y, z]), [0.05, 0.06, 0.07, 0.09], 6);
-    // coins on the rim, a bird bath's worth of moss
-    for (const [a, c] of [[1.2, '#ffc23d'], [1.42, '#ffd97a'], [2.3, '#ffc23d']]) low(k, c, [Math.cos(a) * 1.32, 0.56, Math.sin(a) * 1.32], 0.08, 0.03, 1, 9);
-    H.part(1.02, 0.46, 0, (v) => {
-      for (const r of [0.16, 0.34]) v.t('#f2ffff', [0, 0, 0], r, 0.09, TAU, FLAT, 'glow');
-    }, (g, t) => {
-      const q = (t * 0.7) % 1;
-      g.scale.set(0.7 + q * 0.3, 0.3, 0.5 + q * 0.7);
-    }, 1);
+    H.smoke(-0.1, 2.1, 0);
+    // wishes on the rim and in the water, two lily pads, and what grows in the shelter of the step
+    for (const [a, r, y, c] of [[1.2, 1.29, 0.6, '#ffc23d'], [1.42, 1.32, 0.6, '#ffd97a'], [2.3, 1.29, 0.6, '#ffc23d'], [1.9, 0.86, 0.445, '#e8b84a'], [2.5, 0.7, 0.445, '#f2cc66'], [0.9, 0.95, 0.445, '#e8b84a']]) low(k, c, [Math.cos(a) * r, y, Math.sin(a) * r], 0.07, 0.025, 1, 9);
+    for (const [a, r, s] of [[2.75, 0.86, 0.17], [3.25, 0.95, 0.12]]) low(k, '#69b368', [Math.cos(a) * r, 0.45, Math.sin(a) * r], s, 0.025, 1, 12);
+    for (let i = 0; i < 6; i++) k.e('#ffb3c9', [Math.cos(2.75) * 0.86 + Math.cos(i) * 0.05, 0.5, Math.sin(2.75) * 0.86 + Math.sin(i) * 0.05], [0.05, 0.055, 0.05]);
+    k.e('#ffe08a', [Math.cos(2.75) * 0.86, 0.53, Math.sin(2.75) * 0.86], 0.035);
+    for (const [a, c] of [[0.75, '#ff8f7a'], [2.05, '#fff4e6'], [2.45, '#ffc23d'], [3.6, '#ff8f7a'], [4.4, '#fff4e6'], [5.5, '#ffc23d']]) {
+      const x = Math.cos(a) * 1.5,
+        z = Math.sin(a) * 1.5;
+      for (const [u, v, r] of [[0, 0, 0.17], [0.17, 0.06, 0.12], [-0.15, 0.05, 0.13]]) k.e('#79b65a', [x - Math.sin(a) * u, 0.1, z + Math.cos(a) * u - v], [r, r * 0.85, r]);
+      for (const [u, h] of [[0, 0.25], [0.15, 0.2], [-0.14, 0.2], [0.06, 0.18]]) k.e(c, [x - Math.sin(a) * u + Math.cos(a) * 0.05, h, z + Math.cos(a) * u + Math.sin(a) * 0.05], [0.055, 0.045, 0.055]);
+    }
+    spring(k, H, Array.from({ length: 7 }, (_, i) => ((i + 0.5) / 7) * TAU).filter((a) => Math.cos(a) < 0.85).map((a) => [Math.cos(a) * 0.85, Math.sin(a) * 0.85]));
     H.block(0, 0, 1.55);
   }
   /* ---------- small homes, for friends who came to stay ---------- */
@@ -1718,6 +1810,7 @@ const Houses = (() => {
           lights: (L) => L.forEach((p) => bulbs.push(at(...p))),
           lamp: (a, b, d) => (o.lamps.push(at(a, b, d)), W.lamps.push(o.lamps.at(-1))),
           block: (a, b, w, d) => (o.blocks.push([x + a * c + b * s, z - a * s + b * c, w, ...(d ? [d, ry] : [])]), W.blocks.push(o.blocks.at(-1))),
+          keep: (g) => o.parts.push(g),
           part(a, b, d, draw, turn, noShadow) {
             const q = new Kit();
             draw(q);
@@ -1742,6 +1835,7 @@ const Houses = (() => {
       roomy(g);
       scene.add(g);
       o.g = g;
+      g.userData.parts = o.parts;
       o.puffs[1] = puffs.length;
       o.bulbs[1] = bulbs.length;
       if (id) homes[id] = o;

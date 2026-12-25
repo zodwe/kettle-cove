@@ -267,23 +267,23 @@ const Paint = (() => {
       float wash=d+.3*sin(p.x*.7)+.16*sin(p.x*1.9+1.)+far.r*.5; sand*=1.-.1*smoothstep(.34,.0,abs(wash-2.5))*(.4+near*step(.52,dt.g+.5)); // wet sand and the sea bed: sea.js
       // grass: big soft patches with brushed edges, cooler under trees, tufts close by
       vec3 gr=mix(uG1,uG2,smoothstep(.3,.72,n)*1.12); gr=mix(gr,uG1*vec3(1.12,1.05,.8),smoothstep(.6,.78,n2+far.r*1.2)*.75);
-      gr*=(1.+dt.r*(.16+.42*near))*(1.+far.r*.14); gr*=mix(vec3(1.),vec3(.8,.87,.9),smoothstep(.35,1.,tree)*(1.-uSnow*.5));
+      gr*=(1.+dt.r*(.14+.22*near))*(1.+far.r*.12); gr*=mix(vec3(1.),vec3(.8,.87,.9),smoothstep(.35,1.,tree)*(1.-uSnow*.5));
       vec3 crust=mix(vec3(.7,.79,.92),vec3(.885,.925,.97),smoothstep(-.17,.1,far.r+dt.g*.35*near+(n2-.5)*.3)); gr=mix(gr,crust*(1.+dt.r*.1*near),uSnow*.96*(1.-smoothstep(.16,.3,dt.r+tree*.12)*near*.35));
       float eg=smoothstep(-.06,.06,mk.r+dt.r*.5*near); vec3 c=mix(sand,gr,eg); c=mix(c,uG2*.62,(1.-uSnow)*smoothstep(-.2,-.04,mk.r+dt.r*.5*near)*(1.-eg)*.7);
       // paths: packed earth, cobbles where feet have not worn them away, grass creeping over the rim
       float pe=mk.g-dt.r*1.05*near+far.r*.4,pt=smoothstep(-.05,.07,pe)*eg,laid=smoothstep(.1,.42,pe+far.r*.7+(n2-.5)*.5-seam*.25),cob=smoothstep(.12,.36,dt.b)*laid;
       float rim=smoothstep(.55,.08,pe),moss=(1.-uSnow)*clamp(rim*1.1+smoothstep(.2,.8,tree)+smoothstep(.03,.16,far.r)*.6,0.,1.);
-      vec3 pc=uPath*(vec3(.87,.85,.82)+dt.g*.32*near+far.r*.22); pc*=1.-.16*laid*(1.-smoothstep(.0,.2,dt.b))*near; // earth between the stones lies lower
-      pc=mix(pc,mix(uG2,vec3(.2,.36,.08),.6),moss*(1.-smoothstep(.1,.46,dt.b))*mix(.3,.8,laid)*(.35+.65*near)); // and moss grows there
-      pc=mix(pc,uPath*mix(vec3(.86,.87,.95),vec3(1.24,1.2,1.13),smoothstep(.45,.9,dt.b))*(1.+far.r*.12+dt.r*.22*near),cob*(.35+.6*near));
+      vec3 pc=uPath*(vec3(.87,.85,.82)+dt.g*.18*near+far.r*.16); pc*=1.-.09*laid*(1.-smoothstep(.0,.2,dt.b))*near; // earth between the stones lies lower
+      pc=mix(pc,mix(uG2,vec3(.2,.36,.08),.6),moss*(1.-smoothstep(.1,.46,dt.b))*mix(.2,.45,laid)*(.35+.65*near)); // and moss grows there
+      pc=mix(pc,uPath*mix(vec3(.94,.93,.95),vec3(1.17,1.14,1.08),smoothstep(.4,.9,dt.b))*(1.+far.r*.1+dt.r*.12*near),cob*(.35+.6*near));
       pc=mix(pc,vec3(.79,.81,.87)*(1.+(dt.b-.4)*.3*near),uSnow*(.6+uFresh*.34*(1.-.55*smoothstep(.25,1.1,pe+far.r*.8)))); // new snow covers the stones, thinnest where people walk
       c=mix(c,c*vec3(.84,.86,.84),smoothstep(-.34,0.,pe)*eg*(1.-pt)); c=mix(c,pc,pt);
       { // little stones kicked to the side of the lanes, each with a shadow at its foot
         vec2 q=p*2.6+far.rg*.6,ic=floor(q),h=fract(sin(vec2(dot(ic,vec2(12.9,78.2)),dot(ic,vec2(39.3,11.1))))*43758.5); vec2 o=fract(q)-.5-(h-.5)*.45; o.x*=.72+h.y*.2; float R=.09+.13*h.x*h.x,l=length(o);
-        float on=step(.42,fract(h.x*7.+h.y*3.))*smoothstep(-.5,-.2,pe)*smoothstep(.3,.05,pe)*eg*near*(1.-uSnow*.85); c*=1.-.3*on*smoothstep(R*1.55,R*.8,length(o-vec2(.03,.05)));
+        float on=step(.7,fract(h.x*7.+h.y*3.))*smoothstep(-.5,-.2,pe)*smoothstep(.3,.05,pe)*eg*near*(1.-uSnow*.85); c*=1.-.3*on*smoothstep(R*1.55,R*.8,length(o-vec2(.03,.05)));
         c=mix(c,mix(vec3(.4,.38,.38),vec3(.74,.68,.6),h.y)*(1.12-.9*o.y),on*smoothstep(R,R*.8,l)); }
       // fallen leaves, petals or clover: thick under trees, in drifts elsewhere, thin on paths
-      float heap=clamp(tree*.95+smoothstep(.5,.95,n2+far.r)*.34+smoothstep(-.5,-.05,pe)*smoothstep(.35,.0,pe)*.16-pt*.22,0.,.92)*uFall,lf=smoothstep(1.02-heap,1.08-heap,dt.a)*step(.05,heap)*eg*near;
+      float heap=clamp(tree*.95+smoothstep(.5,.95,n2+far.r)*.34+smoothstep(-.5,-.05,pe)*smoothstep(.35,.0,pe)*.1-pt*.4,0.,.92)*uFall,lf=smoothstep(1.02-heap,1.08-heap,dt.a)*step(.05,heap)*eg*near;
       c=mix(c,mix(uFallA,uFallB,clamp((dt.a-.45)*1.9,0.,1.))*(.9+far.r*.3),lf*.9);
       float pd=smoothstep(-.24,-.1,mk.b+dt.r*.4*near)*smoothstep(-.3,-.1,mk.b); c=mix(c,uSand*mix(.8,.56,smoothstep(-.2,.5,mk.b))*(1.+dt.g*.9*near),pd);
       float st=1.-smoothstep(.62,.8,normalize(vWN).y+dt.r*.16); vec3 rock=mix(vec3(.62,.52,.47),vec3(.78,.69,.6),smoothstep(.2,.8,.5+.5*sin(vWP.y*5.+sin(p.x*1.3)*1.4+sin(p.y*1.1)+far.r*3.)))*(1.+dt.r*.3); c=mix(c,rock,st*step(.1,d)*smoothstep(-1.1,-1.7,mk.b));

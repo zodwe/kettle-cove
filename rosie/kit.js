@@ -12,11 +12,15 @@ const U = {
   uCut: { value: new THREE.Vector4(0, 0, 0, 0) },
   uCutY: { value: 0 },
   uCutZ: { value: 999 }, // south of here even the foot of a house may be seen through
+  uCutN: { value: 8.6 }, // nearer to the camera than this, everything goes
+  uGone: { value: 0 }, // a house right before the camera goes as a whole (Peek): 1 is gone
+  uCutS: { value: 0 }, // 1: the picture is smoothed, so an edge can be soft
   // light that World.setEnv paints with
   uSunD: { value: new THREE.Vector3(0, 1, 0) }, // where the light comes from
   uSoft: { value: new THREE.Color(0, 0, 0) }, // light that creeps round the edge into the shade
   uFace: { value: new THREE.Color(0, 0, 0) }, // lifts people's faces
   uLamp: { value: new THREE.Color(0, 0, 0) }, // lamp light, strength included
+  uDim: { value: new THREE.Vector4(1, 1, 1, 0) }, // indoors: the colour of the shade where no lamp reaches, and how deep it is
   uSat: { value: 1 },
   uMoon: { value: new THREE.Vector4(0.42, 0.8, 1.9, 0) }, // what moonlight makes of a grey, and how much of every colour it takes
   uNear: { value: null }, // map of the cove: R shade at the foot of things, G lamp light, B height of that lamp / 16
@@ -41,7 +45,23 @@ const LITTER = `if(uStrew.w>0.){ float up=smoothstep(.3,.5,normalize(vWN).y); if
       `;
 function patch(m, o = {}) {
   const key = JSON.stringify(o) + m.type;
-  if (o.cut) m.userData.whole = () => patch(m.clone(), { ...o, cut: 0 }); // the same, never seen through (Whole in world.js)
+  if (o.cut) {
+    m.alphaToCoverage = !m.transparent; // how whole a dot is says how many of its samples are drawn
+    // the same with a fading of its own (Peek)
+    m.userData.mist = () => {
+      const w = patch(m.clone(), o),
+        go = w.onBeforeCompile;
+      w.userData.gone = { value: 0 };
+      w.onBeforeCompile = (s) => (go(s), (s.uniforms.uGone = w.userData.gone));
+      return w;
+    };
+    // the same, never seen through (Whole in world.js)
+    m.userData.whole = () => {
+      const w = patch(m.clone(), { ...o, cut: 0 });
+      w.alphaToCoverage = false;
+      return w;
+    };
+  }
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
@@ -81,7 +101,7 @@ function patch(m, o = {}) {
       }
       vec2 dd=wP.xz-uFocus.xz; wP.y-=dot(dd,dd)*uBend; vec4 mvPosition=viewMatrix*wP; gl_Position=projectionMatrix*mvPosition;`,
         );
-    let f = 'uniform vec4 uCut,uStrew;uniform float uCutY,uCutZ,uSnow,uFresh,uTime,uSat;uniform vec3 uRim,uSunD,uSoft,uFace,uLamp;uniform vec4 uMoon;varying float vPool;varying vec3 vWN,vWP;\n' + (o.paint ? 'uniform sampler2D uPaint;varying vec4 vT;\n' : '') + s.fragmentShader;
+    let f = 'uniform vec4 uCut,uStrew;uniform float uCutY,uCutZ,uCutN,uCutS,uGone,uSnow,uFresh,uTime,uSat;uniform vec3 uRim,uSunD,uSoft,uFace,uLamp;uniform vec4 uMoon,uDim;varying float vPool;varying vec3 vWN,vWP;\n' + (o.paint ? 'uniform sampler2D uPaint;varying vec4 vT;\n' : '') + s.fragmentShader;
     if (o.snow)
       f = f.replace(
         '#include <color_fragment>',
@@ -97,12 +117,19 @@ function patch(m, o = {}) {
       { float lt=smoothstep(-.1,.25,diffuse.r-diffuse.b), sl=fract((vWP.x+vWP.z+vWP.y*.8-cameraPosition.x*.14)*.42); float sh=smoothstep(.1,.14,sl)*smoothstep(.36,.32,sl)+.7*smoothstep(.42,.45,sl)*smoothstep(.53,.5,sl);
       diffuseColor.rgb+=sh*mix(vec3(.24,.21,.17),vec3(.09,.08,.055),lt); float tw=sin(vWP.x*1.3+vWP.z*.9+2.)*sin(vWP.z*1.1-vWP.x*.7); diffuseColor.rgb*=mix(vec3(1.),vec3(1.)+tw*vec3(.04,.09,.2),lt); }`,
       );
-    if (o.cut)
+    if (o.cut) {
       f = f.replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
-      { vec2 dc=gl_FragCoord.xy-uCut.xy; if(dc.y<0.&&vWP.z>uCutZ)dc.y*=.42; float r=length(dc)/max(uCut.z,1.); float k=smoothstep(1.,.55,r)*step(gl_FragCoord.w>0.?1./gl_FragCoord.w:0.,uCut.w); vec2 q=mod(floor(gl_FragCoord.xy),4.); float h=fract(dot(q,vec2(.4375,.3125))+.03); float nr=smoothstep(8.6,6.2,1./gl_FragCoord.w)*1.2; if(max(k*.86,nr)>h&&uCut.z>1.&&vWP.y>uCutY-clamp((vWP.z-uCutZ)*.9,0.,2.5)*step(normalize(vWN).y,.75))discard; }`,
-      ); // see through whatever hides the player
+      { vec2 dc=gl_FragCoord.xy-uCut.xy; if(dc.y<0.&&vWP.z>uCutZ)dc.y*=.42; float cd=1./gl_FragCoord.w,hi=vWP.y-uCutY;
+      // around you whatever stands in the way; right before the camera only what is tall, so steps and fences stay whole; a tree may come closer than a house
+      float gone=max(smoothstep(1.,.8,length(dc)/max(uCut.z,1.))*step(cd,uCut.w)*step(-clamp((vWP.z-uCutZ)*.9,0.,2.5)*step(normalize(vWN).y,.75),hi),smoothstep(1.,.86,cd/${o.house ? 'max(step(8.,uCutN)*uCutN,.01)' : o.plant || o.item ? 'min(uCutN,3.2)' : 'uCutN'})*smoothstep(0.,.3,hi-step(uCutN,8.)*.7));
+      gone=max(gone,uGone);
+      if(gone>0.&&uCut.z>1.){
+        float gr=fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))); whole=mix(step(gr,1.-gone),clamp(1.-gone+(gr-.5)*.25*step(gone,.999),0.,1.),uCutS); if(whole<.02)discard; } }`,
+      ); // see through whatever hides the player; the edge is as soft as the smoothing of the picture allows, else a fine grain
+      f = 'float whole=1.;\n' + f.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a*=whole;');
+    }
     if (o.soft)
       f = f.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');
     if (lit && o.rim !== 0)
@@ -115,6 +142,7 @@ function patch(m, o = {}) {
       f = f.replace(
         '#include <opaque_fragment>',
         `{ float ml=dot(outgoingLight,vec3(.3,.59,.11)); outgoingLight=mix(outgoingLight,ml*uMoon.rgb,uMoon.a*${o.paint === 'felt' ? '.15' : o.ground ? '1.' : o.plant === 'grass' ? '.85' : o.plant ? '.32' : '.45'}*(1.-min(vPool*1.3,1.))*(1.-smoothstep(.3,.8,ml)));
+      outgoingLight*=mix(vec3(1.),uDim.rgb,uDim.a*${o.paint === 'felt' ? '.3' : '1.'}*(1.-min(vPool*1.5,1.)));
       float wr=.5+.5*dot(normalize(vWN),uSunD); vec3 ex=uSoft*wr*wr+uLamp*vPool;
       ${o.paint === 'felt' ? 'ex+=uFace*(.35+.65*clamp(dot(normal,normalize(vViewPosition)),0.,1.));' : ''}
       ${o.paint === 'felt' ? 'if(vT.w>5.5){ vec3 ve=normalize(cameraPosition-vWP),wn=normalize(vWN); float gl=max(dot(wn,normalize(ve+uSunD)),0.); outgoingLight+=(uSoft*2.+.12)*(pow(gl,90.)*2.2+pow(1.-max(dot(wn,ve),0.),3.)*.16); } // a wet eye: the sun runs over it as you walk by, the sky lies round its edge' : ''}
