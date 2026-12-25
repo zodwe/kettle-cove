@@ -8,9 +8,9 @@ const Guide = (() => {
   let steps = [],
     seen = null,
     on = null,
-    since = 0,
     wait = 0,
     was = '',
+    spent = {}, // how long each step has been on the screen, all its times together
     e = null,
     x = 0,
     y = 0;
@@ -22,11 +22,12 @@ const Guide = (() => {
       r = a.getBoundingClientRect?.();
     if (r && !r.width) return hide(), false;
     const X = r ? r.x + r.width / 2 : a[0],
-      below = r && r.bottom > H - 90, // near the bottom edge the hand points down from above
+      below = r && (s.over || r.bottom > H - 90), // near the bottom edge the hand points down from above, and where a button lies right under it (over)
       Y = r ? r.y + r.height * (below ? 0.12 : 0.62) : a[1];
     // something out of sight: an arrow waits at the edge of the screen on that side
     const tx = Math.max(34, Math.min(W - 60, X)),
-      ty = r ? Y : Math.max(118, Math.min(H - 190, Y)), // clear of the buttons down there
+      short = H < 480, // a phone on its side: the middle is free from top to bottom
+      ty = r ? Y : Math.max(short ? 24 : 118, Math.min(H - (short ? 110 : 190), Y)), // clear of the buttons down there
       k = e.hidden ? 1 : 1 - Math.exp(-14 * dt);
     const far = !r && (Math.abs(X - tx) > 30 || Math.abs(Y - ty) > 60);
     x += (tx - x) * k;
@@ -72,11 +73,10 @@ const Guide = (() => {
           if (on === s) wait = 0.5; // a breath before the next thing
         }
       const s = wait > 0 ? null : steps.find((s) => !seen[s.id] && s.when());
-      if (s !== on) since = 0;
       on = s || null;
       if (!s) return hide();
-      if (since > (s.secs || 1e9)) return void (seen[s.id] = 1);
-      if (show(s, dt)) since += dt;
+      if ((spent[s.id] || 0) > (s.secs || 1e9)) return hide(), void (seen[s.id] = 1);
+      if (show(s, dt)) spent[s.id] = (spent[s.id] || 0) + dt;
     },
   };
 })();

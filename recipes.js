@@ -6,7 +6,91 @@
     { plate, dab, leaf, cream, berry } = BITS,
     cos = Math.cos,
     sin = Math.sin;
+  // a corn cob along x, its tip at +x: rows of plump kernels. rows: which of the 12 rows to draw, C: their colours, chance of a toasted one
+  BITS.cob = (k, C, rows, toast = 0) => {
+    const r = rng(6);
+    k.s(C[0], [-0.01, 0, 0], [0.33, 0.112, 0.112], O, G, 0);
+    for (let j = 0; j < 13; j++) {
+      const x = -0.28 + j * 0.049,
+        w = 0.122 * Math.sqrt(1 - Math.max(0, (x + 0.06) / 0.42) ** 2.4);
+      for (let i = 0; i < rows; i++) {
+        const a = (i - (rows - 1) / 2) * 0.5236 + (j % 2) * 0.06;
+        k.add(GEO.sph(6, 4), r() < toast ? '#c9782a' : C[1 + ((i + j) % 3)], [x, cos(a) * w, sin(a) * w], [0.027, 0.026, w * 0.29], [a, 0, 0], G, 0.12);
+      }
+    }
+  };
+  // one side of a taco: half a round that stands on its fold, open along the curve
+  BITS.half = (k, c, z, lean, spots) => {
+    const P = [];
+    for (let i = 0; i < 17; i++) P.push([cos((i / 16) * Math.PI) * 0.25, sin((i / 16) * Math.PI) * 0.25]);
+    k.push(0, 0.012, z, 0, 1, lean);
+    k.shape(c, P, 0.012, O, O, 'lit', 0.01);
+    for (const [x, y, w] of spots) k.e('#e0923a', [x, y, 0.017], [w, w * 0.75, 0.004], O, 'lit', 0);
+    k.pop();
+  };
   Object.assign(FOOD3, {
+    corn(k, b) {
+      // one fat cob in its own green leaves, and the butter already on the run
+      plate(b, '#fff8ea', '#6fae5c', 0.41);
+      k.push(0.055, 0.18, 0.02, 0.42, 1, 0, 0.08);
+      BITS.cob(k, ['#f2a92a', '#ffd23e', '#ffdc5c', '#ffc632'], 11, 0.07);
+      k.s('#c4e08e', [-0.3, 0, 0], [0.05, 0.112, 0.112], O, G); // where it sat on the stalk
+      // the husk, peeled back
+      for (const [a, o, s] of [[-1.5, 0.35, 1], [1.5, 0.35, 1], [2.4, 0.12, 1.1], [-2.4, 0.12, 1.1]]) {
+        k.push(-0.27, cos(a) * 0.06, sin(a) * 0.06, 0, s, a);
+        k.push(0, 0, 0, 0, 1, 0, o);
+        k.e('#8fcf6a', [0.13, 0.05, 0], [0.17, 0.014, 0.075], O, G);
+        k.e('#6fb552', [0.12, 0.066, 0], [0.14, 0.006, 0.012], O, G, 0);
+        k.pop();
+        k.pop();
+      }
+      for (const [y, z, a] of [[0.05, 0, 0.5], [0, 0.05, -0.1], [0, -0.05, 0.1]]) k.e('#a8dc7e', [-0.35, y, z], [0.1, 0.018, 0.045], [0, z * -8, -a], G);
+      k.cap('#a9c978', [-0.36, 0, 0], 0.035, 0.08, [0, 0, Math.PI / 2], G);
+      // butter: a pat on top, a pool under it, and three runaways
+      k.s('#ffeb8a', [0.0, 0.128, 0.015], [0.105, 0.022, 0.075], O, G, 0);
+      for (const [x, a, l] of [[-0.06, 0.75, 0.05], [0.03, 1.05, 0.085], [0.08, 0.6, 0.04]]) k.s('#ffeb8a', [x, cos(a) * 0.142, sin(a) * 0.142], [0.026, 0.014, l], [a, 0, 0], G, 0);
+      k.x('#fff6b8', [-0.005, 0.165, 0.01], 0.12, 0.055, 0.1, 0.02, [0.08, 0.4, 0.06], G, 0);
+      dab(k, 0.16, 0.128, 0.05, 0.035, 0.008);
+      k.pop();
+      for (const [x, z, w] of [[0.1, 0.24, 0.07], [0.19, 0.2, 0.035]]) k.s('#ffdf6a', [x, 0.05, z], [w, 0.01, w * 0.6], O, G, 0);
+      for (let i = 0; i < 6; i++) k.x('#58a548', [-0.12 + i * 0.075, 0.052, 0.25 - (i % 3) * 0.02], 0.026, 0.008, 0.011, 0.003, [0, i * 2, 0], G);
+    },
+    taco(k, b) {
+      // two of them, filled in the colours of an evening sky: violet, rose, orange, gold
+      plate(b, '#fff3e0', '#3f9fb0', 0.42);
+      for (const z of [-0.23, 0.0, 0.225]) b.cap('#5fbcc6', [0, 0.06, z], 0.028, z ? 0.36 : 0.5, [0, 0, Math.PI / 2], G);
+      // what is in it looks out along the curve; a: how far round
+      const on = (a, r, z, draw) => {
+        k.push(cos(a) * r, sin(a) * r, z, 0, 1, 0, a - Math.PI / 2);
+        draw();
+        k.pop();
+      };
+      const one = (x, z, a, s) => {
+        k.push(x, 0.055, z, a, s);
+        BITS.half(k, '#f0b048', -0.02, -0.26, []);
+        for (let i = 0; i < 9; i++) {
+          on(0.3 + i * 0.318, 0.262, -0.035, () => k.t(i % 2 ? '#8f4fb8' : '#b56ad0', [0, 0.012, 0], 0.046, 0.26, 4, [0.3, i, i * 1.3], G));
+          on(0.28 + i * 0.323, 0.248, 0.052, () => k.e(i % 2 ? '#7cc25c' : '#98d672', [0, 0, 0], [0.05, 0.034, 0.026], [0.2, 0, (i % 3) * 0.3 - 0.3], G)); // salad looks over the edge
+        }
+        for (const q of [0.62, 1.57, 2.52])
+          on(q, 0.262, 0.012, () => {
+            k.s('#eda43e', O, [0.085, 0.036, 0.04], [0, 0.2, 0], G, 0.12);
+            for (let i = -1; i < 2; i++) k.e('#f8c264', [i * 0.04, 0.028 - Math.abs(i) * 0.008, 0.008], [0.02, 0.012, 0.018], O, G, 0);
+          });
+        for (const [q, c] of [[0.36, '#ff7f6a'], [1.08, '#ff9d3e'], [1.36, '#ff7f6a'], [2.05, '#ffc53e'], [2.82, '#ff9d3e']]) on(q, 0.292, 0.026, () => k.x(c, O, 0.052, 0.046, 0.046, 0.014, [q * 5, q * 9, 0.4], G));
+        k.tube('#fffaf0', Array.from({ length: 9 }, (_, i) => [cos(0.62 + i * 0.24) * (0.3 + (i % 2) * 0.016), sin(0.62 + i * 0.24) * (0.3 + (i % 2) * 0.016), 0.03 + (i % 2) * 0.028]), 0.011, G);
+        BITS.half(k, '#ffcb62', 0.024, 0.26, [[-0.13, 0.1, 0.022], [0.04, 0.05, 0.026], [0.13, 0.12, 0.018], [-0.01, 0.16, 0.02], [-0.06, 0.04, 0.014], [0.07, 0.17, 0.012]]);
+        k.pop();
+      };
+      one(0.09, -0.14, 0.12, 1.02);
+      one(-0.06, 0.09, 0.12, 1.02);
+      k.push(0.27, 0.085, 0.235, 0.5, 1, -0.5);
+      k.s('#7cc25c', O, [0.075, 0.045, 0.042], O, G);
+      k.e('#e4f5b0', [0, 0.02, 0.016], [0.062, 0.028, 0.026], O, G, 0);
+      k.pop();
+      leaf(k, -0.27, 0.075, 0.24, 0.5, 0.9);
+      leaf(k, -0.25, 0.075, 0.26, -0.9, 0.8);
+    },
     coffee(k, b) {
       // a stout blue cup, black as a moonless harbour
       plate(b, '#fff8ea', '#ee9450', 0.36);

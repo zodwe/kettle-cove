@@ -21,8 +21,8 @@ const Room = (() => {
     SPOTS = [
       [[0, 5.7], [2.75, 5], [-3.2, 5.5], [1.8, 7], [-3.2, 7.5], [-1.7, 4.75]],
       [[0, 5.7], [2.75, 5], [-2.75, 5.6], [1.85, 7.5], [-2.15, 7.75], [4.1, 7], [-0.65, 7.75], [-3.65, 8.25], [4.1, 9.5], [1.85, 9.5]],
-      [[0, 5.7], [2.6, 5.8], [-2.6, 5.8], [4.85, 6], [-4.9, 6], [2.85, 8], [-1.9, 8], [5.1, 8], [-4.9, 8], [-0.4, 8.25], [1.35, 9], [-3.4, 8.75], [4.85, 4], [-4.9, 4]],
-      [[0, 5.7], [2.6, 5.8], [-2.6, 5.8], [5.2, 6], [-5.2, 6], [0, 7.9], [2.6, 8], [-2.6, 8], [5.2, 8.2], [-5.2, 8.2], [-3.65, 10], [2.85, 10], [-2.15, 10], [1.35, 10], [-0.65, 10], [-5.9, 10.25], [4.35, 10.25], [5.85, 10.75], [4.85, 4], [-5.9, 4]],
+      [[0, 5.7], [2.6, 5.8], [-2.6, 5.8], [4.9, 5.8], [-4.9, 5.8], [2.6, 7.85], [-2.6, 7.85], [4.9, 7.85], [-4.9, 7.85], [0, 7.85], [4.9, 9.9], [-5.05, 9.9], [2.6, 9.9], [-2.78, 9.9]],
+      [[0, 5.7], [2.6, 5.8], [-2.6, 5.8], [5.2, 5.85], [-5.2, 5.85], [0, 7.9], [2.6, 7.9], [-2.6, 7.9], [5.2, 7.95], [-5.2, 7.95], [-3.6, 10], [3.6, 10], [-1.3, 10], [1.3, 10], [-5.9, 10], [5.9, 10], [2.95, 12.05], [-2.95, 12.05], [5.5, 12.05], [-5.5, 12.05]],
     ],
     // and where they stood in cafes from before that
     FIRST = [[-2.4, 5], [2.4, 5], [0, 6.9]],
@@ -37,7 +37,7 @@ const Room = (() => {
     SLOTS = [6, 7, 9, 11], // how many things stand on the long bench along the back wall; it grows with the room
     BENCH = { z: 0.46 - BACK, d: 0.42, top: 1.0, n: 6, from: 0, to: 0 },
     RING = (i) => [BENCH.from + ((i + 0.5) * (BENCH.to - BENCH.from)) / BENCH.n, BENCH.z], // the middle of each place on it
-    STOVE = 0.1, // where whoever cooks stands, facing the wall
+    STOVE = 0.35, // where whoever cooks stands, facing the wall
     // the counter between kitchen and guests: plates wait on it, and there is room to work
     COUNTER = { w: 3.15, z: 2.2, d: 0.44, top: 1.0 },
     WIDE = (big) => [3.15, 3.66, 4.68, 5.19][big], // half as long as this
@@ -416,7 +416,8 @@ const Room = (() => {
   /* ---------- walls and floor ---------- */
   function floor(k, f) {
     const r = rng(7);
-    if (f.kind === 'check') {
+    if (Floors.has(f)) Floors.lay(k, f, [-W / 2, -K, W / 2, D]);
+    else if (f.kind === 'check') {
       const s = 0.98,
         nx = Math.ceil(W / s),
         nz = Math.ceil((D + K) / s),
@@ -466,17 +467,25 @@ const Room = (() => {
     const T = 0.16,
       strip = 0.42,
       N = Math.round(W / strip),
-      w = W / N;
+      w = W / N,
+      high = Papers.high(p), // the top of the panels, and the rail there
+      rail = Papers.rail(p),
+      foot = high + 0.06;
     // back
     k.push(0, 0, -K);
     k.lo(mixc(p.a, '#5a4048', 0.35), [0, H / 2, -T], W + 0.3, H, T, 0.03);
     for (let i = 0; i < N; i++) {
       const x = -W / 2 + w * (i + 0.5);
-      k.x(i % 2 ? p.a : p.b, [x, 1.1 + (H - 1.1) / 2, -0.045], w + 0.004, H - 1.1, 0.07, 0.004, [0, 0, 0], 'lit', 0.06);
+      k.x(i % 2 ? p.a : p.b, [x, foot + (H - foot) / 2, -0.045], w + 0.004, H - foot, 0.07, 0.004, [0, 0, 0], 'lit', 0.06);
       if (p.m) for (let j = 0; j < 4; j++) if ((i + j) % 2) motif(k, p.m, p.c, x, 1.42 + j * 0.46, 0.0, 0);
-      k.lo(vary(p.wood, (i * 0.37) % 1, 0.3), [x, 0.52, -0.02], w - 0.012, 1.04, 0.12, 0.03);
+      k.push(x, 0, 0.04);
+      Papers.panel(k, p, i, w, high, true);
+      k.pop();
     }
-    k.lo(mixc(p.wood, '#ffffff', 0.25), [0, 1.08, 0.02], W, 0.09, 0.2, 0.03);
+    k.push(0, 0, -0.008);
+    Papers.hang(k, p, Array.from({ length: N }, (_, i) => [-W / 2 + w * (i + 0.5), i, H, H]), w, high);
+    k.pop();
+    k.lo(mixc(p.wood, '#ffffff', 0.25), [0, rail, 0.02], W, 0.09, 0.2, 0.03);
     k.lo(mixc(p.wood, '#3a2430', 0.18), [0, 0.07, 0.05], W, 0.14, 0.08, 0.03);
     k.lo(WOOD, [0, H + 0.03, -0.06], W + 0.5, 0.17, 0.32, 0.06);
     k.pop();
@@ -486,23 +495,32 @@ const Room = (() => {
     for (const s of [-1, 1]) {
       const X = s * (W / 2 + 0.05),
         ry = -s * Math.PI * 0.5,
-        cap = [];
+        cap = [],
+        S = [];
       for (let i = 0; i < M; i++) {
         const z = d * (i + 0.5) - K,
           h = fall(z),
           a = fall(z - d / 2), // the top of a strip slopes with the rail, so that no corner looks out of it
           e = fall(z + d / 2),
-          b = Math.min(1.04, e + 0.05);
-        if (a > 1.1) k.add(sloped(Math.max(0.02, a - 1.04), Math.max(0.02, e - 1.04)), i % 2 ? p.a : p.b, [X, 1.04, z], [0.1, 1, d + 0.004], [0, 0, 0], 'lit', 0.06);
+          b = Math.min(high, e + 0.05),
+          y = Math.min(high, e - 0.05); // where the paper begins: behind the panels, and never above the rail
+        if (a > foot) k.add(sloped(a - y, e - y), i % 2 ? p.a : p.b, [X, y, z], [0.1, 1, d + 0.004], [0, 0, 0], 'lit', 0.06);
         if (p.m) for (let j = 0; j < 4; j++) if ((i + j) % 2 && 1.42 + j * 0.46 < h - 0.16) motif(k, p.m, p.c, X - s * 0.055, 1.42 + j * 0.46, z, ry);
-        k.lo(vary(p.wood, (i * 0.37) % 1, 0.3), [X - s * 0.015, b / 2, z], 0.15, b, d - 0.012, 0.03);
+        if (a > foot) S.push(s > 0 ? [z, i, a, e] : [-z, i, e, a]);
+        k.push(X - s * 0.09, 0, z, ry);
+        Papers.panel(k, p, i, d, b, e > Papers.peak(p)); // shaped only where the wall is high enough
+        k.pop();
         k.add(sloped(a, e), mixc(p.a, '#5a4048', 0.35), [X + s * 0.11, 0, z], [0.12, 1, d + 0.004]);
       }
+      k.push(X - s * 0.052, 0, 0, ry);
+      Papers.hang(k, p, S, d, high);
+      k.pop();
       if (K) cap.push([X + s * 0.05, H + 0.03, -K]);
       for (let i = 0; i <= 16; i++) cap.push([X + s * 0.05, fall((D * i) / 16) + 0.03, (D * i) / 16]);
       rod(k, WOOD, cap, 0.13, 7);
-      const end = cap.find((q) => q[1] < 1.3)[2] + K;
-      k.lo(mixc(p.wood, '#ffffff', 0.25), [X - s * 0.04, 1.08, end / 2 - K], 0.2, 0.09, end, 0.03);
+      let end = K; // the rail ends just under the sinking one
+      while (end < D + K && fall(end - K) > rail + 0.15) end += 0.05;
+      k.lo(mixc(p.wood, '#ffffff', 0.25), [X - s * 0.04, rail, end / 2 - K], 0.2, 0.09, end, 0.03);
     }
     // low front wall with a gate, and two lantern posts
     for (const s of [-1, 1]) {

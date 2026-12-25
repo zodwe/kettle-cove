@@ -370,7 +370,7 @@ const Kitchen = (() => {
         tip = u < 1 ? smooth(0, 0.3, u) * (1 - smooth(0.75, 1, u)) : 0,
         jig = sin(t * 41) * 0.012 * boil;
       set(o.f);
-      p.pot.position.set(-0.17 + jig - tip * 0.1, 0.05 + tip * 0.48 + Math.abs(sin(t * 17)) * 0.022 * boil, -0.14 + tip * 0.26);
+      p.pot.position.set(-0.17 + jig - tip * (p.n === 2 ? 0.19 : 0.1), 0.05 + tip * 0.48 + Math.abs(sin(t * 17)) * 0.022 * boil, -0.14 + tip * 0.26);
       p.pot.rotation.set(0, 0, -tip * 0.82 + sin(t * 23) * 0.035 * boil);
       const c = cos(p.pot.rotation.z),
         s = sin(p.pot.rotation.z);
@@ -516,10 +516,13 @@ const Kitchen = (() => {
     },
   };
 
+  // What one dish does more than its appliance does for all: OWN[dish] = { make() gives its extra tools, move(tools, parts, o) runs after MOVE each frame }.
+  // It may move the appliance's own parts too, but only what MOVE sets again by itself. All in the appliance's space; o as in MOVE. See brews.js.
+  const OWN = {};
   // as big as its place allows; the stove is part of the counter
   const SIZE = { stove: 1, oven: 1.24, icer: 1.24, coffee: 1.2 };
   /* ---------- one of them on the counter ---------- */
-  const WET = { coffee: '#6b4228', tea: '#cf8038', lemonade: '#ffe05c', smoothie: '#c0528a', blossom: '#ffc0d2' },
+  const WET = { coffee: '#6b4228', tea: '#cf8038', chai: '#c98a58', moonmilk: '#b7a9f0', lemonade: '#ffe05c', smoothie: '#c0528a', blossom: '#ffc0d2' },
     RUNS = { kettle: ['stream'], blender: ['mix', 'swirl', 'stream'], icer: ['drip'], coffee: ['drip'] },
     WETS = {
       stream: (k, c) => k.c(c, [0, -0.5, 0], 0.013, 1, 1, O, G, 0),
@@ -594,7 +597,9 @@ const Kitchen = (() => {
           paint({ mix: WET[dish] || C[0], swirl: mixc(WET[dish] || C[0], '#ffffff', 0.5), stream: WET[dish] || C[0], drip: kit === 'coffee' ? '#6b4228' : C[0] });
           g.add(f, bad, ...crumbs);
           bad.position.set(...(kit === 'icer' ? [0, 0.03, 0.12] : kit === 'coffee' ? [0, 0.22, 0.14] : PLATE));
-          on = { dish, f, food, crumbs, bad, landed: 0 };
+          const extra = OWN[dish]?.make() || {};
+          for (const m of Object.values(extra)) g.add(m);
+          on = { dish, f, food, crumbs, bad, extra, landed: 0 };
         }
         on.dish = dish;
       },
@@ -603,7 +608,8 @@ const Kitchen = (() => {
         if (kit === 'stove') g.remove(on.g), on.gone();
         else {
           g.remove(on.f, on.bad, ...on.crumbs);
-          for (const o of [on.bad, ...on.crumbs]) o.traverse((q) => q.geometry?.dispose());
+          g.remove(...Object.values(on.extra));
+          for (const o of [on.bad, ...on.crumbs, ...Object.values(on.extra)]) o.traverse((q) => q.geometry?.dispose());
           idle();
         }
         on = null;
@@ -613,7 +619,9 @@ const Kitchen = (() => {
         if (!on) return;
         if (kit === 'stove') return on.move({ k, flip, burnt, t });
         const turned = flip !== undefined;
-        MOVE[kit](parts, { k, u: turned ? Math.min(1, flip / 0.95) : 1, turned, t, since: turned ? flip - 0.95 : 0, f: on.f, food: on.food });
+        const o = { k, u: turned ? Math.min(1, flip / 0.95) : 1, turned, burnt: !!burnt, t, since: turned ? flip - 0.95 : 0, f: on.f, food: on.food, bad: on.bad };
+        MOVE[kit](parts, o);
+        OWN[on.dish]?.move(on.extra, parts, o);
         on.bad.visible = !!burnt;
         if (burnt) on.food.visible = false;
         const top = kit === 'kettle' ? [-0.17, 0.4, -0.14] : kit === 'blender' ? [parts.X, 0.5, parts.Z] : [0, 0.75, parts.Z];
@@ -634,5 +642,5 @@ const Kitchen = (() => {
   }
   // how far to push each into the middle of its portrait
   const PIC = { kettle: 0.12, jar: 0.16, blender: 0.13 };
-  return { COLOURS, FIRST, BY, PIC, unit, still, looks, LOOK, MOVE };
+  return { COLOURS, FIRST, BY, PIC, unit, still, looks, LOOK, MOVE, OWN };
 })();

@@ -586,7 +586,7 @@ const Life = (() => {
         sp: 1.6,
         day: [
           { at: [53.4, 6.2, 0.4], secs: 14, act: 'rain' },
-          { at: [59.8, 7.4, -0.4], secs: 14, act: 'pick' },
+          { at: [55.8, 8.9, -0.4], secs: 14, act: 'pick' },
           { at: [46.6, 10.6, 0.3], secs: 10, act: 'habit' },
           { at: [57, 11.6, 3], secs: 12, act: 'rain' },
         ],
@@ -659,7 +659,7 @@ const Life = (() => {
         sp: 1.3,
         day: [
           { at: [57.2, 10.2, 2.6], secs: 16, act: 'frame' },
-          { at: [62, 9.6, -1.2], secs: 14, act: 'frame' },
+          { at: [61.1, 9.5, -1.2], secs: 14, act: 'frame' },
           { at: [60.6, 9.4, 0.3], secs: 14, act: 'habit' },
           { at: [55.6, 9, 0.6], secs: 12, act: 'look' },
         ],

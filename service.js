@@ -83,7 +83,7 @@ const Service = (() => {
     GLADS = ['wiggle', 'clap', 'gasp', 'sniff'],
     glad = (c) => (c.reg && GLAD[c.reg.id]) || GLADS[c.id % 4],
     ALL = 0.62; // how much later the first bite comes because of it
-  const CUPS = { tea: 1, cocoa: 1, blossom: 1 },
+  const CUPS = { tea: 1, chai: 1, moonmilk: 1, cocoa: 1, blossom: 1 },
     manner = (c) => (c.way ||= CUPS[c.dish] ? 'cup' : Manners.of(c));
 
   /* ---------- steam, petals, sparks: one small cloud of points ---------- */
