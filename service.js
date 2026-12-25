@@ -84,7 +84,14 @@ const Service = (() => {
     glad = (c) => (c.reg && GLAD[c.reg.id]) || GLADS[c.id % 4],
     ALL = 0.62; // how much later the first bite comes because of it
   const CUPS = { tea: 1, chai: 1, moonmilk: 1, cocoa: 1, mocha: 1, blossom: 1 },
-    manner = (c) => (c.way ||= CUPS[c.dish] ? 'cup' : Manners.of(c));
+    // how this guest has this dish: a drink is drunk, all else is eaten
+    manner = (c) => {
+      if (!c.way) {
+        c.way = Manners.of(c);
+        if (Sips.DRINK[c.dish]) (c.b.R.sip = Sips.way(c.way, c.dish)), (c.way = 'sip');
+      }
+      return c.way;
+    };
 
   /* ---------- steam, petals, sparks: one small cloud of points ---------- */
   const N = 150,
@@ -210,7 +217,7 @@ const Service = (() => {
     STAY = FLY + ALL + Manners.LEN + 0.95; // from the plate taking off to the guest getting up
   // from: where it takes off, or nothing when a waiter sets it down
   function plate(c, from) {
-    const f = (c.plate = food3(c.dish)),
+    const f = (c.plate = Sips.DRINK[c.dish] ? Sips.make(c.dish) : food3(c.dish)),
       [x, z] = Room.TB[c.tb],
       y = World.y(x, z) + 0.82;
     c.at = [x, y, z + 0.1];
@@ -251,11 +258,18 @@ const Service = (() => {
       u = c.t - FLY - ALL,
       r = c.b.R.b;
     if (calm) {
-      // three bites and it is gone; cups only get lighter
-      if (way !== 'cup') m.scale.setScalar([1, 0.8, 0.55, 0.001][clamp(Math.floor((u - 0.2) / 0.8), 0, 3)]);
+      // three bites and it is gone, or three sips
+      if (way === 'sip') Sips.still(f, u);
+      else m.scale.setScalar([1, 0.8, 0.55, 0.001][clamp(Math.floor((u - 0.2) / 0.8), 0, 3)]);
       return;
     }
     if (u <= 0) return;
+    if (way === 'sip') {
+      const W = c.b.R.sip;
+      if (u < Manners.LEN) Sips.move(c.b, f, W, u, bx, by, bz);
+      else if (!c.drunk) (c.drunk = 1), Sips.move(c.b, f, W, Manners.LEN, bx, by, bz), Sips.end(c.b.R);
+      return;
+    }
     const d = Manners.dish(way, u);
     if (d.k || d.plate || d.tongue) {
       const o = r.jaw || r.open || r.head;
@@ -264,11 +278,10 @@ const Service = (() => {
       else lips.z += r.jaw ? 0.16 : 0.06;
     }
     if (d.plate) {
-      const k = d.plate * (way === 'cup' ? 0.86 : 0.62);
+      const k = d.plate * 0.62;
       f.position.set(lerp(bx, lips.x, k), lerp(by, lips.y - 0.24, k), lerp(bz, lips.z + 0.16, k));
     } else if (u > 0.2) f.position.set(bx, by, bz);
     f.rotation.x = d.plate * -0.75;
-    if (way === 'cup') return;
     const q = f.scale.x || 1,
       k = d.k,
       s = Math.max(0.001, d.s),
@@ -320,10 +333,10 @@ const Service = (() => {
       b.gaze = 0;
       const m = manner(c),
         t = c.t - FLY - ALL,
-        want = c.t < FLY + 0.05 ? null : t < 0 ? glad(c) : t < Manners.LEN ? (m === 'cup' && t > 2.1 ? 'habit' : 'eat-' + m) : 'full';
+        want = c.t < FLY + 0.05 ? null : t < 0 ? glad(c) : t < Manners.LEN ? 'eat-' + m : 'full';
       if (want === c.did) return;
       c.did = want;
-      if (want) gesture(b, want, want.startsWith('eat-') || want === 'habit' ? 9 : 1.15);
+      if (want) gesture(b, want, want.startsWith('eat-') ? 9 : 1.15);
       else if (b.act) b.act = null;
       return;
     }

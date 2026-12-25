@@ -62,7 +62,7 @@ const Nest = (() => {
     const s = wide() / 2 + 0.1,
       x = shelfX();
     return {
-      w: W, d: D, rugs: 1.2, solid: [], bare: [],
+      w: W, d: D, rugs: 0, solid: [], bare: [],
       keep: [[x, 0.55, Math.max(0.7, s), 0.55], [0, D - 0.4, 1.05, 0.5]], // in front of the shelf, and the door
       hung: { 0: [[x - s, x + s], [win() - 1.0, win() + 1.0]], 1: [], 3: [] },
     };

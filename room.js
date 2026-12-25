@@ -106,9 +106,19 @@ const Room = (() => {
       if (n < 2) return [[a + 1.08, b + 0.1], [a - 1.08, b + 0.1], [a, b + 1.05]];
       return [[a, tz + P.d + 0.42], [a + (tx - a) * 0.5, tz + P.d + 0.42], ...(ry ? [] : [[tx + Math.sign(a - tx) * (P.w + (n > 2 ? 0.9 : 0.42)), tz + 0.1]])];
     },
+    // with the table right against a wall: from its other end, or from behind the chair
+    over = (i) => {
+      const { x, z, tx, tz, n, ry } = SEAT[i],
+        P = Furnish.PLAN(n),
+        s = Math.sign(tx - TB[i][0]) || 1;
+      return n < 2 ? [] : [...(ry ? [] : [[tx + s * (P.w + 0.42), tz + 0.1]]), [x, z - 0.72], [x + 0.72, z - 0.3], [x - 0.72, z - 0.3]];
+    },
+    sides = (i) => {
+      const L = round(i).filter(got);
+      return L.length ? L : over(i).filter(got);
+    },
     toTable = (i, x, z) =>
-      round(i)
-        .filter(got)
+      sides(i)
         .sort((p, q) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(q[0] - x, q[1] - z))[0] || collide(TB[i][0], SEAT[i].tz + 1.1),
     toRing = (i) => [OX + RING(i)[0], STOVE],
     toPass = (i, x, z) => (z > COUNTER.z ? [OX + PASS(i)[0], COUNTER.z + 0.95] : [OX + PASS(i)[0], CHEF]),
@@ -258,7 +268,7 @@ const Room = (() => {
   // What can be reached from the door: the hob, the plates, where staff wait, every chair, every table.
   function reached() {
     const can = (way ||= flood(...gate()));
-    return [Array.from({ length: BENCH.n }, (_, i) => i).every((i) => can(...toRing(i))), can(...toPass(0, 0, 9)), can(...HOME.run, 0.8), can(...HOME.clean, 0.8), ...TB.map((_, i) => SEAT[i].z > D /* the terrace is open all round: nobody's garden is ever cleared for this */ || can(...beside(i)) && round(i).some((p) => !shut(...p, 0.2) && can(...p)))];
+    return [Array.from({ length: BENCH.n }, (_, i) => i).every((i) => can(...toRing(i))), can(...toPass(0, 0, 9)), can(...HOME.run, 0.8), can(...HOME.clean, 0.8), ...TB.map((_, i) => SEAT[i].z > D /* the terrace is open all round: nobody's garden is ever cleared for this */ || can(...beside(i)) && sides(i).length > 0)];
   }
   // nothing may be cut off that can be reached in the bare room (with a stair in the smallest room, not everything can)
   // for tests: which of them cannot be reached now

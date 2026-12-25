@@ -267,7 +267,7 @@ const Decorate = (() => {
 
   // close to a wall means right against it: the last bit that the grid leaves open
   function hug(q) {
-    if (!q || R.onWall(q) || !q.id) return q;
+    if (!q || R.onWall(q)) return q;
     const [x, z, w, d] = R.foot(q),
       out = z > R.d,
       side = (out ? 4.15 : R.w / 2 - 0.055) - w,
@@ -386,7 +386,7 @@ const Decorate = (() => {
       const f = level(px, py, held.h);
       q = { r: p.r, x: R.snap(clamp(f[0] + held.dx, -R.w / 2, R.w / 2)), z: R.snap(clamp(f[1] + held.dz, 0, R.far || R.d)) };
     }
-    if (p.id) q = hug({ ...q, id: p.id });
+    q = hug({ ...q, id: p.id, n: p.n });
     const key = [q.x, q.z, q.r].join();
     if (key === held.last) return;
     held.last = key;

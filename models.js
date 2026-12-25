@@ -3202,7 +3202,7 @@ function animate(R, t, o = NO) {
   b.head.rotation.set(S.hx, S.hy, S.hz);
   const hr = b.head.rest;
   b.head.position.set(hr[0], hr[1] + S.hu, hr[2] + S.hf);
-  if (S.puff > 0.004 || R.puffed) b.head.scale.set(1 + S.puff * 0.28, 1 - S.puff * 0.03, 1 + S.puff * 0.05), (R.puffed = S.puff > 0.004);
+  if (Math.abs(S.puff) > 0.004 || R.puffed) b.head.scale.set(1 + S.puff * 0.28, 1 - S.puff * 0.03, 1 + S.puff * 0.05), (R.puffed = Math.abs(S.puff) > 0.004);
   if (b.arm0) {
     b.arm0.rotation.set(S.a0x, 0, -S.a0z);
     b.arm1.rotation.set(S.a1x, 0, S.a1z);
