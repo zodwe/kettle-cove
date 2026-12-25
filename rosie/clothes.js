@@ -230,12 +230,13 @@ const Wear = (() => {
     tache(k) {
       for (const s of [-1, 1]) rod(k, '#6a463a', [[s * 0.005, -0.125, 0.45], [s * 0.09, -0.15, 0.452], [s * 0.18, -0.135, 0.428], [s * 0.245, -0.07, 0.4], [s * 0.225, -0.035, 0.405]], [0.036, 0.046, 0.034, 0.02, 0.01], 7);
     },
-    snorkel(k) {
+    snorkel(k, D, far) {
+      const y = far && far(0.55, 0.28, 0.08) > 0.6 ? 0.38 : 0; // shorter under a wide brim
       const c = '#22a7b5';
       rod(k, c, [[0, 0.14, 0.455], [0.2, 0.145, 0.425], [0.335, 0.08, 0.335], [0.335, -0.06, 0.335], [0.2, -0.115, 0.42], [0.06, -0.06, 0.47], [-0.06, -0.06, 0.47], [-0.2, -0.115, 0.42], [-0.335, -0.06, 0.335], [-0.335, 0.08, 0.335], [-0.2, 0.145, 0.425], [0, 0.14, 0.455]], 0.034, 6);
       for (const s of [-1, 1]) rod(k, '#1d7f92', [[s * 0.34, 0.01, 0.33], [s * 0.47, 0.03, 0.15], [s * 0.47, 0.05, -0.12], [s * 0.2, 0.08, -0.5], [0, 0.08, -0.52]], 0.026, 4);
-      rod(k, '#ff8a4a', [[0.12, -0.27, 0.41], [0.36, -0.28, 0.36], [0.54, -0.14, 0.2], [0.56, 0.2, 0.1], [0.55, 0.52, 0.06]], [0.035, 0.04, 0.042, 0.042, 0.042], 7);
-      rod(k, '#ffffff', [[0.557, 0.36, 0.08], [0.552, 0.46, 0.07]], 0.047, 7);
+      rod(k, '#ff8a4a', [[0.12, -0.27, 0.41], [0.36, -0.28, 0.36], [0.54, -0.14, 0.2], [0.56, 0.2 - y * 0.6, 0.1], [0.55, 0.52 - y, 0.06]], [0.035, 0.04, 0.042, 0.042, 0.042], 7);
+      rod(k, '#ffffff', [[0.557, 0.36 - y, 0.08], [0.552, 0.46 - y, 0.07]], 0.047, 7);
     },
     longscarf(k, D) {
       const b = D.on('body', null, 1),
@@ -537,8 +538,8 @@ const Wear = (() => {
       weave(b, 0, 0.36, -0.44, 0.4, 0.32, 0.23);
       rod(b, '#9a6a3e', [[-0.23, 0.69, -0.31], [0.23, 0.69, -0.31], [0.23, 0.69, -0.57], [-0.23, 0.69, -0.57], [-0.23, 0.69, -0.31]], 0.024, 5);
       b.s('#fff6e2', [0, 0.69, -0.44], [0.2, 0.04, 0.115]);
-      for (const [x, h, r, z] of [[-0.12, 0.36, 0.22, -0.46], [0.02, 0.46, -0.06, -0.42], [0.14, 0.33, -0.3, -0.47]]) {
-        b.push(x, 0.68, z, 0, 1, -0.1, r);
+      for (const [x, h, r, z] of [[-0.12, 0.28, 0.22, -0.48], [0.02, 0.36, -0.06, -0.45], [0.14, 0.26, -0.3, -0.49]]) {
+        b.push(x, 0.68, z, 0, 1, -0.34, r); // away from long hair
         rod(b, '#d8934a', [[0, -0.12, 0], [0, 0, 0], [0, h * 0.6, 0], [0, h, 0]], [0.06, 0.07, 0.066, 0.03], 8);
         for (let i = 0; i < 3; i++) b.add(GEO.sph(6, 4), '#f7d79c', [0, 0.05 + (i * h) / 3.6, -0.058], [0.04, 0.012, 0.018], [0, 0, 0.5], 'lit', 0);
         b.pop();
@@ -607,8 +608,8 @@ const Wear = (() => {
       b.t('#a9714f', [0, 0.69, -0.455], [0.13, 0.1, 0.13], 0.16, Math.PI);
       b.x('#8a5a3c', [0, 0.56, -0.615], 0.06, 0.13, 0.02, 0.01);
       ball(b, '#ffd766', [0, 0.52, -0.628], 0.024);
-      rod(b, '#7fb35c', [[0.17, 0.69, -0.43], [0.19, 0.83, -0.42], [0.195, 0.93, -0.42]], [0.06, 0.055, 0.024], 8);
-      rod(b, '#e2574c', [[0.195, 0.93, -0.42], [0.197, 0.965, -0.42]], 0.03, 6);
+      rod(b, '#7fb35c', [[0.17, 0.69, -0.47], [0.19, 0.81, -0.51], [0.195, 0.9, -0.54]], [0.06, 0.055, 0.024], 8);
+      rod(b, '#e2574c', [[0.195, 0.9, -0.54], [0.197, 0.935, -0.55]], 0.03, 6);
     },
     satchel(D, b) {
       sash(b, '#7a4a30');
@@ -620,7 +621,7 @@ const Wear = (() => {
         b.x('#ffd766', [s * 0.12, -0.08, -0.105], 0.055, 0.045, 0.018, 0.008);
       }
       // a magnifying glass looks out
-      b.push(-0.1, 0.2, 0.01, 0, 1, 0, 0.3);
+      b.push(-0.1, 0.2, 0.01, 0, 1, -0.3, 0.3);
       b.t('#ffd766', [0, 0.1, 0], 0.101, 0.15);
       b.add(GEO.cyl(1, 14), '#c9ecf4', [0, 0.1, 0], [0.085, 0.014, 0.085], FLAT, 'lit', 0);
       rod(b, '#6a3f28', [[0, 0.02, 0], [0, -0.1, 0]], 0.022, 5);
@@ -642,7 +643,7 @@ const Wear = (() => {
       b.x('#8a5a3c', [0, 0.28, -0.155], 0.07, 0.17, 0.03, 0.012);
       ball(b, '#ffd766', [0, 0.22, -0.175], 0.026);
       // today's catch is a little too long
-      b.push(0.13, 0.36, -0.01, 0.5, 1, 0, -0.5);
+      b.push(0.13, 0.36, -0.03, 0.5, 1, -0.35, -0.5);
       rod(b, '#5fa9cf', [[0, -0.05, 0], [0, 0.1, 0], [0, 0.2, 0]], [0.075, 0.06, 0.024], 8);
       for (const s of [-1, 1]) b.add(GEO.sph(7, 4), '#3f86b8', [s * 0.06, 0.275, 0], [0.04, 0.095, 0.018], [0, 0, -s * 0.65], 'lit', 0);
       b.pop();
@@ -679,5 +680,71 @@ const Wear = (() => {
     b.t(c, [0, 0.83, 0], [0.215, 0.205, 0.22], 0.26, TAU, FLAT);
     f(k, (u, v) => form(u, v, 0.012));
   }
-  return { hat, face, top, feet, back, rod };
+  /* how far out a hat reaches, seen from the middle of the head: hair stays below that, ears grow out of it (or beside it).
+     id: remembered per hat. paint(kit) draws it. Gives far(x, y, z): the distance in that direction, 0 where there is no hat; with low the least of what is near */
+  const SHELLS = {},
+    NU = 72,
+    NV = 36;
+  function shell(id, paint) {
+    if (SHELLS[id]) return SHELLS[id];
+    const k = new Kit(),
+      R = new Float32Array(NU * NV),
+      ray = new THREE.Ray(),
+      T = [0, 1, 2].map(() => new THREE.Vector3()),
+      mid = new THREE.Vector3(),
+      hit = new THREE.Vector3();
+    paint(k);
+    for (const { p, i } of Object.values(k.b))
+      for (let n = 0; n < i.length; n += 3) {
+        T.forEach((v, j) => v.fromArray(p, i[n + j] * 3));
+        mid.set(0, 0, 0);
+        for (const v of T) mid.addScaledVector(v, 1 / 3);
+        const wide = Math.max(...T.map((v) => v.angleTo(mid))) + 0.01,
+          pit = Math.asin(clamp(mid.y / (mid.length() || 1), -1, 1)),
+          yaw = Math.atan2(mid.x, mid.z),
+          v0 = Math.max(0, Math.floor(((pit - wide) / Math.PI + 0.5) * NV)),
+          v1 = Math.min(NV - 1, Math.floor(((pit + wide) / Math.PI + 0.5) * NV)),
+          rim = Math.abs(pit) + wide,
+          span = rim > 1.5 ? Math.PI : Math.min(Math.PI, wide / Math.cos(rim)),
+          u0 = Math.floor(((yaw - span) / TAU) * NU),
+          u1 = Math.min(u0 + NU - 1, Math.floor(((yaw + span) / TAU) * NU));
+        for (let v = v0; v <= v1; v++)
+          for (let u = u0; u <= u1; u++) {
+            const a = ((u + 0.5) / NU) * TAU,
+              e = ((v + 0.5) / NV - 0.5) * Math.PI;
+            ray.direction.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
+            if (ray.intersectTriangle(T[0], T[1], T[2], false, hit)) {
+              const q = v * NU + ((u + NU * 2) % NU);
+              R[q] = Math.max(R[q], hit.length());
+            }
+          }
+      }
+    // the least of what is around, for hair: it stays under the seams too
+    const L = R.map((r, q) => {
+      if (r)
+        for (const v of [-1, 0, 1])
+          for (const u of [-1, 0, 1]) {
+            const o = R[clamp(((q / NU) | 0) + v, 0, NV - 1) * NU + (((q % NU) + u + NU) % NU)];
+            if (o) r = Math.min(r, o);
+          }
+      return r;
+    });
+    return (SHELLS[id] = (x, y, z, low) => {
+      const u = Math.floor((Math.atan2(x, z) / TAU + 1) * NU) % NU,
+        v = Math.min(NV - 1, Math.floor((Math.asin(clamp(y / Math.hypot(x, y, z), -1, 1)) / Math.PI + 0.5) * NV));
+      return (low ? L : R)[v * NU + u];
+    });
+  }
+  const LOOSE = ['crown', 'ribbon', 'antennae', 'earmuffs']; // these lie on the hair and leave the ears where they are
+  // where an ear that grows at x, y, z comes out when this hat is on
+  const BESIDE = { pothat: [0.41, 0.17], bakerhat: [0.44, 0.13] }; // too tall and straight to grow out of: the ears stand next to it
+  const seat = (id, far) => (x, y, z) => {
+    if (id === 'antennae' && Math.abs(x) < 0.25) return [Math.sign(x) * 0.36, 0.28, -0.08]; // long ears and feelers side by side
+    if (!far) return [x, y, z];
+    if (BESIDE[id]) return [Math.sign(x) * BESIDE[id][0], BESIDE[id][1], z];
+    const r = Math.hypot(x, y, z),
+      f = Math.max(1, (far(x, y, z) - 0.03) / r);
+    return [x * f, y * f, z * f];
+  };
+  return { hat, face, top, feet, back, rod, shell, seat, LOOSE };
 })();

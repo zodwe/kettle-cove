@@ -297,12 +297,13 @@ const Stars = (() => {
         return api.wished(e.clientX, e.clientY);
       }
     }
-    held = { x: e.clientX, y: e.clientY, t: performance.now() };
+    if (held && !e.isPrimary) return;
+    held = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
     vx = vy = 0;
     if (e.isTrusted) c.setPointerCapture(e.pointerId);
   }
   function move(e) {
-    if (!held || !api) return;
+    if (!held || !api || held.id !== e.pointerId) return; // one finger moves the sky
     const d = c.width / innerWidth,
       now = performance.now(),
       dx = (-(e.clientX - held.x) * d) / (R() * 2 * wide),
@@ -312,9 +313,10 @@ const Stars = (() => {
     y += dy;
     vx = clamp(lerp(vx, dx / dt, 0.4), -1, 1);
     vy = clamp(lerp(vy, dy / dt, 0.4), -1, 1);
-    held = { x: e.clientX, y: e.clientY, t: now };
+    Object.assign(held, { x: e.clientX, y: e.clientY, t: now });
   }
-  const up = () => {
+  const up = (e) => {
+    if (e && held?.id !== e.pointerId) return;
     if (held && performance.now() - held.t > 90) vx = vy = 0;
     held = null;
   };

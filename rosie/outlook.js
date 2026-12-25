@@ -345,14 +345,9 @@ const Outlook = (() => {
       g = new THREE.Group(),
       X = W / 2;
     g.add(lie(s, W, D));
-    const tree = (kind, x, z, size) => {
-      const m = World.green?.tree?.(kind, s, size);
-      if (!m) return;
-      m.position.set(x, -0.1 + smooth(0, 16, Math.abs(x) - X - 4) * 1.6, z);
-      m.rotation.y = r() * TAU;
-      m.castShadow = true;
-      m.frustumCulled = false;
-      g.add(m);
+    const trees = [];
+    const tree = (kind, x, z, size, y) => {
+      trees.push({ kind, x, y: y ?? -0.1 + smooth(0, 16, Math.abs(x) - X - 4) * 1.6, z, ry: r() * TAU, size });
     };
     // real trees, big ones at the back and lower ones in front, so that nothing stands before the room
     for (const [q, kind, x, z, size] of [
@@ -410,9 +405,9 @@ const Outlook = (() => {
     for (const [x, z, q] of [[-15, -21, 1.3], [-12.6, -22, 0.8], [13, -24, 1.5], [22, -19, 1]]) {
       k.add(GEO.sph(10, 7), '#b9ada2', [x, -0.1, z], [1.7 * q, 1.15 * q, 1.2 * q]);
       k.add(GEO.sph(10, 7), GREENS[s][1], [x, 0.75 * q, z], [1.35 * q, 0.5 * q, 1 * q]);
-      tree('pine', x, z, 0.55 * q);
-      g.children[g.children.length - 1].position.y = 0.9 * q;
+      tree('pine', x, z, 0.55 * q, 0.9 * q);
     }
+    if (World.green?.group) g.add(World.green.group(trees, s));
     // a sailing boat that rocks, and foam that comes and goes
     const b = new Kit();
     b.add(GEO.sph(12, 8), '#b5674f', [0, 0.1, 0], [1.15, 0.38, 0.45]);

@@ -173,12 +173,21 @@ const Room = (() => {
       },
     };
   }
+  const RAIL = 1.14; // just above the rail on the walls
   const slope = (z, d) => lerp(3.25, 0.62, smooth(0.12, 0.8, z / d)),
     // how high the middle of a wall piece hangs; 0: it does not fit there
     hang = (p, B = base) => {
-      const { w, low, top } = Decor.BY[p.id],
+      const { w, low, top, over } = Decor.BY[p.id], // over: hangs clear of the rail, or is long enough to rest against it (lean)
         y = p.r ? Math.min(1.95, slope(p.z + w / 2, B.d) - 0.2 - top) : 1.95;
-      return y - low < 0.72 ? 0 : y;
+      return y - low < 0.72 || (over && y - low < RAIL && y + top < RAIL + 0.42) ? 0 : y;
+    },
+    // Where the walls sink, a long piece hangs in front of the rail, which stands out from the wall: its top touches the wall, its foot leans on the rail.
+    lean = (g, p, y) => {
+      const { low, top, over } = Decor.BY[p.id],
+        s = over && p.r && y - low < RAIL ? 0.095 / (y + top - RAIL) : 0;
+      g.rotation.order = 'YXZ';
+      g.rotation.x = -Math.asin(s);
+      g.position.x += (p.r === 1 ? 1 : -1) * top * s;
     };
   // may p be here, next to these others?
   function fits(p, L, B = base) {
@@ -731,6 +740,7 @@ const Room = (() => {
     const wall = onWall(p);
     g.position.set(wall && p.r ? (p.r === 1 ? -W / 2 : W / 2) : p.x, wall ? hang(p) || 1.7 : onRug(p) ? 0.004 : 0, wall && !p.r ? -K : p.z);
     g.rotation.y = ((p.r || 0) * Math.PI) / 2;
+    if (wall) lean(g, p, g.position.y);
   }
 
   // the terrace: boards, and a rope along both sides
@@ -756,6 +766,51 @@ const Room = (() => {
       }
       rod(k, '#f3e2c4', P, 0.03, 5);
     }
+  }
+
+  /* ---------- light and shade: roomlight.js ---------- */
+  function shine(g, own, loose) {
+    // under every table and chair, and under whatever else stands on the floor
+    const under = (n) => [n > 1 ? [0, 0, Furnish.PLAN(n).w - 0.12, 0.42, 0.42, 0.42] : [0, 0, 0.55, 0.55, 0.34, 0.44, 1], ...Furnish.PLAN(n).seats.map(({ chair: [x, z] }) => [x, z, 0.21, 0.21, 0.17, 0.42])],
+      thing = (p) => (onWall(p) || onRug(p) ? [] : [RoomLight.foot(Decor.BY[p.id])]),
+      L = [];
+    if (loose) for (const p of parts) (L.length = 0), L.push(...(p.id ? thing(p) : under(p.n))), L.length && p.g.add(RoomLight.shade(L));
+    L.length = 0;
+    if (!loose) {
+      for (const { x, z, n = 1 } of now.T) for (const [a, b, ...q] of under(n)) L.push([x + a, z + b, ...q]);
+      for (const p of now.decor)
+        for (const [, , a, b, ...q] of thing(p)) L.push([p.x, p.z, ...(p.r % 2 ? [b, a] : [a, b]), ...q]);
+    }
+    const { w, z, d } = COUNTER,
+      far = (D - K) / 2;
+    L.push(
+      [0, z + 0.04, w - 0.02, d - 0.06, 0.34, 0.5],
+      [(BENCH.from + BENCH.to) / 2, BENCH.z, (BENCH.to - BENCH.from) / 2, BENCH.d - 0.06, 0.34, 0.5],
+      [-W / 2 + 0.98, 0.72 - K, 0.42, 0.42, 0.3, 0.55, 1],
+      [-1.72, D - 0.55, 0.22, 0.22, 0.18, 0.45, 1],
+      // where floor and walls meet
+      ...[-1, 1].map((s) => [s * (W / 2 + 0.1), far, 0.08, (D + K) / 2, 0.55, 0.42]),
+      ...[-1, 1].map((s) => [(s * (W / 2 + 1.1)) / 2, D + 0.05, (W / 2 - 1.1) / 2, 0.1, 0.34, 0.34]),
+      [-W / 2 + 0.4, -K, 0.9, 0.1, 0.5, 0.35],
+    );
+    if (own.gram) L.push([-W / 2 + 0.62, 3.6, 0.27, 0.27, 0.2, 0.42, 1]);
+    if (own.tower) L.push([W / 2 - 0.62, 4.5, 0.46, 1.25, 0.26, 0.45]);
+    g.add(RoomLight.shade(L));
+    // windows in the side walls, and more of them where the walls sink away before us
+    const R = [];
+    for (const s of [-1, 1]) {
+      R.push([s * (W / 2 - 0.05), 1.95, D * 0.2, 1, 0.5, 0.62, s, 1]);
+      for (const z of size > 1 ? [0.44, 0.63, 0.82] : [0.5, 0.78]) R.push([s * (W / 2 - 0.05), 1.95, D * z, 1, 0.72, 0.85, s]);
+      R.push([s * W * 0.27, 1.95, D, 0, 0.72, 0.85, 1]);
+    }
+    g.add(RoomLight.rays(R));
+    // what burns: candles, lanterns, the lamps over the tables and the bench, the iron stove
+    const hot = -W / 2 + 0.98;
+    g.add(RoomLight.pools([[hot + 0.05, 1.75 - K, 1.25, 1.1, 0.22, 0.85, 0.12]]));
+    g.add(RoomLight.halos([[hot, 0.52, 1.24 - K, 1.3, 0.35], ...lamps.filter((p) => p[1] < 2.6).map(([x, y, z]) => [x, y, z, y < 1 ? 0.62 : 0.8])]));
+    const over = [];
+    for (let i = 0, m = size + 2; i < m; i++) over.push([BENCH.from + ((i + 0.5) * (BENCH.to - BENCH.from)) / m, 2.2, 0.75 - K, 2.6, 1.1]);
+    RoomLight.lamps([[hot, 0.8, 1.2 - K, 2.2, 0.9], ...over, ...lamps.map(([x, y, z]) => (y < 1 ? [x, y + 0.1, z, 1.8, 0.75] : y < 2.6 ? [x, y, z, 1.5, 0.35] : [x, y, z, 3.8, 0.8]))], OX, -K - 2);
   }
 
   /* ---------- everything together ---------- */
@@ -825,15 +880,16 @@ const Room = (() => {
         const dry = o.dry?.(p.id);
         if (dry) m.add(Decor.wilt(Decor.model(p.id, season, []), dry)); // a mesh of its own, drooping
         else {
-          k.push(m.position.x, m.position.y, m.position.z, m.rotation.y);
+          k.push(m.position.x, m.position.y, m.position.z, m.rotation.y).push(0, 0, 0, 0, 1, m.rotation.x);
           Decor.MAKE[p.id](k, season);
-          k.pop();
+          k.pop().pop();
         }
         Decor.alive(p.id, m, live);
         if (m.children.length) g.add(m);
       }
     }
     for (const p of parts) place(p.g, p), g.add(p.g);
+    shine(g, own, o.loose);
     if (own.terrace) boards(k);
     const green = Outlook.garden(out, { W, D: D + K, season, yard: own.terrace ? YARD.to : 0 }, live),
       bushes = out.mesh('dry', true);
@@ -1061,7 +1117,7 @@ const Room = (() => {
     dirt([]);
   }
   function move(t) {
-    if (World.indoors) for (const [m, tick] of live) tick(m, t);
+    if (World.indoors && all?.visible) for (const [m, tick] of live) tick(m, t);
   }
   const api = {
     OX, SIZES, get PLACES() { return SPOTS[base.size]; }, WERE, COUNTER, BENCH, BACK, SLOTS, RING, PASS, CHEF, TB, HOME, H,
@@ -1074,7 +1130,7 @@ const Room = (() => {
     get size() { return size; },
     get group() { return all; },
     w: W, d: D, far: D,
-    fits, nearest, stand, open, cut, settle, auto, place, hang, snap, onWall, onRug, foot,
+    fits, nearest, stand, open, cut, settle, auto, place, hang, lean, slope, snap, onWall, onRug, foot,
     get parts() { return parts; },
     get base() { return base; },
     get now() { return now; },

@@ -40,6 +40,7 @@ const Nest = (() => {
     items = [], // your treasures, in the order you found them: { id, x, y, z, g: the mesh }
     big = 0, // how far the shelf has grown
     key = '',
+    bunks = null, // where pets sleep in evenings.js's two beds, the lower one first: [x, z, how high, which way is front]
     cover = null, // the blanket on your bed
     hop = null; // the one that was tapped: { g, t }
   const here = (x) => x > OX - 60 && x < OX + 60,
@@ -146,6 +147,7 @@ const Nest = (() => {
     const wall = onWall(p);
     g.position.set(wall && p.r ? (p.r === 1 ? -W / 2 : W / 2) : p.x, wall ? Room.hang(p, base) || 1.7 : onRug(p) ? 0.004 : 0, wall && !p.r ? 0 : p.z);
     g.rotation.y = ((p.r || 0) * Math.PI) / 2;
+    if (wall) Room.lean(g, p, g.position.y);
   }
   // the top row fills first, from the left
   const place = (i) => {
@@ -181,6 +183,7 @@ const Nest = (() => {
       for (const s of [-1, 1]) k.e(WOOD, [x + s * 0.44, top + 0.09, 0.16], [0.2, 0.09, 0.05], [0, 0, -s * 0.25]);
     }
   }
+  const bunksOf = (p) => p && [Evenings.BUNK.low, Evenings.BUNK.high].map((y) => [OX + p.x, p.z, y, (p.r * Math.PI) / 2]);
   // the corner for your pet: its bed and two bowls
   function petCorner(bed) {
     const g = new THREE.Group();
@@ -200,7 +203,7 @@ const Nest = (() => {
     });
     return g;
   }
-  const want = (o) => [o.season, o.wall.id, o.floor.id, o.pets, o.bed, o.size, o.loose, Object.keys(o.gems).join(), JSON.stringify(o.put)].join('|');
+  const want = (o) => [o.season, o.wall.id, o.floor.id, o.pets, o.bed, o.size, o.loose, LOOK.cafe?.wall.id, LOOK.cafe?.floor.id, LOOK.cafe?.stage, Object.keys(o.gems).join(), JSON.stringify(o.put)].join('|');
   function build(o) {
     if (all && want(o) === key) return;
     key = want(o);
@@ -214,6 +217,7 @@ const Nest = (() => {
       k = new Kit(),
       out = new Kit();
     now = { T: [], places: {}, decor: mine };
+    bunks = bunksOf(mine.find((p) => p.id === 'hbunk'));
     all = g;
     view = [];
     items = [];
@@ -237,9 +241,9 @@ const Nest = (() => {
       if (p.id === 'hpet') m.add(petCorner(o.bed));
       else if (o.loose) m.add(Decor.model(p.id, o.season, live));
       else {
-        k.push(m.position.x, m.position.y, m.position.z, m.rotation.y);
+        k.push(m.position.x, m.position.y, m.position.z, m.rotation.y).push(0, 0, 0, 0, 1, m.rotation.x);
         Decor.MAKE[p.id](k, o.season);
-        k.pop();
+        k.pop().pop();
         Decor.alive(p.id, m, live);
       }
       const q = m.getObjectByName('quilt');
@@ -263,9 +267,14 @@ const Nest = (() => {
     World.scene.add(g);
     light();
   }
-  const light = () => World.ku && view.length && Room.light(World, view);
+  function light() {
+    if (!World.ku || !view.length) return;
+    Room.light(World, view);
+    const own = all.getObjectByName('pane'); // the window seat brings a window of its own
+    if (own) Room.light(World, own.looks);
+  }
   function move(t) {
-    if (!World.indoors || !all) return;
+    if (!World.indoors || !all?.visible) return;
     for (const [m, tick] of live) tick(m, t);
     if (hop) {
       hop.t += 0.03;
@@ -307,6 +316,7 @@ const Nest = (() => {
     quilt: (o, t) => cover?.set(o, t),
     get bed() { return bed(); },
     get PET() { const p = now.decor.find((p) => p.id === 'hpet'); return p ? [OX + p.x + (p.r % 2 ? 0 : p.r ? -0.2 : 0.2), p.z] : [OX + 2, D - 2]; },
+    get bunks() { return bunks; },
     get W() { return W; }, get D() { return D; }, get w() { return W; }, get d() { return D; },
     get items() { return items; }, get group() { return all; }, get parts() { return parts; }, get base() { return base; }, get now() { return now; }, get live() { return live; },
   };

@@ -1293,17 +1293,30 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
   W.buildRoom = (o) => {
     if (room) {
       scene.remove(room);
-      room.traverse((q) => q.geometry && !q.userData.keep && q.geometry.dispose());
+      room.traverse((q) => {
+        if (q.isInstancedMesh) q.dispose();
+        if (q.geometry && !q.userData.keep) q.geometry.dispose();
+      });
     }
     room = Room.build(W, scene, o);
     if (o.loose) for (const p of Room.parts) p.table !== undefined && clothOver(p.g, o.cloth, [[0, 0, p.n]], 0);
     else clothOver(room, o.cloth, Room.now.T.map((p) => [p.x, p.z, p.n]), 0);
     room.visible = !!indoors;
   };
+  // which map of lamp light the shaders read: the cove's, or the cafe's own
+  let coveMap = null,
+    covePlace = null;
+  const lampMap = () => {
+    coveMap ||= U.uNear.value;
+    covePlace ||= U.uPlace.value;
+    U.uNear.value = indoors ? RoomLight.map : coveMap;
+    U.uPlace.value = indoors ? RoomLight.place : covePlace;
+  };
   // the room has its own light rules, and nothing of the open air is drawn behind it
   W.inside = (on) => {
     if (on === indoors) return;
     W.indoors = indoors = on;
+    lampMap();
     for (const o of scene.children) if (o === room || o.userData.room) o.visible = on; // their gardens reach so far that they would show in the sky
     if (on)
       scene.traverse((o) => {
@@ -1506,7 +1519,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
         if (g > nearD[k + 1]) nearD[k + 2] = clamp(((y - 1) / 16) * 255, 0, 255);
         nearD[k + 1] = Math.min(255, nearD[k + 1] + g);
       });
-    U.uNear.value.needsUpdate = true;
+    (coveMap || U.uNear.value).needsUpdate = true;
   }
   U.uNear.value = new THREE.DataTexture(nearD, MAPW, 512);
   U.uNear.value.magFilter = U.uNear.value.minFilter = THREE.LinearFilter;
@@ -1761,6 +1774,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       bit: '#ffffff',
     },
   ];
+  const skyC = new THREE.Color(); // what the sky gives at this hour; indoors the lamps warm it
   let last = '';
   W.ecl = null; // eclipse.js: the moon before the sun
   W.setEnv = ({ season, weather, t }) => {
@@ -1819,7 +1833,9 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     const change = E ? 1 : Math.abs(night - 0.6) / 0.25;
     sun.color.copy(sunC);
     sun.intensity = kSun * lerp(0.12, 1, clamp(change, 0, 1));
+    W.clear = (1 - wet) ** 2 * clamp(change, 0, 1); // how much sun or moon comes through a window
     hemi.color.copy(above);
+    skyC.copy(above);
     hemi.groundColor.copy(below);
     hemi.intensity = W.kSky = kSky;
     // low from the left in the morning, high at noon, low from the right at gold
@@ -1964,11 +1980,17 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
   const cp = new THREE.Vector3(0, 14, 18),
     cl = new THREE.Vector3(0, 1, -7),
     v3 = new THREE.Vector3();
+  // Easing never quite arrives. The last tenth of a millimetre is taken at once: while the camera is really still, the graphics chip need not be told anything again
+  const ease = (v, to, k) => {
+    v3.set(to[0], to[1], to[2]);
+    if (v.distanceToSquared(v3) < 1e-8) v.copy(v3);
+    else v.lerp(v3, k);
+  };
   W.aim = (pos, look, focus, snap) => {
     const k = snap === true ? 1 : snap || 0.075; // 1 jumps, less eases
-    cp.lerp(v3.set(...pos), k);
-    cl.lerp(v3.set(...look), k);
-    W.focus.lerp(v3.set(...focus), k);
+    ease(cp, pos, k);
+    ease(cl, look, k);
+    ease(W.focus, focus, k);
     if (snap) W.snap = 1;
   };
   const bend = (v) => {
@@ -2002,6 +2024,15 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       }
     }
     return null;
+  };
+  // could something of this size be in the picture, judged by the last one?
+  const seenBy = new THREE.Frustum(),
+    seenM = new THREE.Matrix4(),
+    ball = new THREE.Sphere();
+  W.inView = (x, y, z, r) => {
+    bend(ball.center.set(x, y, z));
+    ball.radius = r;
+    return seenBy.intersectsSphere(ball);
   };
   // how far from the camera a point looks
   W.away = (x, y, z) => bend(v3.set(x, y, z)).distanceTo(cam.position);
@@ -2138,8 +2169,13 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     U.uTime.value = t -= t0;
     U.uFocus.value.copy(W.focus);
     U.uBend.value = indoors ? 0 : 0.0019;
-    hemi.intensity = W.kSky * (indoors ? 1 + 0.55 * W.night : 1);
-    if (indoors) hemi.color.lerp(tmpC.set('#ffd9a8'), 0.01 * W.night), (W.near.intensity = 70 * Math.max(W.night, W.gold * 0.3));
+    const cafe = indoors && Room.here(W.focus.x); // it has lamps of its own, so the garden may stay dark
+    hemi.intensity = W.kSky * (indoors ? 1 + (cafe ? 0.2 : 0.55) * W.night : 1);
+    if (indoors) {
+      hemi.color.copy(skyC).lerp(tmpC.set('#ffd0a0'), (cafe ? 0.12 : 0.4) * W.night);
+      W.near.intensity = (cafe ? 14 : 60) * Math.max(W.night, W.gold * 0.3);
+      RoomLight.env(W);
+    }
     cam.position.copy(cp);
     cam.lookAt(cl);
     const c = sun.shadow.camera,
@@ -2168,6 +2204,8 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       feet.instanceMatrix.needsUpdate = true;
       footN = 0;
     }
+    // of the rooms only the one the camera is in: their gardens would be drawn along
+    if (indoors) for (const r of [Room, Nest, Shops]) if (r.group) r.group.visible = Math.abs(r.OX - cp.x) < 150;
     Sea.pose(t);
     W.moveTown(t);
     Cafe.move(t);
@@ -2180,8 +2218,9 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     W.beepT = t;
     green.see(cam, W.focus, q, low);
     R.shadowMap.autoUpdate = false;
-    R.shadowMap.needsUpdate = n++ % (low ? 4 : 2) === 0;
+    if ((R.shadowMap.needsUpdate = n++ % (low ? 4 : 2) === 0) && !indoors) green.cast();
     R.render(scene, cam);
+    seenBy.setFromProjectionMatrix(seenM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   };
   // compile every shader before it is needed, also those of things that are hidden now
   W.ready = () => R.compileAsync(scene, cam);

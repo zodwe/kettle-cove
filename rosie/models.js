@@ -298,7 +298,7 @@ function faceOn(D, H, o) {
 function joints(D, o) {
   const [hx, hipY] = o.hip || [0.14, 0.32];
   D.bone('body', 'in', 0, hipY, 0).bone('head', 'body', 0, o.hy - hipY, o.hz || 0);
-  D.o = { hip: hipY, size: o.size || 1, armZ: o.armZ ?? 0.3, gait: o.gait || 'trot', habit: o.habit || 'glance', blink: 3.4 + (o.hy % 0.37) * 5, tall: (o.tall || o.hy + 0.5) * (o.size || 1), seat: o.seat, perch: o.perch, back: o.back || 0 };
+  D.o = { hip: hipY, size: o.size || 1, armZ: o.armZ ?? 0.3, gait: o.gait || 'trot', habit: o.habit || 'glance', blink: 3.4 + (o.hy % 0.37) * 5, tall: (o.tall || o.hy + 0.5) * (o.size || 1), seat: o.seat, perch: o.perch, back: o.back || 0, skirt: o.skirt || false };
   D.o.pic = o.pic || [(o.hy - 0.17) * D.o.size, 0.42, 4.7 * D.o.size]; // for portraits: look at, camera height above that, distance
   for (const i of [0, 1]) {
     const s = i ? 1 : -1,
@@ -923,6 +923,7 @@ const FOLK3 = {
         b = joints(D, {
           hy: 1.17,
           habit: 'you',
+          skirt: long,
           arm: { x: 0.25, y: 0.8, len: 0.27, r: 0.085, c, hand: sk, cuff: { coat: '#ffffff', sailor: '#4f86cf', jumper: '#fff1c9', moon: '#ffe58f', dress: '#ffffff' }[T] || X?.cuff || '#fff6e2' },
           leg: { len: 0.2, r: 0.1, c: T === 'dress' || X?.leg === 0 ? sk : X?.leg || '#4b5a7a', foot: (feet === 'sandals' ? sk : F?.c) || '#9a5f46', fs: F?.fs || [0.12, 0.085, 0.17], more: (k, s, y, d) => F ? F.paint(k, s) : k.add(GEO.sph(7, 5), '#fff1dc', [0, -0.215, d * 0.33], [0.124, 0.03, 0.172], [0, s * 0.18, 0]) },
         });
@@ -953,19 +954,23 @@ const FOLK3 = {
       if (T === 'teal') apron(b, '#fff6e2');
       X?.paint(b, apron);
       Wear.back[back]?.(D, b);
-      const h = headOn(D, sk, H);
+      const h = headOn(D, sk, H),
+        hatOn = (k) => {
+          if (A === 'straw') k.push(0, 0, -0.05, 0, [1.27, 1.12, 1.27]); // over all that hair
+          hatKit(k, A, { beret: '#b8436a', straw: '#4aa3a8' }[A] || '#ff7d6b', 0.3);
+          if (A === 'straw') k.pop();
+          Wear.hat[A]?.(k);
+        },
+        far = A && !Wear.LOOSE.includes(A) ? Wear.shell(A, hatOn) : null;
       if (me.ears === 'none') for (const s of [-1, 1]) h.s(sk, [s * 0.465, -0.05, 0], [0.06, 0.09, 0.055]);
-      else Me.wild(D, me.ears, hair, dark);
-      if (me.tail !== 'none') Me.tail(D, me.tail, hair, dark);
-      Me.hair(h, me.style, hair, dark, A); // mirror.js
+      else Me.wild(D, me.ears, hair, dark, Wear.seat(A, far));
+      if (me.tail !== 'none') Me.tail(D, me.tail, hair, dark, back);
+      Me.hair(h, me.style, hair, dark, A, far); // mirror.js
       faceOn(D, H, { yaw: 0.4, pit: 0.0, r: 1.04, eye: { type: me.eyeType, iris: me.eyes, skin: sk, lash: me.marks.includes('l') }, blush: me.blush, brow: me.brow, browUp: 0.37, my: -0.36, mw: 1 });
       h.add(GEO.sph(7, 5), me.nose, [0, -0.07, 0.435], [0.032, 0.025, 0.026], [0, 0, 0], 'lit', 0);
       Me.marks(h, H, me);
-      if (A === 'straw') h.push(0, 0, -0.05, 0, [1.27, 1.12, 1.27]); // over all that hair
-      hatKit(h, A, { beret: '#b8436a', straw: '#4aa3a8' }[A] || '#ff7d6b', 0.3);
-      if (A === 'straw') h.pop();
-      Wear.hat[A]?.(h);
-      Wear.face[face]?.(h, D);
+      hatOn(h);
+      Wear.face[face]?.(h, D, far);
       return D;
     });
   },
@@ -1265,6 +1270,11 @@ const FOLK3 = {
         e.x('#ffd766', [0, 0.0, 0.132], 0.05, 0.24, 0.012, 0.005);
         for (const j of [-1, 0, 1]) e.add(GEO.sph(5, 4), '#fff8ea', [s * 0.05, j * 0.09, 0.04], [0.018, 0.026, 0.026]);
       }
+      // the ball for his nose (habits.js)
+      const o = D.bone('toy', 'head', 0, 0.06, 0.66).on('toy');
+      o.s('#ffcf4a', [0, 0, 0], 0.15);
+      o.t('#e8566f', [0, 0, 0], 0.143, 0.16, TAU, [Math.PI / 2, 0, 0]);
+      for (const y of [-1, 1]) o.s('#fff8ea', [0, y * 0.122, 0], [0.075, 0.036, 0.075]);
       return D;
     }),
   // Quill the heron: twice as tall as anyone needs to be, and in charge of one small light.
@@ -1318,7 +1328,7 @@ const FOLK3 = {
         kn = '#c9553f',
         wa = '#5f7f5a',
         H = { s: [0.47, 0.42, 0.43], chub: 0.14 },
-        b = joints(D, { hy: 1.22, size: 1.05, gait: 'waddle', habit: 'rub', hip: [0.15, 0.3], arm: { x: 0.28, y: 0.84, len: 0.3, r: 0.095, c: kn, hand: c, cuff: '#e8806a' }, leg: { len: 0.2, r: 0.115, c: wa, foot: '#3f5a42', fs: [0.14, 0.1, 0.19] } });
+        b = joints(D, { hy: 1.22, size: 1.05, gait: 'waddle', habit: 'finlo', hip: [0.15, 0.3], arm: { x: 0.28, y: 0.84, len: 0.3, r: 0.095, c: kn, hand: c, cuff: '#e8806a' }, leg: { len: 0.2, r: 0.115, c: wa, foot: '#3f5a42', fs: [0.14, 0.1, 0.19] } });
       pear(b, kn, 0.36, 0.76, 0.2);
       for (const y of [0.62, 0.72, 0.82]) hoop(b, '#d96a52', y, 0.31 - (y - 0.62) * 0.42, 0.06);
       // waders up to the chest, with a patch
@@ -1340,6 +1350,8 @@ const FOLK3 = {
       ears(D, 0.41, 0.13, 0, (k, s) => k.s(c, [s * 0.03, 0, 0], [0.085, 0.085, 0.055]));
       faceOn(D, H, { yaw: 0.36, pit: 0.05, r: 0.88, iris: '#4f8f8a', brow: '#5f4030', browW: 1.2, browUp: 0.36, mouth: 'cat', mp: [0, -0.162, 0.487], mr: 0.3, mw: 1, blush: '#ff9f8f' });
       Wear.hat.fishhat(h);
+      // the pebble he always has on him (habits.js)
+      D.bone('toy', 'body', 0, 0.8 - D.o.hip, 0.46).on('toy').s('#b9c4cf', [0, 0, 0], [0.068, 0.05, 0.058]).e('#eef3f6', [0, 0.012, 0.045], [0.04, 0.012, 0.018]);
       return D;
     }),
   // Poppy the hedgehog: earth on her nose, always a seed packet somewhere. Keeps the flower field in the far cove.
@@ -1348,7 +1360,7 @@ const FOLK3 = {
       const c = '#f6dcb8',
         q = '#8a6350',
         H = { s: [0.46, 0.41, 0.42], chub: 0.14 },
-        b = joints(D, { hy: 1.0, size: 0.88, gait: 'trot', habit: 'glance', hip: [0.13, 0.24], arm: { x: 0.26, y: 0.68, len: 0.24, r: 0.08, c: '#ffd98a', hand: c, cuff: '#ffffff' }, leg: { len: 0.14, r: 0.1, c: '#5f8fae', foot: '#e8705f', fs: [0.13, 0.1, 0.17] } });
+        b = joints(D, { hy: 1.0, size: 0.88, gait: 'trot', habit: 'poppy', hip: [0.13, 0.24], arm: { x: 0.26, y: 0.68, len: 0.24, r: 0.08, c: '#ffd98a', hand: c, cuff: '#ffffff' }, leg: { len: 0.14, r: 0.1, c: '#5f8fae', foot: '#e8705f', fs: [0.13, 0.1, 0.17] } });
       pear(b, '#ffd98a', 0.34, 0.66, 0.14);
       b.lathe('#5f8fae', [[0, 0], [0.31, 0], [0.37, 0.12], [0.34, 0.27], [0.33, 0.28]], [0, 0.13, 0], [1, 1, 0.94]);
       panel(b, '#5f8fae', 0.38, 0.65, (v) => 0.18 - 0.03 * v, { off: 0.032, trim: '#a9cfe2' });
@@ -1385,6 +1397,12 @@ const FOLK3 = {
       for (let i = 0; i < 5; i++) h.e('#ff8fab', [-0.27 + Math.cos(i * 1.257) * 0.055, 0.29 + Math.sin(i * 1.257) * 0.055, 0.27], [0.042, 0.042, 0.025]);
       h.e('#ffd24d', [-0.27, 0.29, 0.295], 0.03);
       faceOn(D, H, { yaw: 0.42, pit: 0.03, r: 1.02, iris: '#7a5a3c', brow: '#7a5546', browUp: 0.38, lash: 1, mouth: 'cat', mp: [0, -0.2, 0.49], mr: 0.35, mw: 0.9, blush: '#ff9f9f' });
+      // a flower to sniff (habits.js)
+      const f = D.bone('toy', 'el1', 0, -0.2, 0.04).on('toy');
+      f.tube('#5da552', [[0, 0.04, -0.08], [0, -0.16, 0.08], [0, -0.35, 0.18]], 0.013);
+      f.e('#ffd24d', [0, -0.35, 0.2], [0.04, 0.04, 0.04]);
+      const pt = D.bone('petals', 'toy', 0, -0.36, 0.2).on('petals');
+      for (let i = 0; i < 6; i++) pt.e('#ff8fab', [Math.cos(i * 1.047) * 0.075, 0, Math.sin(i * 1.047) * 0.075], [0.047, 0.02, 0.047]);
       return D;
     }),
   // Tumble the tortoise: retired from hurrying. His shell has a little window box on it.
@@ -1393,7 +1411,7 @@ const FOLK3 = {
       const c = '#a9bf7a',
         sh = '#8a6a4a',
         H = { s: [0.41, 0.39, 0.4], chub: 0.1 },
-        b = joints(D, { hy: 1.1, size: 0.98, gait: 'march', habit: 'rub', hip: [0.17, 0.24], arm: { x: 0.32, y: 0.72, len: 0.27, r: 0.095, c, hand: c }, leg: { len: 0.14, r: 0.12, c, foot: '#93aa66', fs: [0.15, 0.1, 0.18] } });
+        b = joints(D, { hy: 1.1, size: 0.98, gait: 'march', habit: 'tumble', hip: [0.17, 0.24], arm: { x: 0.32, y: 0.72, len: 0.27, r: 0.095, c, hand: c }, leg: { len: 0.14, r: 0.12, c, foot: '#93aa66', fs: [0.15, 0.1, 0.18] } });
       pear(b, '#f0e2b4', 0.37, 0.74, 0.14);
       for (const y of [0.32, 0.45, 0.58]) hoop(b, '#dccb94', y, 0.37 - Math.abs(y - 0.4) * 0.25, 0.04);
       // a knitted waistcoat, buttoned once and wrong
@@ -1421,6 +1439,13 @@ const FOLK3 = {
       h.e('#6b5e7a', [0, 0.2, -0.03], [0.05, 0.03, 0.05]);
       h.pop();
       faceOn(D, H, { yaw: 0.4, pit: -0.02, r: 0.86, iris: '#6b7a3c', lid: '#93aa66', lidH: 0.55, lidA: 0.15, brow: '#fffaf0', browW: 1.5, browH: 1.6, browUp: 0.42, mouth: 'smile', mp: [0, -0.2, 0.42], mr: 0.2, mw: 1.3, blush: '#f0b08a' });
+      // a pocket watch (habits.js)
+      const w = D.bone('toy', 'el1', 0, -0.27, 0.07).on('toy');
+      w.c('#d9a23a', [0, 0, 0], 0.085, 0.045);
+      w.c('#fffaf0', [0, 0.012, 0], 0.066, 0.035, 1, [0, 0, 0], 'lit', 0);
+      w.x(DARK, [0, 0.031, 0.02], 0.01, 0.006, 0.045, 0.002);
+      w.x(DARK, [0.016, 0.031, 0], 0.035, 0.006, 0.01, 0.002);
+      w.t('#d9a23a', [0, 0, 0.105], 0.024, 0.3, TAU, [Math.PI / 2, 0, 0]);
       return D;
     }),
   // Basil the fox: a painter with more paint on him than on the canvas.
@@ -1430,7 +1455,7 @@ const FOLK3 = {
         w = '#fff4e4',
         dk = '#5a3f44',
         H = { s: [0.46, 0.4, 0.42], chub: 0.12 },
-        b = joints(D, { hy: 1.24, size: 1.0, gait: 'prance', habit: 'glance', hip: [0.13, 0.36], arm: { x: 0.26, y: 0.86, len: 0.32, r: 0.08, c: '#7f9fc9', hand: dk, cuff: '#fff4e4' }, leg: { len: 0.26, r: 0.085, c: dk, foot: dk, fs: [0.1, 0.08, 0.16] } });
+        b = joints(D, { hy: 1.24, size: 1.0, gait: 'prance', habit: 'basil', hip: [0.13, 0.36], arm: { x: 0.26, y: 0.86, len: 0.32, r: 0.08, c: '#7f9fc9', hand: dk, cuff: '#fff4e4' }, leg: { len: 0.26, r: 0.085, c: dk, foot: dk, fs: [0.1, 0.08, 0.16] } });
       // a long blue smock, splashed
       b.lathe('#7f9fc9', [[0, 0], [0.37, 0], [0.38, 0.05], [0.31, 0.3], [0.22, 0.6], [0, 0.66]], [0, 0.3, 0], [1, 1, 0.9]);
       [['#e8566f', 0.16, 0.5, 0.31], ['#ffd24d', -0.14, 0.42, 0.335], ['#7fae72', 0.03, 0.62, 0.27], ['#fff4e4', -0.2, 0.62, 0.22], ['#c9a0f0', 0.22, 0.36, 0.31], ['#ff9f4a', -0.02, 0.36, 0.36]].forEach(([q, x, y, z], i) => b.s(q, [x, y, z], [0.05 + (i % 3) * 0.012, 0.042, 0.02], [-0.3, x * 2, i]));
@@ -1462,6 +1487,11 @@ const FOLK3 = {
       h.pop();
       h.s('#7fb6e6', [0.27, -0.1, 0.345], [0.05, 0.035, 0.02], [0, 0.6, 0.5]); // paint on the cheek
       faceOn(D, H, { yaw: 0.42, pit: 0.05, r: 1, iris: '#5f8f5a', brow: '#a85a30', browUp: 0.4, browA: 0.25, mouth: 'cat', mp: [0, -0.2, 0.5], mr: 0.3, mw: 1, blush: '#ffb09a' });
+      // a brush in his paw (habits.js)
+      const p = D.bone('toy', 'el1', 0, -0.24, 0.05).on('toy');
+      p.c('#c98a55', [0, -0.03, 0.08], 0.016, 0.34, 1, [2.2, 0, 0]);
+      p.c('#cfd6de', [0, -0.135, 0.224], 0.024, 0.05, 1, [2.2, 0, 0]);
+      p.s('#e8566f', [0, -0.17, 0.272], [0.03, 0.055, 0.03], [2.2, 0, 0]);
       return D;
     }),
   // Olive the owl: awake when everybody sleeps, asleep in the middle of sentences.
@@ -1471,7 +1501,7 @@ const FOLK3 = {
         w = '#f4e6d4',
         or = '#f2a64a',
         H = { s: [0.5, 0.44, 0.43], chub: 0.06 },
-        b = joints(D, { hy: 1.04, size: 0.94, gait: 'tiptoe', habit: 'glance', hip: [0.14, 0.2], arm: { x: 0.33, y: 0.72, len: 0.34, r: 0.12, r1: 0.07, hr: 0.055, c: '#6a5c88' }, leg: { len: 0.12, r: 0.07, c: or, foot: or, fs: [0.13, 0.05, 0.18] } });
+        b = joints(D, { hy: 1.04, size: 0.94, gait: 'tiptoe', habit: 'olive', hip: [0.14, 0.2], arm: { x: 0.33, y: 0.72, len: 0.34, r: 0.12, r1: 0.07, hr: 0.055, c: '#6a5c88' }, leg: { len: 0.12, r: 0.07, c: or, foot: or, fs: [0.13, 0.05, 0.18] } });
       pear(b, c, 0.41, 0.78, 0.1, { low: 0.3, mid: 0.84, top: 0.55 });
       b.s(w, [0, 0.42, 0.185], [0.31, 0.33, 0.27]);
       // rows of soft feathers, like roof tiles
@@ -1633,6 +1663,11 @@ const FOLK3 = {
       const k = D.on('tail', { to: 'tip', f: (x, y) => smooth(0.1, 0.5, y) });
       k.tube(c, [[0, 0, 0.04], [0, 0.02, -0.2], [0, 0.2, -0.36], [0, 0.42, -0.36]], 0.05);
       for (const [x, y, z, r] of [[0, 0.5, -0.36, 0.13], [0.03, 0.62, -0.33, 0.1], [-0.02, 0.7, -0.27, 0.07]]) k.s(m, [x, y, z], [r, r, r]);
+      // the hand mirror (habits.js): the glass looks at him
+      const g = D.bone('toy', 'el1', 0, -0.26, 0.05).on('toy');
+      g.c('#ff8fa6', [0, 0, 0.02], 0.02, 0.17, 1, [Math.PI / 2, 0, 0]);
+      g.c('#ff8fa6', [0, 0, 0.2], 0.115, 0.03);
+      g.c('#dff3f7', [0, 0.012, 0.2], 0.09, 0.02, 1, [0, 0, 0], 'lit', 0);
       return D;
     }),
   // Rory the Highland calf: more fringe than face, and a guitar he can play without seeing it.
@@ -1790,6 +1825,10 @@ const FOLK3 = {
         h.add(GEO.cyl(1, 14), '#ff9a3d', [s * 0.5, 0.05, -0.03], [0.125, 0.09, 0.125], [0, 0, Math.PI / 2]);
         h.add(GEO.cyl(1, 14), '#3f4a5a', [s * 0.45, 0.05, -0.03], [0.11, 0.08, 0.11], [0, 0, Math.PI / 2]);
       }
+      // something shiny he dug up (habits.js)
+      const o = D.bone('toy', 'el1', 0, -0.25, 0.1).on('toy');
+      o.c('#ffcf4a', [0, 0, 0.02], 0.062, 0.025);
+      o.t('#d9a23a', [0, 0, 0.02], 0.058, 0.2, TAU, [Math.PI / 2, 0, 0]);
       return D;
     }),
   // Penny the pig keeps the bank: round spectacles, a very small top hat, and a coin that always lands heads.
@@ -1915,7 +1954,7 @@ const FOLK3 = {
         l = '#fff1de',
         d = '#9c5230',
         H = { s: [0.43, 0.41, 0.41], chub: 0.13 },
-        b = joints(D, { hy: 1.12, size: 0.96, gait: 'hop', habit: 'glance', hip: [0.15, 0.26], arm: { x: 0.28, y: 0.76, len: 0.26, r: 0.085, c: '#fff6e6', hand: c, cuff: '#6fae9a' }, leg: { len: 0.15, r: 0.1, c: '#5b7fa6', foot: d, fs: [0.12, 0.085, 0.19] } });
+        b = joints(D, { hy: 1.12, size: 0.96, gait: 'hop', habit: 'nutmeg', hip: [0.15, 0.26], arm: { x: 0.28, y: 0.76, len: 0.26, r: 0.085, c: '#fff6e6', hand: c, cuff: '#6fae9a' }, leg: { len: 0.15, r: 0.1, c: '#5b7fa6', foot: d, fs: [0.12, 0.085, 0.19] } });
       pear(b, '#fff6e6', 0.37, 0.78, 0.14, { low: 0.3, mid: 0.84, top: 0.52 });
       // green overalls with a paw on the bib
       b.lathe('#6fae9a', [[0, 0], [0.33, 0.01], [0.385, 0.16], [0.375, 0.3], [0.36, 0.32]], [0, 0.14, 0], [1.02, 1, 0.98]);
@@ -1947,6 +1986,11 @@ const FOLK3 = {
       const k = D.on('tail', { to: 'tip', f: (x, y) => smooth(0.3, 0.8, y) });
       for (const [y, z, r] of [[0.02, -0.06, 0.12], [0.16, -0.22, 0.19], [0.38, -0.32, 0.25], [0.64, -0.34, 0.285], [0.9, -0.3, 0.27], [1.1, -0.36, 0.21], [1.18, -0.5, 0.13]]) k.s(c, [0, y, z], [r * 0.86, r * 1.06, r]);
       for (const [y, z, r] of [[0.42, -0.5, 0.15], [0.68, -0.54, 0.17], [0.94, -0.5, 0.15]]) k.s('#e9a06a', [0, y, z], [r * 0.7, r * 1.2, r * 0.7]);
+      // an acorn (habits.js)
+      const a = D.bone('toy', 'body', 0, 0.8 - D.o.hip, 0.47).on('toy');
+      a.s('#d9a05a', [0, -0.02, 0], [0.055, 0.07, 0.055]);
+      a.s('#7d5233', [0, 0.03, 0], [0.066, 0.038, 0.066]);
+      a.c('#7d5233', [0, 0.075, 0], 0.01, 0.04);
       return D;
     }),
   // Swatch the giraffe does ceilings without a ladder: paint on the horns, a brush behind one ear.
@@ -1956,7 +2000,7 @@ const FOLK3 = {
         l = '#fff3d6',
         p = '#cf8745',
         H = { s: [0.36, 0.37, 0.37], chub: 0.09 },
-        b = joints(D, { hy: 1.86, size: 1.0, tall: 2.5, gait: 'trot', habit: 'glance', pic: [1.72, 0.42, 5.4], hip: [0.15, 0.4], arm: { x: 0.29, y: 0.94, len: 0.38, r: 0.08, c: '#7d8fd0', hand: p, cuff: '#fff3d6' }, leg: { len: 0.3, r: 0.095, c: '#5a6496', foot: '#8c5a3c', sole: '#fff3d6', fs: [0.11, 0.09, 0.17] } });
+        b = joints(D, { hy: 1.86, size: 1.0, tall: 2.5, gait: 'trot', habit: 'swatch', pic: [1.72, 0.42, 5.4], hip: [0.15, 0.4], arm: { x: 0.29, y: 0.94, len: 0.38, r: 0.08, c: '#7d8fd0', hand: p, cuff: '#fff3d6' }, leg: { len: 0.3, r: 0.095, c: '#5a6496', foot: '#8c5a3c', sole: '#fff3d6', fs: [0.11, 0.09, 0.17] } });
       pear(b, '#7d8fd0', 0.36, 0.84, 0.24, { low: 0.24, mid: 0.8, top: 0.5 });
       // a smock that has met every colour in the shop
       b.lathe('#fff3d6', [[0.36, 0.02], [0.42, 0], [0.4, 0.2], [0.35, 0.44], [0.3, 0.5]], [0, 0.3, 0], [1.02, 1, 0.98]);
@@ -1994,6 +2038,15 @@ const FOLK3 = {
       q.add(GEO.sph(7, 5), '#8fce6a', [0, 0.29, 0], [0.045, 0.075, 0.03]);
       q.pop();
       D.bone('tail', 'body', 0, 0.44 - D.o.hip, -0.3).on('tail').tube(c, [[0, 0, 0], [0, -0.1, -0.12], [0.02, -0.26, -0.14]], 0.026).s(p, [0.02, -0.3, -0.14], [0.05, 0.08, 0.05]);
+      // two cards of colour, and a leaf (habits.js)
+      for (const [n, e, q] of [['toy', 'el0', ['#4aa3a8', '#8fd6cf']], ['toy1', 'el1', ['#e8566f', '#ff9fb4']]]) {
+        const w = D.bone(n, e, 0, -0.3, 0.13).on(n);
+        w.x('#fffaf0', [0, 0, 0], 0.17, 0.016, 0.24, 0.006);
+        for (const s of [-1, 1]) w.x(q[0], [0, s * 0.009, 0.035], 0.14, 0.008, 0.13, 0.003), w.x(q[1], [0, s * 0.009, -0.065], 0.14, 0.008, 0.05, 0.003);
+      }
+      const v = D.bone('leaf', 'head', 0.03, -0.2, 0.46).on('leaf');
+      v.s('#6fb85c', [0.02, -0.01, 0.13], [0.05, 0.012, 0.11], [0.15, 0.2, 0]);
+      v.tube('#4f9546', [[0, 0, 0], [0.02, 0.003, 0.12], [0.045, -0.02, 0.23]], 0.008);
       return D;
     }),
   // Mabel the tailor: slim top, great big skirt, one ear that never stands up.
@@ -2072,7 +2125,7 @@ const person3 = (who) => (typeof who === 'string' ? FOLK3[who]({}) : critter(who
 
 /* ---------- movement ---------- */
 // Every frame a pose is added up in M (walk + habit + act + face), the doll eases towards it, and the joints are set. Nothing is allocated.
-const POSE = 'x y z rx ry rz sq bx by bz hx hy hz hu hf a0x a0z a0e a1x a1z a1e g0 g1 k0 k1 u0 u1 g0y g1y e0 e1 joy shut smile open wide brow browz ear0 ear1 tail tailx p1 p2 p3'.split(' ');
+const POSE = 'x y z rx ry rz sq bx by bz hx hy hz hu hf a0x a0z a0e a1x a1z a1e g0 g1 k0 k1 u0 u1 g0y g1y e0 e1 joy shut smile open wide brow browz ear0 ear1 tail tailx p1 p2 p3 q1 q2 q3 lap'.split(' ');
 const M = {};
 const ease = smooth,
   env = (u, a, b, c, d) => smooth(a, b, u) * (1 - smooth(c, d, u)), // up between a and b, down between c and d
@@ -2658,6 +2711,25 @@ const HABIT = {
     M.y += hump(u, 1.02, 1.3) * 0.09;
   }],
 };
+// habits.js: their second habit. The two take turns, with a rest after each, counted over `u` seconds. Gives the seconds into the habit, or -1 while resting.
+const MORE = {},
+  musical = (R) => R.habit === 'marlo', // he hardly ever stops
+  quiet = matchMedia('(prefers-reduced-motion:reduce)').matches; // then they stand and breathe; only the accordion goes on
+function habits(R, u, rest) {
+  if (quiet && !musical(R)) return -1;
+  const own = HABIT[R.habit],
+    more = MORE[R.habit] || own,
+    b = R.other || quiet ? own : more;
+  let a = R.other && !quiet ? more : own;
+  u %= a[0] + b[0] + rest * 2;
+  if (u > a[0] + rest) (u -= a[0] + rest), (a = b);
+  if (u >= a[0]) return -1;
+  a[1](u, R);
+  R.puffs = a === own; // Bram's bubbles belong to the first
+  return u;
+}
+// how long the habit takes that comes next when somebody is asked for one
+const habitLen = (R) => ((R.other ? 0 : R.asked !== undefined && MORE[R.habit]) || HABIT[R.habit])[0];
 // Things anybody can be asked to do. u = seconds since it began.
 // right hand over the strings, left hand up the neck, one foot tapping
 const strumming = (u, k) => {
@@ -3101,14 +3173,10 @@ function animate(R, t, o = NO) {
   let ht = -1;
   if (busy) R.free = t;
   else {
-    const h = HABIT[R.habit],
-      per = h[0] + 2.6 + (R.t % 2.6),
-      u = (alive + R.t * 3.1) % per,
-      since = t - (R.free ?? R.t + R.born);
-    if (since > u - (per - h[0]) + 0.6 && u > per - h[0] && alive > 1) {
-      ht = u - (per - h[0]);
-      h[1](ht, R);
-    }
+    // a rest first, a different one for everybody
+    const rest = 2.6 + (R.t % 2.6),
+      since = Math.min(alive, t - (R.free ?? R.t + R.born));
+    if (since > rest) ht = habits(R, since - rest, rest);
   }
   if (o.happy && !o.act) {
     const s = Math.abs(Math.sin(t * 5));
@@ -3135,7 +3203,8 @@ function animate(R, t, o = NO) {
     M.y += R.hip * R.size < 0.55 ? 0.62 - R.hip * R.size : 0;
     if (R.seat !== undefined) M.y = M.y - (0.62 - R.hip * R.size) + R.seat;
     M.g0 = M.g1 = -1.45;
-    M.k0 = M.k1 = 0.55;
+    M.k0 = M.k1 = R.skirt ? 0.2 : 0.55;
+    M.lap = R.skirt ? 0.15 : 0; // out in front of a long hem, not through it
     M.k0 += Math.sin(t * 2.3) * 0.12;
     M.k1 -= Math.sin(t * 2.3) * 0.12;
     M.z -= R.back || 0; // a wide lap needs room before the table
@@ -3148,10 +3217,30 @@ function animate(R, t, o = NO) {
     }
   }
   if (o.act === 'habit') {
-    // their favourite thing, over and over
-    const h = HABIT[R.habit];
-    ht = (o.actT || 0) % (h[0] + 0.5);
-    h[1](ht, R);
+    // their two favourite things, over and over
+    if (o.actT < (R.asked ?? -1)) R.other = !R.other; // asked again: the other one
+    R.asked = o.actT || 0;
+    const y = M.y,
+      g0 = M.g0,
+      g1 = M.g1,
+      k0 = M.k0,
+      k1 = M.k1,
+      u0 = M.u0,
+      u1 = M.u1;
+    ht = habits(R, R.asked, musical(R) ? 0.5 : 2.4);
+    if (o.sit) {
+      // at a table only what is above it plays along
+      M.x = M.ry = 0;
+      M.rz *= 0.4;
+      M.y = y + Math.min(0.06, M.y - y);
+      M.bx = Math.min(M.bx, 0.14);
+      M.g0 = g0;
+      M.g1 = g1;
+      M.k0 = k0;
+      M.k1 = k1;
+      M.u0 = u0;
+      M.u1 = u1;
+    }
   } else if (o.act && ACT[o.act]) ACT[o.act](o.actT ?? 9, R);
   if (o.hold) ACT.hold(0, R);
   if (o.sweep) sweeping(o.sweep, 1);
@@ -3201,7 +3290,7 @@ function animate(R, t, o = NO) {
     d = clamp(d, -1.05, 1.05) * k;
     M.hy = M.hy * 0.3 + d * 0.8;
     M.by += d * 0.2;
-  } else if (!busy && ht < 0) M.hy += Math.sin(t * 0.37) * Math.sin(t * 0.83) * 0.4;
+  } else if ((!busy || o.act === 'habit') && ht < 0) M.hy += Math.sin(t * 0.37) * Math.sin(t * 0.83) * 0.4;
   // ease towards the pose, so nothing ever snaps
   const S = R.now,
     k1 = snap ? 1 : 1 - Math.exp(-dt * 24),
@@ -3238,6 +3327,7 @@ function animate(R, t, o = NO) {
     const y = b.leg0.rest[1];
     b.leg0.position.y = y + S.u0;
     b.leg1.position.y = y + S.u1;
+    if (R.skirt) b.leg0.position.z = b.leg1.position.z = b.leg0.rest[2] + S.lap;
     if (b.kn0) {
       b.leg0.rotation.x = S.g0;
       b.leg1.rotation.x = S.g1;
@@ -3299,11 +3389,11 @@ const OWN = {
   pell(b, S) {
     b.prop.rotation.set(0, 0, S.p1);
   },
-  bram(b, S, t, u) {
+  bram(b, S, t, u, R) {
     const p = 1 + S.p1 * 0.12;
     b.tache.scale.set(p, p, 1);
     for (let i = 0; i < 4; i++) {
-      const f = u < 0 ? 1 : (u - 0.95 - i * 0.6) / 1.9,
+      const f = u < 0 || !R.puffs ? 1 : (u - 0.95 - i * 0.6) / 1.9,
         o = b['fx' + i];
       if (f <= 0 || f >= 1) o.scale.setScalar(0.001);
       else {
@@ -3385,5 +3475,5 @@ const OWN = {
     b.tape.scale.set(p < 0.05 ? 0.001 : 0.35 + p * 0.95, p < 0.05 ? 0.001 : 1, p < 0.05 ? 0.001 : 1);
   },
 };
-return { HEAD: { hatKit, HAIR_CAP, lock, ears, onHead, smoothBall }, FOLK3, critter, person3, animate, HABITS: HABIT, folk, arcGeo, Moves: { ACTS: ACT, ALSO, NOW: M, arm, env, hump } };
+return { HEAD: { hatKit, HAIR_CAP, lock, ears, onHead, smoothBall }, FOLK3, critter, person3, animate, HABITS: HABIT, folk, arcGeo, Moves: { ACTS: ACT, ALSO, NOW: M, OWN, MORE, arm, env, hump, habitLen } };
 })();

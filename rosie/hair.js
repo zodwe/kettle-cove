@@ -13,7 +13,18 @@ const Hair = (() => {
     },
     on = (yaw, pit, lift) => over(dirOf(yaw, pit), lift),
     wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-  let tight = false;
+  let tight = false,
+    hat = null; // how far out the hat is (Wear.shell)
+  // nothing pokes out through a hat: what would, lies just under it
+  const under = (x, y, z, gap = 0.02) => {
+    const f = hat && hat(x, y, z, 1),
+      r = Math.hypot(x, y, z);
+    return f && r > f - gap ? Math.min(r, Math.max(r / Math.hypot(x / H.s[0], y / H.s[1], z / H.s[2]) + 0.012, f - gap)) / r : 1; // but never into the head
+  };
+  const tuck = (P) => {
+    if (hat) for (let i = 0; i < P.length; i += 3) { const f = under(P[i], P[i + 1], P[i + 2]); (P[i] *= f), (P[i + 1] *= f), (P[i + 2] *= f); }
+    return P;
+  };
   function mesh(P, C, I) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
@@ -74,7 +85,7 @@ const Hair = (() => {
           I.push(a, a + A + 1, a + 1, a + 1, a + A + 1, a + A + 2);
         }
       }
-    k.add(mesh(P, C, I), c, [0, 0, 0], 1, [0, 0, 0], 'lit', 0);
+    k.add(mesh(tuck(P), C, I), c, [0, 0, 0], 1, [0, 0, 0], 'lit', 0);
   }
   const ENDS = {
     tip: (t) => (0.45 + 0.55 * smooth(0, 0.32, t)) * (1 - smooth(0.42, 1.08, t) ** 1.25),
@@ -117,7 +128,7 @@ const Hair = (() => {
         }
       }
     }
-    k.add(mesh(P, C, I), c, [0, 0, 0], 1, [0, 0, 0], 'lit', 0);
+    k.add(mesh(tuck(P), C, I), c, [0, 0, 0], 1, [0, 0, 0], 'lit', 0);
   }
   // a lock lying on the head from one place to another; bow: how far it bends sideways, up: how it stands off in the middle
   const lay = (k, c, [y0, p0], [y1, p1], w, o = {}) => {
@@ -302,7 +313,7 @@ const Hair = (() => {
       const f = (d, m) => Math.sin(d.x * m + 1) * Math.sin(d.y * m * 1.1 + 2) * Math.sin(d.z * m + 0.5);
       cap(k, c, {
         line: LINE.short, n: 2, deep: 0, shine: 0.05, lift: 0.05,
-        bump: (d, u) => smooth(1.02, 0.55, u) * (bare ? 1 : smooth(0.55, 0.2, d.y)) * (0.17 + 0.03 * clamp(-d.z, 0, 1)) + 0.02 * f(d, 9) + 0.014 * f(d, 17) * smooth(1, 0.8, u),
+        bump: (d, u) => smooth(1.02, 0.55, u) * (hat ? 0.3 : 1) * (bare ? 1 : smooth(0.55, 0.2, d.y)) * (0.17 + 0.03 * clamp(-d.z, 0, 1)) + 0.02 * f(d, 9) + 0.014 * f(d, 17) * smooth(1, 0.8, u),
       });
       const r = rng(3);
       for (let i = 0; i < 88; i++) {
@@ -314,6 +325,8 @@ const Hair = (() => {
         const u = smooth(LINE.short(yaw) - 0.05, LINE.short(yaw) + 0.62, pit),
           p = on(yaw, pit, 0.05 + 0.15 * u),
           s = 0.088 + r() * 0.03;
+        // no curl where the hat sits, or that would come up through it
+        if (hat && [0, 0.6, 0.95].some((q) => { const f = hat(p.x, p.y + s * q, p.z); return f && f < Math.hypot(p.x, p.y + s * q, p.z) + s * (1 - q) + 0.01; })) continue;
         k.add(GEO.sph(8, 6), c, p.toArray(), s, [0, 0, 0], 'lit', 0.2);
       }
     },
@@ -360,11 +373,13 @@ const Hair = (() => {
     }
     lock(k, c, L, 0.05, 0.046, { seg: 20, end: 'even', mid: a, at: 0.5, shine: 0.12, root: 0.86 });
   }
-  function paint(k, style, c, hat) {
-    const bare = !hat || ['crown', 'bow', 'flower'].includes(hat);
+  function paint(k, style, c, worn, far) {
+    const bare = !worn || ['crown', 'bow', 'flower'].includes(worn);
     tight = !bare;
+    hat = far || null;
     (STYLE[style] || STYLE.tuft)(k, c, bare);
     tight = false;
+    hat = null;
   }
 
   /* ---------- eyes ---------- */

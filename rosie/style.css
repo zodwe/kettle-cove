@@ -4498,3 +4498,67 @@ body:has(#care:not([hidden])) #catch {
     display: block;
   }
 }
+/* a phone on its side: cards stand low, between the buttons, so that whoever talks (or what you caught) stays in sight */
+@media (max-height: 480px) and (orientation: landscape) {
+  #care {
+    bottom: calc(10px + var(--sb));
+  }
+  body #catch {
+    left: 55%;
+    bottom: calc(14px + var(--sb));
+  }
+  #night .pay {
+    bottom: auto;
+  }
+  #talk > div {
+    width: min(100%, 520px);
+    max-height: calc(100vh - 24px - var(--sb));
+    overflow-y: auto;
+    padding-block: 12px;
+  }
+  #talk > div > .go:last-child {
+    position: sticky;
+    bottom: 0;
+  }
+  #talk .who {
+    top: 2px;
+    scale: 0.5;
+    transform-origin: 0 0;
+  }
+  #talk h3 {
+    margin-left: 82px;
+  }
+  #talk .tale > canvas {
+    max-height: 56px;
+    width: auto !important;
+  }
+}
+/* a present from a friend whose card is open: not on top of the card */
+body:has(#care:not([hidden])) #catch {
+  bottom: auto;
+  top: calc(120px + var(--st));
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  body:has(#care:not([hidden])) #catch {
+    left: 50%;
+    top: calc(8px + var(--st));
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  /* the Close button keeps to its own column, and a tall project page scrolls */
+  #sheet footer .x {
+    width: 100%;
+    min-width: 0 !important;
+  }
+  #sheet > div:has(main.site) {
+    height: calc(100% - 10px);
+  }
+  #sheet main.site {
+    overflow-y: auto;
+  }
+  #sheet main.site > canvas {
+    max-height: 120px;
+    width: auto !important;
+    object-fit: contain;
+  }
+}

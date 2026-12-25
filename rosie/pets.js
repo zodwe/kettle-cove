@@ -220,6 +220,36 @@ const Pets = (() => {
       return k.mesh('folk');
     })()).clone();
   }
+  // Body, head, tail and legs are drawn as one: every point follows the part it belongs to, as in people (models.js)
+  const skins = {};
+  function skin(id, all, parts) {
+    const soft = parts.map((p) => p.children.find((q) => q.material === MAT.folk));
+    const geo = (skins[id] ||= (() => {
+      const g = new THREE.BufferGeometry(),
+        n = soft.reduce((s, q) => s + (q ? q.geometry.attributes.position.count : 0), 0),
+        A = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), color: new Float32Array(n * 3), aT: new Int16Array(n * 4), skinIndex: new Uint8Array(n * 4), skinWeight: new Float32Array(n * 4) },
+        index = [];
+      let at = 0;
+      soft.forEach((q, i) => {
+        if (!q) return;
+        const a = q.geometry.attributes,
+          c = a.position.count;
+        for (const k of ['position', 'normal', 'color', 'aT']) A[k].set(a[k].array, at * a[k].itemSize);
+        for (let j = at; j < at + c; j++) (A.skinIndex[j * 4] = i), (A.skinWeight[j * 4] = 1);
+        for (const j of q.geometry.index.array) index.push(at + j);
+        at += c;
+      });
+      for (const k in A) g.setAttribute(k, new THREE.BufferAttribute(A[k], A[k].length / n));
+      g.setIndex(index);
+      return g;
+    })());
+    for (const q of soft) q?.removeFromParent();
+    const s = new THREE.SkinnedMesh(geo, MAT.skin);
+    s.castShadow = s.receiveShadow = true;
+    s.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, MAKE[id].tall / 2, 0), MAKE[id].tall * 0.8 + 0.3);
+    s.bind(new THREE.Skeleton(parts, parts.map(() => new THREE.Matrix4())), new THREE.Matrix4());
+    all.add(s);
+  }
   function model(id) {
     const m = MAKE[id],
       g = new THREE.Group(),
@@ -236,6 +266,7 @@ const Pets = (() => {
     const o = { id, m, g, all, body: hang('body', [0, 0, 0]), head: hang('head', m.neck), tail: hang('tail', m.rump), legs: [] };
     if (m.four) for (const [i, n] of ['fore', 'hind'].entries()) for (const s of [1, -1]) o.legs.push(hang(n, [0, m.hip, 0], s));
     else o.legs.push(hang('legs', [0, m.hip, 0], 1), hang('legs', [0, m.hip, 0], -1));
+    skin(id, all, [o.body, o.head, o.tail, ...o.legs]);
     o.R = { g, tall: m.tall }; // what bubbles need to know
     return o;
   }
@@ -334,6 +365,7 @@ const Pets = (() => {
     for (let i = out.length - 1; i >= 0; i--)
       if (!owned[out[i].id]) {
         World.scene.remove(out[i].g);
+        out[i].g.traverse((q) => q.skeleton?.dispose());
         out.splice(i, 1);
       }
     let n = 0;
@@ -802,19 +834,28 @@ const Pets = (() => {
       }
     for (const k of ['chase', 'nuzzle', 'greet', 'trick'].sort(() => Math.random() - 0.5)) for (const o of L) if (can(o, k) && begin(o, k, e, t)) return void (calmFor = 10 + Math.random() * 12);
   }
-  function toBed(o, [x, z], dt) {
+  // high: the bunks (evenings.js) are left and entered at the front (way), with a jump
+  function toBed(o, [X, Z, high, way], dt) {
+    const jump = high && !o.climb;
+    let x = X,
+      z = Z;
+    if (jump) {
+      x += Math.sin(way) * Evenings.BUNK.from;
+      z += Math.cos(way) * Evenings.BUNK.from;
+      if (Math.hypot(x - o.x, z - o.z) < 0.1) o.climb = 1;
+    }
     const d = Math.hypot(x - o.x, z - o.z);
     o.mv = 0;
     if (d > 0.08) {
       face3(o, Math.atan2(x - o.x, z - o.z), dt * 9);
-      const v = Math.min(2.6 * dt, d);
+      const v = Math.min((high && !jump ? 1.7 : 2.6) * dt, d);
       o.x += ((x - o.x) / d) * v;
       o.z += ((z - o.z) / d) * v;
       o.mv = 2.6;
-      o.lie = 0;
-    } else {
+      o.lie = high && !jump ? smooth(0.84, 0.5, d) : 0;
+    } else if (!jump) {
       o.lie = Math.min(1, (o.lie || 0) + dt * 2);
-      face3(o, -0.4, dt * 4);
+      face3(o, high ? way + 1.25 : -0.4, dt * 4);
     }
     o.sit += (0 - o.sit) * Math.min(1, dt * 6);
     o.awake = Math.max(0, (o.awake || 0) - dt);
@@ -837,10 +878,12 @@ const Pets = (() => {
   function tick(e, t, dt) {
     ears = e.you;
     stir(e, t, dt);
+    const second = e.loft && out.find((o) => o.along && o !== mate); // the upper bunk
     for (const o of out) {
       const a = o.act,
         care = o === Care.game.pet,
-        bed = e.bed && !e.still && o === mate;
+        bed = e.still ? null : o === mate ? e.bed : o === second ? e.loft : null;
+      if (!bed) o.climb = 0;
       if (a && (care || bed || e.still || o.wait > 0 || (o.along && far(o, e.you) > 10) || (a.k < 2 && a.id !== 'climb' && e.you.mv && far(o, e.you) > 6))) {
         const lost = o.act.y != null;
         end(o);
@@ -851,9 +894,8 @@ const Pets = (() => {
       if (care) {
         // care.js moves it while you play
       } else if (bed) {
-        // it came in with you: only then can it walk to its bed
-        if (o.fetch || far(o, e.you) > 14) (o.fetch = 0), beside(o, e.you);
-        toBed(o, e.bed, dt);
+        if (o.fetch || far(o, e.you) > 20) (o.fetch = 0), (o.climb = 0), beside(o, e.you); // you have only just come in
+        toBed(o, bed, dt);
       } else if (e.still) {
         // the cafe is open: a few of them lie about inside, your own one closest to the counter
         if (!o.inside) {
@@ -889,7 +931,7 @@ const Pets = (() => {
       else (o.awake = Math.max(0, (o.awake || 0) - dt)), roam(o, { x: o.spot[0], z: o.spot[1], ry: 0, mv: 0 }, dt, 2.6);
       o.shake = Math.max(0, (o.shake || 0) - dt);
       if (y !== null) o.y = lerp(o.y, y, Math.min(1, dt * 16));
-      else o.y += (World.y(o.x, o.z) + (bed ? 0.22 * (o.lie || 0) : 0) - o.y) * Math.min(1, dt * (o.mv ? 14 : 30));
+      else o.y += (World.y(o.x, o.z) + (bed ? (bed[2] || 0.22) * (o.lie || 0) : 0) - o.y) * Math.min(1, dt * (o.mv ? 14 : 30));
       o.ph += dt * (o.m.slow ? 7 : 5.5) * Math.sqrt(o.mv) * 1.35;
       o.hop = Math.max(0, o.hop - dt);
       o.glad = Math.max(0, o.glad - dt);

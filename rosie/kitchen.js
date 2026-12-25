@@ -522,7 +522,7 @@ const Kitchen = (() => {
   // as big as its place allows; the stove is part of the counter
   const SIZE = { stove: 1, oven: 1.24, icer: 1.24, coffee: 1.2 };
   /* ---------- one of them on the counter ---------- */
-  const WET = { coffee: '#6b4228', tea: '#cf8038', chai: '#c98a58', moonmilk: '#b7a9f0', lemonade: '#ffe05c', smoothie: '#c0528a', blossom: '#ffc0d2' },
+  const WET = { coffee: '#6b4228', tea: '#cf8038', chai: '#c98a58', moonmilk: '#b7a9f0', lemonade: '#ffe05c', smoothie: '#c0528a', blossom: '#ffc0d2', shake: '#f8a2b8', coconut: '#7fd8d2' },
     RUNS = { kettle: ['stream'], blender: ['mix', 'swirl', 'stream'], icer: ['drip'], coffee: ['drip'] },
     WETS = {
       stream: (k, c) => k.c(c, [0, -0.5, 0], 0.013, 1, 1, O, G, 0),

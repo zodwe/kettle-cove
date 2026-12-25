@@ -42,9 +42,10 @@ const Night = (() => {
   const inBed = (b, u, v) => [b.x + Math.cos(b.yaw) * u + Math.sin(b.yaw) * v, b.z - Math.sin(b.yaw) * u + Math.cos(b.yaw) * v];
   // under a blanket nobody is quite as round, and arms lie close
   function snug(k) {
-    const { body, head } = G.you().R;
-    body.scale.z = 1 - 0.26 * k;
-    head.scale.z = 1 / (1 - 0.26 * k);
+    const { body, head, skirt } = G.you().R,
+      flat = 1 - (skirt ? 0.42 : 0.26) * k; // a wide hem least of all
+    body.scale.z = flat;
+    head.scale.z = 1 / flat;
     for (const h of G.you().R.hands) h.parent.rotation.z *= 1 - 0.8 * k;
   }
   const arc = (a, b, u, h) => [lerp(a[0], b[0], u), Math.sin(u * Math.PI) * h, lerp(a[1], b[1], u)];
@@ -234,6 +235,13 @@ const Night = (() => {
   }
 
   /* ---------- one after another ---------- */
+  // hat, bag and glasses come off for the night: on the way into bed, and on again on the way out
+  let bare = false;
+  function undress(v) {
+    if (v === bare) return;
+    bare = v;
+    G.dress();
+  }
   function start(o) {
     const y = G.you();
     on = { ...o, t: 0, all: 0, mode: o.out ? 'faint' : 'in' };
@@ -269,11 +277,12 @@ const Night = (() => {
   }
   function tick(dt) {
     if (!on || on.mode === 'wait') return;
+    let y = G.you();
     const was = on.t,
-      y = G.you(),
       past = (s) => was < s && on.t >= s;
     on.t += dt;
     on.all += dt;
+    if (on.mode === 'in' && past(HOP + 0.18)) undress(true), (y = G.you()); // a new doll
     if (on.mode === 'faint') {
       if (past(0.15) && !G.calm) gesture(y, 'stretch', 1.5);
       if (past(FALL + 0.4)) {
@@ -288,6 +297,8 @@ const Night = (() => {
         G.home();
         on.mode = 'pay';
         on.t = 0;
+        undress(true);
+        y = G.you();
         put();
         G.snap();
         iris();
@@ -311,6 +322,7 @@ const Night = (() => {
     }
     if (past(SIT)) gesture(y, 'stretch', 2.3), Sound.play('bird' + ((Math.random() * 4) | 0));
     if (past(DOWN)) (y.act = null), Sound.play('tap');
+    if (past(DOWN + 0.2)) undress(false), (y = G.you());
     if (past(MAKE)) Sound.play('cloth');
     if (on.t > END) {
       const o = on;
@@ -347,6 +359,7 @@ const Night = (() => {
     G.emote(G.you(), 'icon:w-sun', 1.6);
   }
   const quit = () => {
+    undress(false);
     G.you().abed = false;
     // for a day that is over at once (tests)
     on = null;
@@ -370,9 +383,9 @@ const Night = (() => {
       d = (wide ? 6.4 : 8.2) + (pay && !wide ? 1.4 : pay ? 0 : -0.8),
       b = Nest.bed,
       tx = clamp(b.x, Nest.OX - Nest.W / 2 + 2, Nest.OX + Nest.W / 2 - 1.55) + (wide ? k * a * 0.14 * d : 0),
-      ty = 0.75 - (wide ? 0 : k * d * (0.06 + 155 / World.h)), // the taller the screen, the more room above the card
+      ty = 0.75 - (wide ? 0 : k * d * (0.015 + 155 / World.h)), // the taller the screen, the more room above the card
       z = Math.max(1.2, b.z);
     return [[tx - (wide ? 1.1 : 0.5), ty + d * 0.62, z + d * 0.78], [tx, ty, z], [Nest.OX, 0, 3]];
   }
-  return { init: (g) => (G = g), start, tick, pose, view, quit, get on() { return on; } };
+  return { init: (g) => (G = g), start, tick, pose, view, quit, get bare() { return bare; }, get on() { return on; } };
 })();

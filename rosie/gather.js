@@ -578,7 +578,7 @@ const Gather = (() => {
     O.scale.setScalar(s);
     O.updateMatrix();
     m.setMatrixAt(i, O.matrix);
-    if (m.gold) m.gold.array[i] = gold;
+    if (m.gold && m.gold.array[i] !== gold) (m.gold.array[i] = gold), (m.gold.needsUpdate = true);
   }
   const UP = new THREE.Vector3(0, 1, 0);
   function ring(x, y, z, s, gold, a = 1) {
@@ -700,7 +700,6 @@ const Gather = (() => {
       m.visible = N[k] > 0 && !quiet;
       if (!m.visible) continue;
       m.instanceMatrix.needsUpdate = true;
-      if (m.gold) m.gold.needsUpdate = true;
       if (k === 'ring') m.instanceColor.needsUpdate = true;
     }
   }

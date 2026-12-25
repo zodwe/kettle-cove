@@ -715,6 +715,7 @@ const Decor = (() => {
       v.tick(o, 1);
       g.add(o);
       if (!still) list.push([o, v.tick]);
+      else if (v.calm) list.push([o, v.calm]); // stands still, but knows day from night
     }
   }
   // plants need water: the drier, the lower they hang and the browner they get. dry 0 to 3
@@ -767,7 +768,7 @@ const Decor = (() => {
     m.rotation.y = -0.45;
     const b = new THREE.Box3().setFromObject(m),
       h = b.max.y;
-    return { o, look: [h / 2, h * 0.35 + 0.35, Math.max(h, (b.max.x - b.min.x) * 0.95) * 2.85] };
+    return { o, look: [h / 2, h * 0.35 + 0.35, Math.max(h, (b.max.x - b.min.x) * 0.95) * 2.85 * (d.back || 1)] };
   }
   return { MAKE, LIVE, BY, THIRSTY, wilt, alive, model, pic, tools: { dot, ball, flat, ring, lie, pts, star, pot, frond, legs, books, flower, fish } };
 })();

@@ -333,7 +333,7 @@ const Service = (() => {
       c.fid = 2.2;
     } else {
       b.gaze = 0;
-      const s = HABITS[b.R.habit]?.[0] || 3;
+      const s = Moves.habitLen(b.R);
       gesture(b, 'habit', s);
       c.fid = s + 0.6 + Math.random() * 1.5;
     }
@@ -342,7 +342,10 @@ const Service = (() => {
   /* ---------- where the order bubbles go ---------- */
   // Every bubble starts over its guest's head and is then pushed off its neighbours, the sign, the faces and the edges.
   let HALF = 34; // a bubble with its ring
-  const sign = [0, 0, 0, 0];
+  // where the bubbles are while they are being placed, and where they were a round ago
+  const sign = [0, 0, 0, 0],
+    SPOTS = 64,
+    [X, Y, X0, Y0] = Array.from({ length: 4 }, () => new Float64Array(SPOTS));
   function place(L, folk, you, roof, floor, dt, keep = []) {
     const W = World.w;
     HALF = W <= 620 ? 28 : 34;
@@ -355,66 +358,68 @@ const Service = (() => {
     }
     for (const c of folk) if (c.b.R) face(c.b);
     if (you.R) face(you);
-    for (const c of L) {
-      const b = c.b,
+    const n = Math.min(L.length, SPOTS);
+    for (let i = 0; i < n; i++) {
+      const c = L[i],
+        b = c.b,
         q = World.project(b.x, b.y + b.R.tall + (b.sit ? 0.34 : 0.15), b.z);
-      c.hx = q[0];
-      c.hy = q[1];
-      c.px = q[0];
-      c.py = q[1] - HALF - 6;
+      X[i] = c.hx = q[0];
+      Y[i] = (c.hy = q[1]) - HALF - 6;
     }
-    for (let n = 0; n < 24; n++) {
-      for (const c of L) {
-        if (Cafe.sign && !Room.here(World.focus.x)) {
-          const x = clamp(c.px, sign[0], sign[2]),
-            y = clamp(c.py, sign[1], sign[3]),
-            dx = c.px - x,
-            dy = c.py - y,
-            d = Math.hypot(dx, dy);
-          if (d < HALF + 1) {
+    const board = Cafe.sign && !Room.here(World.focus.x);
+    for (let k = 0; k < 24; k++) {
+      let far = 0; // how far the bubbles moved in this round
+      for (let i = 0; i < n; i++) (X0[i] = X[i]), (Y0[i] = Y[i]);
+      for (let i = 0; i < n; i++) {
+        if (board) {
+          const dx = X[i] - clamp(X[i], sign[0], sign[2]),
+            dy = Y[i] - clamp(Y[i], sign[1], sign[3]);
+          if (Math.sqrt(dx * dx + dy * dy) < HALF + 1) {
             // out sideways if that is short, otherwise down
-            const l = c.px - (sign[0] - HALF - 1),
-              r = sign[2] + HALF + 1 - c.px,
-              low = sign[3] + HALF + 1 - c.py;
-            if (l < r && l < low * 1.6) c.px -= l * 0.5;
-            else if (r < low * 1.6) c.px += r * 0.5;
-            else c.py += low * 0.5;
+            const l = X[i] - (sign[0] - HALF - 1),
+              r = sign[2] + HALF + 1 - X[i],
+              low = sign[3] + HALF + 1 - Y[i];
+            if (l < r && l < low * 1.6) X[i] -= l * 0.5;
+            else if (r < low * 1.6) X[i] += r * 0.5;
+            else Y[i] += low * 0.5;
           }
         }
-        for (const o of folk) off(c, o.b, o === c);
-        off(c, you, 0);
-        for (const k of keep) {
+        for (let j = 0; j < folk.length; j++) off(i, folk[j].b, folk[j] === L[i]);
+        off(i, you, false);
+        for (let j = 0; j < keep.length; j++) {
           // off the stove: down over the table, or out sideways if that is shorter
-          const l = c.px + HALF - k[0],
-            r = k[2] - c.px + HALF,
-            low = k[3] + HALF - c.py;
-          if (l <= 0 || r <= 0 || low <= 0 || c.py + HALF <= k[1]) continue;
-          if (l < r && l < low && k[0] > HALF * 2 + 3) c.px -= l;
-          else if (r < low && r <= l) c.px += r;
-          else c.py += low;
+          const k = keep[j],
+            l = X[i] + HALF - k[0],
+            r = k[2] - X[i] + HALF,
+            low = k[3] + HALF - Y[i];
+          if (l <= 0 || r <= 0 || low <= 0 || Y[i] + HALF <= k[1]) continue;
+          if (l < r && l < low && k[0] > HALF * 2 + 3) X[i] -= l;
+          else if (r < low && r <= l) X[i] += r;
+          else Y[i] += low;
         }
-        c.px = clamp(c.px, HALF + 3, W - HALF - 3);
-        c.py = clamp(c.py, roof + HALF, floor - HALF);
+        X[i] = clamp(X[i], HALF + 3, W - HALF - 3);
+        Y[i] = clamp(Y[i], roof + HALF, floor - HALF);
       }
-      for (let i = 0; i < L.length; i++)
+      for (let i = 0; i < n; i++)
         for (let j = 0; j < i; j++) {
-          const a = L[i],
-            b = L[j];
-          let dx = a.px - b.px,
-            dy = a.py - b.py,
-            d = Math.hypot(dx, dy) || 1;
+          const dx = X[i] - X[j],
+            dy = Y[i] - Y[j],
+            d = Math.sqrt(dx * dx + dy * dy) || 1;
           if (d >= HALF * 2 + 3) continue;
           const m = (HALF * 2 + 3.5 - d) / d / 2;
-          a.px += dx * m;
-          a.py += dy * m;
-          b.px -= dx * m;
-          b.py -= dy * m;
+          X[i] += dx * m;
+          Y[i] += dy * m;
+          X[j] -= dx * m;
+          Y[j] -= dy * m;
         }
+      for (let i = 0; i < n; i++) far = Math.max(far, Math.abs(X[i] - X0[i]), Math.abs(Y[i] - Y0[i]));
+      if (far < 0.02) break; // they have found their places
     }
     const k = calm ? 1 : 1 - Math.exp(-dt * 11);
-    for (const c of L) {
-      const ox = c.px - c.hx,
-        oy = c.py - c.hy;
+    for (let i = 0; i < n; i++) {
+      const c = L[i],
+        ox = X[i] - c.hx,
+        oy = Y[i] - c.hy;
       if (c.ox === undefined) {
         c.ox = ox;
         c.oy = oy;
@@ -428,16 +433,17 @@ const Service = (() => {
     b.fx = q[0];
     b.fy = q[1];
   }
-  function off(c, b, own) {
+  // bubble i makes room for the face of b
+  function off(i, b, own) {
     if (b.fx === undefined) return;
-    const dx = c.px - b.fx,
-      dy = c.py - b.fy,
-      d = Math.hypot(dx, dy) || 1,
+    const dx = X[i] - b.fx,
+      dy = Y[i] - b.fy,
+      d = Math.sqrt(dx * dx + dy * dy) || 1,
       m = HALF + (own ? 21 : 19);
     if (d >= m) return;
     const q = ((m - d) / d) * 0.6;
-    c.px += dx * q;
-    c.py += dy * q;
+    X[i] += dx * q;
+    Y[i] += dy * q;
   }
 
   /* ---------- once, and every frame ---------- */

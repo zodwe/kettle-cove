@@ -105,15 +105,18 @@ const Bubbles = {
         up = o.R ? Math.max(1.6, o.R.tall + 0.4) : this.tall[o.look] || 2.3; // just clear of the hat
       const [x, y, f] = World.project(o.x, o.y + up + (o.sit ? 0.2 : 0), o.z);
       const on = f !== false && !(o.L && o.R?.g.visible === false) && x > -40 && x < World.w + 40 && y > roof + 44 && y < World.h + 40;
-      b.e.style.visibility = on ? '' : 'hidden';
+      if (b.on !== on) (b.on = on), (b.e.style.visibility = on ? '' : 'hidden');
       if (!on) continue;
       b.w ||= b.i.offsetWidth / 2 + 8;
       const px = b.kind === 'say' ? Math.max(b.w, Math.min(World.w - b.w, x)) : x;
       // a feeling pops above the words
       const words = b.kind === 'feel' && this.list.find((q) => q.body === o && q.kind === 'say');
       const lift = words ? (words.h ||= words.i.offsetHeight + 4) : 0;
-      b.e.style.transform = `translate(${px.toFixed(1)}px,${(y - lift).toFixed(1)}px)`;
-      if (b.kind === 'say') b.i.style.setProperty('--tail', (x - px).toFixed(1) + 'px');
+      const at = `translate(${px.toFixed(1)}px,${(y - lift).toFixed(1)}px)`;
+      if (b.at !== at) b.e.style.transform = b.at = at;
+      if (b.kind !== 'say') continue;
+      const tail = (x - px).toFixed(1) + 'px';
+      if (b.tail !== tail) b.i.style.setProperty('--tail', (b.tail = tail));
     }
   },
 };

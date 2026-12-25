@@ -156,6 +156,7 @@ const Photo = (() => {
       pad = $('.pad');
     let gap = 0;
     pad.onpointerdown = (e) => {
+      if (e.isPrimary) P.clear(); // the first finger of a new touch: an older one got lost
       P.set(e.pointerId, [e.clientX, e.clientY]);
       pad.setPointerCapture?.(e.pointerId);
       gap = 0;
@@ -164,6 +165,7 @@ const Photo = (() => {
     pad.onpointermove = (e) => {
       const p = P.get(e.pointerId);
       if (!p) return;
+      if (e.pointerType === 'mouse' && !e.buttons) return void P.delete(e.pointerId); // let go outside the window
       const dx = e.clientX - p[0],
         dy = e.clientY - p[1];
       p[0] = e.clientX;
