@@ -129,12 +129,12 @@ const Service = (() => {
   const wisp = (x, y, z, s = 1) => puff(x + R(0.2) * s, y, z, R(0.05), 0.42 + Math.random() * 0.12, 0, 0.66 * s, 1.7, '#ffffff', 0.62, 3);
   const R = (a) => (Math.random() - 0.5) * a,
     steam = (x, y, z, s = 1) => puff(x + R(0.16) * s, y, z + R(0.1), R(0.12), 0.42 + Math.random() * 0.25, 0, 0.26 * s, 1.5, '#ffffff', 0.5);
-  function pop(x, y, z, cols, n, kind = 2, v = 1.7) {
+  function pop(x, y, z, cols, n, kind = 2, v = 1.7, big = 0.2) {
     if (calm) return;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + R(0.5),
         q = v * (0.6 + Math.random() * 0.6);
-      puff(x, y, z, Math.cos(a) * q, 1.1 + Math.random() * 1.6, Math.sin(a) * q * 0.7, 0.2, 0.75, cols[i % cols.length], 1, kind);
+      puff(x, y, z, Math.cos(a) * q, 1.1 + Math.random() * 1.6, Math.sin(a) * q * 0.7, big, 0.75, cols[i % cols.length], 1, kind);
     }
   }
   const PETALS = [['#f7a63a', '#e8643a', '#ffd05a'], ['#ffffff', '#dff0ff', '#ffd3dc'], ['#ff9fbd', '#ffd6e2', '#ffffff'], ['#ffe06a', '#ff9f7a', '#ffffff']];
@@ -330,7 +330,7 @@ const Service = (() => {
   // called for every guest every frame, before they are posed
   function guest(c, dt) {
     const b = c.b;
-    if (!b.sit || calm) return;
+    if (!b.sit || calm || c.banter) return; // deep in talk (banter.js)
     c.fid = (c.fid ?? 0.7) - dt;
     if (c.st === 'eat') {
       b.gaze = 0;

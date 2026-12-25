@@ -978,6 +978,7 @@ const Pets = (() => {
   function tick(e, t, dt) {
     ears = e.you;
     stir(e, t, dt);
+    Begging.tick(e, out, dt);
     const second = e.loft && out.find((o) => o.along && o !== mate); // the upper bunk
     for (const o of out) {
       const a = o.act,
@@ -1008,13 +1009,17 @@ const Pets = (() => {
           [o.x, o.z] = World.collide(...[[Room.OX - Room.w / 2 + 0.75, 4.3], [Room.OX - Room.w / 2 + 1.35, Room.d - 0.7], [Room.OX + Room.w / 2 - 1.35, Room.d - 0.7], [Room.OX + Room.w / 2 - 0.7, 5.2]][Math.min(3, n)]);
           o.y = 0;
           o.ry = o.front = -s * 0.5;
+          o.home2 = [o.x, o.z, o.ry]; // its place indoors
           o.met = 0;
         }
         if (o === mate) o.awake = 9;
-        if (e.folk) lookOut(o, e.folk, dt);
-        laze(o, e.you, dt, 0);
+        if (e.folk && Begging.go(o, e, dt, { travel, face3 })) o.hail = 0;
+        else {
+          if (e.folk) lookOut(o, e.folk, dt);
+          laze(o, e.you, dt, 0);
+        }
       } else if (o.inside) {
-        o.inside = o.hail = 0;
+        o.inside = o.hail = o.beg = 0;
         if (o.along) o.fetch = 1;
         else {
           [o.x, o.z, o.ry] = o.home;
@@ -1032,7 +1037,7 @@ const Pets = (() => {
       else if (e.night > 0.5 || (o.spot[3] && !(o.awake > 0)) || o.wait > 0) laze(o, e.you, dt, e.night), (o.wait = Math.max(0, (o.wait || 0) - dt));
       else (o.awake = Math.max(0, (o.awake || 0) - dt)), roam(o, { x: o.spot[0], z: o.spot[1], ry: 0, mv: 0 }, dt, 2.6);
       // hungry, and you stand there
-      o.beg = e.hungry && o === mate && !care && !bed && !e.still && !o.act && !o.tied && !o.mv && !o.hop && !e.you.mv && o.nap < 0.2 && far(o, e.you) < 3.4 && (o.wait > 0 || t % 10 < 3.6) ? 1 : 0;
+      if (!e.still) o.beg = e.hungry && o === mate && !care && !bed && !e.still && !o.act && !o.tied && !o.mv && !o.hop && !e.you.mv && o.nap < 0.2 && far(o, e.you) < 3.4 && (o.wait > 0 || t % 10 < 3.6) ? 1 : 0;
       o.shake = Math.max(0, (o.shake || 0) - dt);
       if (y !== null) o.y = lerp(o.y, y, Math.min(1, dt * 16));
       else o.y += (World.y(o.x, o.z) + (bed ? (bed[2] || 0.22) * (o.lie || 0) : 0) - o.y) * Math.min(1, dt * (o.mv ? 14 : 30));

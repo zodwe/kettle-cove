@@ -172,6 +172,7 @@ const Cafe = (() => {
       pane = Math.min(1.2, w / 2 - 2.05),
       glow = [];
     let q = 0;
+    api.glass = { x: [AT[0] - mid, AT[0] + mid], z: AT[1] + z, w: pane, box: own.boxes ? 1 : 0, y: HIGH }; // for noses.js
     for (const s of [-1, 1])
       {
         const x = s * mid;
