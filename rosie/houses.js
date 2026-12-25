@@ -1607,8 +1607,31 @@ const Houses = (() => {
       puffs = [];
     // leave room round each mesh for the curve of the world, then let the camera skip what it cannot see
     const roomy = (g) => g.children.forEach((m) => (m.geometry.computeBoundingSphere(), (m.geometry.boundingSphere.radius += 3)));
+    // where the low windows of a house are and which way they look, read from its glass: [x, y, z, nx, nz]
+    W.panes = [];
+    const lightFrom = (B, o) => {
+      const L = [],
+        P = [0, 0, 0].map(() => new THREE.Vector3());
+      for (let i = 0; i < (B?.i.length || 0); i += 3) {
+        P.forEach((p, j) => p.fromArray(B.p, B.i[i + j] * 3));
+        const [p, q, r] = P,
+          x = (p.x + q.x + r.x) / 3,
+          y = (p.y + q.y + r.y) / 3,
+          z = (p.z + q.z + r.z) / 3,
+          n = q.sub(p).cross(r.sub(p)).multiplyScalar(0.5), // as long as the piece of glass is large
+          s = n.length(),
+          flat = Math.hypot(n.x, n.z);
+        if (!s || flat < s * 0.85 || y - o.y > 2.6) continue;
+        const a = L.find((e) => Math.hypot(e[0] / e[5] - x, e[2] / e[5] - z) < 1.1 && e[3] * n.x + e[4] * n.z > 0.7 * flat * Math.hypot(e[3], e[4])),
+          v = [x * s, y * s, z * s, n.x, n.z, s];
+        if (a) v.forEach((w, j) => (a[j] += w));
+        else L.push(v);
+      }
+      // the thin edges of a pane are too small to count, and its back looks into the house
+      o.panes = L.filter((e) => e[5] > 0.08 && (e[0] / e[5] - o.x) * e[3] + (e[2] / e[5] - o.z) * e[4] > 0).map(([x, y, z, nx, nz, s]) => [x / s, y / s, z / s, nx / Math.hypot(nx, nz), nz / Math.hypot(nx, nz)]);
+    };
     const put = (fn, [x, z, ry = 0], id) => {
-      const o = { x, z, y: height(x, z) - 0.03, ry, parts: [], blocks: [], lamps: [], puffs: [puffs.length, 0], on: 1 }, // all that belongs to this house
+      const o = { x, z, y: height(x, z) - 0.03, ry, parts: [], blocks: [], lamps: [], panes: [], puffs: [puffs.length, 0], on: 1 }, // all that belongs to this house
         k = new Kit(),
         v = new THREE.Vector3(),
         s = Math.sin(ry),
@@ -1644,6 +1667,8 @@ const Houses = (() => {
         W,
       );
       if (k.door) layStones(k, o, W, height);
+      lightFrom(k.b.win, o);
+      W.panes.push(...o.panes);
       const g = k.mesh();
       roomy(g);
       scene.add(g);
@@ -1674,7 +1699,7 @@ const Houses = (() => {
         moved = 1;
         o.g.visible = !!up;
         for (const g of o.parts) (g.visible = !!up), (g.userData.out = !up);
-        for (const [L, mine] of [[W.blocks, o.blocks], [W.lamps, o.lamps]])
+        for (const [L, mine] of [[W.blocks, o.blocks], [W.lamps, o.lamps], [W.panes, o.panes]])
           for (const b of mine) up ? L.push(b) : L.splice(L.indexOf(b), 1);
         for (let i = o.puffs[0] * 6; i < o.puffs[1] * 6; i++) p.setY(i, puffs[(i / 6) | 0][1] - (up ? 0 : 999));
         p.needsUpdate = true;
@@ -1688,7 +1713,7 @@ const Houses = (() => {
         }
         if (plots[id]) plots[id].visible = !up;
       }
-      if (moved) W.halos?.();
+      if (moved) W.halos?.(), (W.lit = 0);
       return moved;
     };
     W.homes = homes;

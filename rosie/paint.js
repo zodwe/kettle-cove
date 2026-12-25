@@ -106,7 +106,9 @@ const Paint = (() => {
   const objects = (o) =>
     o.paint === 'felt'
       ? `{ float near=smoothstep(22.,7.,1./gl_FragCoord.w); vec2 q=vT.xy+vT.z*vec2(.62,.47); ${SIDE}
-      float g=(texture2D(uPaint,q*.55).r-.5)*.16+(texture2D(uPaint,s*2.1).b-.5)*.2*near; diffuseColor.rgb*=1.+g*vec3(1.05,1.,.9)*step(1.5,vT.w); }`
+      float g=(texture2D(uPaint,q*.55).r-.5)*.16+(texture2D(uPaint,s*2.1).b-.5)*.2*near; if(vT.w>4.5&&vT.w<5.5){ // cloth: a plain weave, seen from close by only
+        vec2 th=s*314.; float seen=smoothstep(1.6,.5,max(fwidth(th.x),fwidth(th.y))); g=g*.6+(sin(th.x)*sin(th.y)*.075+sin(th.x+th.y)*.03)*seen; }
+      diffuseColor.rgb*=1.+g*vec3(1.05,1.,.9)*step(1.5,vT.w)*step(vT.w,5.5); }`
       : `float pt=0.; if(vT.w>1.5){ float near=smoothstep(34.,9.,1./gl_FragCoord.w),wd=step(2.5,vT.w)*step(vT.w,3.5),st=step(3.5,vT.w); vec2 q=vT.xy+vT.z*vec2(.62,.47),l=vec2(vT.x,vT.y+vT.z); ${SIDE}
       vec3 a=texture2D(uPaint,mix(q*.21,l*vec2(.2,.62),wd)).rgb-.5,b=texture2D(uPaint,mix(s*.83+.3,l*vec2(.55,1.9)+.4,wd)).rgb-.5;
       pt=a.r; float g=mix(a.r*.46+b.r*.24*near,a.g*.5+b.g*.34*near,wd)+st*(a.r*.16+b.b*.42*near); diffuseColor.rgb*=1.+g*vec3(1.12,1.,.8); }`;

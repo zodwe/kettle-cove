@@ -1,4 +1,5 @@
-// Floors with a pattern: herringbone, hexagons, terrazzo, painted boards, cobbles, mosaic, tatami, stars.
+// Floors with a pattern: herringbone, hexagons, terrazzo, painted boards, cobbles, mosaic, tatami, stars,
+// and the six that go with a wallpaper: woven bricks, sweets, scales, parquet, a ship's deck, a star dial.
 // Each kind is a plan of flat pieces, used for the room itself, for the samples in the shop and for the little pictures.
 const Floors = (() => {
   // what a piece is made of, for the brushwork in paint.js
@@ -34,7 +35,7 @@ const Floors = (() => {
       for (let i = 0; i < n; i++)
         for (let z = R[1] - r() * 1.6; z < R[3]; ) {
           const L = 2.2 + r() * 1.7;
-          put(mixc(i % 2 ? f.b : f.a, i % 2 ? f.a : f.b, r() * 0.16), rect(R[0] + i * w, z, w, L), { gap: 0.007, rim: 0.012, made: WOOD });
+          put(mixc(i % 2 ? f.b : f.a, i % 2 ? f.a : f.b, r() * 0.16), rect(R[0] + i * w, z, w, L), { gap: 0.012, made: WOOD });
           z += L;
         }
     },
@@ -71,7 +72,7 @@ const Floors = (() => {
       });
     },
     herring(f, R, put, r) {
-      bones(R, 0.23, 4, Math.PI / 4, (P, lying) => put(mixc(f.a, f.b, r() * 0.5 + (lying ? 0 : 0.5)), P, { gap: 0.004, rim: 0.01, made: WOOD }));
+      bones(R, 0.23, 4, Math.PI / 4, (P, lying) => put(mixc(f.a, f.b, r() * 0.5 + (lying ? 0 : 0.5)), P, { gap: 0.0075, made: WOOD }));
     },
     // three tones by turns, so that no two alike touch
     hex(f, R, put, r) {
@@ -135,6 +136,148 @@ const Floors = (() => {
           if (k === 0) put(f.d, star(x + w / 2, z + d / 2, 0.2, 5, -Math.PI / 2, 0.48), { y: 0.003, made: PAINT });
           else if (k === 2) for (let m = 0; m < 3; m++) put(f.d, star(x + w * (0.3 + r() * 0.4), z + d * (0.3 + r() * 0.4), 0.035 + r() * 0.03, 4, -Math.PI / 2, 0.4), { y: 0.003, made: PAINT });
         }
+    },
+    // bricks in twos, each pair across the next, with moss between them
+    weave(f, R, put, r) {
+      const nx = Math.round((R[2] - R[0]) / 0.52),
+        nz = Math.round((R[3] - R[1]) / 0.52),
+        w = (R[2] - R[0]) / nx,
+        d = (R[3] - R[1]) / nz;
+      for (let i = 0; i < nx; i++)
+        for (let j = 0; j < nz; j++)
+          for (let q = 0; q < 2; q++) {
+            const x = R[0] + i * w,
+              z = R[1] + j * d;
+            put(mixc(f.a, f.b, r()), (i + j) % 2 ? rect(x + (q * w) / 2, z, w / 2, d) : rect(x, z + (q * d) / 2, w, d / 2), { gap: 0.009, rim: 0.016, made: STONE });
+          }
+    },
+    // round-cornered tiles like sugar, a small sweet where four of them meet, and now and then a peppermint
+    candy(f, R, put, r) {
+      const nx = Math.max(2, Math.round((R[2] - R[0]) / 0.82)),
+        nz = Math.max(2, Math.round((R[3] - R[1]) / 0.82)),
+        w = (R[2] - R[0]) / nx,
+        d = (R[3] - R[1]) / nz,
+        q = 0.15;
+      for (let i = 0; i <= nx; i++)
+        for (let j = 0; j <= nz; j++) {
+          const x = R[0] + i * w,
+            z = R[1] + j * d;
+          put(mixc(f.d, f.a, (i + j) % 2 ? 0.15 : 0.6), ring(x, z, 0.075, 10), { gap: 0.004, rim: 0.012, made: PAINT });
+          if (i === nx || j === nz) continue;
+          const c = (i + j) % 2 ? f.a : (i + 3 * j) % 4 ? f.b : f.c,
+            P = [[1 - q, 1 - q, 0], [q, 1 - q, 1], [q, q, 2], [1 - q, q, 3]].flatMap(([a, b, t]) => [0, 0.5, 1].map((e) => [x + (a + Math.cos(((t + e) * Math.PI) / 2) * q) * w, z + (b + Math.sin(((t + e) * Math.PI) / 2) * q) * d]));
+          put(mixc(c, '#ffffff', r() * 0.16), P, { gap: 0.008, rim: 0.018, made: PAINT });
+          if ((i * 2 + j * 5) % 11 !== 3) continue;
+          const mx = x + w / 2,
+            mz = z + d / 2,
+            on = (t, s) => [mx + Math.cos(t) * s, mz + Math.sin(t) * s];
+          put(f.a, ring(mx, mz, 0.23, 18), { y: 0.003, made: PAINT });
+          for (let m = 0; m < 6; m++) {
+            const t = (m * TAU) / 6; // a slice that leans as it goes out
+            put(f.d, [on(t, 0.02), on(t + 0.2, 0.12), on(t + 0.45, 0.21), on(t + 0.72, 0.21), on(t + 0.97, 0.21), on(t + 0.72, 0.12)], { y: 0.006, made: PAINT });
+          }
+        }
+    },
+    // scales in rows, paler and deeper in slow waves, here and there one like the inside of a shell
+    scale(f, R, put, r) {
+      const n = Math.max(3, Math.round((R[2] - R[0]) / 0.72)),
+        s = (R[2] - R[0]) / n / 2,
+        bow = (x, z, from, to, m) => Array.from({ length: m }, (_, i) => [x + Math.cos(lerp(from, to, i / m)) * s, z + Math.sin(lerp(from, to, i / m)) * s]);
+      for (let j = 0; R[1] + (j - 1) * s < R[3]; j++)
+        for (let i = 0; i <= n; i++) {
+          const x = R[0] + (i * 2 + (j % 2)) * s,
+            z = R[1] + j * s,
+            c = (i * 3 + j * 5) % 23 === 4 ? f.c : mixc(f.a, f.b, clamp(0.5 + 0.38 * Math.sin(j * 0.55 + Math.sin(i * 0.8) * 1.3) + (r() - 0.5) * 0.3, 0, 1));
+          // round towards us, hollow where the two behind it end
+          put(c, [...bow(x, z, 0, Math.PI, 6), ...bow(x - s, z - s, Math.PI / 2, 0, 3), ...bow(x + s, z - s, Math.PI, Math.PI / 2, 3)], { gap: 0.008, rim: 0.014, made: PAINT });
+        }
+    },
+    // framed squares of slanting birch, some with a snow star let in
+    parquet(f, R, put, r) {
+      const nx = Math.max(2, Math.round((R[2] - R[0]) / 1.24)),
+        nz = Math.max(2, Math.round((R[3] - R[1]) / 1.24)),
+        w = (R[2] - R[0]) / nx,
+        d = (R[3] - R[1]) / nz,
+        e = 0.11,
+        how = { gap: 0.0055, made: WOOD };
+      for (let i = 0; i < nx; i++)
+        for (let j = 0; j < nz; j++) {
+          const x = R[0] + i * w,
+            z = R[1] + j * d,
+            A = rect(x, z, w, d),
+            B = rect(x + e, z + e, w - 2 * e, d - 2 * e);
+          for (let q = 0; q < 4; q++) put(mixc(f.c, f.b, r() * 0.45), [A[q], A[(q + 1) % 4], B[(q + 1) % 4], B[q]], how);
+          const n = 9,
+            up = (i + j) % 2;
+          for (let q = 0; q < n; q++) {
+            const a = (q / n) * 2,
+              b = ((q + 1) / n) * 2,
+              // the slice of a square of one between x + z = a and x + z = b
+              P = a < 1 && b > 1 ? [[a, 0], [1, 0], [1, b - 1], [b - 1, 1], [0, 1], [0, a]] : b <= 1 ? [[a, 0], [b, 0], [0, b], [0, a]] : [[1, a - 1], [1, b - 1], [b - 1, 1], [a - 1, 1]],
+              Q = P.map(([u, v]) => [B[0][0] + (up ? u : 1 - u) * (w - 2 * e), B[0][1] + v * (d - 2 * e)]);
+            put(mixc(f.a, f.b, r()), up ? Q : Q.reverse(), how);
+          }
+          if ((i + j * 3) % 5 !== 1) continue;
+          const mx = x + w / 2,
+            mz = z + d / 2;
+          put(f.c, ring(mx, mz, 0.25, 6), { y: 0.003, made: PAINT });
+          put(f.a, ring(mx, mz, 0.225, 6), { y: 0.006, made: PAINT });
+          put(f.d, star(mx, mz, 0.2, 6, 0, 0.42), { y: 0.009, made: PAINT });
+        }
+    },
+    // narrow boards with tar between them, a broad one all round, and a compass rose before the door
+    deck(f, R, put, r) {
+      const e = 0.3,
+        n = Math.round((R[2] - R[0] - 2 * e) / 0.215),
+        w = (R[2] - R[0] - 2 * e) / n,
+        A = rect(R[0], R[1], R[2] - R[0], R[3] - R[1]),
+        B = rect(R[0] + e, R[1] + e, R[2] - R[0] - 2 * e, R[3] - R[1] - 2 * e),
+        how = { gap: 0.0105, made: WOOD };
+      for (let q = 0; q < 4; q++) put(mixc(f.b, '#8a5a45', 0.28), [A[q], A[(q + 1) % 4], B[(q + 1) % 4], B[q]], how);
+      for (let i = 0; i < n; i++)
+        for (let z = R[1] + e, L; z < R[3] - e - 0.01; z += L) {
+          L = Math.min(R[3] - e - z, (z === R[1] + e ? 0.8 : 2.4) + r() * 1.6);
+          put(mixc(f.a, f.b, r()), rect(R[0] + e + i * w, z, w, L), how);
+        }
+      const x = (R[0] + R[2]) / 2,
+        s = Math.min(1.05, Math.min(R[2] - R[0], R[3] - R[1]) * 0.22),
+        z = Math.max((R[1] + R[3]) / 2, R[3] - e - s - 0.35), // tables and rugs lie further in
+        on = (t, k) => [x + Math.sin(t) * s * k, z - Math.cos(t) * s * k];
+      put(f.c, ring(x, z, s, 40), { y: 0.003, made: PAINT });
+      put(f.a, ring(x, z, s * 0.93, 40), { y: 0.006, made: WOOD });
+      for (let m = 0; m < 16; m++) if (m % 4) put(f.c, ring(...on((m * TAU) / 16, 0.8), s * (m % 2 ? 0.02 : 0.034), 8), { y: 0.009, made: PAINT });
+      // eight points, the four small ones below, each half light and half dark
+      for (const [odd, k, y] of [[1, 0.58, 0.009], [0, 0.88, 0.012]])
+        for (let m = 0; m < 4; m++) {
+          const t = ((m + odd / 2) * TAU) / 4;
+          put(odd ? mixc(f.c, f.a, 0.35) : m ? f.c : f.e, [on(0, 0), on(t, k), on(t + TAU / 8, k * 0.24)], { y, made: PAINT });
+          put(f.d, [on(0, 0), on(t - TAU / 8, k * 0.24), on(t, k)], { y, made: PAINT });
+        }
+      put(f.d, ring(x, z, s * 0.09, 14), { y: 0.015, made: PAINT });
+    },
+    // slabs in rings round a brass sun, and a small planet or two on every ring
+    dial(f, R, put, r) {
+      const x = (R[0] + R[2]) / 2,
+        z = (R[1] + R[3]) / 2,
+        s = 0.66,
+        on = (t, k) => [x + Math.cos(t) * k, z + Math.sin(t) * k];
+      put(f.b, ring(x, z, s * 0.75, 24), { gap: 0.008, made: STONE });
+      put(f.c, star(x, z, s * 0.6, 12, 0, 0.62), { y: 0.003, made: PAINT });
+      put(f.d, ring(x, z, s * 0.27, 18), { y: 0.006, made: PAINT });
+      for (let j = 0, a = s * 0.75; a < Math.hypot(R[2] - R[0], R[3] - R[1]) / 2; j++, a += s) {
+        const n = [8, 12, 16, 24, 24, 32][Math.min(j, 5)],
+          b = a + s;
+        for (let i = 0; i < n; i++) {
+          const t = ((i + (j % 2) / 2) * TAU) / n,
+            u = t + TAU / n,
+            m = (t + u) / 2;
+          put(mixc(f.a, f.b, (j % 2) * 0.55 + r() * 0.45), [on(t, b), on(t + TAU / n / 4, b), on(m, b), on(u - TAU / n / 4, b), on(u, b), on(u, a), on(m, a), on(t, a)], { gap: 0.007, made: STONE });
+          if ((i * 3 + j * 4) % n !== 1) continue;
+          const [px, pz] = on(m, (a + b) / 2);
+          put(f.c, ring(px, pz, 0.13, 18), { y: 0.003, made: PAINT });
+          put([f.d, '#e7a98c', '#a9cdc9'][j % 3], ring(px, pz, 0.1, 16), { y: 0.006, made: PAINT });
+        }
+      }
     },
   };
 
@@ -250,7 +393,7 @@ const Floors = (() => {
   }
   // the same floor as a small flat picture, about two metres of it on a square of n
   function picture(g, f, n) {
-    const m = f.kind === 'mosaic' ? 2.8 : 2.2,
+    const m = { mosaic: 2.8, deck: 3, dial: 2.8, parquet: 2.5 }[f.kind] || 2.2,
       s = n / m;
     g.fillStyle = f.joint;
     g.fillRect(-n / 2, -n / 2, n, n);

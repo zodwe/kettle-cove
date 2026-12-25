@@ -594,6 +594,40 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       if (i % 5000 === 4999) yield;
     }
     g.computeVertexNormals();
+    // Where the land is as good as flat, four squares become one: a fan round their middle that keeps the dots its finer neighbours use, so no crack opens.
+    {
+      const w = nx * 1.44 + 1,
+        Y = (i, j) => p.getY(j * w + i),
+        plain = (i, j) => {
+          if (i < 0 || j < 0 || i + 2 >= w || j + 2 > nx) return true; // over the edge there is nothing to fit to
+          const a = Y(i, j),
+            b = Y(i + 2, j),
+            c = Y(i, j + 2),
+            d = Y(i + 2, j + 2),
+            e = 0.012;
+          return (
+            Math.abs(Y(i + 1, j) - (a + b) / 2) < e && Math.abs(Y(i, j + 1) - (a + c) / 2) < e && Math.abs(Y(i + 2, j + 1) - (b + d) / 2) < e &&
+            Math.abs(Y(i + 1, j + 2) - (c + d) / 2) < e && Math.abs(Y(i + 1, j + 1) - (a + b + c + d) / 4) < e
+          );
+        },
+        I = [];
+      for (let j = 0; j < nx; j += 2)
+        for (let i = 0; i < w - 1; i += 2) {
+          const o = j * w + i,
+            m = o + w + 1;
+          if (plain(i, j)) {
+            const N = [plain(i, j - 2), plain(i - 2, j), plain(i, j + 2), plain(i + 2, j)]; // north, west, south, east
+            if (N.every(Boolean)) I.push(o, o + 2 * w, o + 2, o + 2 * w, o + 2 * w + 2, o + 2);
+            else {
+              const rim = [o + 2, o + 1, o, o + w, o + 2 * w, o + 2 * w + 1, o + 2 * w + 2, o + w + 2],
+                R = rim.filter((_, k) => k % 2 === 0 || !N[k >> 1]);
+              R.forEach((q, k) => I.push(m, q, R[(k + 1) % R.length]));
+            }
+          } else
+            for (const q of [o, o + 1, o + w, o + w + 1]) I.push(q, q + w, q + 1, q + w, q + w + 1, q + 1);
+        }
+      g.setIndex(I);
+    }
     ground = new THREE.Mesh(g, m);
     ground.receiveShadow = true;
     ground.renderOrder = 4; // after houses and trees: ground they hide is not painted at all
@@ -1027,15 +1061,12 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
           );
     }
     
-    const g = k.mesh();
-    scene.add(g);
-    W.town = g;
+    return k; // buildWays adds to it: one picture less to ask for
   }
   /* Stairs, walls, bridges, quay and the small things that lead from one place to the next */
   W.wallStones = []; // where walls stand, so that a test can see that no lane runs into one
-  function buildWays() {
-    const k = new Kit(),
-      r = rng(41),
+  function buildWays(k) {
+    const r = rng(41),
       stone = () => mixc('#a49aa4', '#ddd2c8', r()),
       wood = () => mixc('#b98258', '#dcb084', r());
     const pillar = (x, z) => {
@@ -1290,15 +1321,16 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
   };
   let room = null,
     indoors = false;
-  W.buildRoom = (o) => {
+  W.buildRoom = function* (o) {
     if (room) {
       scene.remove(room);
       room.traverse((q) => {
+        if (q.userData.keep === 2) return; // the garden stays (outlook.js)
         if (q.isInstancedMesh) q.dispose();
         if (q.geometry && !q.userData.keep) q.geometry.dispose();
       });
     }
-    room = Room.build(W, scene, o);
+    room = yield* Room.build(W, scene, o);
     if (o.loose) for (const p of Room.parts) p.table !== undefined && clothOver(p.g, o.cloth, [[0, 0, p.n]], 0);
     else clothOver(room, o.cloth, Room.now.T.map((p) => [p.x, p.z, p.n]), 0);
     room.visible = !!indoors;
@@ -1519,6 +1551,24 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
         if (g > nearD[k + 1]) nearD[k + 2] = clamp(((y - 1) / 16) * 255, 0, 255);
         nearD[k + 1] = Math.min(255, nearD[k + 1] + g);
       });
+    for (const [x, y, z] of W.lan || [])
+      each(x, z, 3, (k, a, b) => {
+        const h = 1 - Math.hypot(a, b) / 3;
+        if (h <= 0) return;
+        const g = 150 * h * h * (3 - 2 * h);
+        if (g > nearD[k + 1]) nearD[k + 2] = clamp(((y - 1) / 16) * 255, 0, 255);
+        nearD[k + 1] = Math.max(g, nearD[k + 1]);
+      });
+    // a lit window lays its light on the ground before it, and none behind its wall
+    for (const [x, y, z, nx, nz] of W.panes || [])
+      each(x + nx, z + nz, 2.6, (k, a, b) => {
+        const out = (a + nx) * nx + (b + nz) * nz,
+          h = 1 - Math.hypot((out - 0.7) / 2.3, (a * nz - b * nx) / 1.7);
+        if (h <= 0 || out < -0.35) return;
+        const g = 215 * h * h * (3 - 2 * h);
+        if (g > nearD[k + 1]) nearD[k + 2] = clamp(((y - 0.4) / 16) * 255, 0, 255);
+        nearD[k + 1] = Math.max(g, nearD[k + 1]);
+      });
     (coveMap || U.uNear.value).needsUpdate = true;
   }
   U.uNear.value = new THREE.DataTexture(nearD, MAPW, 512);
@@ -1670,33 +1720,33 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     SCRIPT = [
       // autumn: honey and slate blue
       read([
-        '5fabdf a9d3e6 ffe3bd fff3dc e0d6ea a3addb ffe3b0 b9c4f6 c8a98a 2.9 1.75',
-        '3a98de 86c8ee fbe9cd ffffff dfe5f6 9fb4e2 ffeec8 b4c8f8 d2b388 2.85 1.65',
-        '7488cc f3a888 ffc877 ffe6ae f39c86 a07aae ffae58 c0b0e8 c98a72 4.0 1.75',
+        '5fabdf a9d3e6 ffe3bd fff3dc e0d6ea a3addb ffe3b0 acbef6 c8a98a 3.04 1.57',
+        '3a98de 86c8ee fbe9cd ffffff dfe5f6 9fb4e2 ffeec8 a7c2f8 d2b388 2.99 1.48',
+        '7488cc f3a888 ffc877 ffe6ae f39c86 a07aae ffae58 b3abe8 c98a72 4.2 1.57',
         '35408e 9a6cb4 f79482 ffb494 a870b2 55559c ff9c86 a09ae4 9a7c94 1.9 2.15',
         '0f1846 25387e 5670b4 a4b8ec 5468ae 283a7c 9db8ff 5a73dc 4c4a90 1.3 1.6',
       ]),
       // winter: ice blue and rose
       read([
-        '7fb4e2 bcd3ee ffdbe0 fff2ee dcd6f0 a8b6e2 ffdcc4 aebfee b4a8c8 2.7 1.75',
-        '69aee2 a8d0ee f6e8f2 ffffff dce6f8 a4bce6 fff0dc a8c0f0 b8b4d0 2.9 1.6',
-        '7c8ed2 e2a0b8 ffc4a0 ffe2cc e8a0b4 9c86c0 ffb48c b8b4ee b48aa4 3.5 1.6',
+        '7fb4e2 bcd3ee ffdbe0 fff2ee dcd6f0 a8b6e2 ffdcc4 a2b9ee b4a8c8 2.84 1.57',
+        '69aee2 a8d0ee f6e8f2 ffffff dce6f8 a4bce6 fff0dc 9cbaf0 b8b4d0 3.04 1.44',
+        '7c8ed2 e2a0b8 ffc4a0 ffe2cc e8a0b4 9c86c0 ffb48c abafee b48aa4 3.68 1.44',
         '39488f 8e78c0 eda0b8 ffc0c0 a484c4 5a62a8 f8a0a8 a2a4ec 9484a8 1.7 1.9',
         '111c4c 2c4288 6480c4 b4c8f4 6478bc 32468a a4c0ff 5872d4 50548e 1.15 1.3',
       ]),
       // spring: mint sky, blossom horizon
       read([
-        '6cc0ea b0def0 ffe4e0 fff6ee e8dcf2 b0bae6 ffeac4 bccaf8 b8c094 2.9 1.8',
-        '4db0ee 98d8f4 fdf0e2 ffffff e2eafa a6c0ec fff4d2 b8d0fa bcc890 2.85 1.7',
-        '7a9ce0 f8b0a8 ffd694 fff0c0 f8b0a4 ac8cc0 ffbc6c c4b8ee c0987e 3.9 1.8',
+        '6cc0ea b0def0 ffe4e0 fff6ee e8dcf2 b0bae6 ffeac4 afc4f8 b8c094 3.04 1.62',
+        '4db0ee 98d8f4 fdf0e2 ffffff e2eafa a6c0ec fff4d2 abcafa bcc890 2.99 1.53',
+        '7a9ce0 f8b0a8 ffd694 fff0c0 f8b0a4 ac8cc0 ffbc6c b6b2ee c0987e 4.09 1.62',
         '4250a4 a87cc4 ffa09c ffc4ac b884c4 6464b0 ffa49c a4a2ec 988498 1.9 2.15',
         '12205a 2c468e 6484c4 b0c4f4 5c74bc 2e4488 a4c0ff 5e7ce0 4e5694 1.3 1.6',
       ]),
       // summer: deep blue noon, coral evening
       read([
-        '4cb2ee 9cdaf4 fff0ce fffaea dce6f8 a0bcea ffeebc b2ccfa bcbc80 3.0 1.75',
-        '1f8ae8 66c0f6 d8f2f6 ffffff dceafc 94b8ee fff4cc acccfc c4c680 2.95 1.65',
-        '5c8ae0 ffa888 ffca6a fff0b0 ff9c80 a478b8 ffb050 bcb0f0 cc9068 4.1 1.75',
+        '4cb2ee 9cdaf4 fff0ce fffaea dce6f8 a0bcea ffeebc a6c6fa bcbc80 3.15 1.57',
+        '1f8ae8 66c0f6 d8f2f6 ffffff dceafc 94b8ee fff4cc a0c6fc c4c680 3.1 1.48',
+        '5c8ae0 ffa888 ffca6a fff0b0 ff9c80 a478b8 ffb050 afabf0 cc9068 4.3 1.57',
         '2f489e 9c68bc ff8674 ffb088 b46cb4 4c56a4 ff9478 9c9cf0 8c80a0 1.9 2.15',
         '0b1c56 1c4088 4a80bc a0c0f0 4c70b8 20407e 98bcff 5480e4 405a92 1.35 1.6',
       ]),
@@ -1859,10 +1909,10 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     green.night(night);
     W.gu.uWet.value = weather === 'rain' ? 1 : 0;
     W.gu.uShine.value.copy(W.ku.b.value).multiplyScalar(lerp(0.8, 0.45, night));
-    MAT.win.color.copy(col('#8cc6d6').lerp(col('#ffc868'), Math.max(smooth(0.4, 0.58, t), weather === 'rain' ? 0.85 : 0)));
+    MAT.win.color.copy(col('#8cc6d6').lerp(col('#ffc868'), Math.max(smooth(0.4, 0.58, t), weather === 'rain' ? 0.85 : 0))).multiplyScalar(1 + 0.16 * night);
     const lit = Math.max(night, gold * 0.3, weather === 'rain' ? 0.45 : 0);
     W.hu.a.value = lit * 0.8;
-    U.uLamp.value.set('#ffb45e').multiplyScalar(lit * (season === 1 ? 0.75 : 1.15));
+    U.uLamp.value.set('#ffb45e').multiplyScalar(lit * (season === 1 ? 0.95 : 1.25));
     for (const p of points) p.intensity = p.userData.k * Math.max(night, weather === 'rain' ? 0.35 : 0) * 0.65;
     if (W.lit !== W.lamps.length * 1000 + W.blocks.length) bakeNear();
     if (key !== last) {
@@ -1916,7 +1966,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     for (const [x, y, z, k, d] of [
       [0, 3.4, -4.5, 34, 15],
       [-0.6, 3.2, -7.3, 18, 9],
-      [0, 3.6, 5, 13, 15],
+      [0, 3.6, 5, 6, 15], // goes with you: a little warmth, so that the ground stays cool
     ]) {
       const p = new THREE.PointLight('#ffb65c', 0, d, 1.5);
       p.position.set(x, y, z);
@@ -1932,9 +1982,9 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     yield 0.38;
     yield* buildSky();
     yield 0.46;
-    yield* buildTown();
+    const town = yield* buildTown();
     yield 0.58;
-    buildWays();
+    buildWays(town);
     Projects.setTown({}); // before the plants, so that they leave room
     yield 0.64;
     yield* buildPlants();
@@ -2169,6 +2219,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     U.uTime.value = t -= t0;
     U.uFocus.value.copy(W.focus);
     U.uBend.value = indoors ? 0 : 0.0019;
+    U.uMoon.value.w = indoors ? 0 : 0.62 * W.night; // only out of doors
     const cafe = indoors && Room.here(W.focus.x); // it has lamps of its own, so the garden may stay dark
     hemi.intensity = W.kSky * (indoors ? 1 + (cafe ? 0.2 : 0.55) * W.night : 1);
     if (indoors) {

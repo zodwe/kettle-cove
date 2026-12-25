@@ -81,7 +81,8 @@ const Room = (() => {
     for (const [a, b, w, d] of boxes) if (Math.max(0, Math.abs(x - a) - w) ** 2 + Math.max(0, Math.abs(z - b) - d) ** 2 < r * r) return true;
     return false;
   };
-  const { lay, path, collide, flood, can } = Feet(OX, shut, () => [W, D, -BACK], () => gate());
+  let way = null; // what can be reached from the door, asked anew whenever something was moved
+  const { lay, path, collide, flood } = Feet(OX, shut, () => [W, D, -BACK], () => gate());
   /* where people stand: a guest sits behind the table and faces us */
   const seat = (i) => [SEAT[i].x, SEAT[i].z],
     face = (i) => SEAT[i].ry,
@@ -93,7 +94,9 @@ const Room = (() => {
         far = n > 1 ? 1.12 : 1.12;
       return n > 1 ? [[x + s * far, z + 0.04], [x + s * 0.2, z - 0.66], [x, z - 0.7]] : [[x + far, z + 0.07], [x - far, z + 0.07]];
     },
-    beside = (i) => aside(i).find((p) => !shut(...p, 0.2)) || collide(...aside(i)[0]),
+    // can somebody who came in at the door get here? (A gap between two pieces may be free and still shut in.)
+    got = (p) => !shut(...p, 0.2) && (way ||= flood(...gate()))(...p),
+    beside = (i) => aside(i).find(got) || aside(i).find((p) => !shut(...p, 0.2)) || collide(...aside(i)[0]),
     // where somebody can set a plate down or wipe
     round = (i) => {
       const [a, b] = TB[i],
@@ -104,7 +107,7 @@ const Room = (() => {
     },
     toTable = (i, x, z) =>
       round(i)
-        .filter((p) => !shut(...p, 0.2) && can(...p))
+        .filter(got)
         .sort((p, q) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(q[0] - x, q[1] - z))[0] || collide(TB[i][0], SEAT[i].tz + 1.1),
     toRing = (i) => [OX + RING(i)[0], STOVE],
     toPass = (i, x, z) => (z > COUNTER.z ? [OX + PASS(i)[0], COUNTER.z + 0.95] : [OX + PASS(i)[0], CHEF]),
@@ -116,7 +119,7 @@ const Room = (() => {
       if (!p) return null;
       const ry = ((p.r || 0) * Math.PI) / 2,
         at = [OX + p.x + Math.sin(ry) * 0.78, p.z + Math.cos(ry) * 0.78];
-      return shut(...at, 0.12) ? null : { at, ry: ry + Math.PI };
+      return shut(...at, 0.12) || !(way ||= flood(...gate()))(...at) ? null : { at, ry: ry + Math.PI };
     },
     toPiano = (i, P) => [beside(i), ...path(...beside(i), ...P.at).slice(0, -1), P.at],
     offPiano = (P, side) => [...path(...P.at, ...gate()), leave(side)],
@@ -239,10 +242,11 @@ const Room = (() => {
     });
     for (const p of L) if (!onWall(p) && !onRug(p)) boxes.push(foot(p));
     lay();
+    way = null;
   }
   // What can be reached from the door: the hob, the plates, where staff wait, every chair, every table.
   function reached() {
-    const can = flood(...gate());
+    const can = (way ||= flood(...gate()));
     return [Array.from({ length: BENCH.n }, (_, i) => i).every((i) => can(...toRing(i))), can(...toPass(0, 0, 9)), can(...HOME.run, 0.8), can(...HOME.clean, 0.8), ...TB.map((_, i) => can(...beside(i)) && round(i).some((p) => !shut(...p, 0.2) && can(...p)))];
   }
   // nothing may be cut off that can be reached in the bare room (with a stair in the smallest room, not everything can)
@@ -273,7 +277,7 @@ const Room = (() => {
     for (const early of [true, false])
       for (let i = 0; i < count; i++) {
         if (!!places[i] !== early) continue;
-        [x, z] = places[i] || PLACES[i] || spare(places),
+        const [x, z] = places[i] || PLACES[i] || spare(places),
           rest = [...T.filter(Boolean), ...L];
         let p = { x, z, n: seats[i] || 1 };
         if (!fits(p, rest)) {
@@ -546,7 +550,7 @@ const Room = (() => {
           y = Math.min(high, e - 0.05); // where the paper begins: behind the panels, and never above the rail
         if (a > foot) k.add(sloped(a - y, e - y), i % 2 ? p.a : p.b, [X, y, z], [0.1, 1, d + 0.004], [0, 0, 0], 'lit', 0.06);
         if (p.m) for (let j = 0; j < 4; j++) if ((i + j) % 2 && 1.42 + j * 0.46 < h - 0.16) motif(k, p.m, p.c, X - s * 0.055, 1.42 + j * 0.46, z, ry);
-        if (a > foot) S.push(s > 0 ? [z, i, a, e] : [-z, i, e, a]);
+        if (a > foot) S.push(s > 0 ? [z, i, a, e] : [-z, M + (M % 2) - i, e, a]); // counted from left to right, so that a picture can go on in the next strip
         k.push(X - s * 0.09, 0, z, ry);
         Papers.panel(k, p, i, d, b, e > Papers.peak(p)); // shaped only where the wall is high enough
         k.pop();
@@ -814,7 +818,7 @@ const Room = (() => {
   }
 
   /* ---------- everything together ---------- */
-  function build(W3, scene, o) {
+  function* build(W3, scene, o) {
     const { own, told = {}, cloth, wall, floor: fl } = o,
       { T, decor: mine } = (now = settle(...(was = [own, o.tables, o.places, o.decor, o.seats])));
     season = o.season || 0;
@@ -826,13 +830,13 @@ const Room = (() => {
     live = [];
     parts = [];
     const g = new THREE.Group(),
-      k = new Kit(),
-      out = new Kit();
+      k = new Kit();
     floor(k, fl);
     walls(k, wall);
     kitchen(k, own, told);
     decor(k, own);
     lampsUp(k);
+    yield;
     // windows on both sides of the shelves, and one in each side wall
     const look = { season, curtain: own.awning ? '#ffe3dc' : '#fff1d6', trim: own.awning ? '#ee6c58' : '#f2b8a0', flowers: true },
       hole = (x, y, z, ry, w, h) => {
@@ -889,12 +893,15 @@ const Room = (() => {
       }
     }
     for (const p of parts) place(p.g, p), g.add(p.g);
+    yield;
     shine(g, own, o.loose);
     if (own.terrace) boards(k);
-    const green = Outlook.garden(out, { W, D: D + K, season, yard: own.terrace ? YARD.to : 0 }, live),
-      bushes = out.mesh('dry', true);
-    green.position.z = bushes.position.z = -K; // it begins at the back wall
-    g.add(green, k.mesh('dry'), bushes);
+    const around = { W, D: D + K, season, yard: own.terrace ? YARD.to : 0 };
+    yield* Outlook.grow('cafe', around);
+    const green = Outlook.around('cafe', around, live);
+    green.position.z = -K; // it begins at the back wall
+    yield;
+    g.add(green, k.mesh('dry'));
     g.position.x = OX;
     scene.add(g);
     all = g;
@@ -908,13 +915,13 @@ const Room = (() => {
   }
 
   // floor, walls and hedges of another room, for nest.js
-  function shell(k, out, o) {
+  function shell(k, who, o) {
     const mine = [W, D, season, lamps];
     [W, D, season, lamps] = [o.w, o.d, o.season, []];
     K = 0;
     floor(k, o.floor);
     walls(k, o.wall);
-    const g = Outlook.garden(out, { W, D, season }, o.live || []);
+    const g = Outlook.around(who, { W, D, season }, o.live || []);
     [W, D, season, lamps] = mine;
     K = BACK;
     return g;

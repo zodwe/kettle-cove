@@ -418,22 +418,68 @@ const Pics = {
   },
   // little portraits of the 3D models, rendered once each and kept
   c: {},
+  key: (kind, id) => kind + id + (kind === 'wear' ? LOOK.me : id === 'you' ? Object.values(LOOK).join() : kind === 'decor' ? LOOK.season || 0 : ''),
+  // at once, however long it takes
   get(kind, id) {
-    const key = kind + id + (kind === 'wear' ? LOOK.me : id === 'you' ? Object.values(LOOK).join() : kind === 'decor' ? LOOK.season || 0 : '');
-    if (this.c[key]) return this.c[key];
-    const N = 256;
+    const key = this.key(kind, id);
+    return this.c[key] || this.shoot(key, this.model(kind, id));
+  },
+  // A page full of new portraits would hold up everything for a second or more on a phone. So whoever asks this way gets each as soon as it is
+  // done, one or two between every two pictures: fn(portrait, late). e: the canvas it is for; what is on the page goes first.
+  atOnce: location.hash === '#test', // the picture scripts look right away
+  wait: [], // { kind, id, e, fn }
+  known: new WeakSet(), // materials whose programs are ready
+  when(kind, id, e, fn) {
+    const c = this.c[this.key(kind, id)] || (this.atOnce && this.get(kind, id));
+    if (c) return fn(c, false);
+    this.wait.push({ kind, id, e, fn });
+    if (!this.busy) (this.busy = true), requestAnimationFrame(() => this.next());
+  },
+  async next() {
+    const end = performance.now() + 6;
+    try {
+      do {
+        const i = Math.max(0, this.wait.findIndex((w) => w.e.isConnected)),
+          [w] = this.wait.splice(i, 1),
+          key = this.key(w.kind, w.id);
+        if (!this.c[key]) {
+          this.studio();
+          const m = this.model(w.kind, w.id),
+            fresh = [];
+          m.o.traverse((q) => q.material && !this.known.has(q.material) && fresh.push(q.material));
+          if (fresh.length) {
+            // a new kind of surface: its program is made on another thread where the phone can
+            await Promise.race([this.R.compileAsync(m.o, this.C, this.S), new Promise((ok) => setTimeout(ok, 3000))]);
+            for (const q of fresh) this.known.add(q);
+          }
+          this.shoot(key, m);
+        }
+        w.fn(this.c[key], true);
+      } while (this.wait.length && performance.now() < end);
+    } finally {
+      // one that fails must not keep the others waiting
+      this.busy = this.wait.length > 0;
+      if (this.busy) requestAnimationFrame(() => this.next());
+    }
+  },
+  studio() {
     if (!this.R) {
       this.R = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
       const mine = this.R;
       mine.domElement.addEventListener('webglcontextlost', () => this.R === mine && (this.R = null)); // the next portrait starts over
       mine.setPixelRatio(1);
-      this.R.setSize(N, N, false);
+      mine.debug.checkShaderErrors = this.atOnce; // asking would mean waiting for the graphics chip
+      this.known = new WeakSet();
+      this.R.setSize(256, 256, false);
       this.S = new THREE.Scene();
       const s = new THREE.DirectionalLight('#fff2dc', 2.7);
       s.position.set(-1.5, 2.5, 2.5);
       this.S.add(s, new THREE.HemisphereLight('#dcefff', '#e0c8b0', 2));
       this.C = new THREE.PerspectiveCamera(24, 1, 0.1, 50);
     }
+  },
+  // what is in the picture, and how it is looked at: { o, look }
+  model(kind, id) {
     let o, look;
     if (kind === 'site') ({ o, look } = Projects.model(id)); // a town project at a stage
     else if (kind === 'pet') ({ o, look } = Pets.model(id));
@@ -452,7 +498,7 @@ const Pics = {
       look = kind === 'tail' ? [0.62, -0.1, 3.4] : kind === 'look' ? [1.3, 0.05, 2.2] : /long|braid/.test(id) ? [1.13, 0.2, 4.1] : [1.27, 0.25, 3.7];
     } else if (kind === 'food') {
       o = food3(id);
-      look = { macaron: [0.24, 1, 1.85], shake: [0.4, 1, 2.02], coconut: [0.33, 1, 2.1], chai: [0.31, 1, 1.95], moonmilk: [0.2, 1, 1.9], trifle: [0.4, 1, 2.05], float: [0.38, 1, 1.95], crumble: [0.24, 1, 2], swirl: [0.16, 1.35, 1.5], cake: [0.36, 1, 2.05], icecream: [0.4, 1, 2], noodles: [0.3, 1, 1.95], smoothie: [0.4, 1, 1.95], popcorn: [0.32, 1, 1.95], cupcake: [0.28, 1, 1.72], lemonade: [0.38, 1, 1.95] }[id] || [id === 'parfait' ? 0.42 : /blossom|cocoa|peach/.test(id) ? 0.3 : 0.17, 1.0, 1.72];
+      look = { sundae: [0.34, 1, 2.1], lolly: [0.28, 1, 1.95], toastie: [0.2, 1, 1.85], crumpet: [0.21, 1, 1.75], mocha: [0.33, 1, 2.12], iceberg: [0.34, 1, 1.98], tart: [0.14, 1.35, 1.6], souffle: [0.29, 1, 1.85], curry: [0.24, 1, 1.98], paella: [0.2, 1.1, 2.08], macaron: [0.24, 1, 1.85], shake: [0.4, 1, 2.02], coconut: [0.33, 1, 2.1], chai: [0.31, 1, 1.95], moonmilk: [0.2, 1, 1.9], trifle: [0.4, 1, 2.05], float: [0.38, 1, 1.95], crumble: [0.24, 1, 2], swirl: [0.16, 1.35, 1.5], cake: [0.36, 1, 2.05], icecream: [0.4, 1, 2], noodles: [0.3, 1, 1.95], smoothie: [0.4, 1, 1.95], popcorn: [0.32, 1, 1.95], cupcake: [0.28, 1, 1.72], lemonade: [0.38, 1, 1.95] }[id] || [id === 'parfait' ? 0.42 : /blossom|cocoa|peach/.test(id) ? 0.3 : 0.17, 1.0, 1.72];
     } else if (kind === 'kit') {
       // something that stands on the counter, in its colour
       const [w, tint] = id.split('.'),
@@ -480,12 +526,18 @@ const Pics = {
       o.rotation.y = slot ? POSED[slot][0] : -0.25;
       look = slot ? POSED[slot].slice(1) : r.pic;
     }
-    const f = U.uFocus.value.clone(),
+    return { o, look };
+  },
+  shoot(key, { o, look }) {
+    this.studio();
+    const N = 256,
+      f = U.uFocus.value.clone(),
       b = U.uBend.value,
       sn = U.uSnow.value,
-      cz = U.uCut.value.z;
+      cz = U.uCut.value.z,
+      mo = U.uMoon.value.w;
     U.uFocus.value.set(0, 0, 0);
-    U.uBend.value = U.uSnow.value = U.uCut.value.z = 0;
+    U.uBend.value = U.uSnow.value = U.uCut.value.z = U.uMoon.value.w = 0; // pictures drawn at night look as by day
     this.S.add(o);
     this.C.position.set(0, look[0] + look[1], look[2]);
     this.C.lookAt(0, look[0], 0);
@@ -496,6 +548,7 @@ const Pics = {
     U.uBend.value = b;
     U.uSnow.value = sn;
     U.uCut.value.z = cz;
+    U.uMoon.value.w = mo;
     const c = document.createElement('canvas');
     c.width = c.height = N;
     c.getContext('2d').drawImage(this.R.domElement, 0, 0);
@@ -505,6 +558,7 @@ const Pics = {
     return (this.c[key] = c);
   },
 };
+const noFade = matchMedia('(prefers-reduced-motion:reduce)');
 function icon(kind, id, size = 44, extra) {
   const c = document.createElement('canvas'),
     d = Math.min(3, devicePixelRatio || 1) * 1.2;
@@ -514,8 +568,11 @@ function icon(kind, id, size = 44, extra) {
   c.setAttribute('aria-hidden', 'true');
   const g = c.getContext('2d');
   if (kind !== 'find' && kind !== 'icon' && kind !== 'wall' && kind !== 'floor') {
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(Pics.get(kind, id), 0, 0, c.width, c.height);
+    Pics.when(kind, id, c, (pic, late) => {
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(pic, 0, 0, c.width, c.height);
+      if (late && c.isConnected && !noFade.matches) c.animate({ opacity: [0, getComputedStyle(c).opacity] }, 180);
+    });
     return c;
   }
   g.lineJoin = g.lineCap = 'round';

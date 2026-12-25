@@ -339,12 +339,13 @@ const Outlook = (() => {
     k.pop();
   }
   // k: a kit whose shadows fall on the lawn. Gives the group that holds ground, trees and what moves.
-  function garden(k, { W, D, season: s = 0, yard = 0 }, live = []) {
+  function* garden(k, { W, D, season: s = 0, yard = 0 }, live = []) {
     const F = D + yard, // the front fence keeps clear of a terrace
       r = rng(21),
       g = new THREE.Group(),
       X = W / 2;
     g.add(lie(s, W, D));
+    yield;
     const trees = [];
     const tree = (kind, x, z, size, y) => {
       trees.push({ kind, x, y: y ?? -0.1 + smooth(0, 16, Math.abs(x) - X - 4) * 1.6, z, ry: r() * TAU, size });
@@ -363,6 +364,7 @@ const Outlook = (() => {
         tuft(k, x, z, s, r);
         flower(k, x, 0.18 + r() * 0.12, z, BLOOMS[s][i % 3], 0.055 + r() * 0.03);
       }
+      yield;
       picket(k, [q * (X + 3.1), -3.4], [q * (X + 3.1), F + 1.6]);
       picket(k, [q * (X + 3.1), F + 1.6], [q * 1.9, F + 2.3]);
       for (let i = 0; i < 5; i++) bush(k, q * (2.7 + i * 1.35), F + 1.35 + r() * 0.3, 0.42 + r() * 0.14, s, r);
@@ -383,6 +385,7 @@ const Outlook = (() => {
           z = shoreZ(x) + 2.6 + r() * 1.4;
         i % 3 ? tuft(k, x, z, s, r) : k.add(GEO.sph(8, 6), vary('#c9c0b6', r(), 0.3), [x, -0.08, z], [0.28 + r() * 0.3, 0.2 + r() * 0.14, 0.26]);
       }
+      yield;
     }
     // stepping stones
     for (let i = 0; i < 8; i++) {
@@ -439,5 +442,34 @@ const Outlook = (() => {
     }
     return g;
   }
-  return { pane, light, frame, garden };
+  // The garden is half of all the work of building a room, and stays the same while you change what is inside. So each kind of room (who) keeps
+  // its own and only takes it along, until its size or the season is another one.
+  const kept = {};
+  // makes it ready, bit by bit
+  function* grow(who, o) {
+    const key = [o.W, o.D, o.season, o.yard || 0, !!World.green?.group].join();
+    if (kept[who]?.key !== key) {
+      const k = new Kit(),
+        L = [],
+        g = yield* garden(k, o, L);
+      yield;
+      const q = kept[who];
+      if (q?.key === key) return; // somebody needed it at once in the meantime
+      if (q) {
+        q.g.removeFromParent();
+        q.g.traverse((m) => (m.isInstancedMesh && m.dispose(), m.userData.lent || m.geometry?.dispose()));
+      }
+      g.add(k.mesh('dry', true));
+      g.traverse((m) => m.geometry && ((m.userData.lent = !!m.userData.keep), (m.userData.keep = 2))); // whoever clears the room leaves these alone
+      kept[who] = { key, g, L };
+    }
+  }
+  function around(who, o, live = []) {
+    inOneGo(grow(who, o));
+    const q = kept[who];
+    q.g.removeFromParent();
+    live.push(...q.L);
+    return q.g;
+  }
+  return { pane, light, frame, around, grow };
 })();

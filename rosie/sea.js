@@ -336,6 +336,7 @@ const Sea = (() => {
       r = rng(17),
       { height, shoreAt, beachW } = H;
     f.made = 4; // stone, whatever the colour says
+    f.b = k.b; // drawn together with the rest
     for (const [x, z, R, h] of ROCKS) {
       // one leaning mass, narrower at the waist where the waves have worn it, with a fallen piece at its foot
       const lean = (r() - 0.5) * 0.9,
@@ -354,7 +355,7 @@ const Sea = (() => {
       for (const [a, b, q] of [[0.35, 0.3, 0.85], [-0.3, 0.1, 0.6]]) green.e(q > 0.7 ? '#c9d2b8' : '#ffffff', [x + lean * R + R * a, h + 0.5, z + b], [q, q * 0.8, q]);
       f.e('#a39699', [x - R * 1.2, 0, z + R * 0.5], [R * 0.5, R * 0.55, R * 0.45]);
     }
-    W.scene.add(f.mesh('lit', false), grassy(green));
+    W.scene.add(grassy(green));
     // tide pool with a starfish
     {
       const x = 1.7,
@@ -667,8 +668,9 @@ const Sea = (() => {
       const o = q.mesh('folk', false),
         u = new Kit();
       u.s('#26324c', [-s * 0.06, -0.03, 0.17], [0.5, 0.58, 0.26]);
-      u.s('#ffffff', [0.17, 0.24, 0.39], [0.17, 0.19, 0.08], [0, 0, 0], 'glow', 0);
-      u.s('#ffffff', [-0.15, -0.2, 0.4], [0.08, 0.08, 0.05], [0, 0, 0], 'glow', 0);
+      const gleam = col('#ffffff').multiplyScalar(1.8); // brighter than white, so it shines at night too, in one mesh with the pupil
+      u.s(gleam, [0.17, 0.24, 0.39], [0.17, 0.19, 0.08], [0, 0, 0], 'lit', 0);
+      u.s(gleam, [-0.15, -0.2, 0.4], [0.08, 0.08, 0.05], [0, 0, 0], 'lit', 0);
       const pupil = u.mesh('folk', false);
       o.add(pupil);
       g.add(o);

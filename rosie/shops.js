@@ -1096,13 +1096,12 @@ const Shops = (() => {
     view = [];
     live = [];
     const T = THEMES[id],
-      P = new Room3(o.season),
-      out = new Kit();
+      P = new Room3(o.season);
     stands = T.stands;
     P.pig = o.pig;
-    P.g.add(Room.shell(P.k, out, { w: W, d: D, season: o.season, wall: T.wall, floor: T.floor, live }));
+    P.g.add(Room.shell(P.k, 'shop', { w: W, d: D, season: o.season, wall: T.wall, floor: T.floor, live }));
     T.build(P);
-    P.g.add(P.k.mesh('dry'), out.mesh('dry', true));
+    P.g.add(P.k.mesh('dry'));
     pets = [];
     if (id === 'cot1')
       o.pets.slice(0, 4).forEach((pet, i) => {

@@ -34,6 +34,13 @@ const Plants = (() => {
       g.quadraticCurveTo(L * 0.45, -L * 0.52, L, 0);
       g.quadraticCurveTo(L * 0.45, L * 0.52, 0, 0);
     },
+    // short and plump, with a blunt tip: the leaves of the crowns
+    plump(g, L) {
+      g.moveTo(0, 0);
+      g.bezierCurveTo(L * 0.14, -L * 0.42, L * 0.74, -L * 0.46, L * 0.98, -L * 0.05);
+      g.quadraticCurveTo(L * 1.02, 0, L * 0.98, L * 0.05);
+      g.bezierCurveTo(L * 0.74, L * 0.46, L * 0.14, L * 0.42, 0, 0);
+    },
     maple(g, L) {
       const P = [0, 0, 0.12, -0.42, 0.3, -0.3, 0.5, -0.62, 0.62, -0.28, 1, 0, 0.62, 0.28, 0.5, 0.62, 0.3, 0.3, 0.12, 0.42];
       for (let i = 0; i < P.length; i += 2) g.lineTo(P[i] * L, P[i + 1] * L);
@@ -48,7 +55,7 @@ const Plants = (() => {
     for (let i = 0; i < o.n; i++) {
       const k = i / o.n,
         a = r() * TAU,
-        d = Math.sqrt(r()) * (R - o.len * 0.8) * (1 - k * 0.12),
+        d = Math.sqrt(r()) * (R - o.len * 1.12) * (1 - k * 0.12), // every leaf ends inside its own picture
         x = cx + Math.cos(a) * d,
         y = cy + Math.sin(a) * d * 0.94,
         up = (cy - y) / R,
@@ -59,22 +66,23 @@ const Plants = (() => {
       g.rotate(o.flower ? r() * TAU : Math.atan2(y - cy, x - cx) + (r() - 0.5) * 1.5);
       if (o.flower) {
         const q = L * 0.46;
-        g.fillStyle = rgb(v + 14, v + 4, v + 8);
+        const w = clamp(v + 26, 176, 255); // blossom is thin: light comes through, so it never gets dark
+        g.fillStyle = rgb(w, w - 9, w - 4);
         for (let p = 0; p < 5; p++) {
           g.beginPath();
           g.ellipse(Math.cos(p * 1.257) * q, Math.sin(p * 1.257) * q, q * 0.78, q * 0.6, p * 1.257, 0, TAU);
           g.fill();
         }
-        g.fillStyle = rgb(v * 0.92, v * 0.62, v * 0.62);
+        g.fillStyle = rgb(w * 0.98, w * 0.78, w * 0.8);
         g.beginPath();
-        g.arc(0, 0, q * 0.3, 0, TAU);
+        g.arc(0, 0, q * 0.27, 0, TAU);
         g.fill();
       } else {
         g.fillStyle = o.paint ? o.paint(v, k) : grey(v, k * 5);
         g.beginPath();
         LEAF[o.shape || 'oval'](g, L);
         g.fill();
-        g.strokeStyle = 'rgba(70,60,60,.2)';
+        g.strokeStyle = 'rgba(70,60,60,.13)';
         g.lineWidth = 1.6;
         g.beginPath();
         g.moveTo(L * 0.1, 0);
@@ -100,7 +108,7 @@ const Plants = (() => {
         g.stroke();
         snow.push([x, y - t * 0.55, x2, y2 - t * 0.55, t]);
         if (t < 3.4) {
-          if (berry && r() < 0.5) snow.push([x2, y2]);
+          if (berry && r() < 0.16) snow.push([x2, y2]);
           return;
         }
         go(x2, y2, a - 0.3 - r() * 0.4, L * (0.72 + r() * 0.16), t * 0.72);
@@ -111,7 +119,7 @@ const Plants = (() => {
     for (const s of snow) {
       if (s.length === 2) continue;
       g.strokeStyle = '#f4f8ff';
-      g.lineWidth = s[4] * 0.62 + 1;
+      g.lineWidth = s[4] * 0.7 + 2.4; // soft and thick, it hides most of the twig
       g.beginPath();
       g.moveTo(s[0], s[1]);
       g.lineTo(s[2], s[3]);
@@ -119,7 +127,7 @@ const Plants = (() => {
     }
     for (const s of snow)
       if (s.length === 2) {
-        g.fillStyle = '#d8323f';
+        g.fillStyle = '#d9505a';
         g.beginPath();
         g.arc(s[0], s[1], 7.5, 0, TAU);
         g.fill();
@@ -402,8 +410,8 @@ const Plants = (() => {
     sheet((g, r, s) => {
       if (s === 1) (twigs(g, CELL.broad, r, 1), twigs(g, CELL.small, r));
       else {
-        clump(g, CELL.broad, r, [{ n: 60, len: 58, shape: 'maple' }, 0, { n: 74, len: 40, flower: 1 }, { n: 58, len: 58 }][s]);
-        clump(g, CELL.small, r, { n: 105, len: 40 });
+        clump(g, CELL.broad, r, [{ n: 84, len: 50, shape: 'maple' }, 0, { n: 96, len: 38, flower: 1 }, { n: 100, len: 44, shape: 'plump' }][s]);
+        clump(g, CELL.small, r, { n: 135, len: 34, shape: 'plump' });
       }
       needles(g, CELL.needle, r, s === 1);
       strands(g, CELL.strand, r, s === 1);
@@ -411,7 +419,7 @@ const Plants = (() => {
     });
   const herbSheet = () =>
     sheet((g, r, s) => {
-      clump(g, CELL.ever, r, { n: 62, len: 58 });
+      clump(g, CELL.ever, r, { n: 104, len: 44, shape: 'plump' });
       reeds(g, r, s);
       tall(g, r, s);
       HEADS[s].forEach((h, i) => head(g, 64 + i * 128, 320, h));
@@ -459,13 +467,18 @@ const Plants = (() => {
       return this.p.length / 3 - 1;
     }
     // a painted card: centre, half-width along a, half-height along b, b points up the picture
+    // n and c may be functions of the corner, so that a crown is shaded as one round thing
     card(m, a, b, cell, n, c, k, c2 = c) {
       const e = [
         [-1, -1],
         [1, -1],
         [1, 1],
         [-1, 1],
-      ].map(([x, y]) => this.v(m.clone().addScaledVector(a, x).addScaledVector(b, y), n, uvOf(cell, (x + 1) / 2, (1 - y) / 2), y > 0 ? c2 : c, k));
+      ].map(([x, y]) => {
+        const p = m.clone().addScaledVector(a, x).addScaledVector(b, y),
+          q = n.isVector3 ? n : n(p);
+        return this.v(p, q, uvOf(cell, (x + 1) / 2, (1 - y) / 2), n.isVector3 ? (y > 0 ? c2 : c) : c(p, q), k);
+      });
       this.i.push(e[0], e[1], e[2], e[0], e[2], e[3]);
     }
     tube(P, r0, r1, cell, c, sides = 6) {
@@ -519,20 +532,25 @@ const Plants = (() => {
       hi = Math.max(...B.map((b) => b.c.y + b.R * b.f)),
       cy = lerp(lo, hi, 0.3),
       tone = (p, ny) => clamp(0.62 * smooth(lo, hi, p.y) + 0.44 * smooth(-0.7, 0.9, ny), 0, 1),
-      kind = [1, o.ever ? 0 : 1, 0.4];
+      kind = [1, o.ever ? 0 : 1, 0.4],
+      inside = (p, e) => p.clone().sub(e.c).divide(V(1, e.f, 1)).length();
     for (const [P, a, b] of o.trunk || []) s.tube(P, a, b, CELL[o.bark || 'bark'], col(o.wood || '#a87a60'), b > 0.12 || a > 0.12 ? 7 : 5);
     // the heart: rounded lumps that keep the sky from showing through
     const ico = GEO_ICO.attributes.position;
     for (const b of B) {
-      const map = {};
+      const map = {},
+        hid = [],
+        face = [];
       for (let i = 0; i < ico.count; i++) {
         const n = V(ico.getX(i), ico.getY(i), ico.getZ(i)).normalize(),
           key = n.toArray().map((x) => x.toFixed(2)).join();
         if (map[key] == null) {
           const p = n.clone().multiply(V(1, b.f, 1)).multiplyScalar(b.R * (o.core ?? 0.8)).add(b.c);
           map[key] = s.v(p, n, WHITE, light(tone(p, n.y) * 0.62, 0.8), kind);
+          hid[map[key]] = B.some((e) => e !== b && inside(p, e) < e.R * (o.core ?? 0.8) * 0.94);
         }
-        s.i.push(map[key]);
+        face[i % 3] = map[key];
+        if (i % 3 === 2 && !face.every((q) => hid[q])) s.i.push(...face); // what lies inside a neighbour is never seen
       }
     }
     const total = B.reduce((a, b) => a + b.R * b.R, 0),
@@ -545,16 +563,19 @@ const Plants = (() => {
           q = Math.sqrt(1 - u * u),
           d = V(q * Math.cos(w), u, q * Math.sin(w)),
           p = d.clone().multiply(V(1, b.f, 1)).multiplyScalar(b.R * (0.86 + r() * 0.2)).add(b.c);
-        if (B.some((e) => e !== b && p.clone().sub(e.c).divide(V(1, e.f, 1)).length() < e.R * 0.74)) continue;
-        const nn = V(p.x - (o.mid?.[0] || 0), (p.y - cy) * 1.1, p.z).normalize().lerp(d, 0.55).normalize(),
-          f = d.clone().add(V(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.95)).normalize(),
+        if (B.some((e) => e !== b && inside(p, e) < e.R * 0.8)) continue;
+        // every corner looks away from the middle of its lump and of the tree: no card shows its flat face
+        const nn = (c) => {
+            const m = c.clone().sub(b.c).divide(V(1, b.f, 1)).normalize();
+            return V(c.x - (o.mid?.[0] || 0), (c.y - cy) * 1.1, c.z).normalize().lerp(m, 0.6).normalize();
+          },
+          f = d.clone().add(V(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.95)).add(V(0, 0.12, 0.75)).normalize(), // turned a little to the camera, which looks north: the outline is made of leaves, not of card edges
           e = up.clone().add(V(p.x * 0.5, 0, p.z * 0.5)).add(V(r() - 0.5, 0, r() - 0.5));
         e.addScaledVector(f, -e.dot(f)).normalize();
-        const z = o.size * (0.78 + r() * 0.44),
+        const z = o.size * (0.9 + r() * 0.4),
           a = V(0, 0, 0).crossVectors(e, f).multiplyScalar(z),
-          j = 0.93 + r() * 0.14,
-          t = tone(p, nn.y);
-        s.card(p, a, e.multiplyScalar(z), CELL[o.cell], nn, light(t * 0.86, j), [1, 0, 1], light(Math.min(1, t * 1.05 + 0.1), j));
+          j = 0.95 + r() * 0.1;
+        s.card(p, a, e.multiplyScalar(z), CELL[o.cell], nn, (c, n) => light(tone(c, n.y), j), [1, 0, 1]);
       }
     // hanging strands, two rings
     for (let i = 0; i < (o.strands || 0); i++) {
@@ -627,7 +648,7 @@ const Plants = (() => {
         [[[0.1, 0.1, 0.1], [0.4, 0, 0.35], [0.75, -0.16, 0.6]], 0.17, 0.05],
         [[[-0.1, 0.1, 0.1], [-0.45, 0, 0.3], [-0.85, -0.16, 0.45]], 0.17, 0.05],
       ],
-      leaf: [['#93b04c', '#a3b24a'], ['#5f9a70', '#568f6c'], ['#a5d85e', '#92cf58'], ['#55ab50', '#4aa352']],
+      leaf: [['#d9cd5a', '#e2c156'], ['#5f9a70', '#568f6c'], ['#a5d85e', '#92cf58'], ['#55ab50', '#4aa352']],
     },
     apple: {
       cell: 'broad', cards: 150, size: 0.46, flat: 0.86, seed: 9,
@@ -695,6 +716,8 @@ const Plants = (() => {
       off+=vec3(sin(uTime*2.3+position.x*3.+position.z*2.+at.x),sin(uTime*2.9+position.x*2.6-position.z*3.+at.z)*.8,cos(uTime*2.1+position.z*3.4))*.028*aK.z*(.45+gu);
       transformed+=off*mat3(instanceMatrix)/dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz);`),
             );
+        // snow lies on the round top of the whole crown; the leaves only fray its edge
+        s.fragmentShader = s.fragmentShader.replace(/diffuseColor\.rgb=mix\(diffuseColor\.rgb,vec3\(\.93,\.96,1\.\),uSnow\*smoothstep\(\.45,\.72,normalize\(vWN\)\.y\)\);/, 'float lf=sampledDiffuseColor.g-.72; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.96,1.)*(1.+lf*.22),uSnow*smoothstep(.12,.5,normalize(vWN).y+lf*.8));');
         // far away the small gaps between leaves close instead of the leaves thinning out
         s.fragmentShader = LOD + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.a*=1.+lod(vMapUv)*.3;');
       },
@@ -875,7 +898,7 @@ const Plants = (() => {
     };
     const trees = (W.trees = []),
       add = (k, x, z, s, o = {}) => {
-        const t = { x, z, y: height(x, z) - 0.05, s, r: KINDS[k].lean || k === 'apple' || k === 'cherry' ? (r() - 0.5) * 0.7 : r() * TAU, v: r(), k, ...o };
+        const t = { x, z, y: height(x, z) - 0.05, s, r: (r() - 0.5) * (k === 'bush' ? 1.6 : 0.8), v: r(), k, ...o };
         if (k === 'apple' || k === 'cherry') t.fruit = 1;
         T[k].push(t);
         if (k !== 'bush') trees.push(t);
@@ -1063,9 +1086,9 @@ const Plants = (() => {
         H = 0.27 + ((i * 2) % 3) * 0.07,
         dx = Math.cos(a),
         dz = Math.sin(a),
-        w = 0.03,
+        w = 0.036,
         q = (o, y, k, t) => gs.v(V(dx * (R + o) - dz * w * k, y, dz * (R + o) + dx * w * k), dn, WHITE, [t, t, t], [0, 0, 0]),
-        e = [q(0, 0, -1, 0), q(0, 0, 1, 0), q(0.05, H * 0.6, 0.85, 0.6), q(0.05, H * 0.6, -0.85, 0.6), q(0.17, H, 0, 1)];
+        e = [q(0, 0, -1, 0), q(0, 0, 1, 0), q(0.045, H * 0.62, 0.95, 0.6), q(0.045, H * 0.62, -0.95, 0.6), q(0.16, H, 0, 1)];
       gs.i.push(e[0], e[1], e[2], e[0], e[2], e[3], e[3], e[2], e[4]);
     }
     const gu = { uDry: { value: col('#e8d58a') } },
@@ -1135,9 +1158,9 @@ const Plants = (() => {
       W1 = [1, 1, 1],
       stemC = [0.95, 0.95, 0.95];
     for (const [x, z, H, q] of [
-      [0, 0, 0.4, 0.105],
-      [0.17, 0.08, 0.31, 0.092],
-      [-0.15, 0.1, 0.27, 0.085],
+      [0, 0, 0.4, 0.122],
+      [0.17, 0.08, 0.31, 0.105],
+      [-0.15, 0.1, 0.27, 0.096],
     ]) {
       fs.card(V(x * 0.7, H / 2, z * 0.7), V(0.012, 0, 0), V(x * 0.3, H / 2, z * 0.3 - 0.02), [440, 440, 10, 10], dn, stemC, [0, 0, 0]);
       fs.card(V(x, H, z), V(q, 0, 0), V(0, q * 0.8, -q * 0.62), CELL.head, dn, W1, [1, 0, 0]);
@@ -1150,7 +1173,7 @@ const Plants = (() => {
     // painted cards crossed: reeds in the shallows, tall flowers against walls and hedges
     const cross = (cell, w, h) => {
       const s = new Shape();
-      for (const a of [0.25, 1.75]) s.card(V(0, h / 2, 0), V(Math.cos(a) * w, 0, Math.sin(a) * w), V(0, h / 2, 0), cell, dn, [0.7, 0.76, 0.8], [0, 0, 0], [1.08, 1.06, 1]);
+      for (const a of [0.25, 1.75]) s.card(V(0, h / 2, 0), V(Math.cos(a) * w, 0, Math.sin(a) * w), V(0, h / 2, 0), cell, dn, [0.7, 0.76, 0.8], [1, 0, 0], [1.08, 1.06, 1]);
       return s.geo();
     };
     const Rd = [],
@@ -1189,8 +1212,10 @@ const Plants = (() => {
     }
     for (const [x, z] of [[12, -8.2], [12.6, -8.5], [13.3, -8.3], [14, -8.6], [14.7, -8.3], [15.4, -8.6], [20.9, -3.4], [21, -4.2], [20.8, -5], [2.4, 10.6], [3, 10.2], [3.6, 10.8], [16.6, 11.4], [17.1, 10.7], [17.4, 11.9], [-15.6, -2.9], [-16.3, -3.1], [-17, -2.9]])
       if (pathD(x, z) > 0.2 && built(x, z) > 0.1 && pondD(x, z) > 0.4) Su.push({ x, z, y: height(x, z) - 0.03, s: 0.85 + r() * 0.35, r: (r() - 0.5) * 0.7 });
-    const reedsB = new Bank(scene, cross(CELL.reed, 0.5, 1.6), flowerM, Rd, { h: 0.7, r: 1, far: 60 }),
-      tallB = new Bank(scene, cross(CELL.tall, 0.4, 1.25), flowerM, Tl, { h: 0.5, r: 0.8, far: 60 });
+    // reeds and tall flowers are one mesh: the same two cards, the picture next to it, a little smaller
+    const stalks = [...Rd, ...Tl.map((o) => ({ ...o, s: o.s * 0.8, h: 0.98, tall: 1 }))],
+      stalkB = new Bank(scene, cross(CELL.reed, 0.5, 1.6), flowerM, stalks, { h: 0.7, r: 1, far: 60 });
+    stalks.forEach((o, i) => stalkB.tint.set([o.tall ? 0.25 : 0, 1, 1], i * 3));
     const ss = new Shape();
     ss.card(V(0, 0.75, 0), V(0.028, 0, 0), V(0, 0.75, 0.03), [440, 440, 10, 10], dn, stemC, [0, 0, 0]);
     for (const [y, s] of [[0.45, 1], [0.7, -1], [0.95, 1]]) ss.card(V(s * 0.2, y, 0.05), V(s * 0.21, 0.09, 0.05), V(0, 0.07, -0.12), CELL.leaf, dn, stemC, [0, 0, 0]);
@@ -1213,15 +1238,18 @@ const Plants = (() => {
     dg.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3));
     dg.setAttribute('color', new THREE.Float32BufferAttribute(dc, 3));
     dg.setAttribute('aS', new THREE.Float32BufferAttribute(ds, 3));
-    const du = { ...U, px: W.pu?.px || { value: 700 }, dim: { value: 1 } },
+    const du = { ...U, px: W.pu?.px || { value: 700 }, dim: { value: 1 }, kind: { value: new THREE.Vector2() } },
       drop = new THREE.Points(
         dg,
         new THREE.ShaderMaterial({
           uniforms: du,
-          vertexShader: `uniform vec3 uFocus;uniform float uBend,uTime,uWind,px;attribute vec3 aS,color;varying vec3 vC;varying float vA;
+          vertexShader: `uniform vec3 uFocus;uniform float uBend,uTime,uWind,px;uniform vec2 kind;attribute vec3 aS,color;varying vec3 vC;varying float vA;
 void main(){float q=fract(uTime*(.055+.03*aS.y)+aS.x),a=aS.y*40.;vec3 p=position;float R=aS.z*(.5+1.1*aS.x);p.xz+=vec2(cos(a),sin(a))*R+vec2(q*q*2.2*uWind+sin(q*9.+a)*.35,cos(q*7.+a)*.35);p.y+=mix(2.9*aS.z,.06,q);
-vC=color;vA=a+q*11.;vec2 d=p.xz-uFocus.xz;p.y-=dot(d,d)*uBend;vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=.2*smoothstep(0.,.04,q)*smoothstep(1.,.95,q)*smoothstep(4.,7.,-m.z)*px/-m.z;}`,
-          fragmentShader: `uniform float dim;varying vec3 vC;varying float vA;void main(){vec2 p=gl_PointCoord-.5;float c=cos(vA),s=sin(vA);p=mat2(c,-s,s,c)*p;p.y*=2.+.8*sin(vA*1.7);if(length(p)>.44)discard;gl_FragColor=vec4(vC*(.9+.12*s)*dim,1.);
+vC=color;vA=a+q*11.;vec2 d=p.xz-uFocus.xz;p.y-=dot(d,d)*uBend;vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=mix(.22,.09,kind.y)*smoothstep(0.,.04,q)*smoothstep(1.,.95,q)*smoothstep(4.,7.,-m.z)*px/-m.z;}`,
+          fragmentShader: `uniform float dim;uniform vec2 kind;varying vec3 vC;varying float vA;void main(){vec2 p=gl_PointCoord-.5;float c=cos(vA),s=sin(vA);p=mat2(c,-s,s,c)*p;p.y*=mix(1.5+.5*sin(vA*1.7),1.,kind.y);
+// a pointed leaf with its rib, a petal with a notch, or a crumb of snow
+float w=mix(.27*(1.-p.x*p.x*5.),sqrt(max(0.,.19-p.x*p.x)),max(kind.x,kind.y));if(abs(p.y)>w||(kind.x>.5&&p.x>.3+abs(p.y)*.9))discard;
+gl_FragColor=vec4(vC*(.9+.12*s)*dim*(1.-.22*smoothstep(.05,.02,abs(p.y))*(1.-max(kind.x,kind.y))),1.);
 #include <colorspace_fragment>
 }`,
         }),
@@ -1244,7 +1272,7 @@ vC=color;vA=a+q*11.;vec2 d=p.xz-uFocus.xz;p.y-=dot(d,d)*uBend;vec4 m=viewMatrix*
       tree.paint(s);
       herb.paint(s);
       extra.uBare.value = s === 1 ? 1 : 0;
-      extra.uCool.value.setRGB(...[[1.12, 0.86, 0.92], [0.84, 0.98, 1.3], [1.02, 0.94, 1.14], [0.74, 0.95, 1.16]][s]); // the shade under leaves
+      extra.uCool.value.setRGB(...[[1.12, 0.86, 0.92], [0.84, 0.98, 1.3], [1.16, 1.06, 1.24], [0.74, 0.95, 1.16]][s]); // the shade under leaves
       extra.uTall.value = [1.05, 0.6, 0.9, 1.1][s];
       gu.uDry.value.set(['#f0d890', '#e9dcb8', '#d6ee9a', '#e6e08a'][s]);
       const k = new THREE.Color();
@@ -1258,12 +1286,12 @@ vC=color;vA=a+q*11.;vec2 d=p.xz-uFocus.xz;p.y-=dot(d,d)*uBend;vec4 m=viewMatrix*
       lone.instanceColor.needsUpdate = true;
       flowers.keep = s === 1 ? 0.22 : 1;
       grass.keep = s === 1 ? 0.34 : 1;
-      tallB.keep = s === 1 ? 0.5 : 1;
+      stalkB.keep = s === 1 ? (Rd.length + Tl.length / 2) / stalks.length : 1; // the reeds stand first in the list
       sunB.on = s === 3;
-      drop.visible = s !== 1;
+      du.kind.value.set(s === 2 ? 1 : 0, s === 1 ? 1 : 0);
       const A = drop.geometry.attributes.color;
       D.forEach((t, i) => {
-        for (let j = 0; j < 9; j++) k.set(pal(t, s)).toArray(A.array, (i * 9 + j) * 3);
+        for (let j = 0; j < 9; j++) k.set(s === 1 ? '#ffffff' : pal(t, s)).toArray(A.array, (i * 9 + j) * 3);
       });
       A.needsUpdate = true;
       dirty = true;

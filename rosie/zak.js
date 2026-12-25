@@ -27,7 +27,7 @@ const Zak = (() => {
   FOLK3.gran = () =>
     folk3('gran', (D) => {
       D.bone('body', 'in', ...BODY).bone('head', 'body', ...rel(HEAD, BODY));
-      D.o = { hip: 0.5, size: 1, armZ: 0.34, gait: 'stroll', habit: 'laugh', blink: 3.9, tall: 2.08, back: 0, pic: [1.3, 0.42, 5.6] };
+      D.o = { hip: 0.5, hipX: LEG[0], knee: LEG[1] - KNEE[1], foot: [0.1, 0.075, 0.17], size: 1, armZ: 0.34, gait: 'stroll', habit: 'laugh', blink: 3.9, tall: 2.08, back: 0, pic: [1.3, 0.42, 5.6] };
       S.forEach((s, i) => {
         D.bone('arm' + i, 'body', ...rel(side(ARM, s), BODY)).bone('el' + i, 'arm' + i, ...rel(side(ELBOW, s), side(ARM, s)));
         D.bone('leg' + i, 'in', ...side(LEG, s)).bone('kn' + i, 'leg' + i, ...rel(side(KNEE, s), side(LEG, s)));

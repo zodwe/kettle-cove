@@ -4562,3 +4562,182 @@ body:has(#care:not([hidden])) #catch {
     object-fit: contain;
   }
 }
+
+/* the names of a shop's stands say what is open, so the big title is for screen readers only */
+#sheet.low header:has(.stands) :is(h2, .bag) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (min-width: 560px) and (min-height: 481px) {
+  /* a mouse cannot push the row along: all of them at once */
+  #sheet .stands {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  #sheet .stands button {
+    flex: 1 0 auto;
+    padding: 4px 10px 4px 6px;
+    justify-content: center;
+  }
+}
+/* pictures that lead to a group further down the page */
+#sheet .jumps {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+}
+#sheet .jumps button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 60px;
+  padding: 2px;
+  border-radius: 18px 16px 19px 15px;
+  background: #1f46570d;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.1;
+}
+#tray {
+  flex-wrap: wrap;
+}
+#tray nav {
+  flex: 0 0 100%;
+  display: flex;
+  gap: 7px;
+}
+#tray nav button {
+  flex: 1;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 15px;
+}
+@media (max-height: 480px) {
+  #tray nav {
+    display: none;
+  }
+}
+/* the whole tile shows the thing in your room; the button on it still buys */
+.tile {
+  position: relative;
+}
+.tile .see {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: none;
+}
+.tile .see[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px var(--ink);
+}
+.tile .see ~ :is(.buy, .lock) {
+  position: relative;
+}
+.tile .see ~ .lock {
+  pointer-events: none;
+}
+.tile em.new {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  z-index: 1;
+  padding: 3px 9px 4px;
+  border-radius: 12px 10px 13px 9px;
+  background: var(--ink);
+  color: #fff;
+  font: 400 14px/1.1 'Yusei Magic', sans-serif;
+  pointer-events: none;
+}
+/* a tile that is alone in its row lies down */
+.tiles.wide {
+  grid-template-columns: 1fr;
+}
+.tiles.wide .tile {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  align-content: center;
+  justify-items: center;
+}
+.tiles.wide .tile > canvas {
+  grid-row: 1 / 4;
+  scale: 0.9;
+}
+@media (max-width: 559px), (max-height: 480px) {
+  /* every stand of a big shop in one row under your thumb: pictures, and the name of the open one */
+  #sheet .stands.many {
+    justify-content: space-between;
+    gap: 3px;
+    padding-inline: 8px;
+  }
+  #sheet .stands.many button {
+    flex: 1 0 48px;
+    justify-content: center;
+    padding: 4px;
+  }
+  #sheet .stands.many button canvas {
+    scale: 1.2;
+  }
+  #sheet .stands.many button[aria-pressed='true'] {
+    flex: 0 0 auto;
+    padding: 4px 12px;
+  }
+  #sheet .stands.many button[aria-pressed='true'] canvas {
+    display: none;
+  }
+  #sheet .stands.many button[aria-pressed='false'] span {
+    display: none;
+  }
+}
+@media (max-width: 899px) and (min-height: 481px) {
+  /* the two magnifying buttons make way for the names over the tray */
+  body:has(#tray nav) #look :is([data-in], [data-out]) {
+    bottom: calc(174px + var(--sb));
+  }
+  body:has(#tray:not([hidden]) nav) #catch {
+    bottom: calc(252px + var(--sb));
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #sheet.low > div {
+    max-height: 66%;
+  }
+  #sheet .jumps button {
+    min-height: 48px;
+    grid-auto-flow: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+}
+/* a phone on its side: the guesses stand in the corner beside the cafe, not over the counter and the guests */
+@media (max-height: 480px) and (orientation: landscape) {
+  #crave {
+    left: calc(8px + var(--sl));
+    bottom: calc(8px + var(--sb));
+    transform: none;
+    gap: 5px;
+    padding: 5px 8px 7px 4px;
+  }
+  #crave > :is(i, canvas) {
+    zoom: 0.72;
+  }
+  #crave button {
+    width: 54px;
+    height: 54px;
+  }
+  #crave button :is(i, canvas) {
+    zoom: 0.66;
+  }
+}
+/* close together, whatever needs you lies on top of what is still cooking */
+.dial:not(.raw) {
+  z-index: 4;
+}
