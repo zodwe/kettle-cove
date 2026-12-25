@@ -2378,6 +2378,9 @@ input {
   align-items: center;
   gap: 4px;
 }
+.tips.team {
+  margin: 0 0 14px;
+}
 #night .wage small {
   font-size: 14px;
   color: #a8293f;

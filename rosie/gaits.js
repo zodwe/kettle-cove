@@ -406,6 +406,28 @@
       swing(k, s, 0.75, 0.2, 0.25);
       tail(0, c * 0.5 * k);
     } },
+    tilly: { a: 0.68, A: 0.95, d: 0.56, D: 0.38, h: 0.014, q: 0.02, n: 0.3, wet: 1, f(k, s, c, u, st) {
+      // along a wall that only she can see: one foot right before the other, the tail straight up
+      M.rz += s * 0.05 * k;
+      M.bz -= s * 0.09 * k;
+      M.hx -= 0.08 * k;
+      swing(k, s, 0.3, 0.15);
+      tail(0.35 * k, sin(st * 0.5) * 0.3 * k);
+    } },
+    bristle: { a: 0.5, A: 0.8, D: 0.36, h: 0.02, q: 0.05, n: 0.6, f(k, s, c, u) {
+      // trots with the elbows out, all elbows and good will
+      swing(k, s, 0.55, 0.9, 0.35);
+      M.bz += s * 0.08 * k;
+      M.hx += (0.06 + c * 0.05) * k;
+      M.by += s * 0.1 * k;
+    } },
+    marjoram: { a: 0.55, A: 0.82, d: 0.5, h: 0.018, q: 0.03, n: 0.25, up: 0.02, min: 5, f(k, s, c, u, st) {
+      // small unhurried steps, paws folded; only the ears say how fast it really goes
+      both(k * (1 - u * 0.5), -0.62, -0.02, -1.0);
+      M.hx += 0.08 * k;
+      M.hz += sin(st * 0.5) * 0.05 * k;
+      ears((0.35 + 0.35 * u + c * 0.12) * k);
+    } },
     barley: { a: 0.62, A: 0.88, d: 0.58, h: 0.03, q: 0.05, n: 0.35, up: 0.02, min: 4.6, f(k, s, c, u, st) {
       // ambles, paws on a round belly, thinking of soup
       both(k * (1 - u * 0.8), -0.5, 0.06, -0.95);

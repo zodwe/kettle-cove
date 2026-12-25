@@ -274,7 +274,11 @@
     // what names something that does not exist is let go, or the page could not open
     if (typeof o.me !== 'string') o.me = null;
     for (const id in o.staff) STF[id] ? (o.staff[id] = clamp(Math.round(o.staff[id]) || STF[id].skill, 1, 5)) : delete o.staff[id];
-    for (const k in o.shift) if (!o.staff[o.shift[k]] || STF[o.shift[k]].role !== k) delete o.shift[k];
+    // everybody of a role who works today; there used to be only one of each
+    for (const k in o.shift) {
+      o.shift[k] = [...new Set([].concat(o.shift[k]))].filter((id) => typeof id === 'string' && o.staff[id] && STF[id].role === k);
+      if (!o.shift[k].length) delete o.shift[k];
+    }
     if (!CLOTHS.some((c) => c.id === o.cloth)) o.cloth = f.cloth;
     if (!COUNTERS.some((c) => c.id === o.bench)) o.bench = f.bench;
     if (!PETS.some((p) => p.id === o.pet)) o.pet = null;
@@ -683,7 +687,17 @@
     B.made += n;
     return n;
   }
-  const jarRate = () => avg() * 10 * (S.shift.keep ? 1 + 1.2 * S.staff[S.shift.keep] : 1); // coins an hour while away
+  // who is on shift, of one role or of all
+  const onShift = (role) => [].concat(S.shift[role] || []),
+    working = (id) => onShift(STF[id].role).includes(id),
+    comeToWork = (id) => (S.shift[STF[id].role] = [...onShift(STF[id].role).filter((k) => k !== id), id]),
+    goHome = (id) => {
+      const role = STF[id].role,
+        L = onShift(role).filter((k) => k !== id);
+      if (L.length) S.shift[role] = L;
+      else delete S.shift[role];
+    };
+  const jarRate = () => avg() * 10 * (1 + onShift('keep').reduce((n, id) => n + 1.2 * S.staff[id], 0)); // coins an hour while away
   function earn(n) {
     n = Math.round(n);
     if (phase === 'open') (run.coins += n), (S.till += n); // in the jar until you go to bed
@@ -970,7 +984,6 @@
     floats = [],
     bits = [],
     loot = [],
-    runner = null,
     cookT = 0,
     flow = 0,
     sheetOn = false,
@@ -986,8 +999,7 @@
     held = [], // plates in your hands: { dish, c, q, m }
     ready = [], // plates waiting on the slate
     jobs = [], // what you were told to do next
-    soil = [], // dirt: { id, x, z, k: how far cleaned, tb: which table }
-    maid = null;
+    soil = []; // dirt: { id, x, z, k: how far cleaned, tb: which table }
   const NOHAT = { bear: ['sou', 'beret'], hedgehog: ['sou', 'beret', 'straw'], frog: ['beret', 'glasses', 'flower'] }, // ears, spines and eyes that would poke through
     LOOKS = [];
   for (const [sp, cols] of [
@@ -1030,7 +1042,6 @@
     flow = 0;
     showFlow();
     fest = null;
-    runner = null;
     bench = null;
     queue = [];
     Care.stop();
@@ -2578,7 +2589,7 @@ let n = 0;
   }
   const makes = (i) => Kitchen.BY[S.bar[i]] || {},
     // an idle one for this dish, the quickest first
-    freeRing = (dish) => kitsFor(dish).filter((i) => !pans[i]).sort((a, b) => (makes(a).quick || 1) - (makes(b).quick || 1))[0] ?? -1,
+    freeRing = (dish, ok = () => true) => kitsFor(dish).filter((i) => !pans[i] && ok(i)).sort((a, b) => (makes(a).quick || 1) - (makes(b).quick || 1))[0] ?? -1,
     // are all of its kind at work, or about to be?
     allBusy = (dish) => {
       const L = kitsFor(dish);
@@ -2662,7 +2673,7 @@ let n = 0;
     const [plate] = L.splice(i, 1);
     // it was cooked for somebody else who wants the same: they swap places
     if (plate.c !== c) {
-      const mine = [...held, ...ready, ...(runner?.L || []), ...Town.crew.map((b) => b.plate), ...pans].find((p) => p && p.c === c);
+      const mine = [...held, ...ready, ...carried(), ...pans].find((p) => p && p.c === c);
       if (mine) mine.c = plate.c;
       else if (plate.c.st === 'cook') plate.c.st = 'order';
     }
@@ -2873,7 +2884,7 @@ let n = 0;
       hands(y, held);
       plate.q === 2 ? gesture(y, 'star-' + kitOf(p.dish), 1.4) : gesture(y, 'off-' + kitOf(p.dish), 0.8);
       // somebody else carries it to the table: you only take it as far as the slate
-      if (runner && !fetching(plate)) todo({ k: 'drop' }, held.length >= hands3());
+      if (Town.has('run') && !fetching(plate)) todo({ k: 'drop' }, held.length >= hands3());
     }
   }
   const fetching = (p) => jobs.some((j) => j.k === 'serve' && j.o.dish === p.dish);
@@ -2975,13 +2986,17 @@ let n = 0;
     tipsToday = () => (S.dawn.tips ||= { all: 0, you: 0, by: {} });
   function share(n) {
     // coin by coin, round the table, so that everybody has the same to the coin at most
-    const L = ['', ...Town.crew.map((b) => b.id).filter((id) => STF[id])],
+    // with more than three helpers you keep a quarter, and they share the rest
+    const L = Town.crew.map((b) => b.id),
       t = tipsToday();
     let you = 0;
     for (let i = 0; i < n; i++) {
-      const id = L[(t.turn = ((t.turn || 0) + 1) % L.length)];
-      if (id) t.by[id] = (t.by[id] || 0) + 1;
-      else you++;
+      t.turn = ((t.turn || 0) + 1) % 840;
+      if (t.turn % Math.min(4, L.length + 1) === 0) you++;
+      else {
+        const id = L[(t.next = ((t.next ?? -1) + 1) % L.length)];
+        t.by[id] = (t.by[id] || 0) + 1;
+      }
     }
     t.all += n;
     t.you += you;
@@ -3141,10 +3156,9 @@ let n = 0;
       }
     gossip(dt);
     work(dt);
-    if (!run.shut) for (const b of Town.crew) S.dawn.crew[b.id] = 1; // whoever works is paid tonight, also when they came later
-    chefs(dt);
-    servers(dt);
-    cleaners(dt);
+    // whoever works is paid tonight, by the hour: half a day is half the wage
+    if (!run.shut) for (const b of Town.crew) S.dawn.crew[b.id] = Math.min(1, (S.dawn.crew[b.id] || 0) + dt / (DAY_LEN * CLOSE));
+    crewWork(dt);
     plates(dt);
     if (run.last && !folk.length) {
       // the last crumbs, unless nobody feels like it
@@ -3164,7 +3178,7 @@ let n = 0;
       Sound.play('clean');
       if (L === held) hands(Town.you, held), emote(Town.you, 'icon:bin', 1.2);
     }
-    const all = [...held, ...ready, ...(runner?.L || []), ...Town.crew.map((b) => b.plate), ...pans];
+    const all = [...held, ...ready, ...carried(), ...pans];
     for (const c of folk) if (c.st === 'cook' && !all.some((p) => p?.c === c)) c.st = 'order';
     // the menu changed while everything was cooking: what it needs comes out as soon as a place is free
     if (folk.some((c) => c.st === 'order' && !kitsFor(c.dish).length)) setBar();
@@ -3299,11 +3313,13 @@ let n = 0;
   }
   // is this spot taken by somebody who stands there, you or another helper?
   const NEAR = 0.52,
-    ASIDE = [[0.6, 0], [-0.6, 0], [1.1, 0], [-1.1, 0], [0, 0.6]],
+    ASIDE = [0.6, 1.1, 1.7, 2.3].flatMap((d) => [[d, 0], [-d, 0], [0, d], [d * 0.7, d * 0.7], [-d * 0.7, d * 0.7], [0, -d]]),
     taken = (b, x, z) => {
       for (let i = -1; i < Town.crew.length; i++) {
         const o = i < 0 ? Town.you : Town.crew[i];
-        if (o !== b && !o.path.length && Math.hypot(o.x - x, o.z - z) < NEAR) return true;
+        if (o === b) continue;
+        const [X, Z] = o.path.length ? (i < 0 ? [99, 99] : o.path[o.path.length - 1]) : [o.x, o.z]; // a helper on the way counts where they are going
+        if (Math.hypot(X - x, Z - z) < NEAR) return true;
       }
       return false;
     };
@@ -3316,7 +3332,7 @@ let n = 0;
       if (taken(b, x, z))
         for (const [s, d] of ASIDE) {
           const [X, Z] = Room.collide(x + s, z + d);
-          if (Math.hypot(X - x - s, Z - z - d) > 0.2 || taken(b, X, Z)) continue;
+          if (taken(b, X, Z) || (z > Room.COUNTER.z) !== (Z > Room.COUNTER.z)) continue; // on this side of the counter
           x = X; // beside them
           z = Z;
           break;
@@ -3343,7 +3359,7 @@ let n = 0;
       b.goal = '';
       b.act = null;
       say(b, BREAKS[id]?.[0]);
-      if ((S.saw.rest = (S.saw.rest || 0) + 1) < 3) toast(`${STF[id].name} needs a break. Over to you!`, 'staff:' + id);
+      if (!Town.crew.some((o) => o !== b && o.duty.role === b.duty.role) && (S.saw.rest = (S.saw.rest || 0) + 1) < 3) toast(`${STF[id].name} needs a break. Over to you!`, 'staff:' + id);
     }
     const o = b.off;
     if (!sendTo(b, 'break', ...o.at, dt, sp)) return true;
@@ -3359,12 +3375,19 @@ let n = 0;
     say(b, BREAKS[id]?.[1]);
     return false;
   }
-  function chefs(dt) {
-    const id = S.shift.cook,
-      b = id && Town.crew.find((b) => b.id === id);
-    if (!b || run.shut) return;
-    const sk = S.staff[id],
+  // Several of a kind share the work: whatever one of them is on the way to (b.duty) the others leave alone.
+  const spare = (b, k, v) => !Town.crew.some((o) => o !== b && o.duty[k] === v);
+  function crewWork(dt) {
+    if (run.shut) return;
+    for (const b of Town.crew) WORK[b.duty.role]?.(b, dt);
+  }
+  function cooking(b, dt) {
+    const id = b.id,
+      my = b.duty,
+      sk = S.staff[id],
       sp = 3.2 + sk * 0.5;
+    my.c = null;
+    my.k = -1;
     if ((b.hold = (b.hold || 0) - dt) > 0) return;
     if (b.plate) {
       // from the stove to the slate, on foot
@@ -3373,11 +3396,11 @@ let n = 0;
       if (putDown(b, L)) (b.plate = null), (b.hold = 0.2);
       return;
     }
-    if (resting(b, dt, sp, !pans.some((p) => p?.chef))) return;
+    if (resting(b, dt, sp, !pans.some((p) => p?.chef === id))) return;
     // What is on the stove goes first, then the next order. Three stars and more take whatever is close by; a beginner runs along the bench.
     const plan = sk > 2;
-    let i = plan ? pressing(b, sp) : pans.findIndex((p) => p?.chef && (panState(p) === 'burnt' || (p.t > p.len + p.off && ready.length < 4)));
-    if (i < 0) i = pans.findIndex((p) => p?.chef && !p.turned && p.t > p.len * p.turn && p.t < p.len);
+    let i = plan ? pressing(b, sp) : pans.findIndex((p) => p?.chef === id && (panState(p) === 'burnt' || (p.t > p.len + p.off && ready.length < 4)));
+    if (i < 0) i = pans.findIndex((p) => p?.chef === id && !p.turned && p.t > p.len * p.turn && p.t < p.len);
     if (i >= 0) {
       if (!sendTo(b, 'r' + i, ...Room.toRing(i), dt, sp)) return;
       b.ry = Math.PI;
@@ -3393,34 +3416,40 @@ let n = 0;
       }
       return;
     }
-    const L = folk.filter((c) => c.st === 'order' && c.t > 2.6 - sk * 0.4 && !allBusy(c.dish) && !jobs.some((j) => j.o === c)).sort((a, b) => a.id - b.id); // whoever came first, also when their first plate was burnt
+    const place = (dish) => freeRing(dish, (i) => spare(b, 'k', i)),
+      L = folk.filter((c) => c.st === 'order' && c.t > 2.6 - sk * 0.4 && !allBusy(c.dish) && !jobs.some((j) => j.o === c) && spare(b, 'c', c) && place(c.dish) >= 0).sort((a, b) => a.id - b.id); // whoever came first, also when their first plate was burnt
     let c = L[0],
-      free = c ? freeRing(c.dish) : -1;
+      free = c ? place(c.dish) : -1;
     if (plan) {
       // of the first few orders the one that is quickest begun, but nobody is passed over for long
       let best = 1e9;
       for (let m = 0; m < L.length && m < 4; m++) {
         const o = L[m];
         for (const k of kitsFor(o.dish)) {
-          const n = pans[k] ? 1e9 : farTo(b, k, sp) + (makes(k).quick || 1) - Math.max(0, o.w - 12) * 0.12 - (b.goal === 'n' + k ? 0.4 : 0);
+          const n = pans[k] || !spare(b, 'k', k) ? 1e9 : farTo(b, k, sp) + (makes(k).quick || 1) - Math.max(0, o.w - 12) * 0.12 - (b.goal === 'n' + k ? 0.4 : 0);
           if (n < best) (best = n), (c = o), (free = k);
         }
       }
     }
     if (c && free >= 0) {
+      my.c = c;
+      my.k = free;
       if (!sendTo(b, 'n' + free, ...Room.toRing(free), dt, sp)) return;
       b.ry = Math.PI;
       b.hold = 0.9 - sk * 0.12;
       gesture(b, 'pick', 0.45);
       startPan(c, free, id);
+      my.c = null;
+      my.k = -1;
       return;
     }
     // nothing to do yet: wait beside what will be ready next
     let soon = -1;
-    if (plan) for (let k = 0; k < pans.length; k++) if (pans[k]?.chef && (soon < 0 || pans[k].len - pans[k].t < pans[soon].len - pans[soon].t)) soon = k;
+    if (plan) for (let k = 0; k < pans.length; k++) if (pans[k]?.chef === id && (soon < 0 || pans[k].len - pans[k].t < pans[soon].len - pans[soon].t)) soon = k;
     if (soon >= 0) sendTo(b, 'w' + soon, ...Room.toRing(soon), dt, sp) && (b.ry = Math.PI);
-    else if (sendTo(b, 'home', ...Room.HOME.cook, dt, sp)) b.ry = 0;
+    else if (sendTo(b, 'home', ...waitAt(b, Room.HOME.cook), dt, sp)) b.ry = 0;
   }
+  const carried = () => Town.crew.flatMap((b) => [...b.duty.L, b.plate]); // the plates in the hands of the staff
   const farTo = (b, i, sp) => Math.abs(Room.toRing(i)[0] - b.x) / sp; // seconds to walk there
   // the pan that needs the cook first, or -1: the closest, sooner still when it will not wait
   function pressing(b, sp) {
@@ -3428,7 +3457,7 @@ let n = 0;
       least = 1e9;
     for (let i = 0; i < pans.length; i++) {
       const p = pans[i];
-      if (!p?.chef) continue;
+      if (p?.chef !== b.id) continue;
       const done = panState(p) === 'burnt' || (p.t > p.len + p.off && ready.length < 4);
       if (!done && !(!p.turned && p.t > p.len * p.turn && p.t < p.len)) continue;
       const n = farTo(b, i, sp) + (done ? 0.3 - Math.max(0, p.t - p.len) * 0.5 : 0.2) - (b.goal === 'r' + i ? 0.4 : 0);
@@ -3436,45 +3465,68 @@ let n = 0;
     }
     return at;
   }
-  function servers(dt) {
-    if (!runner || run.shut) return;
-    const b = runner.b,
-      sk = S.staff[S.shift.run],
+  // where somebody waits when there is nothing to do: side by side with the others of their kind
+  const BESIDE = [0, 0.95, -0.95, 1.9, -1.9],
+    waitAt = (b, [x, z]) => {
+      let n = 0;
+      for (const o of Town.crew) {
+        if (o === b) break;
+        if (o.duty.role === b.duty.role) n++;
+      }
+      return n ? Room.collide(x + (BESIDE[n] || 0), z) : [x, z];
+    };
+  function serving(b, dt) {
+    const my = b.duty,
+      sk = S.staff[b.id],
       sp = 2.5 + sk * 0.65,
       cap = sk > 3 ? 2 : 1,
-      wants = (p) => folk.find((c) => c === p.c && fits(c, [p])) || folk.find((c) => fits(c, [p]));
-    if (resting(b, dt, sp, !runner.L.length)) return;
-    if (runner.L.length && (runner.L.length >= cap || !ready.length || runner.full)) {
-      if (!runner.full && runner.L.length > 1) {
+      wants = (p) => folk.find((c) => c === p.c && fits(c, [p])) || folk.find((c) => fits(c, [p]) && spare(b, 'c', c)),
+      way = (o, x, z) => Math.hypot(x - o.x, z - o.z);
+    my.c = null;
+    if (my.p && !ready.includes(my.p)) my.p = null;
+    if (resting(b, dt, sp, !my.L.length)) return void (my.p = null);
+    if (!my.p && (!my.L.length || (my.L.length < cap && !my.full))) {
+      // the next plate nobody is coming for yet; the last one goes to whoever is closer
+      const L = ready.filter((p) => spare(b, 'p', p)),
+        at = L[0] && Room.toPass(ready.indexOf(L[0]), b.x, b.z);
+      if (at && (L.length > 1 || !Town.crew.some((o) => o !== b && o.duty.role === 'run' && !o.off && !o.duty.p && !o.duty.L.length && way(o, ...at) < way(b, ...at) - 0.3))) my.p = L[0];
+    }
+    if (my.L.length && !my.p) {
+      if (!my.full && my.L.length > 1) {
         // two plates: the nearer table first
-        const [p, q] = runner.L.map((p) => wants(p)),
-          way = (c) => Math.hypot(Room.TB[c.tb][0] - b.x, Room.TB[c.tb][1] - b.z);
-        if (p && q && way(q) < way(p)) runner.L.reverse(), hands(b, runner.L);
+        const [c, d] = my.L.map(wants);
+        if (c && d && way(b, ...Room.TB[d.tb]) < way(b, ...Room.TB[c.tb])) my.L.reverse(), hands(b, my.L);
       }
-      runner.full = 1;
-      const c = wants(runner.L[0]);
+      my.full = 1;
+      const c = wants(my.L[0]);
       if (!c) {
-        runner.L.shift(); // nobody wants it any more
-        return hands(b, runner.L);
+        my.L.shift(); // nobody wants it any more
+        return hands(b, my.L);
       }
+      my.c = c;
       if (!sendTo(b, 's' + c.id, ...Room.toTable(c.tb, b.x, b.z), dt, sp)) return;
-      serve(c, runner.L, 1);
-      hands(b, runner.L);
+      serve(c, my.L, 1);
+      my.c = null;
+      hands(b, my.L);
       return;
     }
-    runner.full = 0;
-    const p = ready[0];
-    if (p) {
-      if (!sendTo(b, 'p' + ready.length, ...Room.toPass(0, b.x, b.z), dt, sp)) return;
-      runner.L.push(ready.shift());
+    my.full = 0;
+    if (my.p) {
+      const i = ready.indexOf(my.p);
+      if (!sendTo(b, 'p' + i, ...Room.toPass(i, b.x, b.z), dt, sp)) return;
+      my.L.push(...ready.splice(i, 1));
+      my.p = null;
       b.goal = '';
-      hands(b, runner.L);
-    } else if (sendTo(b, 'home', ...(sk > 2 ? Room.collide(Room.toPass(0, b.x, 9)[0] - 0.85, Room.toPass(0, b.x, 9)[1]) : Room.HOME.run), dt, sp)) b.ry = 0; // beside the slate, where the next plate will be
+      hands(b, my.L);
+      return;
+    }
+    // beside the slate, where the next plate will be
+    const [x, z] = Room.toPass(0, b.x, 9);
+    if (sendTo(b, 'home', ...waitAt(b, sk > 2 ? Room.collide(x - 0.85, z) : Room.HOME.run), dt, sp)) b.ry = 0;
   }
-  function cleaners(dt) {
-    if (!maid || run.shut) return;
-    const b = maid.b,
-      sk = S.staff[S.shift.clean],
+  function cleaning(b, dt) {
+    const my = b.duty,
+      sk = S.staff[b.id],
       sp = 2.3 + sk * 0.6,
       busy = jobs[0]?.k === 'clean' ? jobs[0].o : null;
     if (bagBy === b || (!b.off && binFull() && !bagBy && !jobs.some((j) => j.k === 'bin'))) {
@@ -3487,12 +3539,12 @@ let n = 0;
       if (b.act === 'scrub') b.act = null; // you are taking it out
       return;
     }
-    if (!soil.includes(maid.d) || maid.d === busy)
-      maid.d = soil.filter((d) => d !== busy).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) + (p.tb === undefined ? 3 : 0) - Math.hypot(q.x - b.x, q.z - b.z) - (q.tb === undefined ? 3 : 0))[0] || null;
-    const d = maid.d;
+    if (!soil.includes(my.d) || my.d === busy)
+      my.d = soil.filter((d) => d !== busy && spare(b, 'd', d)).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) + (p.tb === undefined ? 3 : 0) - Math.hypot(q.x - b.x, q.z - b.z) - (q.tb === undefined ? 3 : 0))[0] || null;
+    const d = my.d;
     if (!d) {
       if (b.act === 'scrub') b.act = null;
-      if (sendTo(b, 'home', ...Room.HOME.clean, dt, sp)) b.ry = 0;
+      if (sendTo(b, 'home', ...waitAt(b, Room.HOME.clean), dt, sp)) b.ry = 0;
       return;
     }
     const at = d.tb === undefined ? Room.collide(d.x + 0.45, d.z + 0.3) : Room.toTable(d.tb, b.x, b.z);
@@ -3502,13 +3554,16 @@ let n = 0;
     scrub(d, dt * (0.2 + 0.18 * sk));
     if (!soil.includes(d)) b.act = null;
   }
+  const WORK = { cook: cooking, run: serving, clean: cleaning };
   /* how the day breathes: a quiet start, the lunch rush, golden hour, then one last guest */
   const LUNCH = 0.32,
     pace = (f) => (f < 0.14 ? 1.25 : f < LUNCH ? 1.05 : f < 0.56 ? 0.72 : f < 0.76 ? 1 : 1.2);
   /* closing time: everybody takes a bow behind the counter */
+  const box3 = new THREE.Box3();
   function shutting(dt) {
     const was = run.shut,
-      t = (run.shut += dt),
+      late = was > 1.1 && was < 1.2 && Town.crew.some((b) => b.path.length) && (run.wait = (run.wait || 0) + dt) < 4, // the bow waits for whoever has furthest to walk
+      t = (run.shut += late ? 0 : dt),
       at = (s) => was < s && t >= s,
       line = [Town.you, ...Town.crew];
     if (!was) {
@@ -3520,9 +3575,15 @@ let n = 0;
       pans = Array(12).fill(null);
       for (const b of line) hands(b, []), (b.off = null);
       held = [];
-      if (runner) runner.L = [];
+      for (const b of Town.crew) Object.assign(b.duty, { L: [], p: null, c: null, d: null, k: -1 });
+      // far enough back that nobody's nose, ears or hat reaches the counter in the bow, the tall ones further than the small
+      const wide = Room.SIZES[UPGRADES.filter((u) => u.room && S.own[u.id]).length][0] - 1.5,
+        gap = Math.min(1.3, wide / Math.max(1, line.length - 1)),
+        tall = (b) => (b.R.g.updateMatrixWorld(true), box3.setFromObject(b.R.inner), box3.max.y - box3.min.y);
+      line.sort((p, q) => p.x - q.x); // nobody has to cross over
       line.forEach((b, i) => {
-        b.path = Room.path(b.x, b.z, Room.OX + (i - (line.length - 1) / 2) * 1.3, Room.CHEF);
+        const z = clamp(Room.COUNTER.z - Room.COUNTER.d - 0.08 - Math.max(0.9, tall(b) * 0.66), 0.12, Room.CHEF);
+        b.path = Room.path(b.x, b.z, Room.OX + (i - (line.length - 1) / 2) * gap, z);
       });
       $('glow').className = 'dusk';
       if (!soil.length) {
@@ -3533,7 +3594,7 @@ let n = 0;
       }
     }
     for (const b of line) if (Town.go(b, dt, 6)) b.ry = 0;
-    if (at(1.2)) for (const b of line) gesture(b, 'bow', 1.4);
+    if (at(1.2)) for (const b of line) if (!b.path.length) gesture(b, 'bow', 1.4);
     if (at(1.3)) Sound.play('bell');
     if (at(2.5)) for (const b of line) gesture(b, 'wave', 1.2);
     if (at(3.5)) closeDay();
@@ -3675,7 +3736,6 @@ let n = 0;
     $('over').classList.remove('tight');
     // the cafe is shut, but the day goes on outside until you go to bed
     Town.dropStaff();
-    runner = null;
     clearFolk();
     flow = 0;
     showFlow();
@@ -3732,7 +3792,6 @@ let n = 0;
     phase = 'fest';
     walk = false;
     Town.dropStaff();
-    runner = null;
     clearFolk();
     outdoors();
     Town.toBeach();
@@ -3783,7 +3842,6 @@ let n = 0;
     clock = Math.max(clock, CLOSE * DAY_LEN);
     walk = false;
     Town.dropStaff();
-    runner = null;
     flow = 0;
     showFlow();
     if (festsSeen() === 3 && S.dayIn === DAYS_PER_SEASON - 1) setTimeout(() => toast('Oom’s blessing: +25%'), 600);
@@ -3811,13 +3869,28 @@ let n = 0;
     if (S.season === FIRST) S.year++;
     return true;
   }
+  // a big team is told of by the job, so that the evening stays short: [{ id: who stands for them, ids, name }]
+  const TEAM = { run: 'servers', cook: 'cooks', clean: 'cleaners', keep: 'keepers' };
+  function team(ids) {
+    const one = (id) => ({ id, ids: [id], name: STF[id].name });
+    if (ids.length < 5) return ids.map(one);
+    return Object.keys(TEAM).flatMap((k) => {
+      const L = ids.filter((id) => STF[id].role === k);
+      return L.length > 1 ? [{ id: L[0], ids: L, name: `${L.length} ${TEAM[k]}` }] : L.map(one);
+    });
+  }
+  // on top of the staff page: how many work today, as many as you like
+  function shiftLine() {
+    const L = Object.keys(TEAM).filter((k) => onShift(k).length).map((k) => { const n = onShift(k).length; return `<span><i data-i="staff:${onShift(k)[0]}:34"></i>${n} ${n > 1 ? TEAM[k] : TEAM[k].slice(0, -1)}</span>`; });
+    return L.length ? `<div class="tips team"><b>On shift</b>${L.join('')}</div>` : '';
+  }
   // the tips of the day, and who gets what
   function tipLine() {
     const t = S.dawn.tips;
     if (!t?.all) return '';
-    const L = Object.entries(t.by).filter(([id]) => STF[id]);
+    const L = team(Object.keys(t.by).filter((id) => STF[id]));
     if (!L.length) return `<div class="tips"><i data-i="icon:heart:24"></i><b>Tips ${num(t.all)}, all yours</b></div>`;
-    return `<div class="tips"><i data-i="icon:heart:24"></i><b>Tips ${num(t.all)}</b><span><i data-i="icon:coin:24"></i>You ${num(t.you)}</span>${L.map(([id, n]) => `<span><i data-i="staff:${id}:30"></i>${STF[id].name} ${num(n)}</span>`).join('')}</div>`;
+    return `<div class="tips"><i data-i="icon:heart:24"></i><b>Tips ${num(t.all)}</b><span><i data-i="icon:coin:24"></i>You ${num(t.you)}</span>${L.map((g) => `<span><i data-i="staff:${g.id}:30"></i>${g.name} ${num(g.ids.reduce((n, id) => n + t.by[id], 0))}</span>`).join('')}</div>`;
   }
   // how it went, when the cafe has shut
   function shutCard(won) {
@@ -3929,10 +4002,10 @@ let n = 0;
         more: Math.max(0, L.length - 3),
       };
     // wages come out of the jar, then out of the purse, and never leave you owing anything
-    if (S.shift.keep) crew[S.shift.keep] = 1;
+    for (const id of onShift('keep')) crew[id] = 1;
     let left = till + S.coins;
     sum.crew = Object.keys(crew).filter((id) => S.staff[id]).map((id) => {
-      const n = Math.min(left, wageOf(STF[id]));
+      const n = Math.min(left, Math.round(wageOf(STF[id]) * Math.min(1, crew[id] || 0)));
       left -= n;
       return { id, n };
     }).filter((x) => x.n);
@@ -3945,6 +4018,10 @@ let n = 0;
       sum.tips = { all: t.all, you: t.you };
       for (const c of sum.crew) c.tip = t.by[c.id] || 0;
     }
+    sum.crew = team(sum.crew.map((c) => c.id)).map((g) => {
+      const L = sum.crew.filter((c) => g.ids.includes(c.id));
+      return { id: g.id, name: g.ids.length > 1 ? g.name : '', n: L.reduce((n, c) => n + c.n, 0), tip: L.reduce((n, c) => n + (c.tip || 0), 0) };
+    });
     S.till = 0;
     S.dawn = { pts: { ...S.pts }, got: {}, served: S.served, crew: {} };
     return sum;
@@ -4210,8 +4287,8 @@ let n = 0;
       { id: 'flip', low: 1, text: () => (cueing() ? TURN[kitOf(cueing().dish)] : 'Wait...'), mode: () => (cueing() ? 'tap' : 'wait'), when: () => phase === 'open' && pans.some((p) => p && !p.turned && p.t < p.len), at: () => dial(pans.indexOf(cueing() || pans.find((p) => p && !p.turned && p.t < p.len))), done: () => S.served > 0 || pans.some((p) => p?.turned) },
       { id: 'gold', low: 1, text: () => (!cooked() ? 'Wait for gold' : panState(cooked()) === 'gold' ? 'It’s ready!' : 'Take it off!'), mode: () => (cooked() ? 'tap' : 'wait'), when: () => phase === 'open' && pans.some(Boolean) && !held.length, at: () => dial(pans.indexOf(cooked() || pans.find(Boolean))), done: () => S.served > 0 || held.length > 0 },
       { id: 'carry', text: 'Carry it over', when: () => phase === 'open' && held.length && first(['cook', 'order']), at: () => bub(folk.find((c) => fits(c))), done: () => S.served > 0 },
-      { id: 'bin', text: 'The bin is full!', when: () => phase === 'open' && binFull() && !maid && !bagBy, at: () => World.project(Room.BIN()[0], 1, Room.BIN()[1]), done: () => S.scrubbed > BIN_FULL && S.bin < 2 },
-      { id: 'scrub', text: 'Tap to scrub', when: () => phase === 'open' && soil.length && !maid, at: () => World.project(soil[0].x, soil[0].tb === undefined ? 0.1 : 0.9, soil[0].z), done: () => S.scrubbed > 0 },
+      { id: 'bin', text: 'The bin is full!', when: () => phase === 'open' && binFull() && !Town.has('clean') && !bagBy, at: () => World.project(Room.BIN()[0], 1, Room.BIN()[1]), done: () => S.scrubbed > BIN_FULL && S.bin < 2 },
+      { id: 'scrub', text: 'Tap to scrub', when: () => phase === 'open' && soil.length && !Town.has('clean'), at: () => World.project(soil[0].x, soil[0].tb === undefined ? 0.1 : 0.9, soil[0].z), done: () => S.scrubbed > 0 },
       { id: 'guess', text: 'Guess what they fancy', mode: 'words', when: () => phase === 'open' && craver, at: () => { const r = $('crave').getBoundingClientRect(); return r.width ? [r.x + r.width / 2, r.y - 6] : null; }, done: () => !!run?.guessed },
       { id: 'chat', text: 'Say hi!', secs: 8, when: () => phase === 'open' && S.hints.gold && !first(['order', 'cook', 'talk']) && first(['eat'])?.t < Service.STAY - 1.5, at: () => around(first(['eat']).b, 1.1), done: () => S.hints.chat },
       { id: 'out', text: 'Somebody’s outside!', when: () => free() && phase === 'morning' && S.total > 0 && mover() === 'burl' && Nest.here(Town.you.x), at: () => (near?.word === 'Go out' ? $('act') : World.project(Nest.OX, 0.3, Nest.D - 0.2)), done: () => !!S.here.burl },
@@ -4818,15 +4895,15 @@ let n = 0;
     },
     staff: () => [
       'Staff',
-      `<div class="tiles">${soon(STAFF, 2, (s) => S.staff[s.id])
+      `${shiftLine()}<div class="tiles">${soon(STAFF, 2, (s) => S.staff[s.id])
         .map((s) => {
           const k = S.staff[s.id],
-            on = S.shift[s.role] === s.id;
+            on = !!k && working(s.id);
           return tile(
             `staff:${s.id}:104`,
             s.name,
             k || open(s) ? `<small>${ROLES[s.role][0]}, ${num(wageOf(s))} a day</small>${s.role === 'keep' ? '' : `<small>${['3 breaks', '2 breaks', '2 breaks', '1 break', 'Hardly any breaks'][(k || s.skill) - 1]}</small>`}${starRow(k || s.skill, 'skill')}` : '',
-            !k ? offer(s, `data-hire="${s.id}"`, 'Hire') : !on ? useBtn(`data-shift="${s.id}"`, 'On shift') : (k < 5 ? buyBtn(trainCost(s), `data-train="${s.id}"`, 'Train ') : '') + useBtn(`data-rest="${s.role}"`, 'Day off'),
+            !k ? offer(s, `data-hire="${s.id}"`, 'Hire') : !on ? useBtn(`data-shift="${s.id}"`, 'On shift') : (k < 5 ? buyBtn(trainCost(s), `data-train="${s.id}"`, 'Train ') : '') + useBtn(`data-rest="${s.id}"`, 'Day off'),
             on ? 'on' : k || open(s) ? '' : 'locked',
           );
         })
@@ -5403,15 +5480,14 @@ let n = 0;
       if (!pay(s.cost)) return;
       xpPart(XP_PART.buy);
       S.staff[s.id] = s.skill;
-      const now = S.shift[s.role];
-      if (!now || S.staff[now] < s.skill) S.shift[s.role] = s.id;
+      comeToWork(s.id);
       toast(`${s.name} joined!`, 'staff:' + s.id);
       staffIn();
     } else if (d.shift) {
-      S.shift[STF[d.shift].role] = d.shift;
+      comeToWork(d.shift);
       staffIn();
     } else if (d.rest) {
-      delete S.shift[d.rest];
+      goHome(d.rest);
       staffIn();
     } else if (d.train) {
       const id = d.train;
@@ -5506,20 +5582,16 @@ let n = 0;
   const staffIn = () => {
     if (phase !== 'open') return;
     // only who is off now goes, and what they carried waits on the slate; all the others just work on
-    const on = [S.shift.run, S.shift.clean, S.shift.cook];
+    const on = ['run', 'clean', 'cook'].flatMap(onShift);
     for (const b of Town.crew.filter((b) => !on.includes(b.id))) {
-      const L = [...(runner?.b === b ? runner.L : []), ...(b.plate ? [b.plate] : [])];
+      const L = [...b.duty.L, ...(b.plate ? [b.plate] : [])];
       while (!run.shut && L.length && ready.length < 4) ready.push(L.shift());
-      if (runner?.b === b) runner = null;
-      if (maid?.b === b) maid = null;
       if (bagBy === b) bagBy = null;
       Town.crew.splice(Town.crew.indexOf(b), 1);
       Town.kill(b);
     }
-    for (const p of pans) if (p?.chef) p.chef = S.shift.cook; // a cook sent home leaves the pans to whoever is there now, or to you
-    if (S.shift.run && !runner) runner = { b: Town.staff(S.shift.run, ...Room.HOME.run), L: [], c: null };
-    if (S.shift.clean && !maid) maid = { b: Town.staff(S.shift.clean, ...Room.HOME.clean), d: null };
-    if (S.shift.cook) Town.staff(S.shift.cook, ...Room.HOME.cook);
+    for (const p of pans) if (p?.chef && !on.includes(p.chef)) p.chef = onShift('cook')[0]; // a cook sent home leaves the pans to whoever is there now, or to you
+    for (const id of on) Town.staff(id);
   };
   // the code goes to the clipboard; where that is not allowed it stands there to be copied by hand
   function offerCode() {
@@ -5742,11 +5814,17 @@ let n = 0;
       this.showPals(false);
       this.clearLoot();
     },
-    staff(id, x, z) {
+    has: (role) => Town.crew.some((b) => b.duty.role === role),
+    staff(id) {
       const o = this.crew.find((c) => c.id === id);
       if (o) return o;
-      const b = this.body(STF[id].look, x, z);
+      const role = STF[id].role,
+        n = this.crew.filter((b) => b.duty.role === role).length,
+        [x, z] = Room.HOME[role],
+        b = this.body(STF[id].look, ...(n ? Room.collide(x + (BESIDE[n] || 0), z) : [x, z]));
       b.id = id;
+      // L: plates in their hands; what they are on the way to: p a plate, c a guest, k a place on the bench, d some dirt
+      b.duty = { role, L: [], p: null, c: null, k: -1, d: null };
       this.crew.push(b);
       return b;
     },
@@ -5754,7 +5832,6 @@ let n = 0;
       this.crew.forEach((b) => this.kill(b));
       if (this.crew.includes(bagBy)) bagBy = null; // the bag goes with whoever carried it
       this.crew = [];
-      maid = null;
     },
     dress() {
       const o = this.you,
@@ -6727,7 +6804,7 @@ let n = 0;
     Night.pose();
     for (const b of Town.crew) {
       b.mv = b.path.length && !(b.hold > 0) ? 1 : 0;
-      Town.pose(b, t, dt, Crew.look(b, dt, bagBy === b, maid?.b === b && maid.d?.tb === undefined));
+      Town.pose(b, t, dt, Crew.look(b, dt, bagBy === b, b.duty.role === 'clean' && b.duty.d?.tb === undefined));
       Crew.hold(b);
     }
     if (phase === 'open') {
@@ -8648,7 +8725,7 @@ let n = 0;
     save();
     talk(
       `${L.join('')}${n > 0 ? `<p class="jar"><i data-i="icon:coin:34"></i>${num(n)} from the honesty jar</p>` : ''}<button class="go">${end ? 'Read the letter' : 'Lovely'}</button>`,
-      S.shift.keep ? 'staff-' + S.shift.keep : 'you',
+      onShift('keep')[0] ? 'staff-' + onShift('keep')[0] : 'you',
       'Welcome back!',
     );
     $('talk').onclick = (e) => {
@@ -9144,11 +9221,11 @@ let n = 0;
           for (let i = 0; i < pans.length; i++) if (pans[i] && !pans[i].chef && ['cue', 'gold', 'brown', 'burnt'].includes(panState(pans[i])) && Math.random() < skill) return hitRing(i), panState(pans[i] || { t: 0, len: 1 });
           const s = folk.find((c) => fits(c) && !jobs.some((j) => j.o === c));
           if (s) return hitTable(s), 'serve';
-          if (ready.length && !runner && held.length < hands3()) return hitPass(ready[0]), 'pick';
-          const o = !S.shift.cook && folk.find((c) => c.st === 'order' && !jobs.some((j) => j.o === c));
+          if (ready.length && !Town.has('run') && held.length < hands3()) return hitPass(ready[0]), 'pick';
+          const o = !Town.has('cook') && folk.find((c) => c.st === 'order' && !jobs.some((j) => j.o === c));
           if (o) return hitTable(o), 'order';
-          if (binFull() && !maid) return hitBin(), 'bin';
-          if (soil.length && !maid) return hitDirt(soil[0]), 'clean';
+          if (binFull() && !Town.has('clean')) return hitBin(), 'bin';
+          if (soil.length && !Town.has('clean')) return hitDirt(soil[0]), 'clean';
           return '';
         },
         sheet,

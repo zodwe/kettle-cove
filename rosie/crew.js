@@ -572,6 +572,224 @@ const Crew = (() => {
         }],
       ],
     },
+    tilly: {
+      grip: [0, 1],
+      carry(u, R) {
+        // out on one paw as if it weighed nothing; the tail keeps the balance and the eyes are nearly shut
+        arm(0, 1, -0.7, 1.0, -0.25);
+        if (R.load > 1) arm(1, 1, -0.7, 1.0, -0.25);
+        else arm(1, 1, 0.25, 0.35, -0.3);
+        M.hy -= 0.18;
+        M.hx -= 0.06;
+        M.e0 -= 0.35;
+        M.e1 -= 0.35;
+        M.tail += 0.3;
+        M.tailx += beat(u, 2.4) * 0.5;
+      },
+      done(u) {
+        // one lick of the paw, over the ear: that was easy
+        const k = env(u, 0, 0.16, 0.55, 0.75);
+        arm(0, k, -1.7 + sin(u * 12) * 0.18, 0.28, -1.35);
+        M.hz -= k * 0.2;
+        M.shut += k;
+      },
+      tea(u) {
+        // both paws round the warm cup, eyes closed, the end of the tail going to and fro
+        const f = u % 6.8,
+          up = env(f, 1.8, 2.3, 3.4, 3.9),
+          pr = env(f, 3.9, 4.3, 6.2, 6.7);
+        cup(up);
+        M.shut += up + pr;
+        M.hz += beat(u, 1.4) * 0.12 * pr;
+        M.sq -= 0.03 * pr;
+        M.smile += 0.3 + pr * 0.4;
+        M.tailx += beat(u, 1.8) * 0.6;
+        return up;
+      },
+      idle: [
+        [5, (u) => {
+          // a cup that is not there, right at the edge. One push. Another. She watches it fall, and was never here
+          const k = env(u, 0.3, 0.7, 2.2, 2.5),
+            p = hump(u, 0.9, 1.3) + hump(u, 1.6, 2),
+            see = env(u, 2, 2.2, 2.9, 3.2),
+            me = env(u, 3.2, 3.4, 4.5, 4.9);
+          arm(0, k, -0.85 - p * 0.25, 0.25 + p * 0.35, -0.2);
+          M.hx += (k + see) * 0.14;
+          M.hy += k * 0.15 - me * 0.6;
+          M.hx -= me * 0.2;
+          wide(see);
+          M.shut += me;
+          M.tailx += sin(u * 6) * 0.5 * k;
+        }],
+        [4.4, (u) => {
+          // stretches: arms far out in front, back hollow, tail up, and a big yawn
+          const k = env(u, 0.2, 0.9, 2.4, 3.2),
+            y = env(u, 1, 1.4, 2.3, 2.7);
+          both(k, -1.5, 0.12, -0.05);
+          M.bx += k * 0.32;
+          M.hx -= k * 0.42;
+          M.tail += k * 0.6;
+          M.sq -= k * 0.05;
+          M.open += y;
+          M.shut += y + env(u, 3.2, 3.4, 4, 4.3);
+        }],
+      ],
+    },
+    bristle: {
+      grip: ['two', 'two'],
+      clean(u, R) {
+        // two paws, all his weight, to and fro; now and then he turns round and does the rest with his prickles
+        const k = smooth(0, 0.15, u),
+          f = u % 5,
+          b = env(f, 2.6, 3, 4.5, 4.9) * k,
+          s = beat(u, 11);
+        both(k * (1 - b), -1.15 + s * 0.22, 0.02, -0.12);
+        both(b, -0.3, 0.9, -1.1);
+        M.bx += k * (0.3 + s * 0.05) * (1 - b) - b * 0.2;
+        M.by += b * 3.14;
+        M.y += b * abs(s) * 0.03;
+        M.bz += b * beat(u, 9) * 0.16;
+        M.sq -= R.low ? 0.12 : 0.02;
+        M.shut += b;
+        M.smile += b;
+      },
+      done(u) {
+        // one great shake, from the nose to the last prickle
+        const k = env(u, 0, 0.1, 0.45, 0.75);
+        M.by += k * sin(u * 34) * 0.28 * live;
+        M.hy -= k * sin(u * 34) * 0.2 * live;
+        both(k, -0.2, 0.7, -0.4);
+        M.shut += k;
+        M.joy += env(u, 0.5, 0.55, 0.72, 0.75);
+      },
+      bag(u) {
+        // over the shoulder like a sailor
+        arm(0, 1, -1.5, 0.35, -1.5);
+        arm(1, 1, -0.9, 0.05, -0.4);
+        M.bx += 0.16;
+        M.bz -= 0.08;
+        M.hx -= 0.08;
+        M.bz += beat(u, 4) * 0.05;
+        M.brow += 0.4;
+      },
+      tea(u) {
+        // dunks a biscuit, too long; it is gone. He looks for it, and drinks it instead
+        const f = u % 7,
+          d = env(f, 0.4, 0.7, 1.8, 2.1),
+          see = env(f, 2.1, 2.3, 3.4, 3.7),
+          up = env(f, 4, 4.4, 5.4, 5.8);
+        cup(up);
+        arm(0, d, -1.05 + sin(f * 9) * 0.08, -0.12, -0.6);
+        M.hx += see * 0.28 + d * 0.1;
+        wide(see);
+        M.shut += up;
+        M.joy += env(f, 5.8, 5.9, 6.7, 6.9);
+        return up;
+      },
+      idle: [
+        [4.4, (u) => {
+          // rolls up both sleeves, spits in the paws, ready for anything
+          const a = env(u, 0.1, 0.4, 1.2, 1.4),
+            b = env(u, 1.3, 1.6, 2.4, 2.6),
+            r = env(u, 2.6, 2.8, 4, 4.3);
+          arm(0, a, -0.95, 0.05, -0.1);
+          arm(1, a, -0.9 + sin(u * 10) * 0.15, -0.2, -0.5);
+          arm(1, b, -0.95, 0.05, -0.1);
+          arm(0, b, -0.9 + sin(u * 10) * 0.15, -0.2, -0.5);
+          both(r, -1.0, -0.08 + beat(u, 20) * 0.08, -0.6);
+          M.hx += (a + b) * 0.14;
+          M.hy += (b - a) * 0.2;
+          M.sq += r * beat(u, 10) * 0.02;
+          M.smile += r;
+        }],
+        [4.6, (u) => {
+          // an itch exactly where no paw can reach
+          const k = env(u, 0.1, 0.5, 3.4, 3.8);
+          arm(0, k, -2.4, 0.4 + sin(u * 13) * 0.12, -1.7);
+          arm(1, k, 0.9, 0.2 + sin(u * 13) * 0.1, -1.4);
+          M.bz += sin(u * 6.5) * 0.12 * k;
+          M.hz += k * 0.2;
+          M.browz += k * 0.4;
+          M.joy += env(u, 3.2, 3.3, 4.2, 4.5);
+        }],
+      ],
+    },
+    marjoram: {
+      grip: ['two', 'two'],
+      carry(u, R) {
+        // level as the sea on a still day; only the ears sway
+        both(1, -0.9, 0.0, -0.45);
+        M.shut += 1;
+        M.smile += 0.4;
+        M.hx += 0.05;
+        M.hz *= 0.3;
+        ears(0.3 + beat(u, 2.2) * 0.1);
+      },
+      done(u) {
+        // a pat on the slate: off you go, dear
+        const k = env(u, 0, 0.2, 0.5, 0.75);
+        arm(0, k, -0.85 - max(0, sin(u * 16)) * 0.2, 0.2, -0.3);
+        M.hx += k * 0.12;
+        M.smile += k * 0.5;
+      },
+      start(u) {
+        // everything in at once, without looking, and it is right
+        const k = env(u, 0, 0.14, 0.6, 0.8);
+        arm(0, k, -1.25, 0.45, -0.3);
+        arm(1, k, -1.25 - env(u, 0.3, 0.4, 0.6, 0.8) * 0.3, 0.45, -0.3);
+        M.shut += k;
+        M.hy -= k * 0.3;
+        ears(-k * 0.35);
+      },
+      turn(u) {
+        // listens to the pan, then one small tap with the spoon
+        const k = env(u, 0, 0.12, 0.46, 0.6);
+        arm(0, k, -1.0 - hump(u, 0.28, 0.46) * 0.4, 0.35, -0.4);
+        M.hz += k * 0.24;
+        M.bx += k * 0.1;
+        M.ear0 -= k * 0.6;
+        M.shut += k * 0.6;
+      },
+      tea(u) {
+        // stirs three times one way, once the other, taps the spoon, sips
+        const f = u % 7.6,
+          st = env(f, 0.3, 0.6, 2.8, 3.1),
+          up = env(f, 3.6, 4.2, 5.4, 6);
+        cup(up);
+        arm(0, st, -0.95 + sin(f * 6) * 0.06, -0.02 + cos(f * 6) * 0.07, -0.7);
+        M.hx += st * 0.16;
+        M.shut += up + env(f, 6, 6.2, 7.2, 7.5);
+        M.smile += 0.35;
+        ears(0.2 + up * 0.15);
+        return up;
+      },
+      idle: [
+        [5, (u) => {
+          // lifts a lid that is not there, fans the smell closer, nods: another minute
+          const l = env(u, 0.2, 0.6, 3.2, 3.6),
+            w = env(u, 0.7, 1, 2.6, 2.9);
+          arm(1, l, -1.15, 0.7, -0.4);
+          arm(0, w, -1.1, 0.25 + sin(u * 7) * 0.2, -1.0);
+          M.bx += l * 0.12;
+          M.shut += w;
+          M.hx += (hump(u, 3.2, 3.6) + hump(u, 3.7, 4.1)) * 0.16;
+          ears(0.15 - w * 0.4);
+          M.smile += env(u, 3.2, 3.4, 4.6, 4.9);
+        }],
+        [4.6, (u) => {
+          // straightens the hat, then folds the paws again and waits, as she has always done
+          const k = env(u, 0.2, 0.7, 1.7, 2.2),
+            r = env(u, 2.2, 2.7, 4, 4.5);
+          both(k, -2.3, 0.35, -0.9);
+          M.sq += k * 0.03;
+          both(r, -0.62, -0.02, -1.0);
+          M.bx -= r * 0.03;
+          M.hz += sin(u * 1.4) * 0.08 * r;
+          M.shut += env(u, 2.9, 3.1, 4, 4.3);
+          ears(0.25);
+        }],
+      ],
+    },
   };
   const name = {}; // made once, so that nothing is put together while playing
   for (const w in WAYS) {
