@@ -105,6 +105,8 @@ const Service = (() => {
     jarPop = 0,
     heap,
     fill = 0, // coins that fell in today
+    burp = 0, // seconds since the jar had too much, 0 when it has not
+    popped = 0, // coins it has thrown up again
     next = 0,
     scene;
   const tint = new THREE.Color(),
@@ -147,6 +149,7 @@ const Service = (() => {
 
   /* ---------- coins ---------- */
   const MAXC = 18,
+    FULL = 40, // coins that are too much for the jar
     C = [],
     mat = new THREE.Matrix4(),
     qt = new THREE.Quaternion(),
@@ -174,6 +177,10 @@ const Service = (() => {
         c.up += dt / UP;
         continue;
       }
+      if (c.wait > 0) {
+        c.wait -= dt;
+        continue;
+      }
       c.t += dt / 0.95;
       if (c.t >= 1) {
         C.splice(i, 1);
@@ -193,6 +200,15 @@ const Service = (() => {
         coins.setMatrixAt(n++, mat.compose(v3, qt.setFromEuler(eu), big.setScalar(s)));
         continue;
       }
+      if (c.back) {
+        // up out of the jar and down into it again
+        const u = clamp(c.t, 0, 1),
+          s = Math.sin(Math.PI * u);
+        v3.set(JAR[0] + Math.cos(c.a) * 0.2 * s, JAR[1] + 0.3 + 0.95 * s, JAR[2] + Math.sin(c.a) * 0.14 * s);
+        eu.set(1.1 + u * 15, c.i * 1.3, 0.3);
+        coins.setMatrixAt(n++, mat.compose(v3, qt.setFromEuler(eu), one));
+        continue;
+      }
       const t = clamp(c.t, 0, 1),
         h = HOPS[t < 0.38 ? 0 : t < 0.72 ? 1 : 2],
         u = (t - h[0]) / (h[1] - h[0]);
@@ -205,7 +221,27 @@ const Service = (() => {
     if (n) coins.instanceMatrix.needsUpdate = true;
     jarPop = Math.max(0, jarPop - dt * 3.4);
     const q = Math.sin(jarPop * 9) * 0.16 * jarPop;
-    jar.scale.set(1 - q, 1 + q, 1 - q);
+    // Full to the brim: it holds its breath, swells, and burps a few coins into the air. After that there is room again
+    let wide = 0,
+      tall = 0;
+    if (!burp && fill >= FULL && !calm && !C.length) (burp = 0.001), (popped = 0);
+    if (burp) {
+      burp += dt;
+      const hold = smooth(0, 0.7, burp) * (1 - smooth(0.78, 0.86, burp)),
+        out = smooth(0.78, 0.88, burp) * (1 - smooth(1, 1.35, burp));
+      wide = 0.42 * hold + 0.05 * Math.sin(burp * 46) * hold - 0.16 * out;
+      tall = -0.1 * hold + 0.5 * out;
+      if (burp > 0.8 && !popped) {
+        popped = 1;
+        Sound.play('burp');
+        for (let i = 0; i < 3; i++) C.push({ up: 1, t: 0, back: 1, wait: i * 0.07, a: 1 + i * 2.1, i, ring: tink });
+        puff(JAR[0], JAR[1] + 0.42, JAR[2], 0.1, 0.5, 0.1, 0.42, 0.9, '#fffaf0', 0.7);
+        puff(JAR[0], JAR[1] + 0.36, JAR[2], -0.12, 0.34, 0.15, 0.3, 0.8, '#fffaf0', 0.6);
+        fill = 16;
+      }
+      if (burp > 1.5) burp = 0;
+    }
+    jar.scale.set((1 - q) * (1 + wide), (1 + q) * (1 + tall), (1 - q) * (1 + wide));
     // a full day heaps up over the rim
     const k = 1 - Math.exp(-fill / 45);
     heap.position.y += (0.07 + 0.19 * Math.min(1, k * 1.5) - heap.position.y) * Math.min(1, dt * 6);
@@ -602,6 +638,9 @@ const Service = (() => {
   }
   // plates on the move steam as well
   const trail = (x, y, z, dish) => HOT[dish] && !calm && steam(x, y, z, 0.8);
-  const empty = () => (fill = 0);
-  return { init, tick, plate, sat, guest, place, pay, pop, shower, steam, land, trail, empty, chime, tink, JAR, CUPS, calm, STAY };
+  const empty = () => (fill = burp = 0);
+  return {
+    // for the tests: so many coins are in it
+    stuff: (n) => (fill = n),
+    puff, init, tick, plate, sat, guest, place, pay, pop, shower, steam, land, trail, empty, chime, tink, JAR, CUPS, calm, STAY };
 })();

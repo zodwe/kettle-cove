@@ -2609,9 +2609,14 @@ let n = 0;
     if (!free.length) return false;
     // nobody sits down in the rain, unless there is nothing else
     const dry = ['rain', 'snow'].includes(weather()) ? free.filter((i) => !Room.outside(Room.TB[i][1])) : free,
-      tb = rnd(dry.length ? dry : free),
-      i = run.n++;
-    const due = run.plan.find((p) => !run.seen[p.id] && (last || (clock / (DAY_LEN * CLOSE) >= p.at && i - run.known > 1))), // a friend nobody saw today comes by lamplight
+      i = run.n++,
+      // the friend of somebody who came in a moment ago takes the table beside them, until two tables have been pushed together today (together.js)
+      host = S.total > 1 && (run.paired || 0) < 3 && !last && !Together.done(S.total) && folk.find((c) => c.who && !Shove.BIG.includes(c.who) && ['walk', 'look', 'talk', 'order', 'cook'].includes(c.st) && Together.beside(c.tb, free).length),
+      pals = host ? run.plan.filter((p) => !run.seen[p.id] && (!Shove.BIG.includes(p.id) || Together.rivals(p.id, host.who))) : [],
+      mate = pals.find((p) => Together.rivals(p.id, host.who)) || pals[0],
+      tb = mate ? rnd(Together.beside(host.tb, free)) : rnd(dry.length ? dry : free);
+    if (mate) run.paired = (run.paired || 0) + 1;
+    const due = mate || run.plan.find((p) => !run.seen[p.id] && (last || (clock / (DAY_LEN * CLOSE) >= p.at && i - run.known > 1))), // a friend nobody saw today comes by lamplight
       reg = (due && REG[due.id]) || null,
       who = due?.id;
     if (due) (run.seen[who] = 1), (run.known = i);
@@ -2634,6 +2639,7 @@ let n = 0;
     c.b = Town.body(c.look, ...Room.leave(Math.random() < 0.5));
     c.b.path = Room.comeIn(tb);
     c.gate = c.b.path.length;
+    if (mate) (c.pal = host), (host.pal = c);
     folk.push(c);
     return true;
   }
@@ -2684,6 +2690,7 @@ let n = 0;
       return null;
     }
     const q = (p.turned ? 1 : 0) + (st === 'gold' ? 1 : 0);
+    if (!Cooking.cold(p.dish)) Curls.rise(p.dish, Room.OX + Room.RING(i)[0], Room.BENCH.top + 1.05, Room.RING(i)[1] + 0.1);
     if (q === 2) {
       const [x, z] = Room.RING(i);
       Service.pop(Room.OX + x, 1.6, z, ['#ffe27a', '#fffaf0', '#ffc23d'], 7);
@@ -2801,6 +2808,7 @@ let n = 0;
     if (j.k === 'drop') return Room.toPass(Math.min(3, ready.length), y.x, y.z);
     if (j.k === 'pick') return Room.toPass(Math.max(0, ready.indexOf(j.o)), y.x, y.z);
     if (j.k === 'serve') return Room.toTable(j.o.tb, y.x, y.z);
+    if (j.k === 'tuck') return Room.beside(j.o.tb);
     if (j.k === 'clean') return j.o.tb === undefined ? Room.collide(j.o.x - 0.45, j.o.z + 0.3) : Room.toTable(j.o.tb, y.x, y.z);
     if (j.k === 'lid') return [Room.OX + Study.AT[0] - 0.75, Room.CHEF]; // beside it, so that you can see it too
     if (j.k === 'water') return Room.collide(Room.OX + j.o.x + (j.o.x > 0 ? -0.7 : 0.7), j.o.z + 0.35);
@@ -2826,6 +2834,7 @@ let n = 0;
       (j.k === 'pick' && !ready.includes(j.o)) ||
       (j.k === 'serve' && !(fits(j.o) && folk.includes(j.o))) ||
       (j.k === 'clean' && !soil.includes(j.o)) ||
+      (j.k === 'tuck' && !Naps.cold(j.o)) ||
       (j.k === 'water' && !dryness(j.o.id)) ||
       (j.k === 'lid' && !S.study) ||
       (j.k === 'bin' && !S.bin && bagBy !== y)
@@ -2882,6 +2891,7 @@ let n = 0;
     jobs.shift();
     if (j.k === 'go') return;
     if (j.k === 'lid') return liftLid();
+    if (j.k === 'tuck') return tuckIn(j.o);
     if (['cook', 'ring'].includes(j.k)) y.ry = Math.PI;
     if (j.k === 'cook') {
       const i = freeRing(j.o.dish);
@@ -3090,6 +3100,8 @@ let n = 0;
       }
   };
 
+  // everybody on their feet in the cafe
+  const about = () => [Town.you, ...Town.crew, ...folk.map((c) => c.b), ...Pets.all.map(({ x, z }) => ({ x, z }))];
   // with big tables there are more chairs than the kitchen can feed: nobody comes in to wait for nothing
   const longLine = () => folk.filter((c) => ['walk', 'talk', 'order', 'cook'].includes(c.st)).length >= 8 + S.bar.filter((id) => id && onMenu().some((d) => kitOf(d.id) === Kitchen.BY[id].kit)).length;
   function step(dt) {
@@ -3156,7 +3168,7 @@ let n = 0;
         c.w += dt;
         if (!c.sad && !c.sorry && S.total > 0 && c.w > late() * 0.45) sulk(c);
         // a very long wait: they give up, kindly
-        if (c.w > late() && (S.total > 0 || last) && (c.st !== 'cook' || (last && c.w > late() * 2))) { // after closing time nobody keeps you up for ever
+        if (c.w > late() && (S.total > 0 || last) && (c.st !== 'cook' || (last && c.w > late() * 2)) && !Together.part(c, about())) { // after closing time nobody keeps you up for ever
           c.st = 'leave';
           b.sit = 0;
           if (c.who) say(b, GUESTS[c.who].gone);
@@ -3166,7 +3178,7 @@ let n = 0;
         }
       } else if (c.st === 'eat' && c.t > Service.STAY + (c.treat || 0) && !c.said && lastWord(c)) {
         c.said = c.t; // stays in the chair until you have read it
-      } else if (c.st === 'eat' && c.t > (c.said ? c.said + 4.3 : Service.STAY + (c.treat || 0))) {
+      } else if (c.st === 'eat' && c.t > (c.said ? c.said + 4.3 : Service.STAY + (c.treat || 0)) && !Naps.hold(c) && !Together.part(c, about())) {
         if (c.reg?.id === 'finlo' && S.finlo === 1) {
           S.finlo = 2;
           if (S.here.finlo) later(1, () => toast('Meet Finlo by the quay!', 'folk:finlo'));
@@ -3314,6 +3326,34 @@ let n = 0;
     gesture(Town.you, 'bow', 0.7);
     Sound.play('heart');
   }
+  // somebody has nodded off: a blanket round the shoulders, very quietly
+  function tuckIn(c) {
+    const y = Town.you,
+      [x, z] = spot(c);
+    if (!Naps.tuck(c)) return;
+    y.ry = Math.atan2(c.b.x - y.x, c.b.z - y.z);
+    gesture(y, 'tuck', 1.25);
+    Sound.play('cloth');
+    buzz(8);
+    c.visit = Math.min(1, (c.visit || 0) + 0.25);
+    later(0.7, () => {
+      emote(c.b, 'heart', 1.6);
+      Sound.play('heart');
+      if (c.reg) (S.pts[c.reg.id] = (S.pts[c.reg.id] || 0) + 2), heart(2, x, z);
+    });
+    addXp(XP.heart);
+  }
+  Naps.init({
+    calm,
+    day: () => S.total,
+    ok: (c) => S.total > 1 && phase === 'open' && !run.last && !run.closing && !c.lucky && !c.sad && !c.treat && c.b.z < Room.d,
+    z: (b) => emote(b, 'sleep', 1),
+    begun(c) {
+      Town.unplate(c);
+      if (!S.hints.doze) later(3.4, () => c.doze && ((S.hints.doze = 1), toast('Somebody nodded off. Tuck them in!', 'icon:blanket')));
+    },
+    woke: (c, warm) => warm && later(1.3, () => (emote(c.b, c.reg ? 'heart' : 'star', 1.6), Sound.voice?.(c.b.look, 'happy'))),
+  });
   // friendships suffer too, never below nothing
   function blame(c, n) {
     const id = c.reg.id,
@@ -3349,7 +3389,7 @@ let n = 0;
     const N = L.filter((c) => c.who && !c.sad);
     for (const p of N)
       for (const q of N) {
-        if (p.id >= q.id || Math.hypot(p.b.x - q.b.x, p.b.z - q.b.z) > 4.3) continue;
+        if (p.id >= q.id || Together.busy(p) || Together.busy(q) || Together.soon(p) || Together.soon(q) || Together.rivals(p.who, q.who) || Math.hypot(p.b.x - q.b.x, p.b.z - q.b.z) > 4.3) continue;
         const talk = Gossip.talk(S.guest, p.who, q.who, S.total);
         if (!talk) continue;
         const [one, two] = talk[0][0] === p.who ? [p, q] : [q, p];
@@ -6873,8 +6913,9 @@ let n = 0;
     }
     // the windows at home and in the shops show what time it is
     if (inside(you.x) && (lightT -= dt) < 0) (lightT = 1.5), (Nest.here(you.x) ? Nest : Shops).light();
-    if (run) Shove.tick(dt, folk, soil);
+    if (run) Shove.tick(dt, folk, soil), Together.tick(dt, folk, about(), S.total, soil), Naps.tick(dt, folk);
     Banter.tick(dt, folk);
+    Curls.tick(dt);
     for (const c of folk) {
       Service.guest(c, dt);
       Town.pose(c.b, t, dt, {
@@ -7010,6 +7051,11 @@ let n = 0;
         if (d.px === undefined) return;
         tag('d' + d.id, d.px, d.py, 'mop' + (jobs.some((j) => j.o === d) ? ' up' : ''), '<i data-i="icon:sponge:36"></i>', () => hitDirt(d), (d.k * 100).toFixed(0) + '%');
       });
+      for (const c of folk)
+        if (Naps.cold(c)) {
+          const [x, y] = World.project(c.b.x, c.b.y + c.b.R.tall * 0.55, c.b.z);
+          tag('nap', x, y, 'mop' + (jobs.some((j) => j.k === 'tuck') ? ' up' : ''), '<i data-i="icon:blanket:36"></i>', () => hitTable(c), '100%');
+        }
       if (S.bin >= BIN_FULL * 0.75 && !bagBy) {
         const [a, b] = Room.BIN(),
           [x, y] = World.project(a, 1.25, b);
@@ -8416,13 +8462,20 @@ let n = 0;
       if (b.gone || !b.R?.g.parent) return;
       if (!b.sit && !b.path?.length) b.ry = Math.atan2(y.x - b.x, y.z - b.z);
       b.wait = Math.max(b.wait || 0, 1.6);
-      gesture(b, 'wave', 1.3);
-      emote(b, 'heart', 1.5);
+      const [secs, right] = Waves.back(b, S.hints) || [];
+      if (!secs) gesture(b, 'wave', 1.3), emote(b, 'heart', 1.5);
+      else {
+        b.wait = Math.max(b.wait, secs);
+        b.waved = T + secs + 0.3;
+        later(secs * 0.62, () => emote(b, right ? 'star' : 'heart', 1.4));
+        if (right) later(1.2, () => (gesture(Town.you, 'cheer', 0.8), Sound.play('heart')));
+      }
       Sound.voice?.(b.look, 'happy');
     });
   }
   function hitTable(c) {
     if (run.shut) return;
+    if (c.doze) return Naps.cold(c) && todo({ k: 'tuck', o: c });
     if (c.sad && c.st !== 'eat') soothe(c);
     if (c.st === 'talk') {
       Sound.play('tap');
@@ -9297,6 +9350,8 @@ let n = 0;
           if (jobs[0]?.on) return hitDirt(jobs[0].o), 'scrub';
           if (jobs.length > 1 || phase !== 'open') return '';
           for (let i = 0; i < pans.length; i++) if (pans[i] && !pans[i].chef && ['cue', 'gold', 'brown', 'burnt'].includes(panState(pans[i])) && Math.random() < skill) return hitRing(i), panState(pans[i] || { t: 0, len: 1 });
+          const z = folk.find((c) => Naps.cold(c));
+          if (z) return hitTable(z), 'tuck';
           const s = folk.find((c) => fits(c) && !jobs.some((j) => j.o === c));
           if (s) return hitTable(s), 'serve';
           if (ready.length && !Town.has('run') && held.length < hands3()) return hitPass(ready[0]), 'pick';
