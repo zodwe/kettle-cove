@@ -103,12 +103,12 @@ const HOMES = {
 // one short sentence each, 12 words at most
 const CHAT = {
   pell: ['You’re up early! So am I.', 'You’re just in time to wave me off!', 'I’ve got post for every house today!', 'I can’t stop, but it’s lovely to see you!'],
-  bram: ['The wind’s from the west. It’ll be a fine day.', 'I used to sail that way every morning.', 'That’s a nice outfit you’ve got on.'],
+  bram: ['The wind’s from the west. It’ll be a fine day.', 'I used to sail that way every morning.', 'Smart outfit, that. You’d pass inspection on my deck.'],
   thimble: ['Knock on my lid if you ever need me.', 'I found the best rock pool on the beach!', 'I counted three hundred waves this morning.'],
   nim: ['I’m practising being a very small cloud.', 'The frogs like it when I visit the pond.', 'I’ll try not to rain on you.'],
-  juniper: ['Your cafe looks tiny from up at the lighthouse!', 'I’ve made forty-one kites so far!', 'I think that island moved. I’m keeping notes!'],
+  juniper: ['Your cafe looks tiny from up at the lighthouse!', 'Every kite I make gets a number and a name!', 'I think that island moved. I’m keeping notes!'],
   marlo: ['You’re just in time for my concert!', 'I’ll play until I get hungry.', 'Do you hear the waves? They keep the beat.'],
-  quill: ['...the water is very clear today.', '...I know your footsteps by now.', '...there was a kind boat captain last night.'],
+  quill: ['...the water is very clear today.', '...I know your footsteps by now.', '...a boat captain waved to me last night.'],
   finlo: ['The tide’s just right for fishing.', 'I had fish for breakfast. And for lunch.', 'I saved you a good worm!'],
   rory: ['Good evening! Or morning. It’s dark under here.', 'I’m on verse nine. The hero has just found soup.', 'If you hear a twang, that’s me saying hello.'],
   iris: ['I was that postbox just now. Did you notice?', 'Good photos need patience, and snacks.', 'Smile! No, a real one. There it is!'],
@@ -132,7 +132,7 @@ const EVENING = {
   rory: 'It’s got dark. Or did my fringe grow again?',
   iris: 'I can do midnight blue. Look! No, over here!',
   rusty: 'I’ll have one more dig, and then it’s cocoa.',
-  poppy: 'Goodnight, petal! I’m just tucking in my tulips.',
+  poppy: 'Good night, petal! I’m just tucking in my tulips.',
   tumble: 'If I set off now, I’ll be home by bedtime.',
   basil: 'The sky has gone the colour of ripe plums.',
   olive: 'The stars are out, and I’m wide awake at last!',
@@ -152,7 +152,7 @@ const HOURS = [
   [0, 0.45, ['I’ve got post for every house today!']],
   [0.12, 0.35, ['I’ve smelled your baking on my round all morning!']],
   [0.2, 0.4, ['I have eleven minutes for lunch.', 'I’m starving. I forgot lunch while painting.']],
-  [0.25, 1, ['It took me all morning to walk here.']],
+  [0.25, 1, ['It took me all morning to walk here.', 'I had fish for breakfast. And for lunch.']],
   [0.5, 1, ['...good evening. A quiet table, please.']],
   [0, NIGHT_AT, [
     'The wind’s from the west. It’ll be a fine day.', 'Not a breath of wind. Good day to sit.', '...the water is very clear today.', 'There’s no need to hurry on a day like this.',
@@ -161,33 +161,49 @@ const HOURS = [
     'I found a warm stone to sit on all day.', 'Your cafe looks tiny from up at the lighthouse!', 'Paint dries in no time in this sun!',
   ]],
 ];
-// what of these can be said now, at this part of the day
-const fitsNow = (s, t) => !HOURS.some(([a, b, words]) => (t < a || t > b) && words.includes(s)),
-  timely = (L, t) => {
-    const ok = L.filter((s) => fitsNow(s, t));
+// and some only fit a kind of weather, or not every season (0 is autumn)
+const DRY = ['sun', 'hot', 'wind'],
+  SKIES = [
+    [DRY, [0, 1, 2, 3], [
+      'The wind’s from the west. It’ll be a fine day.', 'Stand there a second. The light is wonderful!', 'It’s the best kite weather of the whole year!', 'This dry wind is perfect for my wood.',
+      'It’s so dry. I’ve shrunk a little.', 'The sea is so blue today. I must paint it!', 'The light here is perfect for sketching.', 'The sunrise was all pink. You should see it!', 'I just had the best nap on that bench.',
+      'The stars are out, and I’m wide awake at last!', 'The moon is my spotlight. Isn’t it flattering?', 'The sky has gone the colour of ripe plums.', 'I’m trying not to float in front of the moon.',
+    ]],
+    [['sun', 'hot'], [0, 1, 2, 3], [
+      'Not a breath of wind. Good day to sit.', 'It’s too hot to run. I’ll run anyway.', 'It gets hot in a teapot. I’m in the shade today.', 'My headphones get ever so sweaty in this heat.', 'The sun’s too bright at noon. Wait for evening.',
+      'I water twice a day in this heat.', 'I found a warm stone to sit on all day.', 'You need a big sun hat, dear.', 'Paint dries in no time in this sun!', 'Too hot to count. I’ll just look at the coins.',
+    ]],
+    [DRY, [0, 2, 3], ['There are so many bees by the flowers today!', 'I fell asleep on the beach. Is my nose red?', 'I watered a dry one for you. Hope that’s all right.']],
+    [DRY, [1], ['snow is coming. i can feel it']],
+    [null, [0, 2, 3], ['It’s so green here. I feel right at home.', 'I’d love a swim, but I forgot my towel.', 'Mind your feet, I’ve just planted seeds there!']],
+  ];
+// what of these can be said now, at this part of the day, in this season and weather
+const fitsNow = (s, t, season, sky) => !HOURS.some(([a, b, words]) => (t < a || t > b) && words.includes(s)) && !SKIES.some(([skies, seasons, words]) => ((skies && !skies.includes(sky)) || !seasons.includes(season)) && words.includes(s)),
+  timely = (L, ...now) => {
+    const ok = L.filter((s) => fitsNow(s, ...now));
     return ok.length ? ok : L;
   };
 // wanting something (its picture is over their head), and getting it
 const ASK = {
-  rory: 'I need one for the video in my head!',
+  rory: 'My song needs one of these in verse eleven!',
   iris: 'I need one of these for a photo!',
   rusty: 'My machine can’t find one of these. Can you?',
-  poppy: 'I need one of these for my garden!',
+  poppy: 'One of these, petal, and my garden will be happy!',
   tumble: 'Could you bring me one of these? No hurry.',
   basil: 'I want to paint one of these!',
   olive: 'Could you find me one? I keep falling asleep.',
   finlo: 'I’m looking for one of these. Seen any?',
   pell: 'Have you got one of these? I’ve no time to look!',
-  bram: 'I could do with one of these.',
+  bram: 'I’ve searched ship and shore for one of these.',
   thimble: 'One of these would look good in my teapot.',
   nim: 'If you see one of these, could I have it?',
   juniper: 'I need this for my next kite!',
-  marlo: 'I need one of these for my show tonight!',
+  marlo: 'The show cannot go on without one of these!',
   quill: '...I would like one of these.',
-  hush: 'could you find me one of these?',
+  hush: 'i dreamed about one of these last night',
 };
 const THANKS = {
-  rory: 'Oh, you star! That’s verse ten sorted!',
+  rory: 'Oh, you star! That’s verse eleven sorted!',
   iris: 'Oh, what a colour! I’m turning it already!',
   rusty: 'You’re better than my machine! Thanks, mate!',
   poppy: 'Thank you, petal! That’s just what I needed!',

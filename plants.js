@@ -1006,7 +1006,7 @@ const Plants = (() => {
     };
     for (const [a, b, c, d] of [
       [7.4, 1.6, 7.4, -3.2],
-      [11.8, 0.2, 11.8, -2.2],
+      [11.8, -1.6, 11.8, -3.3], // south of it is the way in to the vegetable garden, once the salon stands
       [-4.6, 13.8, -1.8, 14.4],
       [-19, -10.7, -16.4, -11],
     ]) {

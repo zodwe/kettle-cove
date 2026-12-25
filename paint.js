@@ -270,7 +270,7 @@ const Paint = (() => {
       // paths: packed earth, cobbles where feet have not worn them away, grass creeping over the rim
       float pe=mk.g-dt.r*.8*near+far.r*.25,pt=smoothstep(-.05,.07,pe)*eg,cob=smoothstep(.12,.42,dt.b)*smoothstep(.1,.42,pe+far.r*.7+(n2-.5)*.5);
       vec3 pc=uPath*(vec3(.87,.85,.82)+dt.g*.32*near+far.r*.22); pc=mix(pc,uPath*mix(vec3(.86,.87,.95),vec3(1.2,1.17,1.12),smoothstep(.45,.9,dt.b))*(1.+far.r*.12),cob*(.35+.6*near));
-      pc=mix(pc,vec3(.86,.89,.94)*(1.+(dt.b-.4)*.16*near),uSnow*(.62+uFresh*.36*(1.-.55*smoothstep(.25,1.1,pe+far.r*.8)))); // new snow covers the stones, thinnest where people walk
+      pc=mix(pc,vec3(.79,.81,.87)*(1.+(dt.b-.4)*.3*near),uSnow*(.6+uFresh*.34*(1.-.55*smoothstep(.25,1.1,pe+far.r*.8)))); // new snow covers the stones, thinnest where people walk
       c=mix(c,c*vec3(.84,.86,.84),smoothstep(-.34,0.,pe)*eg*(1.-pt)); c=mix(c,pc,pt);
       // fallen leaves, petals or clover: thick under trees, in drifts elsewhere, thin on paths
       float heap=clamp(tree*.95+smoothstep(.5,.95,n2+far.r)*.34-pt*.22,0.,.92)*uFall,lf=smoothstep(1.02-heap,1.08-heap,dt.a)*step(.05,heap)*eg*near;

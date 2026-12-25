@@ -53,6 +53,7 @@ const Photo = (() => {
     win = [0, 0, 1, 1],
     fresh = null, // the photo that has just come out
     open = null, // which photo of the album is being looked at
+    back = 0, // indoors: how far you step back from the wall you look at
     eye = [0, 2, 5];
   const album = () => {
     try {
@@ -110,6 +111,26 @@ const Photo = (() => {
     for (const b of World.blocks) if (y < World.y(b[0], b[1]) + 2.8 && Math.hypot(b[0] - x, b[1] - z) < (b.length > 3 ? Math.min(b[2], b[3]) : b[2] > 0.5 ? b[2] + 0.2 : 0)) return true;
     return false;
   };
+  // indoors the camera stays between the walls, and not in the wardrobe either
+  const BACK = 5; // so far from a wall there is more in the picture than wallpaper
+  const wideOf = (R, z) => R.W / 2 - 0.6 + (z > R.D ? 3 : 0); // a terrace is wider than the room behind it
+  const full = (R, x, z) => Math.abs(x - R.OX) < R.W / 2 - 0.58 && z < R.D - 0.7 && R.shut(x, z, 0.44);
+  // how far you can turn before the camera would come too close to you, with the side wall in its back
+  function turn(R, y, s) {
+    if (!me) return 1.05;
+    const free = Math.max(0, wideOf(R, y.z) - s * (y.x - R.OX));
+    return Math.min(1.05, Math.asin(Math.min(1, free / Math.min(d, 3))));
+  }
+  // no further to the side than the walls: with one in your back you step back along it
+  const side = (R, x, z) => R.OX + clamp(x - R.OX, -wideOf(R, z), wideOf(R, z));
+  function step(R, x, z, s, c) {
+    // looking along (-s, -c): how far is the wall?
+    const w = wideOf(R, z) + 0.6,
+      far = Math.min(z > R.D ? 9 : (z - R.back) / Math.max(0.01, c), s > 0.01 ? (x - R.OX + w) / s : s < -0.01 ? (w - x + R.OX) / -s : 99);
+    const r = Math.max(0, BACK - far);
+    for (let q = r; q < r + 2.4; q += 0.2) if (!full(R, side(R, x + s * q, z), z + c * q)) return q;
+    return r;
+  }
   function what() {
     const y = E.you(),
       see = (X, Y, Z, far) => {
@@ -191,20 +212,26 @@ const Photo = (() => {
       if (q('[data-do]')) return ({ save: () => keepOut(q('[data-do]')), back: () => (open === null ? shut() : book()), bin: () => q('[data-do]').dataset.sure ? bin() : ((q('[data-do]').dataset.sure = 1), (q('[data-do]').textContent = 'Really?')) })[q('[data-do]').dataset.do]();
     };
   }
+  // rooms have no wall behind you, so nobody looks that way
+  function level() {
+    const R = E.room();
+    if (R) yaw = clamp(yaw, -turn(R, E.you(), -1), turn(R, E.you(), 1));
+  }
   function drag(dx, dy) {
     const k = me ? 0.0062 : 0.0042 * (fov / 50);
     yaw += me ? -dx * k : dx * k;
     up = clamp(up + (me ? dy : -dy) * k, me ? -0.12 : -0.75, me ? 1.15 : 0.8);
-    if (E.inside()) yaw = clamp(yaw, -1.05, 1.05); // rooms have no wall behind you
+    level();
   }
   function zoom(k) {
-    if (me) d = clamp(d * k, 2.3, E.inside() ? 9 : 15);
+    if (me) (d = clamp(d * k, 2.3, E.inside() ? 9 : 15)), level();
     else (fov = clamp(fov * k, 16, 62)), lens();
   }
   function flip() {
     me = !me;
     up = me ? 0.2 : 0.02;
-    if (E.inside()) yaw = clamp(yaw, -1.05, 1.05);
+    level();
+    back = -1;
     E.sound('tap');
     lens();
     paint();
@@ -342,6 +369,7 @@ const Photo = (() => {
       d = World.w > World.h ? 5.4 : 5;
       up = 0.2;
       yaw = 0;
+      back = -1;
       y.ry = 0;
       box.hidden = false;
       shut();
@@ -382,15 +410,23 @@ const Photo = (() => {
         s = Math.sin(yaw),
         c = Math.cos(yaw),
         n = Math.sin(up),
-        m = Math.cos(up);
+        m = Math.cos(up),
+        R = E.room();
       if (!me) {
-        eye = [y.x - s * 0.2, y.y + 1.45, y.z - c * 0.2];
+        const b = R ? step(R, y.x, y.z, s, c) : -0.2;
+        back = !R || back < 0 ? b : back + (b - back) * 0.2;
+        eye = [R ? side(R, y.x + s * back, y.z) : y.x + s * back, y.y + 1.45, y.z + c * back];
         return [eye, [eye[0] - s * m * 9, eye[1] - n * 9, eye[2] - c * m * 9], [y.x - s * 7, y.y, y.z - c * 7]];
       }
       const o = [y.x, y.y + 1.02 + Math.max(0, 3.4 - d) * 0.3, y.z];
       let r = 1.4;
       while (r < d && (E.inside() || !solid(o[0] + s * m * (r + 0.4), o[1] + n * (r + 0.4), o[2] + c * m * (r + 0.4)))) r += 0.2;
       r = Math.min(d, r);
+      if (R) {
+        const free = wideOf(R, y.z) - Math.sign(s) * (y.x - R.OX);
+        if (Math.abs(s * m) * r > free) r = Math.max(1.4, free / Math.abs(s * m));
+        while (r > 2 && o[1] + n * r < 1.9 && full(R, o[0] + s * m * r, o[2] + c * m * r)) r -= 0.1;
+      }
       eye = [o[0] + s * m * r, Math.max(o[1] + n * r, E.inside() ? 0.25 : World.y(o[0] + s * m * r, o[2] + c * m * r) + 0.3), o[2] + c * m * r];
       return [eye, o, [y.x, y.y, y.z]];
     },

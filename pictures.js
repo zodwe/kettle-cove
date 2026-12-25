@@ -328,7 +328,7 @@
     Z0 = -41,
     Z1 = 21;
   // projects whose picture stands a little aside on the map, clear of houses and names
-  const MAPPED = { lamps: [-4, 1.4], lens: [32, -22.5], harbour: [18.6, -24.6], bridge: [-9.4, 6.4], garden: [19, -5.2] };
+  const MAPPED = { lamps: [-4, 1.4], lens: [32, -22.5], harbour: [18.6, -24.6], bridge: [-9.2, 8], garden: [19, -5.2], bandstand: [6.6, 11.6], stage: [38.4, 6.4] };
   // where a place in the world is on the map, 0..1 each way
   window.onMap = (x, z) => [(x - X0) / (X1 - X0), (z - Z0) / (Z1 - Z0)];
   window.drawMap = (c, S, folk, you) => {

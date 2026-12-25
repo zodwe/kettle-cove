@@ -326,6 +326,8 @@ const Gather = (() => {
       while (World.shoreD(x, z) < 2.7 && z < 0) z += 0.15;
       if (World.stands(x, z)) place('keep', 'keep', x, z);
     }
+    // the very first morning: three mushrooms in the first picture, so nobody has to search. Last in the list: S.taken counts places.
+    for (const [x, z] of [[-4.4, 0.6], [-2.3, 0], [-4.5, -1.7]]) place('ground', 'ground', x, z, { first: true });
   }
   // Three fruit on the side of the crown that faces the camera: [turn from south, height], pushed out until they sit in the leaves.
   const TURN = [
@@ -358,8 +360,11 @@ const Gather = (() => {
     o.on = true;
     o.k = born ? 1 : 0;
     o.y = World.y(o.x, o.z);
-    o.left = o.what === 'tree' || o.what === 'log' ? 3 : 1;
-    o.shiny = o.what !== 'keep' && Math.random() < api.shiny(o.kind);
+    const n = items.indexOf(o),
+      full = o.r > 1 ? 3 : 1;
+    o.left = clamp(api.part()[n] | 0 || full, 1, full); // half shaken stays half shaken until tomorrow
+    // the same ones shine all day, however often you come out of a door; the gold one goes first
+    o.shiny = o.what !== 'keep' && o.left === full && rng(api.day() * 7919 + n * 104729 + 5)() < api.shiny(o.kind);
   }
   function deal() {
     if (!mat) build();
@@ -376,15 +381,19 @@ const Gather = (() => {
       o.on = false;
       o.t0 = 0;
       o.back = Infinity;
-      if (o.what !== 'keep' && !gone.includes(i)) fill(o, true);
+      if (o.what !== 'keep' && !(o.first && api.day()) && !gone.includes(i)) fill(o, true);
     });
     const L = items.filter((o) => o.what === 'keep');
     if (L.length && !gone.includes(-1)) fill(L[(api.day() * 7) % L.length], true);
     shownOn = true;
   }
+  // nothing that was picked is lost
+  function pocket() {
+    while (flying.length) land(flying.pop());
+  }
   function clear() {
     stop();
-    while (flying.length) land(flying.pop()); // nothing that was picked is lost
+    pocket();
     for (const o of items) {
       o.on = false;
       if (o.lean) World.leanTree?.(o.t, 0, 0), (o.lean = 0);
@@ -487,7 +496,8 @@ const Gather = (() => {
     }
     o.shiny = false; // only the first one of a shiny tree is gold
     api.hit(o.what, o.left);
-    if (!o.left) empty(o);
+    if (o.left) api.part()[items.indexOf(o)] = o.left;
+    else empty(o);
   }
   function land(f) {
     f.kind === 'keep' ? api.keep(f.x, f.y, f.z) : api.award(f.kind, f.shiny, f.x, f.y, f.z);
@@ -719,6 +729,7 @@ const Gather = (() => {
     },
     deal,
     clear,
+    pocket,
     take,
     work,
     tick,

@@ -202,7 +202,12 @@ const Bond = (() => {
   };
   // one of the three notes, by you
   function sing(i) {
-    if (!D || D.k !== 'song' || !D.turn) return;
+    if (!D || D.k !== 'song') return;
+    if (!D.turn) {
+      if (D.i < D.n - 1) return;
+      D.turn = 1; // the last note still sounds, and you know it already
+      D.api.show(-1);
+    }
     Sound.note(NOTES[i], Sound.ctx?.currentTime || 0, 0.3, 0.12, 'triangle');
     if (D.tune[D.mine] !== i) {
       D.api.wrong();

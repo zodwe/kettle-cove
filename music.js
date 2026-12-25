@@ -11,7 +11,7 @@ const Music = (() => {
     juniper: [1, 'Nobody’s ever played it that fast before!'],
     marlo: [3, 'Thank you, thank you! No flowers, please. Cake is fine.'],
     quill: [3, '...I play when it’s foggy. I didn’t think you’d hear.'],
-    hush: [2, '...I played it softly. Did it reach your table?'],
+    hush: [2, 'i played it softly. did it reach your table?'],
     poppy: [1, 'It’s meant to sound like rain on a tulip.'],
     tumble: [0, 'Sorry. Big paws. That was four keys at once.'],
     basil: [2, 'I was painting with sound. It came out mostly blue.'],
@@ -209,7 +209,7 @@ const Music = (() => {
   // you clap along; when you keep it up everybody joins in
   function clap() {
     const o = on;
-    if (!o || o.over) return;
+    if (!o || o.over || o.done) return;
     if (o.t < SPEAK - 0.4) return void (o.t = Math.max(o.t, o.t < 2.6 ? 2.6 : SPEAK - 0.4));
     o.claps++;
     const y = G.you();
@@ -227,7 +227,8 @@ const Music = (() => {
       was = o.t,
       past = (s) => was < s && o.t >= s;
     if (!o) return;
-    o.t += dt;
+    if (o.done) return [o.rory, ...o.people].forEach((b) => G.pose(b, t, dt)); // the curtain falls: nothing new begins
+    o.t = Math.max(o.t + dt, o.t > SPEAK ? SPEAK + Sound.played() : 0); // a slow phone skips a step, not a word of the song
     o.glow = Math.max(0, o.glow - dt);
     for (const b of [o.rory, ...o.people]) G.pose(b, t, dt);
     if (past(0.5)) {
@@ -238,7 +239,7 @@ const Music = (() => {
     if (past(2.8)) G.say(o.rory, HELLO[o.song % 3][1], 2.6);
     if (past(SPEAK)) {
       Sound.perform(o.notes, o.secs);
-      gesture(o.rory, 'strum', INTRO * o.s.beat - 0.8);
+      gesture(o.rory, 'strum', INTRO * o.s.beat);
       words(G.calm ? 'He starts to play.' : 'Tap to clap along');
     }
     const b = (o.t - SPEAK) / o.s.beat - INTRO,
@@ -247,6 +248,7 @@ const Music = (() => {
       o.line = line;
       words(o.s.L[line][0]);
       gesture(o.rory, 'sing', 12 * o.s.beat + 0.4);
+      o.rory.actT = 0.3; // the guitar is in his hands already: it must not go to his back between two lines
       if (line) for (const q of o.people) if (!q.act && (q.x * 7 + line) % 2 > 0.7) gesture(q, q.sit ? 'nod' : 'sway', 12 * o.s.beat);
     }
     // notes drift up from the guitar, and fireflies from the grass

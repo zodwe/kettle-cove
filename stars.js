@@ -45,6 +45,7 @@ const Stars = (() => {
     x = 0.5;
     y = 0.48;
     vx = vy = t = lock = 0;
+    held = hot = null; // a finger that was still down when the sky was closed
     wish = a.wish ? { at: 5 + Math.random() * 6, t: 0, x: 0, y: 0 } : null;
     hint(a.first ? 'Drag to look around' : left() ? `${left()} still hidden` : 'Every star knows you');
   }
@@ -325,5 +326,5 @@ const Stars = (() => {
     if (v) (vx = v[0] * 0.28), (vy = v[1] * 0.4);
     return !!v;
   };
-  return { begin, end, tick, size, down, move, up, key, look: (a, b) => ((x = a), (y = b), (vx = vy = 0)), get on() { return !!api; }, get wish() { return wish; } };
+  return { begin, end, tick, size, down, move, up, key, look: (a, b) => ((x = a), (y = b), (vx = vy = 0)), get on() { return !!api; }, get at() { return [x, y]; }, get wish() { return wish; } };
 })();

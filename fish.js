@@ -528,6 +528,7 @@ const Fish = (() => {
   }
 
   /* ---------- the player's part ---------- */
+  const fresh = () => st === 'show' && t < 0.8; // quick fingers that were still reeling neither throw again nor walk off before the catch was seen
   const set = (s) => {
     st = s;
     t = 0;
@@ -542,7 +543,7 @@ const Fish = (() => {
     cast();
   }
   function cast() {
-    if (!on || (st !== 'ready' && st !== 'show')) return;
+    if (!on || (st !== 'ready' && (st !== 'show' || fresh()))) return;
     const y = api.you();
     y.act = 'fish';
     y.actT = 0;
@@ -637,6 +638,14 @@ const Fish = (() => {
       return;
     }
     t += dt;
+    // a cheer for something else (a treasure, a new friend) never takes the rod or the catch out of the hands
+    const you = api.you(),
+      pose = st === 'show' ? 'lift' : 'fish';
+    if (st !== 'ready' && you.act !== pose) {
+      you.act = pose;
+      you.actT = st === 'wind' ? t : 9;
+      you.actLen = 1e9;
+    }
     lit = Math.min(1, lit + dt);
     dipT += dt;
     const lv = api.rod(),
@@ -991,7 +1000,7 @@ const Fish = (() => {
     },
     // walking away is always possible, except in the middle of the tug
     get free() {
-      return st !== 'tug' && st !== 'land' && st !== 'bite';
+      return st !== 'tug' && st !== 'land' && st !== 'bite' && !fresh();
     },
     init(o) {
       api = o;

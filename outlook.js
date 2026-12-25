@@ -338,6 +338,25 @@ const Outlook = (() => {
     }
     k.pop();
   }
+  const SNOW = '#f4f7ff'; // the things around a room are painted: no snow falls on them by itself
+  // somebody made him, and lent him a scarf and a pan
+  function snowman(k) {
+    k.push(0.5, 0, 0.3, 0.25);
+    k.add(GEO.sph(14, 10), '#f4f7ff', [0, 0.42, 0], [0.56, 0.5, 0.54]);
+    k.add(GEO.sph(14, 10), '#fafcff', [0, 1.1, 0], [0.39, 0.37, 0.38]);
+    k.t('#e2574c', [0, 0.82, 0], 0.3, 0.085, TAU, [Math.PI / 2, 0, 0]);
+    k.lo('#e2574c', [0.2, 0.62, 0.42], 0.15, 0.36, 0.06, 0.03, [-0.15, 0, 0.12]);
+    k.add(GEO.cone(7), '#f08a3a', [0, 1.08, 0.48], [0.06, 0.26, 0.06], [Math.PI / 2, 0, 0], 'lit', 0);
+    for (const q of [-1, 1]) {
+      k.add(GEO.sph(6, 5), '#4a3f4e', [q * 0.14, 1.2, 0.34], 0.045);
+      k.add(GEO.sph(6, 5), '#f7b3bd', [q * 0.23, 1.06, 0.3], [0.07, 0.05, 0.03]);
+      rod(k, '#7d5a48', [[q * 0.44, 0.62, 0.05], [q * 0.74, 0.86, 0.12], [q * 0.92, 1.08, 0.12]], 0.028, 5);
+    }
+    k.add(GEO.cyl(1, 12), '#4aa3a8', [0, 1.5, -0.02], [0.27, 0.22, 0.27], [-0.08, 0, 0.1]);
+    k.add(GEO.cyl(1, 12), '#3c8b91', [0, 1.4, 0], [0.31, 0.04, 0.31], [-0.08, 0, 0.1]);
+    rod(k, '#3c8b91', [[0.26, 1.47, 0], [0.6, 1.54, 0]], 0.035, 5);
+    k.pop();
+  }
   // k: a kit whose shadows fall on the lawn. Gives the group that holds ground, trees and what moves.
   function* garden(k, { W, D, season: s = 0, yard = 0 }, live = []) {
     const F = D + yard, // the front fence keeps clear of a terrace
@@ -372,6 +391,7 @@ const Outlook = (() => {
       rod(k, '#5c6b7a', [[q * 1.65, -0.1, F + 2.4], [q * 1.65, 1.55, F + 2.4]], 0.05, 7);
       low(k, '#ffe08a', [q * 1.65, 1.72, F + 2.4], 0.13, 0.26, 1.2, 10, [0, 0, 0], 'glow', 0);
       low(k, '#5c6b7a', [q * 1.65, 1.9, F + 2.4], 0.19, 0.12, 0.3, 10);
+      if (s === 1) k.add(GEO.sph(10, 6), SNOW, [q * 1.65, 1.96, F + 2.4], [0.19, 0.09, 0.19]);
       // farther off
       for (let i = 0; i < 16; i++) {
         const x = X + 4.5 + r() * 16,
@@ -383,7 +403,14 @@ const Outlook = (() => {
       for (let i = 0; i < 7; i++) {
         const x = q * (1 + r() * 20),
           z = shoreZ(x) + 2.6 + r() * 1.4;
-        i % 3 ? tuft(k, x, z, s, r) : k.add(GEO.sph(8, 6), vary('#c9c0b6', r(), 0.3), [x, -0.08, z], [0.28 + r() * 0.3, 0.2 + r() * 0.14, 0.26]);
+        if (i % 3) tuft(k, x, z, s, r);
+        else {
+          const c = vary('#c9c0b6', r(), 0.3),
+            w = 0.28 + r() * 0.3,
+            h = 0.2 + r() * 0.14;
+          k.add(GEO.sph(8, 6), c, [x, -0.08, z], [w, h, 0.26]);
+          if (s === 1) k.add(GEO.sph(8, 6), SNOW, [x, h * 0.42 - 0.08, z], [w * 0.88, h * 0.72, 0.23]);
+        }
       }
       yield;
     }
@@ -393,21 +420,26 @@ const Outlook = (() => {
         x = Math.sin(Math.max(0, z - D - 3) * 0.22) * 1.6 + (i % 2 ? 0.2 : -0.2);
       k.add(GEO.cyl(0.94, 11), i % 2 ? '#e4d8cc' : '#d2c4b8', [x, -0.07, z], [0.5 + (i % 3) * 0.05, 0.09, 0.36]);
     }
-    // on the beach: a parasol with a towel, a boat, shells
+    // on the beach: a parasol with a towel, in winter a snowman, and a boat
     k.push(-X - 1.2, -0.12, -8);
-    rod(k, '#a9714f', [[0, 0, 0], [0.14, 1.75, 0]], 0.04, 6);
-    for (let i = 0; i < 10; i++) k.add(GEO.cone(3), i % 2 ? '#fffaf0' : '#ee6c58', [0.14 + Math.cos(((i + 0.5) * TAU) / 10) * 0.42, 1.72, Math.sin(((i + 0.5) * TAU) / 10) * 0.42], [0.3, 0.36, 0.62], [0, -((i + 0.5) * TAU) / 10 + Math.PI / 2, 0]);
-    k.lo('#7fc4c8', [1.15, 0.02, 0.25], 0.8, 0.04, 1.5, 0.02, [0, 0.2, 0]);
+    if (s === 1) snowman(k);
+    else {
+      rod(k, '#a9714f', [[0, 0, 0], [0.14, 1.75, 0]], 0.04, 6);
+      for (let i = 0; i < 10; i++) k.add(GEO.cone(3), i % 2 ? '#fffaf0' : '#ee6c58', [0.14 + Math.cos(((i + 0.5) * TAU) / 10) * 0.42, 1.72, Math.sin(((i + 0.5) * TAU) / 10) * 0.42], [0.3, 0.36, 0.62], [0, -((i + 0.5) * TAU) / 10 + Math.PI / 2, 0]);
+      k.lo('#7fc4c8', [1.15, 0.02, 0.25], 0.8, 0.04, 1.5, 0.02, [0, 0.2, 0]);
+    }
     k.pop();
     k.push(X + 1.6, -0.02, -8.2, -0.6);
     k.lathe('#4aa3a8', [[0, -0.2], [0.42, -0.12], [0.76, 0.44], [0.68, 0.46], [0.36, 0.08], [0, 0.06]], [0, 0, 0], [1, 1, 1.9]);
     k.t('#fffaf0', [0, 0.45, 0], [0.73, 1.39, 1], 0.055, TAU, [Math.PI / 2, 0, 0]);
     for (const q of [-0.55, 0.45]) k.lo('#e8c49a', [0, 0.34, q], 1.15, 0.06, 0.26, 0.02);
+    if (s === 1) for (const q of [-0.55, 0.45]) k.lo(SNOW, [0, 0.4, q], 1.02, 0.09, 0.24, 0.04);
+    if (s === 1) k.add(GEO.sph(12, 6), SNOW, [0, 0.12, -0.05], [0.52, 0.14, 1]);
     k.pop();
     // far rocks with trees on them
     for (const [x, z, q] of [[-15, -21, 1.3], [-12.6, -22, 0.8], [13, -24, 1.5], [22, -19, 1]]) {
       k.add(GEO.sph(10, 7), '#b9ada2', [x, -0.1, z], [1.7 * q, 1.15 * q, 1.2 * q]);
-      k.add(GEO.sph(10, 7), GREENS[s][1], [x, 0.75 * q, z], [1.35 * q, 0.5 * q, 1 * q]);
+      k.add(GEO.sph(10, 7), s === 1 ? SNOW : GREENS[s][1], [x, 0.75 * q, z], [1.35 * q, 0.5 * q, 1 * q]);
       tree('pine', x, z, 0.55 * q, 0.9 * q);
     }
     if (World.green?.group) g.add(World.green.group(trees, s));

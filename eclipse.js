@@ -74,7 +74,7 @@ const Eclipse = (() => {
     e.onclick = () => {
       // a tap moves on to the next thing worth seeing
       const n = [4.5, COVER, OPEN, END].find((s) => s > on.t);
-      if (on.t > 2 && n - on.t < 6) on.t = Math.max(on.t, n - 0.02);
+      if (on.t > 2 && n - on.t < 6 && n - 0.02 > on.t) Sound.skip(n - 0.02 - on.t), (on.t = n - 0.02);
     };
     document.getElementById('catch').hidden = true;
     sky();
@@ -100,7 +100,7 @@ const Eclipse = (() => {
     const o = on,
       was = o.t,
       past = (s) => was < s && o.t >= s;
-    o.t += dt;
+    o.t = Math.max(o.t + dt, Sound.played()); // a slow phone keeps up with the music
     sky();
     for (const b of o.people) G.pose(b, t, dt, { face: o.t > COVER && o.t < COVER + 3 ? 'surprised' : '' });
     const all = [G.you(), ...o.people];
@@ -112,7 +112,7 @@ const Eclipse = (() => {
       void p.offsetWidth;
       p.className = 'in';
     }
-    if (past(3.9)) all.forEach(glasses);
+    if (o.t >= 3.9 && !o.specs) (o.specs = 1), all.forEach(glasses); // also when a tap jumped over this moment
     for (const b of all) if (!b.act && o.t < OPEN) gesture(b, 'gaze', 30);
     if (past(4.9)) {
       const b = o.people[o.crowd.indexOf('olive')];

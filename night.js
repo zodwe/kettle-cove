@@ -174,7 +174,7 @@ const Night = (() => {
       e = document.createElement('i');
     e.className = 'coin';
     $('night').append(e);
-    coins.push({ e, t: 0, x: x + (Math.random() - 0.5) * 22, y, x2: x2 + (Math.random() - 0.5) * 16, y2, h: 70 + Math.random() * 60, r: Math.random() * 6 });
+    coins.push({ e, t: 0, x: x + (Math.random() - 0.5) * 22, y, x2: x2 + (Math.random() - 0.5) * 16, y2, h: 20 + Math.random() * 24, /* below the heading */ r: Math.random() * 6 });
     on.out++;
     fill();
   }

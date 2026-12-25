@@ -1494,7 +1494,7 @@ const Life = (() => {
     }
     const c = Math.max(0, Math.sin(f.t * 1.4 + i)) ** 6;
     // on warm evenings they sing in turn, and each croak lifts a note over the reeds
-    if (E.night > 0.35 && !E.snow && c > 0.95 && !f.sung && Math.sin(t * 0.3) > -0.2) puff('note', hx, World.y(hx, hz) + 0.55, hz, 0.1 * (i - 1), 0.42, 0, 0.15, 1.8, i % 2 ? '#d8f0a0' : '#fff3b0', 0, 1);
+    if (E.night > 0.35 && c > 0.95 && !f.sung && Math.sin(t * 0.3) > -0.2) puff('note', hx, World.y(hx, hz) + 0.55, hz, 0.1 * (i - 1), 0.42, 0, 0.15, 1.8, i % 2 ? '#d8f0a0' : '#fff3b0', 0, 1);
     f.sung = c > 0.5;
     put('frog', i, hx, World.y(hx, hz), hz, face + Math.PI + 0.4 * (i - 1), 1.3, 0, 0, 1.3 * (1 + c * (E.night > 0.35 ? 0.2 : 0.12)));
   }
@@ -1680,7 +1680,7 @@ const Life = (() => {
       if (gift) unwrap();
       A.gulls.forEach(gull);
       A.crabs.forEach(crab);
-      A.frogs.forEach(frog);
+      if (!E.snow) A.frogs.forEach(frog); // in winter they sleep in the mud
       Wild.tick(E, t, dt);
       insects();
       hog(A.hog);

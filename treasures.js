@@ -744,7 +744,7 @@ const Dig = (() => {
   const api = {
     at: null, // [x, z] while there is something to dig up
     show(at) {
-      if (g) World.scene.remove(g);
+      if (g) World.scene.remove(g), g.traverse((q) => q.geometry?.dispose()); // yesterday's mound leaves the graphics card too
       g = null;
       api.at = at;
       if (!at) return;
