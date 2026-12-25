@@ -87,7 +87,8 @@ const Service = (() => {
     // how this guest has this dish: a drink is drunk, all else is eaten
     manner = (c) => {
       if (!c.way) {
-        c.way = Manners.of(c);
+        c.way = c.eater = Manners.of(c);
+        c.tune = c.reg || c.who ? 0 : ((c.id * 7) % 5) / 2 - 1; // no two strangers sound the same
         if (Sips.DRINK[c.dish]) (c.b.R.sip = Sips.way(c.way, c.dish)), (c.way = 'sip');
       }
       return c.way;
@@ -259,6 +260,8 @@ const Service = (() => {
       r = c.b.R.b;
     if (calm) {
       // three bites and it is gone, or three sips
+      const n = clamp(Math.floor((u - 0.2) / 0.8), 0, 3);
+      if (n > (c.bites || 0)) (c.bites = n), way === 'sip' ? Sound.drink(c.eater, c.b.R.sip.straw ? 'suck' : 'sip', c.dish, n, c.tune) : Sound.eat(c.eater, c.dish, n, n > 2, c.tune);
       if (way === 'sip') Sips.still(f, u);
       else m.scale.setScalar([1, 0.8, 0.55, 0.001][clamp(Math.floor((u - 0.2) / 0.8), 0, 3)]);
       return;
@@ -266,7 +269,7 @@ const Service = (() => {
     if (u <= 0) return;
     if (way === 'sip') {
       const W = c.b.R.sip;
-      if (u < Manners.LEN) Sips.move(c.b, f, W, u, bx, by, bz);
+      if (u < Manners.LEN) Sips.heard(W, c.dish, u, c.tune), Sips.move(c.b, f, W, u, bx, by, bz);
       else if (!c.drunk) (c.drunk = 1), Sips.move(c.b, f, W, Manners.LEN, bx, by, bz), Sips.end(c.b.R);
       return;
     }
@@ -290,7 +293,7 @@ const Service = (() => {
     if (c.left - d.s > 0.07 && (!d.s || Math.abs(k - (c.near || 0)) < 0.02)) {
       const near = k > 0.5;
       pop(near ? lips.x : bx, near ? lips.y : by + 0.2, (near ? lips.z : bz) + 0.05, ['#fff0cf', '#e0a765'], d.s ? 3 : 5, 1, 0.38);
-      if (!d.s) Sound.play('fork');
+      Sound.eat(c.eater, c.dish, (c.bites = (c.bites || 0) + 1), !d.s, c.tune);
     }
     c.left = d.s;
     c.near = k;

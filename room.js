@@ -828,6 +828,7 @@ const Room = (() => {
     view = [];
     live = [];
     parts = [];
+    const tops = [];
     const g = new THREE.Group(),
       k = new Kit();
     floor(k, fl);
@@ -864,7 +865,11 @@ const Room = (() => {
       const { x, z, n: many } = T[i],
         own = o.loose ? new Kit() : k;
       own.push(o.loose ? 0 : x, 0, o.loose ? 0 : z);
-      Furnish.table(own, { set: o.set, chair: o.chair, n: many, season });
+      const count = () => Object.fromEntries(Object.entries(own.b).map(([q, B]) => [q, B.p.length / 3])),
+        from = count();
+      let to;
+      Furnish.table(own, { set: o.set, chair: o.chair, n: many, season, mark: () => (to = count()) });
+      if (!o.loose) tops.push(Object.keys(to).filter((q) => to[q] > (from[q] || 0)).map((q) => ({ mesh: q, n: from[q] || 0, end: to[q] })));
       own.pop();
       if (o.loose) {
         const m = new THREE.Group();
@@ -900,10 +905,14 @@ const Room = (() => {
     const green = Outlook.around('cafe', around, live);
     green.position.z = -K; // it begins at the back wall
     yield;
-    g.add(green, k.mesh('dry'));
+    const whole = k.mesh('dry'),
+      names = Object.keys(k.b);
+    for (const L of tops) for (const q of L) q.mesh = whole.children[names.indexOf(q.mesh)];
+    g.add(green, whole);
     g.position.x = OX;
     scene.add(g);
     all = g;
+    api.tops = o.loose ? null : tops; // which corners of the room are whose table (shove.js)
     units = []; // the old ones went with the old room
     kits(o.bar || [], o.tint);
     api.w = W;
@@ -1058,6 +1067,7 @@ const Room = (() => {
       }
       const s = 1 - 0.65 * d.k;
       g.scale.set(s, 1, s);
+      g.position.z = d.z; // on a table that is being pushed about
     }
   }
   /* ---------- the bin by the door ---------- */

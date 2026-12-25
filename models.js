@@ -3096,7 +3096,9 @@ function animate(R, t, o = NO) {
     M.lap = R.skirt ? 0.15 : 0; // out in front of a long hem, not through it
     M.k0 += Math.sin(t * 2.3) * 0.12;
     M.k1 -= Math.sin(t * 2.3) * 0.12;
-    M.z -= R.back || 0; // a wide lap needs room before the table
+    M.z -= (R.back || 0) + (R.scoot || 0); // a wide lap needs room before the table
+    const H = R.heave; // while the table gives way (shove.js)
+    if (H) (M.z += H.z), (M.sq += H.sq), (M.rz += H.rz), (M.bx += H.bx), (M.open += H.open), (M.joy += H.joy), (M.big = Math.max(M.big, H.big));
     if (R.perch) perch(t, o);
     else if (!o.act && !o.happy) {
       M.a0x -= 0.55;

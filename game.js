@@ -2942,6 +2942,10 @@ let n = 0;
         b.ry = 0;
         b.mv = 0;
         c.pause = Visits.play(b, 'bye');
+      } else if (c.back && b.path.length <= c.back) {
+        // the table goes back to where it was
+        c.pause = Shove.back(c);
+        b.mv = 0;
       } else if (c.off && !(c.pause > 0)) (c.off = 0), c.st === 'leave' && Visits.play(b, 'go');
       if (c.st === 'walk') {
         if (c.gate && b.path.length < c.gate) {
@@ -2960,6 +2964,7 @@ let n = 0;
           Sound.play('tap');
           if (c.reg) greet(c);
           Service.sat(c);
+          Shove.sit(c);
           if (c.reg || c.who) {
             // first they settle in the chair, then they say hello
             const wait = c.fid;
@@ -2977,7 +2982,7 @@ let n = 0;
           if (c.who) say(b, GUESTS[c.who].gone);
           else emote(b, 'sad', 1.6);
           if (c.reg) blame(c, 2);
-          b.path = Room.goOut(c.tb);
+          b.path = Shove.leave(c, Room.goOut(c.tb));
         }
       } else if (c.st === 'eat' && c.t > Service.STAY && !c.said && lastWord(c)) {
         c.said = c.t; // stays in the chair until you have read it
@@ -2999,7 +3004,8 @@ let n = 0;
         const [tx, tz] = Room.TB[c.tb];
         soil.push({ id: ++uid, x: tx, z: tz, tb: c.tb, k: 0, from: T + 1.1 });
         if (Math.random() < 0.18 + messy()) spill(tx + (Math.random() - 0.5) * 2.4, tz + 0.7 + Math.random());
-        b.path = P ? Room.toPiano(c.tb, P) : Room.goOut(c.tb);
+        if (P) c.P = P;
+        b.path = Shove.leave(c, P ? Room.toPiano(c.tb, P) : Room.goOut(c.tb));
         if (Visits.has(b, 'bye')) c.bye = b.path.length; // out from behind the table first, then the thanks
         else (c.pause = 0.85), (b.ry = 0), gesture(b, c.gold ? 'cheer' : 'wave', 0.72);
         if (P) (c.st = 'keys'), (c.P = P);
@@ -6526,6 +6532,7 @@ let n = 0;
     }
     // the windows at home and in the shops show what time it is
     if (inside(you.x) && (lightT -= dt) < 0) (lightT = 1.5), (Nest.here(you.x) ? Nest : Shops).light();
+    if (run) Shove.tick(dt, folk, soil);
     for (const c of folk) {
       Service.guest(c, dt);
       Town.pose(c.b, t, dt, {

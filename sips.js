@@ -642,8 +642,32 @@ const Sips = (() => {
     }
     return C;
   }
+  // what is to be heard, and when
+  function sounds(W) {
+    const L = [],
+      F = { blow: 'puff', sniff: 'sniff', bubbles: 'blub', hot: 'ow' }[W.before],
+      E = { aah: 'aah', burp: 'burp', hiccup: 'hic', joy: 'aah', beard: 'lap', freeze: 'ow', dream: 'aah', melt: 'aah', pat: 'aah' }[W.after],
+      each = (what, every, a = A + 0.12, b = B - 0.15) => {
+        for (let t = a; t < b; t += every) L.push([t, what]);
+      };
+    if (F) L.push([F === 'ow' ? 0.2 : 0.34, F]);
+    if (W.how === 'slurp') L.push([A + 0.1, 'slurp']);
+    else if (W.how === 'gulp') each(W.straw ? 'suck' : 'gulp', 0.27);
+    else if (W.n === 1) each('suck', W.how === 'race' ? 0.15 : 0.34);
+    else for (let i = 0; i < W.n; i++) L.push([A + ((i + 0.32) / W.n) * (B - A), W.how === 'lap' ? 'lap' : W.straw ? 'suck' : 'sip']);
+    if (W.straw) L.push([B - 0.12, 'rattle']);
+    else L.push([B + 0.28, 'down']);
+    if (E) L.push([B + (W.after === 'burp' ? 0.34 : 0.14), E]);
+    if (W.after === 'hiccup') L.push([B + 0.52, 'hic']);
+    return L.sort((p, q) => p[0] - q[0]);
+  }
+  function heard(W, dish, u, tune) {
+    W.notes ||= sounds(W);
+    W.at ||= 0;
+    while (W.at < W.notes.length && u >= W.notes[W.at][0]) Sound.drink(W.who, W.notes[W.at][1], dish, W.at++, tune);
+  }
   // without the movement: only the drink goes down
   const still = (f, u) => level(f.userData.sip, [1, 0.66, 0.33, 0][clamp(Math.floor((u - 0.2) / 0.8), 0, 3)]);
   const end = (R) => (reach(R, 0, 0), reach(R, 1, 0), (R.reach = 0));
-  return { DRINK, WHO, make, way, flow, move, still, end, lips, A, B, part };
+  return { DRINK, WHO, make, way, flow, move, heard, sounds, still, end, lips, A, B, part };
 })();
