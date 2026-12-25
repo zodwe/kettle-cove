@@ -4999,7 +4999,7 @@ let n = 0;
   const postTo = () => {
     const id = S.letter.to,
       b = Town.pals.find((q) => (q.r || q.k)?.id === id);
-    return b ? [b.x, b.z] : KEEPERS.find((k) => k.id === id)?.at || HOMES[id] || [Town.you.x, Town.you.z];
+    return b ? [b.x, b.z] : KEEPERS.find((k) => k.id === id)?.at.slice(0, 2) || HOMES[id]?.slice(0, 2) || [Town.you.x, Town.you.z];
   };
   // friends a goal sends you to: their face stands out on the map
   const stirs = () => phase === 'morning' && S.gran.hello && S.moved !== S.total && !S.letter && oomNext() >= 0; // the whale waits at the beach
@@ -5013,7 +5013,7 @@ let n = 0;
     if (Gran.at) L.push({ id: 'gran', at: Gran.at, pic: 'folk:gran:34', name: 'Gran’s hidden recipe', fn: () => reach(...Gran.at, 0.7, granTin) });
     if (S.letter) {
       const b = Town.pals.find((q) => (q.r || q.k)?.id === S.letter.to);
-      L.push({ id: 'letter', at: postTo(), b, pic: 'gift:letter:34', name: 'Your letter goes here', up: 1, stop: !b && STOPS.find((s) => s.id === KEEPERS.find((k) => k.id === S.letter.to)?.place)?.id });
+      L.push({ id: 'letter', at: postTo(), b, pic: 'gift:letter:34', name: 'Your letter goes here', up: 1, stop: !b && KEEPERS.some((k) => k.id === S.letter.to) && MOVES[S.letter.to]?.house }); // a shopkeeper is behind the counter: to the door
     }
     return L;
   };
@@ -5025,7 +5025,7 @@ let n = 0;
       const { b } = q;
       if (q.fn) q.fn();
       else if (b) reach(b.x, b.z, 1.7, () => (greets(b) ? Town.hello(b) : Town.talk(b)), b);
-      else reach(...q.at, 0.6);
+      else reach(q.at[0], q.at[1], 0.6);
     };
     if (!inside(y.x) && Math.hypot(q.at[0] - y.x, q.at[1] - y.z) < 12) return go();
     if (q.b) q.b.wait = Math.max(q.b.wait || 0, 8);
@@ -5035,7 +5035,7 @@ let n = 0;
       const x = q.at[0] + Math.sin(a) * r,
         z = q.at[1] + Math.cos(a) * r;
       if (at || !World.stands(x, z, 0.02) || World.wet(x, z)) continue;
-      const end = Walk.path(x, z, ...q.at).pop();
+      const end = Walk.path(x, z, q.at[0], q.at[1]).pop();
       if (end && Math.hypot(end[0] - q.at[0], end[1] - q.at[1]) < 1.6) at = [x, z];
     }
     at ||= World.collide(q.at[0], q.at[1] + 1.6);
