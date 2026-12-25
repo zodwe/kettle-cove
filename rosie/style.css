@@ -1424,7 +1424,8 @@ input {
 }
 #mapBox [data-go='board'] {
   translate: -50% -34px;
-  height: 60px;
+  height: 48px; /* on top of the post office's button, which lay over half its name, and clear of the name below */
+  z-index: 1;
   align-items: flex-start;
 }
 #mapBox [data-go='board'] span {
@@ -2345,7 +2346,9 @@ input {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     animation: none !important;
     transition: none !important;
   }
@@ -3964,13 +3967,13 @@ input[type='range'] {
 #sweep:not([hidden]) ~ #snap { bottom: calc(168px + var(--sb)); }
 #snap:active { scale: 0.94; }
 @media (max-width: 700px) {
-  body:has(#catch:not([hidden])) #snap { visibility: hidden; }
+  body:has(#catch:not([hidden])) :is(#snap, #deco) { visibility: hidden; }
 }
 @media (max-width: 699px) and (orientation: portrait) {
   /* a pet's or friend's card needs this corner */
   body:has(#care:not([hidden])) :is(#snap, #sweep, #deco) { visibility: hidden; }
 }
-body.shoot :is(#tags, #hud, #tag, #hint, #guide, #crave, #act, #nav, #sweep, #snap, #deco, #main, #bag, #memo, #catch, #toast) { visibility: hidden; }
+body.shoot :is(#over, #tags, #hud, #tag, #hint, #guide, #crave, #act, #nav, #sweep, #snap, #deco, #main, #bag, #memo, #catch, #toast) { visibility: hidden; }
 #lens { position: fixed; inset: 0; }
 #lens .pad { position: absolute; inset: 0; touch-action: none; cursor: grab; }
 #lens .pad:active { cursor: grabbing; }
@@ -4841,6 +4844,10 @@ body:has(#care:not([hidden])) #catch {
 #sheet .tiles.wide .tile:has(> :nth-child(3):last-child) > .lock {
   align-self: start;
 }
+#sheet[data-p='pets'] main > .tiles:has(> :only-child) {
+  grid-template-columns: minmax(0, 200px);
+  justify-content: center;
+}
 /* four tabs: smaller words, each on one line */
 #sheet .tabs:has(> :nth-child(4)) button {
   flex: 1 1 auto;
@@ -4931,6 +4938,11 @@ body:has(#care:not([hidden])) #catch {
 @media (min-height: 481px) {
   body:has(#guide.down:not([hidden])) #card:not(:has(.win)) .box {
     margin-top: 62px;
+  }
+}
+@media (min-height: 610px) {
+  body:has(#guide.down:not([hidden])) #card:not(:has(.win)) .box {
+    margin-top: 112px;
   }
 }
 /* what was in the parcel, with the sun behind it */
@@ -5107,5 +5119,18 @@ body:has(#care:not([hidden])) #catch {
   .bigger #sheet .slots button {
     padding-inline: 0;
     font-size: 14px;
+  }
+}
+/* bigger text: what somebody shows you stays clear of a long line under a scene */
+.bigger:has(#hint.cap:not([hidden])) #catch {
+  bottom: calc(152px + var(--sb));
+}
+/* a phone on its side: a card with bigger text stays under the top row, beside the clock */
+@media (max-height: 480px) and (orientation: landscape) {
+  .bigger #card {
+    width: 480px;
+    bottom: calc(6px + var(--sb));
+    padding: 8px 14px;
+    gap: 5px;
   }
 }

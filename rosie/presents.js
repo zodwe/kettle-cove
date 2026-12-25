@@ -50,12 +50,14 @@ const PRESENTS = [
 const PRESENT = Object.fromEntries(PRESENTS.map((p) => [p.id, p]));
 
 const Presents = (() => {
+  let far = false; // on the shelves of the shop: small round things have fewer corners
   const { low } = Houses.parts,
     { rod } = Wear,
     HALF = Math.PI / 2,
     mix = (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString(),
-    ball = (k, c, p, s, b, r) => k.add(GEO.sph(13, 9), c, p, s, r || [0, 0, 0], b, 0.14),
-    dot = (k, c, p, s, b, r) => k.add(GEO.sph(7, 5), c, p, s, r || [0, 0, 0], b, 0.08),
+    small = (s) => far && (s[0] ? Math.max(s[0], s[1], s[2]) : s) < 0.045, // three steps away, a few dots wide
+    ball = (k, c, p, s, b, r) => k.add(small(s) ? GEO.sph(9, 7) : GEO.sph(13, 9), c, p, s, r || [0, 0, 0], b, 0.14),
+    dot = (k, c, p, s, b, r) => k.add(small(s) ? GEO.sph(6, 4) : GEO.sph(7, 5), c, p, s, r || [0, 0, 0], b, 0.08),
     bow = (k, c, x, y, z = 0, s = 1) => {
       for (const d of [-1, 1]) ball(k, c, [x + d * 0.055 * s, y, z], [0.052 * s, 0.036 * s, 0.026 * s], 'lit', [0, 0, d * 0.35]), k.lo(c, [x + d * 0.035 * s, y - 0.06 * s, z], 0.026 * s, 0.09 * s, 0.012, 0.005, [0, 0, d * 0.35]);
       dot(k, mix(c, '#3a2030', 0.12), [x, y, z + 0.012], 0.024 * s);
@@ -474,5 +476,5 @@ const Presents = (() => {
       ball(k, '#e0b86a', [0.093, 0.49, -0.071], [0.013, 0.04, 0.013], 'lit', [0, 0, -0.2]);
     },
   };
-  return { MAKE };
+  return { MAKE, set far(v) { far = v; } };
 })();

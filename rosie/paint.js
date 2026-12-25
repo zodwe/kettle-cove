@@ -256,8 +256,11 @@ const Paint = (() => {
   const groundHead = 'uniform sampler2D uMask,uDet;uniform vec3 uG1,uG2,uSand,uPath,uFallA,uFallB;uniform float uWet,uFall;';
   const groundBody = `
       vec4 m4=texture2D(uMask,(p-vec2(-50.,-62.))/vec2(140.625,100.)); vec3 mk=(m4.rgb-.502)*6.07; float tree=m4.a;
-      vec4 dt=texture2D(uDet,p*.19)-vec4(.5,.5,0.,0.); vec4 far=texture2D(uDet,mat2(.8,.6,-.6,.8)*p*.043+.3)-vec4(.5,.5,0.,0.);
+      vec4 far=texture2D(uDet,mat2(.8,.6,-.6,.8)*p*.043+.3)-vec4(.5,.5,0.,0.);
       float near=smoothstep(40.,12.,1./gl_FragCoord.w),d=shoreD(p);
+      // the close-up picture lies in two ways, one mirrored; which of them shows changes from place to place, so no tile is seen to repeat
+      float two=smoothstep(-.35,.35,sin(p.x*.43+sin(p.y*.31+2.)*1.9)+sin(p.y*.53-p.x*.19)+far.r*2.5),seam=4.*two*(1.-two);
+      vec4 dt=mix(texture2D(uDet,p*.19),texture2D(uDet,vec2(.41-p.x*.173,p.y*.173+.23)),two)-vec4(.5,.5,0.,0.);
       float n=.5+.5*sin(p.x*.31+sin(p.y*.23)*2.)*sin(p.y*.27+1.7), n2=.5+.5*sin(p.x*.17-p.y*.21+sin(p.x*.41)*1.3); n+=far.r*1.1;
       // sand: wind ripples, a line of washed-up pebbles, a dark wet edge
       float dry=smoothstep(1.6,2.6,d); vec3 sand=uSand*(1.+far.r*.12)*(1.+dt.g*mix(.16,.56,dry)*near);
@@ -268,12 +271,19 @@ const Paint = (() => {
       vec3 crust=mix(vec3(.7,.79,.92),vec3(.885,.925,.97),smoothstep(-.17,.1,far.r+dt.g*.35*near+(n2-.5)*.3)); gr=mix(gr,crust*(1.+dt.r*.1*near),uSnow*.96*(1.-smoothstep(.16,.3,dt.r+tree*.12)*near*.35));
       float eg=smoothstep(-.06,.06,mk.r+dt.r*.5*near); vec3 c=mix(sand,gr,eg); c=mix(c,uG2*.62,(1.-uSnow)*smoothstep(-.2,-.04,mk.r+dt.r*.5*near)*(1.-eg)*.7);
       // paths: packed earth, cobbles where feet have not worn them away, grass creeping over the rim
-      float pe=mk.g-dt.r*.8*near+far.r*.25,pt=smoothstep(-.05,.07,pe)*eg,cob=smoothstep(.12,.42,dt.b)*smoothstep(.1,.42,pe+far.r*.7+(n2-.5)*.5);
-      vec3 pc=uPath*(vec3(.87,.85,.82)+dt.g*.32*near+far.r*.22); pc=mix(pc,uPath*mix(vec3(.86,.87,.95),vec3(1.2,1.17,1.12),smoothstep(.45,.9,dt.b))*(1.+far.r*.12),cob*(.35+.6*near));
+      float pe=mk.g-dt.r*1.05*near+far.r*.4,pt=smoothstep(-.05,.07,pe)*eg,laid=smoothstep(.1,.42,pe+far.r*.7+(n2-.5)*.5-seam*.25),cob=smoothstep(.12,.36,dt.b)*laid;
+      float rim=smoothstep(.55,.08,pe),moss=(1.-uSnow)*clamp(rim*1.1+smoothstep(.2,.8,tree)+smoothstep(.03,.16,far.r)*.6,0.,1.);
+      vec3 pc=uPath*(vec3(.87,.85,.82)+dt.g*.32*near+far.r*.22); pc*=1.-.16*laid*(1.-smoothstep(.0,.2,dt.b))*near; // earth between the stones lies lower
+      pc=mix(pc,mix(uG2,vec3(.2,.36,.08),.6),moss*(1.-smoothstep(.1,.46,dt.b))*mix(.3,.8,laid)*(.35+.65*near)); // and moss grows there
+      pc=mix(pc,uPath*mix(vec3(.86,.87,.95),vec3(1.24,1.2,1.13),smoothstep(.45,.9,dt.b))*(1.+far.r*.12+dt.r*.22*near),cob*(.35+.6*near));
       pc=mix(pc,vec3(.79,.81,.87)*(1.+(dt.b-.4)*.3*near),uSnow*(.6+uFresh*.34*(1.-.55*smoothstep(.25,1.1,pe+far.r*.8)))); // new snow covers the stones, thinnest where people walk
       c=mix(c,c*vec3(.84,.86,.84),smoothstep(-.34,0.,pe)*eg*(1.-pt)); c=mix(c,pc,pt);
+      { // little stones kicked to the side of the lanes, each with a shadow at its foot
+        vec2 q=p*2.6+far.rg*.6,ic=floor(q),h=fract(sin(vec2(dot(ic,vec2(12.9,78.2)),dot(ic,vec2(39.3,11.1))))*43758.5); vec2 o=fract(q)-.5-(h-.5)*.45; o.x*=.72+h.y*.2; float R=.09+.13*h.x*h.x,l=length(o);
+        float on=step(.42,fract(h.x*7.+h.y*3.))*smoothstep(-.5,-.2,pe)*smoothstep(.3,.05,pe)*eg*near*(1.-uSnow*.85); c*=1.-.3*on*smoothstep(R*1.55,R*.8,length(o-vec2(.03,.05)));
+        c=mix(c,mix(vec3(.4,.38,.38),vec3(.74,.68,.6),h.y)*(1.12-.9*o.y),on*smoothstep(R,R*.8,l)); }
       // fallen leaves, petals or clover: thick under trees, in drifts elsewhere, thin on paths
-      float heap=clamp(tree*.95+smoothstep(.5,.95,n2+far.r)*.34-pt*.22,0.,.92)*uFall,lf=smoothstep(1.02-heap,1.08-heap,dt.a)*step(.05,heap)*eg*near;
+      float heap=clamp(tree*.95+smoothstep(.5,.95,n2+far.r)*.34+smoothstep(-.5,-.05,pe)*smoothstep(.35,.0,pe)*.16-pt*.22,0.,.92)*uFall,lf=smoothstep(1.02-heap,1.08-heap,dt.a)*step(.05,heap)*eg*near;
       c=mix(c,mix(uFallA,uFallB,clamp((dt.a-.45)*1.9,0.,1.))*(.9+far.r*.3),lf*.9);
       float pd=smoothstep(-.24,-.1,mk.b+dt.r*.4*near)*smoothstep(-.3,-.1,mk.b); c=mix(c,uSand*mix(.8,.56,smoothstep(-.2,.5,mk.b))*(1.+dt.g*.9*near),pd);
       float st=1.-smoothstep(.62,.8,normalize(vWN).y+dt.r*.16); vec3 rock=mix(vec3(.62,.52,.47),vec3(.78,.69,.6),smoothstep(.2,.8,.5+.5*sin(vWP.y*5.+sin(p.x*1.3)*1.4+sin(p.y*1.1)+far.r*3.)))*(1.+dt.r*.3); c=mix(c,rock,st*step(.1,d)*smoothstep(-1.1,-1.7,mk.b));

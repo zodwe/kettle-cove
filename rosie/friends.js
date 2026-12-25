@@ -30,6 +30,7 @@ const WAYS_TO = {
 };
 const Bond = (() => {
   const { low } = Houses.parts,
+    still = matchMedia('(prefers-reduced-motion:reduce)').matches,
     { rod } = Wear,
     ball = (k, c, p, s, b, r) => k.add(GEO.sph(13, 9), c, p, s, r || [0, 0, 0], b, 0.14),
     dot = (k, c, p, s, b, r) => k.add(GEO.sph(7, 5), c, p, s, r || [0, 0, 0], b, 0.08),
@@ -260,7 +261,7 @@ const Bond = (() => {
     const [x, z] = D.c,
       y = World.y(x, z) + 0.9,
       R = Math.max(5.4, 3.4 / (0.933 * a));
-    return [[x + Math.sin(D.t * 0.12) * 0.7, y + R * 0.3, z + R * 0.95], [x, y + 0.2, z], [x, y - 0.9, z]];
+    return [[x + (still ? 0 : Math.sin(D.t * 0.12) * 0.7), y + R * 0.3, z + R * 0.95], [x, y + 0.2, z], [x, y - 0.9, z]];
   }
   return { MAKE, mesh, pic, taste, start, stop, tick, sing, view, get on() { return D; } };
 })();

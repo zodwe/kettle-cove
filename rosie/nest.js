@@ -130,11 +130,20 @@ const Nest = (() => {
       if (q) out.push({ id: q.id, x: q.x, z: q.z, r: q.r || 0 });
     }
     stand([], out);
+    const off = [];
     for (let i = out.length; i-- && !ok; ) {
       if (BY[out[i].id].kind || out[i].id === 'hpet' || onWall(out[i]) || onRug(out[i])) continue;
-      out.splice(i, 1);
+      off.unshift(...out.splice(i, 1));
       stand([], out);
     }
+    // only what is in the way goes into its box: the rest stands where it was, or close by
+    let asks = 40;
+    for (const p of off) {
+      const way = (q) => (stand([], [...out, q]), ok),
+        q = way(p) ? p : asks > 0 && nearest(p, out, base, (q) => asks-- > 0 && way(q));
+      if (q) out.push({ id: q.id, x: q.x, z: q.z, r: q.r || 0 });
+    }
+    if (off.length) stand([], out);
     return out;
   }
   // a bigger house: what stood along the right and the front wall moves along with it

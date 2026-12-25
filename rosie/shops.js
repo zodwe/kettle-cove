@@ -774,6 +774,7 @@ const Shops = (() => {
             G[id](k);
             k.pop();
           };
+        Presents.far = true;
         // a rug tied like a bow
         const loop = (s, r) => Array.from({ length: 26 }, (_, i) => { const a = (i / 26) * TAU, q = (1 - Math.cos(a)) / 2; return [s * (0.1 + q * 1.35) * r + (1 - r) * s * 0.42, Math.sin(a) * (0.3 + 0.5 * q) * r]; });
         const flat = (c, pts, y, z = 4.3) => k.shape(c, pts, 0.012, [0, y, z], [-Math.PI / 2, 0, 0]);
@@ -849,6 +850,7 @@ const Shops = (() => {
         show('flowercrown', -4.05, 0.76, 6.15, 0.2, 1.1);
         show('necklace', -3.6, 0.76, 6.3, 0.3, 0.95);
         for (let i = 0; i < 7; i++) k.e(['#ffc4ce', '#ffe0b8', '#ffffff', '#ff9fbd'][i % 4], [-4.1 + (i % 4) * 0.12, 0.79, 6.62 + (i % 3) * 0.07], [0.04, 0.025, 0.035]);
+        Presents.far = false;
         // a tower of parcels by the door, and one on the floor that got away
         for (const [x, y, z, w, c, r, a] of [[4.05, 0, 6.4, 0.72, '#8fb8e0', CREAM, 0.2], [4.08, 0.68, 6.38, 0.54, '#ffd98a', PINK, -0.25], [4.02, 1.19, 6.42, 0.38, '#c9b4f0', GOLD, 0.35], [3.38, 0, 6.75, 0.34, MINT, '#e8566f', 0.6]]) {
           k.push(x, y, z, a);
