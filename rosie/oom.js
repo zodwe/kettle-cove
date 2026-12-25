@@ -16,6 +16,7 @@ const Oom = (() => {
   let G = null,
     on = null,
     titled = false,
+    long = false, // a memory of Gran's is on
     p = null, // how high it lies now; eases to where it should be
     eyes = [0, 0],
     fin = 0, // seconds of waving left
@@ -108,8 +109,9 @@ const Oom = (() => {
     glad = glad > 0 ? Math.max(0, glad - dt) : Math.min(0, glad + dt);
     peek = Math.max(0, peek - dt);
     fin = Math.max(0, fin - dt);
-    if (p === null || (titled && !o.title)) p = to; // the camera cuts from the title to the town: no diving Oom in between
+    if (p === null || (titled && !o.title) || long !== !!o.still) (p = to), (eyes[0] = e[0]), (eyes[1] = e[1]); // the camera cuts from the title to the town, and to long ago and back: no diving Oom in between
     titled = o.title;
+    long = !!o.still;
     p += (to - p) * Math.min(1, dt * 0.9);
     const T = o.t;
     // blinks: a slow one, now and then a quick second one, and once in a while a wink with one eye

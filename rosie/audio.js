@@ -658,14 +658,17 @@ const Sound = (() => {
     return [...new Set(L), 'clink', 'grass', 'stone', 'sand', 'wood', 'paper', 'sea', 'wind', 'stream', 'murmur', 'brush', 'rustle', 'chop', 'gull', 'splash', 'plop', 'bird0', 'bird1', 'bird2', 'bird3'];
   };
   // make the samples in small bites between frames; one that is needed sooner is made on the spot
+  let making = 0;
+  const more = () => making || (making = setTimeout(prepare, 24)); // something new on the list
   function prepare() {
+    making = 0;
     const k = todo.shift();
     if (!k || !c) return;
     try {
       if (c.state === 'running') buf(k);
       else todo.unshift(k);
     } catch {}
-    setTimeout(prepare, c.state === 'running' ? 24 : 400);
+    making = setTimeout(prepare, c.state === 'running' ? 24 : 400);
   }
 
   // every sound ends up here: one buffer, one gain, both let go when it is over
@@ -698,7 +701,7 @@ const Sound = (() => {
     }
     live++;
     s.onended = () => {
-      live--;
+      if (s.context === c) live--; // not one of a context that was given up
       s.disconnect();
       g.disconnect();
       p?.disconnect();
@@ -954,7 +957,7 @@ const Sound = (() => {
 
   function music(ahead = 0.7) {
     const now = c.currentTime;
-    if (!O.music || (moving && now < moving)) return;
+    if (moving && now < moving) return;
     if (moving) {
       // the new season: its own key, from the start
       moving = 0;
@@ -962,10 +965,10 @@ const Sound = (() => {
       parts = [];
       bar = null;
       past = [];
-      songs.gain.setTargetAtTime(1, now, 0.3);
-      songs.far.gain.setTargetAtTime(1, now, 0.3);
+      for (const g of [songs.gain, songs.far.gain]) g.setTargetAtTime(O.music ** 2, now, 0.3); // as loud as the player likes it
       next = now + 0.3;
     }
+    if (!O.music) return; // but the season has come all the same: snow is under the feet
     if (next < now + 0.02) next = now + 0.12;
     while (next < now + ahead) next += writeBar(next);
   }
@@ -980,6 +983,7 @@ const Sound = (() => {
     return m + year().key;
   }
   let solo = 0, // somebody is playing: until then the music of the cove keeps quiet
+    began = null, // when they started
     score = []; // their notes still to come
   // a few notes ahead at a time, so that they can stop at any moment
   function pump() {
@@ -1216,7 +1220,7 @@ const Sound = (() => {
       if (v < 0.004) return;
       if (!bufs.has(k) && !baked.has(k)) {
         // a place may start to sound a moment later; making it now would hold up the picture
-        if (todo[0] !== k) todo.unshift(k);
+        if (!todo.includes(k)) todo.unshift(k), more();
         return;
       }
       const s = c.createBufferSource(),
@@ -1357,6 +1361,19 @@ const Sound = (() => {
     }
     if (hush.paused) hush.play()?.catch(() => {});
   }
+  // a new context counts from nought: whatever was noted by the old clock is put back, or it would stay silent for as long as you had played
+  function rewind(was) {
+    const left = solo - was;
+    live = combo = looked = solo = spoken = 0;
+    comboT = -99;
+    [birdT, gullT, owlT] = [3, 6, 9];
+    past = [];
+    for (const k in lastFx) delete lastFx[k];
+    if (moving) moving = 0.01;
+    for (const n of score) n.at -= was;
+    if (began != null) began -= was;
+    if (left > 0) dip(0.02, left), (solo = left); // the song goes on where it broke off
+  }
   let stuck = 0; // since when taps have not brought the sound back
   const lastFx = {};
   Object.assign(O, {
@@ -1391,6 +1408,7 @@ const Sound = (() => {
         stuck = 0;
         try {
           desk(new (window.AudioContext || window.webkitAudioContext)());
+          rewind(old.currentTime);
           c.resume?.().catch(() => {});
           next = c.currentTime + 0.5;
           old.close?.().catch(() => {});
@@ -1408,7 +1426,7 @@ const Sound = (() => {
         for (const k of ['reed', 'clar']) for (const m of TONES[k].at) if (!todo.includes(`${k}:${m}`)) todo.push(`${k}:${m}`);
         for (const w of ['pell', 'bram', '~0', '~1', '~2']) todo.push(`say:${w}`);
         todo.push('cricket', 'roof', 'rain');
-        setTimeout(prepare, 30);
+        more();
         timer ||= setInterval(() => ready() && (pump(), music()), 130);
       } catch {
         c = O.ctx = null;
@@ -1445,16 +1463,31 @@ const Sound = (() => {
     scene,
     // plays [{ who, m, at, len, vol }] (music.js) in the key of the season; nothing: stop at once
     perform(notes, secs = 0) {
-      if (!ready()) return;
-      const t = c.currentTime;
-      score = [];
+      score = []; // also while the sound rests: it must not come back with an old song
       solo = 0;
+      began = null;
+      if (!c || (notes && !ready())) return;
+      const t = c.currentTime;
       if (!notes || !O.fx) return duck.gain.cancelScheduledValues(t), void duck.gain.setTargetAtTime(1, t, 0.5);
       for (const a of new Set(notes.map((n) => n.who))) if (TONES[a]) todo.unshift(...TONES[a].at.map((m) => `${a}:${m}`).filter((k) => !bufs.has(k)));
+      more();
       dip(0.02, secs);
       solo = t + secs;
+      began = t;
       score = notes.map((n) => ({ ...n, at: t + 0.12 + n.at }));
       pump();
+    },
+    // seconds since they began, by the clock of the sound; 0 when nobody plays
+    played: () => (began == null ? 0 : c.currentTime - began),
+    // the scene jumps ahead, and its music with it
+    skip(secs) {
+      if (began == null) return;
+      const left = solo - secs - c.currentTime;
+      began -= secs;
+      score = score.filter((n) => (n.at -= secs) > c.currentTime - 0.1);
+      solo = 0;
+      if (left > 0) dip(0.02, left), (solo = c.currentTime + left);
+      else dip(1, 0);
     },
     // a step at x, z
     foot(x, z, fast) {
@@ -1484,7 +1517,7 @@ const Sound = (() => {
       return O.on;
     },
     // for the tools: what is going on
-    info: () => ({ live, mood, moving, song: bar && bar.p + bar.i, made: bufs.size, todo: todo.length, places: Object.keys(here).map((k) => `${k} ${here[k].v.toFixed(3)}`) }),
+    info: () => ({ live, mood, moving, song: bar && bar.p + bar.i, loud: songs && songs.gain.value, notes: score.length, made: bufs.size, todo: todo.length, places: Object.keys(here).map((k) => `${k} ${here[k].v.toFixed(3)}`) }),
     ground,
     // for tools/sound.js: write `secs` of music and any effects into a context that is not live
     test(ctx, { season = 0, scene: s = 'day', night = 0, secs = 60, seed = 5, music: m = true }) {

@@ -45,7 +45,13 @@ const Movein = (() => {
     on.bag.position.set(0, -0.3, 0);
     // you stand to one side and wave
     const y = G.you();
-    [y.x, y.z] = free(o.you || (innerWidth < innerHeight ? -1.7 : -2.4), d + 0.3);
+    const tall = innerWidth < innerHeight,
+      wide = o.small ? 2.15 : 2.35, // what a tall screen shows on either side
+      place = (a) => free(a, d + 0.3),
+      fits = ([x, z]) => Math.abs(x - home.x - 0.2 - (o.side || 0)) < wide && Math.hypot(x - on.spot[0], z - on.spot[1]) > 1.3;
+    [y.x, y.z] = place(o.you || (tall ? -1.7 : -2.4));
+    // something in the way there pushed you out of the picture: a little nearer, or on the other side
+    if (tall && !fits([y.x, y.z])) [y.x, y.z] = [-1.4, -1.1, -0.8, 2.2, 2.6, 3, 3.4].map(place).find(fits) || [y.x, y.z];
     y.y = World.y(y.x, y.z);
     y.path = [];
     y.ry = y.R.g.rotation.y = Math.atan2(on.spot[0] - y.x, on.spot[1] - y.z);
@@ -61,8 +67,10 @@ const Movein = (() => {
   }
   const skip = () => {
     if (!on || on.t < 0.7) return;
+    const { b, spot } = on;
+    if (b.path.length) (b.path = []), ([b.x, b.z] = spot), (b.y = World.y(b.x, b.z)); // whoever was still on the way is there
     if (!on.up) raise();
-    on.t = Math.max(on.t, END - 0.5);
+    on.t = Math.max(on.t, END - (on.glad ? 0.5 : 1.6)); // time enough to see who it was
   };
   function dust(n, r, up) {
     const { x, y, z } = on.home;
@@ -133,7 +141,8 @@ const Movein = (() => {
         G.calm || q > 1.6 ? World.grow(o.house, 1) : World.grow(o.house, 0.25 + 0.75 * s, Math.exp(-q * 4.2) * Math.sin(q * 15) * 0.26);
       }
     } else if (past(5.2)) Sound.play('bell');
-    if (past(UP + 0.3)) {
+    if (o.t >= UP + 0.3 && !o.glad) {
+      o.glad = 1;
       b.ry = Math.atan2(y.x - b.x, y.z - b.z);
       gesture(b, 'cheer', 1.6);
       gesture(y, 'cheer', 1.4);

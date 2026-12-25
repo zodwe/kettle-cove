@@ -26,8 +26,8 @@ const Guide = (() => {
       Y = r ? r.y + r.height * (below ? 0.12 : 0.62) : a[1];
     // something out of sight: an arrow waits at the edge of the screen on that side
     const tx = Math.max(34, Math.min(W - 60, X)),
-      short = H < 480, // a phone on its side: the middle is free from top to bottom
-      ty = r ? Y : Math.max(short ? 24 : 118, Math.min(H - (short ? 110 : 190), Y)), // clear of the buttons down there
+      short = H < 480 || (W > 700 && X > 260 && X < W - 160), // a phone on its side, a wide window: the middle is free from top to bottom
+      ty = r ? Y : Math.max(H < 480 ? 24 : 118, Math.min(H - (short ? 110 : 190), Y)), // clear of the buttons down there
       k = e.hidden ? 1 : 1 - Math.exp(-14 * dt);
     const far = !r && (Math.abs(X - tx) > 30 || Math.abs(Y - ty) > 60);
     x += (tx - x) * k;

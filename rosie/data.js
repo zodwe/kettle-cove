@@ -961,7 +961,7 @@ const REGULARS = [
     lv: 3,
     hi: ['Yes, I live in a teapot. No, there’s no tea in it.', 'It took me all morning to walk here.', 'Careful with my spout, please.'],
     ch: [
-      { act: 'wave', pic: 'teapot', say: 'My old shell was so dull. Then I found this teapot!', memo: 'The day he found his teapot.' },
+      { act: 'wave', pic: 'teapot', say: 'My old shell was so dull. Then I found this teapot!', memo: 'Thimble still talks about the day he found his teapot.' },
       { act: 'shake', pic: 'chip', say: 'My teapot is getting too small for me.', memo: 'Thimble has outgrown the teapot he lives in.' },
       { act: 'look', pic: 'boot', say: 'I tried living in a boot. Somebody was already home.', memo: 'Thimble is looking for a bigger home.' },
       { act: 'dance', pic: 'potdaisy', say: 'I’ve got a bigger teapot now! Keep my old one!', memo: 'Thimble’s old teapot lives on your shelf now.' },
@@ -1034,7 +1034,7 @@ const REGULARS = [
       { act: 'bow', pic: 'lanterns', say: '...I saw the lights of your cafe from the water.', memo: 'Quill is shy, but your lights made him feel welcome.' },
       { act: 'look', pic: 'boat', say: '...I hold a lantern so small boats get home.', memo: 'Quill guides boats home and never tells anyone.' },
       { act: 'bow', pic: 'honey', say: '...Bram came to thank me. We had honey cake.', memo: 'Bram and Quill are friends now.' },
-      { act: 'wave', pic: 'rest', say: '...I took a night off. Every boat still got home.', memo: 'Quill’s first night off in years, spent with you.' },
+      { act: 'wave', pic: 'rest', say: '...I took a night off. Every boat still got home.', memo: 'Quill took the first night off in years, and spent it with you.' },
     ],
   },
   {
@@ -1045,7 +1045,7 @@ const REGULARS = [
     lv: 11,
     hi: ['hello. it’s so cosy in here', 'i brought you a snowflake. it melted', 'may i sit in the quietest corner?'],
     ch: [
-      { act: 'wave', pic: 'flake', say: 'i put every snowflake down by hand', memo: 'One flake at a time.' },
+      { act: 'wave', pic: 'flake', say: 'i put every snowflake down by hand', memo: 'Hush lays the snow down one flake at a time.' },
       { act: 'look', pic: 'paws', say: 'those paw prints in the snow? i make them', memo: 'Hush leaves cat prints in fresh snow for fun.' },
       { act: 'bow', pic: 'nose', say: 'i put one flake on the island’s nose. it smiled', memo: 'Hush says the island is warm, like a sleeping animal.' },
       { act: 'cheer', pic: 'eye', say: 'the island is asleep. i think you could wake it', memo: 'Hush has always known the island is alive.' },
@@ -1086,12 +1086,12 @@ const REGULARS = [
     role: 'Photographer',
     fav: 'chowder',
     lv: 10,
-    hi: ['Oh! You can see me? I was being a chair.', 'Pretend I’m not here. People smile better.', 'Your soup is so pretty. Don’t eat it yet!'],
+    hi: ['Oh! You spotted me. I was being a chair.', 'Pretend I’m not here. People smile better.', 'What a pretty room! Nobody move. Click!'],
     ch: [
       { act: 'look', pic: 'wall', say: 'Don’t mind me. I was being a wall.', memo: 'Iris can blend in with anything, except a queue.' },
       { act: 'frame', pic: 'camera', say: 'You notice things. You ought to have a camera.', memo: 'Iris gave you a camera with a dent in it.' },
       { act: 'shake', pic: 'curtain', say: 'Can you find me in our family photo? Nobody can.', memo: 'Iris is in every family photo. She’s the curtains.' },
-      { act: 'cheer', pic: 'smile', say: 'Look! I forgot to hide, and it’s my best one!', memo: 'The first photo with Iris in it. She’s bright pink!' },
+      { act: 'cheer', pic: 'smile', say: 'Look! I forgot to hide, and it’s my best one!', memo: 'At last there is a photo with Iris in it. She’s bright pink!' },
     ],
   },
   {
@@ -1119,7 +1119,7 @@ const REGULARS = [
       { act: 'look', pic: 'colours', say: 'I’ve painted that wave sixty times. It keeps moving!', memo: 'Basil has sixty paintings of the same wave.' },
       { act: 'shake', pic: 'notebook', say: 'I only paint people from behind. Faces scare me.', memo: 'Basil was too shy to ask anyone to look at him.' },
       { act: 'wave', pic: 'photo', say: 'Hold still. I’d like to paint your face!', memo: 'Basil painted his first face, and it’s yours.' },
-      { act: 'dance', pic: 'rainbow', say: 'The island smiled at me, and I painted it!', memo: 'Basil’s painting of the smiling island.' },
+      { act: 'dance', pic: 'rainbow', say: 'The island smiled at me, and I painted it!', memo: 'Basil painted the island while it smiled.' },
     ],
   },
   {

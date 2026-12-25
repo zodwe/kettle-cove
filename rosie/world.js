@@ -2051,16 +2051,24 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     buildAir();
     W.own = {};
   };
-  let pr = 1.75;
+  let pr = 1.75,
+    fewer = false, // asked for, and done with the next picture: a new size empties the canvas, and nobody may see it empty
+    anew = false;
   // sharp: pixels per CSS pixel. few: small, seldom shadows. pace.js chooses while the game runs.
   W.quality = (sharp, few) => {
     pr = sharp;
-    if (few !== low) {
-      low = few;
+    fewer = few;
+    anew = true;
+  };
+  const renew = () => {
+    anew = false;
+    if (fewer !== low) {
+      low = fewer;
       const s = low ? 512 : 768;
       sun.shadow.mapSize.set(s, s);
       sun.shadow.map?.dispose();
       sun.shadow.map = null;
+      n = 0; // the shadows at once, not a few pictures later
     }
     if (W.w) W.size(W.w, W.h);
   };
@@ -2090,8 +2098,22 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     if (v.distanceToSquared(v3) < 1e-8) v.copy(v3);
     else v.lerp(v3, k);
   };
+  // A new scene puts the goal somewhere else all at once. The camera then sets off gently: warm grows from 0 to 1 in about a third of a second.
+  const goal = new THREE.Vector3();
+  let warm = 1;
   W.aim = (pos, look, focus, snap) => {
-    const k = snap === true ? 1 : snap || 0.075; // 1 jumps, less eases
+    let k = snap === true ? 1 : snap || 0.075; // 1 jumps, less eases
+    if (Math.abs(goal.x - pos[0]) + Math.abs(goal.y - pos[1]) + Math.abs(goal.z - pos[2]) > 0.8) {
+      warm = 0.04;
+      // too far to glide: it would race through houses and trees. A cut instead, and the light comes up again.
+      if (k < 1 && Math.hypot(cp.x - pos[0], cp.y - pos[1], cp.z - pos[2]) > 18) (k = 1), W.leap?.();
+    }
+    goal.set(pos[0], pos[1], pos[2]);
+    if (k >= 1) warm = 1;
+    else if (warm < 1) {
+      warm = Math.min(1, warm - Math.log(1 - k) * 0.7);
+      k *= warm * warm * (3 - 2 * warm);
+    }
     ease(cp, pos, k);
     ease(cl, look, k);
     ease(W.focus, focus, k);
@@ -2265,6 +2287,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
   let n = 0,
     t0 = 0;
   W.render = (t) => {
+    if (anew) renew();
     // sine waves turn coarse on phones when the time grows large: the clock of the pictures starts again whenever a new day covers the screen
     if (W.newTime) {
       W.newTime = false;
@@ -2304,6 +2327,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       .addScaledVector(sy, Math.round(b / px) * px - b);
     sun.position.copy(sun.target.position).addScaledVector(W.sunDir, 45);
     sky.position.set(cam.position.x, 0, cam.position.z);
+    if (indoors) sky.layers.set(Photo.on ? 0 : 2); // a photo may look out over the low side walls
     clouds.position.copy(cam.position);
     if (footN) {
       feet.count = footN;

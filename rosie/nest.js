@@ -316,7 +316,7 @@ const Nest = (() => {
     return { x: OX + p.x, z: p.z, yaw: ((p.r || 0) * Math.PI) / 2, side: [OX + s.at[0], s.at[1]] };
   }
   return {
-    OX, SPOTS, FIRST, stage, here, collide, path, build, light, move, at, show, grow,
+    OX, SPOTS, FIRST, stage, here, shut, collide, path, build, light, move, at, show, grow,
     // the same as room.js offers decorate.js
     fits, nearest, stand, open, place: put, snap: Room.snap, onWall, onRug, foot: Room.foot, PLACES: [], mat: null, home: true,
     // under: what happens under your blanket (homeware.js)

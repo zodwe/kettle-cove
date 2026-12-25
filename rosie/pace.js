@@ -6,11 +6,15 @@ const Pace = (() => {
     LOW = 5, // from here on: small, seldom shadows
     KEY = 'rosies-cafe-look',
     SOON = 10, // seconds of smooth frames before trying a sharper step
-    N = 60;
+    N = 60, // refreshes looked at in one go
+    ROUND = 1500, // ms: a slow phone is not made to wait for all of them
+    FEW = 16, // but one or two late ones prove nothing
+    LONG = 60000; // so long without a touch, ms: somebody is only looking, and 30 pictures a second will do
   const P = { level: 1, half: false, saver: false, thrift: false }; // half: 30 pictures a second; thrift: asked for on the settings page
   const gaps = new Float32Array(N), // between screen refreshes
     sorted = new Float32Array(N);
   let n = 0,
+    took = 0, // ms, all of them together
     prev = 0, // last refresh
     drawn = 0, // last picture
     refresh = 1000 / 60, // how often this screen really refreshes, ms
@@ -20,7 +24,13 @@ const Pace = (() => {
     wait = SOON,
     trial = null, // { from, was, up }: a step being tried
     settled = 0, // seconds in which stepping down is known not to help
-    halfT = 0;
+    still = 90, // how long that is believed; longer every time it proves true
+    restful = LOW - 1, // the sharpest step that keeps up at 30 pictures a second
+    cool = 120, // seconds of rest before full speed is tried again; longer every time it was too much
+    halfT = 0,
+    touched = 0,
+    idle = false;
+  for (const e of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(e, () => (touched = performance.now()), { passive: true, capture: true });
   const top = () => {
     // the sharpest step worth having: one that this screen can show
     let i = 0;
@@ -36,14 +46,15 @@ const Pace = (() => {
   }
   // once a second or so: were the last frames on time?
   function judge() {
-    sorted.set(gaps);
+    const m = n;
+    for (let i = 0; i < N; i++) sorted[i] = i < m ? gaps[i] : 1e9;
     sorted.sort();
-    const quick = sorted[N >> 3];
+    const quick = sorted[m >> 3];
     let sum = 0,
       k = 0;
-    for (let i = 0; i < N * 0.9; i++) (sum += sorted[i]), k++; // the odd hiccup does not count
+    for (let i = 0; i < m * 0.9; i++) (sum += sorted[i]), k++; // the odd hiccup does not count
     const avg = sum / k,
-      secs = (avg * N) / 1000;
+      secs = (avg * m) / 1000;
     if (quick < refresh) refresh = Math.max(6.5, quick);
     if (settled > 0) settled -= secs;
     if (P.half && !P.saver && (halfT -= secs) < 0) {
@@ -64,18 +75,20 @@ const Pace = (() => {
       const last = P.level === SHARP.length - 1;
       if (trial && (trial.steps > 2 || last) && avg > trial.was * 0.93) {
         // fuzzier and no quicker: the time goes elsewhere, or the phone itself holds the screen at 30 to save power
-        if (quick > 29 && sorted[(N * 0.85) | 0] - quick < 5) refresh = quick;
+        if (quick > 29 && sorted[(m * 0.85) | 0] - quick < 5) refresh = quick;
         else if (avg > 26) rest();
         use(trial.from);
         trial = null;
-        settled = 90;
+        settled = still;
+        still = Math.min(600, still * 2);
       } else if (!last) {
         trial ||= { from: P.level, was: avg, steps: 0 };
         trial.steps++;
         use(P.level + (avg > 45 ? 2 : 1));
+        if (P.half) restful = Math.max(restful, P.level);
       } else if (!P.half && avg > 26) {
         rest();
-        use(LOW - 1);
+        use(restful);
       }
       return forget();
     }
@@ -105,26 +118,29 @@ const Pace = (() => {
   // as light as it gets and still late: an even 30 looks better than an uneven 40, and lets the phone cool
   const rest = () => {
     P.half = true;
-    halfT = 120;
+    halfT = cool;
+    cool = Math.min(600, cool * 2);
   };
   const again = () => {
-    n = 0;
+    n = took = 0;
   };
   const forget = () => {
+    took = 0;
     n = -8; // the first frames after a change are always slow
   };
   // Every screen refresh asks: draw now? At most about 60 times a second, 30 when resting.
   P.due = (ms) => {
     const gap = prev ? ms - prev : 0;
     prev = ms;
+    idle = ms - touched > LONG;
     // one long wait is a hiccup and does not count; several in a row are a tablet that cannot keep up
-    if (!gap) forget();
+    if (!gap || idle) forget(); // half the work says nothing about how sharp it may be
     else if (gap <= 250 || held) {
-      if (n >= 0) gaps[n] = Math.min(gap, 250);
-      if (++n >= N) judge();
+      if (n >= 0) took += gaps[n] = Math.min(gap, 250);
+      if (++n >= N || (n >= FEW && took > ROUND)) judge();
     }
     held = gap > 250;
-    const every = P.half ? 1000 / 30 : 1000 / 60,
+    const every = P.half || idle ? 1000 / 30 : 1000 / 60,
       skip = Math.max(1, Math.round(every / refresh)) * refresh;
     if (ms - drawn < skip - refresh * 0.5) return false;
     drawn = ms;
@@ -132,6 +148,7 @@ const Pace = (() => {
   };
   P.wake = () => {
     prev = drawn = 0;
+    touched = performance.now();
     forget();
   };
   P.begin = () => {
@@ -145,7 +162,8 @@ const Pace = (() => {
       (b) => {
         const see = () => {
           const low = P.thrift || (!b.charging && b.level <= 0.15);
-          if (low !== P.saver) P.saver = P.half = low;
+          if (low === P.saver) return; // one per cent more or less changes nothing
+          P.saver = P.half = low;
           halfT = 0;
           forget();
         };

@@ -7,7 +7,7 @@ const FRIENDS = (() => {
       bond: { way: 'bring', item: 'wood', n: 4, loves: ['pine', 'honey', 'smoky'], likes: ['jam', 'tea'], nope: ['bubblegum'], tip: 'Bring wood for the chairs' },
       ch: [
         { act: 'look', pic: 'chair', say: 'There’s one chair I never sell. It isn’t finished.', memo: 'Burl keeps an unfinished chair at the back of the workshop.' },
-        { act: 'shake', pic: 'plan', say: 'My dad began it. He never said who it was for.', memo: 'Burl’s dad began that chair, and kept it a secret who it was for.' },
+        { act: 'shake', pic: 'plan', say: 'My dad began it. He never said who it was for.', memo: 'Burl’s dad began that chair, and never told anyone who it was for.' },
         { act: 'look', pic: 'seat', say: 'Look what’s written under the seat. That’s my name!', memo: 'Under the seat, in pencil: “For Burl, when he’s big enough.”' },
         { act: 'cheer', pic: 'chairheart', say: 'I finished it last night. And I fit!', memo: 'Burl finished his dad’s chair. It fits him perfectly.' },
       ],
@@ -40,9 +40,9 @@ const FRIENDS = (() => {
       bond: { way: 'bring', item: 'fruit', n: 3, loves: ['windup', 'cmilk', 'ghostbook'], likes: ['fun', 'sweet'], nope: ['liquorice'], tip: 'Bring fruit for the animals' },
       ch: [
         { act: 'look', pic: 'cosybed', say: 'I make this tiny bed every night. Nobody sleeps in it.', memo: 'In Nutmeg’s shop there is one tiny bed that is always empty.' },
-        { act: 'shake', pic: 'mouse', say: 'It’s for Pip, my first pet. He went off exploring!', memo: 'Pip the dormouse packed a crumb one day and went to see the world.' },
+        { act: 'shake', pic: 'mouse', say: 'It’s for Nibs, my first pet. He went off exploring!', memo: 'Nibs the dormouse packed a crumb one day and went to see the world.' },
         { act: 'look', pic: 'biscuit', say: 'Something nibbled the biscuit I leave on the step!', memo: 'Every night Nutmeg leaves a biscuit out. Now it has small bites in it.' },
-        { act: 'cheer', pic: 'mice', say: 'Pip’s home! And he’s brought eleven children!', memo: 'Pip came home with a big family. The tiny bed is very full.' },
+        { act: 'cheer', pic: 'mice', say: 'Nibs is home! And he’s brought eleven children!', memo: 'Nibs came home with a big family. The tiny bed is very full.' },
       ],
       talk: {
         you: '{you}! The kittens heard you coming!',
@@ -61,7 +61,7 @@ const FRIENDS = (() => {
         { act: 'cheer', pic: 'painting', say: 'I painted the sunset you gave me! Is it right?', memo: 'Swatch painted your sunset with a nose instead of eyes. It’s perfect.' },
       ],
       talk: {
-        you: 'I could see you coming from miles away, {you}!',
+        you: '{you}! I spotted you right over the rooftops!',
         again: ['I’m still grinding this morning’s shells!', 'My arms are tired, and my neck is pink. Tomorrow!'],
         gift: ['How kind! What colour would you call it?', 'Ooh, I want to paint something to match!', 'An opal! It’s every colour at once! Even mine!'],
       },

@@ -74,7 +74,7 @@ const Gran = (() => {
     return q.mesh('lit', false);
   }
   function show(i) {
-    if (tin) World.scene.remove(tin);
+    if (tin) World.scene.remove(tin), tin.traverse((q) => q.geometry?.dispose());
     tin = null;
     stars = [];
     api.at = null;

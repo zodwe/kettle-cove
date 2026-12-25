@@ -362,7 +362,7 @@ const Service = (() => {
   const sign = [0, 0, 0, 0],
     SPOTS = 64,
     [X, Y, X0, Y0] = Array.from({ length: 4 }, () => new Float64Array(SPOTS));
-  function place(L, folk, you, roof, floor, dt, keep = []) {
+  function place(L, folk, you, roof, floor, dt, keep = [], dirt = []) {
     const W = World.w;
     HALF = W <= 620 ? 28 : 34;
     if (Cafe.sign && !Room.here(World.focus.x)) {
@@ -402,6 +402,17 @@ const Service = (() => {
         }
         for (let j = 0; j < folk.length; j++) off(i, folk[j].b, folk[j] === L[i]);
         off(i, you, false);
+        for (let j = 0; j < dirt.length; j++) {
+          // off the sponges, which stay where the dirt is
+          if (dirt[j].px === undefined) continue;
+          const dx = X[i] - dirt[j].px,
+            dy = Y[i] - dirt[j].py,
+            d = Math.sqrt(dx * dx + dy * dy) || 1,
+            m = HALF * 1.72; // both circles and a little air
+          if (d >= m) continue;
+          X[i] += (dx / d) * (m - d) * 0.6;
+          Y[i] += (dy / d) * (m - d) * 0.6;
+        }
         for (let j = 0; j < keep.length; j++) {
           // off the stove: down over the table, or out sideways if that is shorter
           const k = keep[j],
