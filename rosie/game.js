@@ -2337,8 +2337,8 @@ let n = 0;
         `<button data-sp="${d.id}" aria-pressed="${d.id === S.special}" aria-label="${d.name}${popular(d) ? ', popular today' : ''}"><i data-i="food:${d.id}:62"></i>${popular(d) ? `<em><i data-i="icon:${why(d)}:26"></i></em>` : ''}<span><i data-i="icon:coin:18"></i>${num(price(d.id, false) * (popular(d) ? 1.5 : 1))}</span></button>`,
     )
     .join('')}</div>
-  ${S.total ? `<div class="desk">${[['menu', 'Recipes', 'icon:book'], ['staff', 'Staff', 'staff:pip']].map(([k, n, i]) => (k === 'staff' && !staffUp() ? '' : `<button data-page="${k}"${navDot[k] ? ' class="dot"' : ''}><i data-i="${i}:34"></i>${n}</button>`)).join('')}</div>` : ''}
-  <div class="two"><button class="side" id="stroll" aria-label="Not yet"><i data-i="icon:close:34"></i></button><button class="go" id="open">Open</button>${S.total ? '<button class="side" id="decorate" aria-label="Decorate"><i data-i="icon:sofa:40"></i></button>' : ''}</div>`);
+  ${S.total ? `<div class="desk">${[['menu', 'Recipes', 'icon:book'], ['staff', 'Staff', 'staff:pip']].map(([k, n, i]) => (k === 'staff' && !staffUp() ? '' : `<button data-page="${k}"${navDot[k] ? ' class="dot"' : ''}><i data-i="${i}:34"></i>${n}</button>`)).join('')}<button id="decorate"><i data-i="icon:sofa:34"></i>Decorate</button></div>` : ''}
+  <div class="two"><button class="side" id="stroll" aria-label="Not yet"><i data-i="icon:close:34"></i></button><button class="go" id="open">Open</button></div>`);
     $('card').onclick = (e) => {
       const b = e.target.closest('[data-sp]');
       if (b) {
@@ -3586,7 +3586,9 @@ let n = 0;
     ].sort(() => Math.random() - 0.5);
     if (!S.met[r.id]) {
       S.met[r.id] = 1;
-      if (r.hi) say(c.b, rnd(timely(r.hi, ...nowIs()))); // only the first time; after that their habits do the talking
+      const hi = r.hi && rnd(timely(r.hi, ...nowIs())); // only the first time; after that their habits do the talking
+      if (hi) say(c.b, hi);
+      if (r.id === 'poppy' && hi === r.hi[0]) spill(c.b.x, c.b.z + 0.9); // there they are, the muddy boots
     }
     if (S.total < 2 || o.length < 2) (c.dish = fav), (c.right = true), (c.st = 'order'); // guessing what somebody fancies starts on day three
   }
@@ -4896,6 +4898,7 @@ let n = 0;
         .map(([k, n, i]) => `<label class="aim"><i data-i="${i}:44"></i><span><h3>${n}</h3><input type="range" data-vol="${k}" min="0" max="10" value="${Math.round(Sound[k] * 10)}" aria-label="How loud: ${n}"></span></label>`)
         .join('')}
       ${[['big', 'Bigger text', 'icon:emo-star'], ['thrift', 'Save battery', 'icon:moon'], ...(Full.can ? [['full', 'Full screen', 'icon:full']] : []), ...(Sound.apple ? [['hush', 'Sound in silent mode', 'icon:sound']] : [])].map(([k, n, i]) => `<button class="aim" data-opt="${k}" aria-pressed="${optOn(k)}"><i data-i="${i}:44"></i><span><h3>${n}</h3></span><b>${optOn(k) ? 'On' : 'Off'}</b></button>`).join('')}
+      ${Pace.rate() ? `<p class="none">Pictures a second: ${Pace.rate()}${Pace.why() ? `. ${Pace.why()}.` : ''}</p>` : ''}
       <h3 class="sec">Your cafe</h3><label for="nm">Cafe name</label><div class="named"><input id="nm" maxlength="20" autocomplete="off" value="${esc(S.name)}"><button class="buy alt" data-name>Save</button></div>
       <h3 class="sec">Save code</h3><p class="none">Carry your cafe to another phone or browser.</p>
       <button class="buy" data-copy>Copy my save code</button><button class="buy alt" data-paste>Use a save code</button>
@@ -4915,6 +4918,7 @@ let n = 0;
       group = ROOMS.find((g) => g[id]);
     if (e.hidden) {
       sheetAt = performance.now();
+      $('toast').classList.remove('on'); // old news must not lie over the page
       Sound.play('open');
     }
     if (id !== 'menu') swapIn = null; // looked elsewhere: the swap is off
@@ -4950,11 +4954,11 @@ let n = 0;
       m = e.querySelector('main');
     top.innerHTML =
       '<u></u>' +
-      (group && !(id === 'pals' && REG[arg]) && !(id === 'menu' && !staffUp())
+      (group && !(id === 'pals' && REG[arg]) && !(id === 'menu' && !staffUp() && (phase === 'open' || !S.total))
         ? `<div class="tabs">${Object.entries(group)
             .filter(([k]) => shown2(k) && (k !== 'staff' || staffUp()))
             .map(([k, n]) => `<button data-page="${k}" aria-pressed="${k === id}"${k !== id && OWN.includes(k) && navDot[k] ? ' class="dot"' : ''}>${n}</button>`)
-            .join('')}</div>`
+            .join('')}${id in ROOMS[0] && phase !== 'open' && S.total ? '<button data-decorate>Decorate</button>' : ''}</div>`
         : REG[arg] ? '<div class="tabs"><button data-page="pals"><b aria-hidden="true">‹</b> Friends</button></div>' 
         : `<h2>${t}</h2>`) +
       (inBag ? '<button class="x" aria-label="Close"><i data-i="icon:close:30"></i></button>' : '') +
@@ -5701,6 +5705,7 @@ let n = 0;
       b.R.g.rotation.y += d * Math.min(1, dt * 11);
       b.wk = (b.wk || 0) + ((b.mv ? 1 : 0) - (b.wk || 0)) * Math.min(1, dt * 12);
       if (b.act && ((b.actT += dt) > b.actLen || (b.mv && Joys.is(b.act)))) b.act = null; // off you go: a small joy never holds you up
+      if (b.look === 'nim') Drips.under(b);
       if (o.away) return; // outside the picture: no need to move arms and legs
       const u = this.you; // people nearby turn to look at you, or at your camera
       if (u && b !== u && !calm) b.R.lookAt = Math.hypot(u.x - b.x, u.z - b.z) < 4 && !b.mv ? Math.atan2(u.x - b.x, u.z - b.z) : null;
@@ -6215,8 +6220,6 @@ let n = 0;
         see(Math.hypot(Shops.OX - o.x, Shops.D - 0.5 - o.z), 1.0, 'Go out', () => doorway(0, Shops.id), Shops, 'door', 0.6);
         return best || { word: 'Go out', fn: goOut, pic: 'door' };
       }
-      // the look of your cafe is changed at its door
-      if (['morning', 'evening'].includes(phase) && S.own.table2) see(Math.hypot(1.2 - o.x, 2 - o.z), 1.5, 'Decorate', () => sheet('cafe'), (STOPS[0].spot ||= { x: 1.2, z: 2 }), 'star', 0.8);
       if (Gran.at) see(Math.hypot(Gran.at[0] - o.x, Gran.at[1] - o.z) - 0.4, 2, 'Look', granTin, (Gran.at.spot ||= { x: Gran.at[0], z: Gran.at[1] }), 'pick', 0.6);
       if (Dig.at) see(Math.hypot(Dig.at[0] - o.x, Dig.at[1] - o.z) - 0.4, 1.8, 'Dig', dig, (Dig.at.spot ||= { x: Dig.at[0], z: Dig.at[1] }), 'pick', 0.8);
       if (Detect.at) see(Math.hypot(Detect.at[0] - o.x, Detect.at[1] - o.z) - 0.8, 2.2, 'Dig', metalDig, (Detect.at.spot ||= { x: Detect.at[0], z: Detect.at[1] }), 'pick', 0.8);
@@ -7576,7 +7579,7 @@ let n = 0;
       const s = STOPS.find((s) => s.id === house.id);
       if (s?.page && stopUp(s)) return { x: s.at[0], z: s.at[1], r: 0.4, look: World.PLACES[s.id], fn: () => visit(s) };
       if (house.id === 'cafe' && ground && World.y(ground[0], ground[1]) > 0.9 && Cafe.floor(ground[0], ground[1]) != null && house.y < 1.6) return { x: ground[0], z: ground[1], r: 0.1 };
-      if (house.id === 'cafe') return { x: 1.2, z: 2, r: 0.5, look: World.PLACES.cafe, fn: phase === 'morning' ? () => $('main').click() : phase === 'evening' && S.own.table2 ? () => decorate() : null };
+      if (house.id === 'cafe') return { x: 1.2, z: 2, r: 0.5, look: World.PLACES.cafe, fn: phase === 'morning' ? () => $('main').click() : phase === 'evening' ? () => $('cafeBtn').click() : null };
       // no shop: walk up to the wall that was tapped
       return { x: house.x, z: house.z, r: 0.1 };
     }
@@ -8767,7 +8770,7 @@ let n = 0;
   function frame(ms) {
     if (!running) return;
     requestAnimationFrame(frame);
-    if (!Pace.due(ms)) return; // pace.js: at most 60 pictures a second
+    if (!Pace.due(ms, sheetOn)) return; // pace.js: at most 60 pictures a second, or 120 on a quick computer
     const now = ms / 1000,
       dt = lastT ? Math.min(0.05, now - lastT) : 0;
     lastT = now;

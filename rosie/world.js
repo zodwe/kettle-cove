@@ -1,4 +1,70 @@
 // The cove itself: land, sea, sky, light, seasons, buildings. x runs west to east, z runs from the sea (negative) to the hills (positive).
+/* Phones draw a thing much faster when its material never leaves out a dot, because then they skip whatever lies behind it.
+   Only things between the camera and you are ever seen through (`cut` in kit.js), so all that stands further away is drawn
+   with a twin of its material that has no holes. It looks the same. The twins are in place only while the picture is drawn. */
+const Whole = (() => {
+  const twins = new Map(), // material: { m, ready: which kinds of mesh it is compiled for }
+    dir = new THREE.Vector3(),
+    at = new THREE.Vector3(),
+    ball = new THREE.Sphere(),
+    seen = new THREE.Vector3(1e9, 0, 0), // where the camera was at the last count
+    far = [], // [mesh, twin]
+    was = [], // the materials to put back
+    MARGIN = 2.5; // so far the camera may move before the next count
+  let n = 0,
+    lim = 0;
+  function twin(o, scene, cam, R) {
+    let t = twins.get(o.material);
+    if (!t) {
+      const m = o.material.userData.whole();
+      for (const k of ['color', 'emissive']) if (m[k]) m[k] = o.material[k]; // one colour for both, by day and by night
+      m.asIf = o.material.id; // drawn in the same order (see setOpaqueSort)
+      twins.set(o.material, (t = { m, ready: {} }));
+    }
+    const kind = [o.isInstancedMesh, o.instanceColor, o.receiveShadow, o.geometry.attributes.color].map((v) => +!!v).join('');
+    if (t.ready[kind] === undefined) {
+      // made ready in the background: until then the old one is used, and nothing stutters
+      t.ready[kind] = 0;
+      const m = o.material;
+      o.material = t.m;
+      R.compileAsync(o, cam, scene).then(
+        () => (t.ready[kind] = 1),
+        () => {},
+      );
+      o.material = m;
+    }
+    return t.ready[kind] ? t.m : null;
+  }
+  function count(scene, cam, R) {
+    far.length = 0;
+    seen.copy(cam.position);
+    cam.getWorldDirection(dir);
+    const from = Math.max(8.6, lim) + MARGIN;
+    scene.traverseVisible((o) => {
+      if (!o.isMesh || !o.frustumCulled || !o.material.userData?.whole) return;
+      const b = o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere; // three.js measures them for its own use
+      if (!b) return;
+      ball.copy(b).applyMatrix4(o.matrixWorld);
+      if (at.copy(ball.center).sub(seen).dot(dir) - ball.radius < from) return;
+      const m = twin(o, scene, cam, R);
+      if (m) far.push([o, m]);
+    });
+  }
+  return {
+    list: far,
+    skip: false, // for tests: the two ways compared
+    on(scene, cam, R) {
+      if (this.skip) return;
+      const w = U.uCut.value.w;
+      if (--n < 0 || Math.abs(w - lim) > 1 || seen.distanceToSquared(cam.position) > 2) (n = 12), (lim = w), count(scene, cam, R);
+      for (const [o, m] of far) was.push(o.material), (o.material = m);
+    },
+    off() {
+      for (let i = 0; i < was.length; i++) far[i][0].material = was[i];
+      was.length = 0;
+    },
+  };
+})();
 const World = (() => {
   const W = { spots: [], blocks: [], lamps: [] };
   let R,
@@ -2002,6 +2068,9 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       powerPreference: 'high-performance',
       preserveDrawingBuffer: !!o.keep,
     });
+    // as three.js sorts, but a twin (Whole) keeps the place of its material: of two things in one plane the same one wins
+    const kin = (m) => m.asIf ?? m.id;
+    R.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || kin(a.material) - kin(b.material) || a.z - b.z || a.id - b.id);
     R.shadowMap.enabled = true;
     R.shadowMap.type = THREE.PCFSoftShadowMap;
     scene = W.scene = new THREE.Scene();
@@ -2337,6 +2406,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     // of the rooms only the one the camera is in: their gardens would be drawn along
     if (indoors) for (const r of [Room, Nest, Shops]) if (r.group) r.group.visible = Math.abs(r.OX - cp.x) < 150;
     Sea.pose(t);
+    Drips.move(t, scene);
     W.moveTown(t);
     Cafe.move(t);
     Room.move(t);
@@ -2353,7 +2423,9 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       Slim.made();
       if (!indoors) green.cast();
     }
+    Whole.on(scene, cam, R);
     R.render(scene, cam);
+    Whole.off();
     seenBy.setFromProjectionMatrix(seenM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   };
   // compile every shader before it is needed, also those of things that are hidden now

@@ -41,6 +41,7 @@ const LITTER = `if(uStrew.w>0.){ float up=smoothstep(.3,.5,normalize(vWN).y); if
       `;
 function patch(m, o = {}) {
   const key = JSON.stringify(o) + m.type;
+  if (o.cut) m.userData.whole = () => patch(m.clone(), { ...o, cut: 0 }); // the same, never seen through (Whole in world.js)
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);

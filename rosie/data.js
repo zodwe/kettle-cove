@@ -1191,7 +1191,7 @@ const REGULARS = [
     role: 'Painter',
     fav: 'pancake',
     lv: 17,
-    hi: ['Your cakes are too pretty to eat! I’ll manage.', 'Is this sauce or paint on my sleeve?', 'I’m starving. I forgot lunch while painting.'],
+    hi: ['Your food is too pretty to eat! I’ll manage.', 'Is this sauce or paint on my sleeve?', 'I’m starving. I forgot lunch while painting.'],
     ch: [
       { act: 'look', pic: 'colours', say: 'I’ve painted that wave sixty times. It keeps moving!', memo: 'Basil has sixty paintings of the same wave.' },
       { act: 'shake', pic: 'notebook', say: 'I only paint people from behind. Faces scare me.', memo: 'Basil was too shy to ask anyone to look at him.' },
