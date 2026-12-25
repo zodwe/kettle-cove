@@ -947,25 +947,61 @@ input {
   animation: pop 0.5s 0.6s;
 }
 .box {
-  position: relative;
   justify-self: center;
-  width: 76px;
-  height: 66px;
-  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  min-height: 66px;
+  padding: 6px 18px 6px 12px;
+  text-align: left;
+  border-radius: var(--cut);
+  background: #ffeeb5;
+}
+.box span:first-child {
+  position: relative;
+  flex: none;
   animation: wobble 1.6s 1.2s infinite;
+}
+.box strong,
+.box small {
+  display: block;
+  line-height: 1.25;
+}
+.box small {
+  color: var(--ink);
 }
 .box b {
   position: absolute;
-  left: 50px;
-  bottom: 2px;
+  right: -8px;
+  bottom: -4px;
   box-sizing: border-box;
   min-width: 26px;
   padding: 0 6px;
   height: 26px;
   line-height: 26px;
+  text-align: center;
   border-radius: 13px;
   background: var(--coral);
   color: #fff;
+}
+.why {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.why li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.win u {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
 }
 .win {
   display: grid;
@@ -4933,17 +4969,6 @@ body:has(#care:not([hidden])) #catch {
   border-radius: var(--cut);
   background: var(--card);
   box-shadow: var(--rest);
-}
-/* the first parcel: its words get a place of their own, not over the numbers */
-@media (min-height: 481px) {
-  body:has(#guide.down:not([hidden])) #card:not(:has(.win)) .box {
-    margin-top: 62px;
-  }
-}
-@media (min-height: 610px) {
-  body:has(#guide.down:not([hidden])) #card:not(:has(.win)) .box {
-    margin-top: 112px;
-  }
 }
 /* what was in the parcel, with the sun behind it */
 .win {

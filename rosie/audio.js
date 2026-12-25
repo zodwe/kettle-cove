@@ -1225,11 +1225,12 @@ const Sound = (() => {
       N('uke', 76, t + 0.42, 0.3, 0.16);
     },
     scrub: (t) => X('rustle', t, 0.16, { rate: 1.7 * vary(0.12) }),
-    // a table is pushed: wood over boards, and what stands on it rattles
+    // a belly meets a table: one low, round knock on wood, and the legs shuffle over the boards. Nothing on it rings
     shove: (t, i = 0, k = 1) => {
-      X('grass', t, 0.3 * k, { rate: 0.55 * vary(0.05) });
-      X('brush', t + 0.02, 0.1 * k, { rate: 0.4 * vary(0.08), len: 0.2 });
-      for (let n = 0; n < 3; n++) X('clink', t + 0.03 + n * 0.055, 0.05 * k * (1 - n * 0.25), { rate: 1.5 + i * 0.12 + n * 0.16 });
+      X('wood', t, 0.28 * k, { rate: (0.62 + i * 0.05) * vary(0.04) });
+      X('knock', t + 0.01, 0.12 * k, { rate: (0.42 + i * 0.03) * vary(0.04) });
+      X('wood', t + 0.004, 0.12 * k, { rate: 1.15 * vary(0.05) }); // the part a small speaker can play
+      X('wood', t + 0.11, 0.12 * k, { rate: 0.8 * vary(0.06) });
     },
     clean: (t) => run('pno', [79, 84, 88], t, 0.06, 0.4, 0.13),
     cloth: (t) => X('rustle', t, 0.14, { rate: 0.75 * vary(0.1) }),

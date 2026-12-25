@@ -196,6 +196,7 @@ const Nest = (() => {
     g.position.set(wall && p.r ? (p.r === 1 ? -W / 2 : W / 2) : p.x, wall ? Room.hang(p, base) || 1.7 : onRug(p) ? 0.004 : 0, wall && !p.r ? 0 : p.z);
     g.rotation.y = ((p.r || 0) * Math.PI) / 2;
     if (wall) Room.lean(g, p, g.position.y);
+    g.scale.z = wall && BY[p.id].window && Room.under(p, parts.length ? parts : now.decor, W) ? 0.3 : 1; // flat, with furniture below it (room.js)
   }
   // the top row fills first, from the left; counted from the middle of the shelf
   const place = (i) => {
@@ -295,6 +296,7 @@ const Nest = (() => {
       else if (o.loose) m.add(Decor.model(p.id, o.season, live), ...(!solidOn(p) ? [] : [RoomLight.shade([RoomLight.foot(BY[p.id])])]));
       else {
         k.push(m.position.x, m.position.y, m.position.z, m.rotation.y).push(0, 0, 0, 0, 1, m.rotation.x);
+        k.m.scale(m.scale);
         Decor.MAKE[p.id](k, o.season);
         k.pop().pop();
         Decor.alive(p.id, m, live);

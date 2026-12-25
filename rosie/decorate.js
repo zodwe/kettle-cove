@@ -741,7 +741,9 @@ const Decorate = (() => {
       if (!R.onWall(p)) o.rotation.y = r + turnBy * k;
       if (p.pop !== undefined) {
         p.pop = Math.min(1, p.pop + dt * 4);
+        const z = p.id && Decor.BY[p.id].window ? o.scale.z : 1; // some windows are flat (room.js)
         o.scale.setScalar(G.calm ? 1 : 0.6 + 0.4 * p.pop + Math.sin(p.pop * Math.PI) * 0.12);
+        o.scale.z *= z;
         if (p.pop === 1) delete p.pop;
       }
     }
@@ -753,7 +755,8 @@ const Decorate = (() => {
       o.position.y += (R.BENCH.top + (mine ? 0.16 : 0) - o.position.y) * k;
       if (u.pop !== undefined) {
         u.pop = Math.min(1, u.pop + dt * 4);
-        o.scale.setScalar((u.size || 1) * (G.calm ? 1 : 0.6 + 0.4 * u.pop + Math.sin(u.pop * Math.PI) * 0.12));
+        const by = G.calm ? 1 : 0.6 + 0.4 * u.pop + Math.sin(u.pop * Math.PI) * 0.12;
+        u.size > 1 ? R.sized(u, by) : o.scale.setScalar(by);
         if (u.pop === 1) delete u.pop;
       }
     });

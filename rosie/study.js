@@ -15,8 +15,7 @@ const Study = (() => {
     left = (s) => (s ? clamp(s.ms - s.cut - Math.max(0, now() - s.at), 0, s.ms) : 0),
     done = (s) => !!s && left(s) <= 0,
     part = (s) => (s ? 1 - left(s) / s.ms : 0),
-    // every guest you serve takes off a seventieth or so, and ten seconds at least; the right ingredient a twentieth
-    serve = (s) => (s.cut += Math.max(1e4, s.ms * 0.015)),
+    // the right ingredient from your bag takes off a twentieth
     feed = (s) => (s.fed++, (s.cut += s.ms * 0.05));
   const words = (t) => {
     const s = Math.ceil(t / 1000),
@@ -113,6 +112,6 @@ const Study = (() => {
       food.rotation.y = (1 - q) * -1.6;
     }
   }
-  const api = { clock: () => Date.now(), MINS, FED, AT, ms, begin, left, done, part, serve, feed, words, draw };
+  const api = { clock: () => Date.now(), MINS, FED, AT, ms, begin, left, done, part, feed, words, draw };
   return api;
 })();

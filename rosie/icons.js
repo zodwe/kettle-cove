@@ -510,6 +510,11 @@ const Pics = {
         mid = (t - d) / 2;
       o.position.set((l - r) / 2, -mid * off, mid * up);
       look = [0, far * up, far * off];
+    } else if (kind === 'bench') {
+      // a short piece of counter
+      o = Counters.sample(id);
+      o.rotation.y = -0.5;
+      look = [0.46, 2.5, 5.7];
     } else if (kind === 'kit') {
       // something that stands on the counter, in its colour
       const [w, tint] = id.split('.'),
