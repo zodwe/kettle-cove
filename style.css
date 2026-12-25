@@ -358,6 +358,11 @@ input {
 }
 
 /* ---------- the pointing hand ---------- */
+#sheet .buy.guidedBuy {
+  outline: 3px solid #164759;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #ffdf70;
+}
 #guide {
   position: fixed;
   left: 0;

@@ -16,6 +16,7 @@ const Guide = (() => {
     wait = 0,
     was = '',
     spent = {}, // how long each step has been on the screen, all its times together
+    marked = null,
     e = null,
     x = 0,
     y = 0;
@@ -26,6 +27,17 @@ const Guide = (() => {
       H = innerHeight,
       r = a.getBoundingClientRect?.();
     if (r && !r.width) return hide(), false;
+    // On a shop sheet the price and item name need the whole card.
+    const mark = a.matches?.('#sheet .buy') ? a : null;
+    if (marked !== mark) {
+      unmark();
+      marked = mark;
+      marked?.classList.add('guidedBuy');
+    }
+    if (marked) {
+      e.hidden = true;
+      return true;
+    }
     const X = r ? r.x + r.width / 2 : a[0],
       below = r && (s.over || r.bottom > H - 90), // near the bottom edge the hand points down from above, and where a button lies right under it (over)
       Y = r ? r.y + r.height * (below ? 0.12 : 0.62) : a[1];
@@ -77,7 +89,12 @@ const Guide = (() => {
     e.classList.toggle('down', !!below);
     return true;
   }
+  function unmark() {
+    marked?.classList.remove('guidedBuy');
+    marked = null;
+  }
   function hide() {
+    unmark();
     if (e) e.hidden = true;
   }
   return {
@@ -91,7 +108,7 @@ const Guide = (() => {
       return on?.id;
     },
     tick(dt, done) {
-      if (!e || done.all) return; // old players have seen it all
+      if (!e || done.all) return hide(); // old players have seen it all
       seen = done;
       wait -= dt;
       for (const s of steps)

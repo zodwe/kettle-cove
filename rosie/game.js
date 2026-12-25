@@ -2513,7 +2513,15 @@ let n = 0;
     $('over').classList.add('tight');
     // opening again on the same day goes on counting
     const was = run?.day === S.total ? run : null;
-    run = { coins: 0, served: 0, perfect: 0, hearts: 0, xp: S.xp, lv: coveLevel(), n: 0, best: 0, seen: {}, ...was, day: S.total, next: 0.8, rush: 0, shut: 0, last: 0, closing: 0 };
+    // The day survives a reload. Only restore counters, never replay earnings or guest actions.
+    const d = S.dawn;
+    d.openXp ??= S.xp;
+    d.openLevel ??= coveLevel();
+    run = {
+      coins: S.till, served: Math.max(0, S.served - d.served), perfect: d.just, hearts: d.serviceHearts || 0,
+      xp: d.openXp, lv: d.openLevel, n: 0, best: 0, seen: {}, ...was,
+      day: S.total, next: 0.8, rush: 0, shut: 0, last: 0, closing: 0,
+    };
     pans = Array(12).fill(null);
     if (!was) Service.empty();
     run.first = Noses.open();
@@ -3216,6 +3224,7 @@ let n = 0;
   function heart(n, x, y) {
     S.hearts += n;
     run.hearts += n;
+    S.dawn.serviceHearts = run.hearts;
     addXp(n * XP.heart);
     float(x + 30, y + 6, '♥ ' + n, '#ff9fb0', 20);
     burst(x, y, '#ff8fa3', 6);
@@ -4150,7 +4159,7 @@ let n = 0;
         ? 'Serve a guest to earn stars'
         : good > 2
           ? 'A perfect day!'
-          : ['Next time: serve a little sooner', 'Next time: gold on every tap', 'Next time: wipe before you close'][won3.indexOf(false)],
+          : ['Next time: serve a little sooner', 'For “Just right”, tap blue, then gold.', 'Next time: wipe before you close'][won3.indexOf(false)],
       up = coveLevel() > (run.lv || 1),
       from = up ? 0 : clamp((run.xp - XP_TO[coveLevel()]) / LEVEL_XP(coveLevel()), 0, 1);
     card(`<div class="rate" aria-label="${good} of 3 stars">${['Happy guests', 'Good cooking', 'Clean cafe'].map((t, i) => `<div class="${won3[i] ? 'on' : ''}"><span class="${won3[i] ? 'on' : ''}" style="--i:${i}"><i data-i="icon:star:62"></i></span><b>${t}</b>${i === 1 && fed ? `<small>Just right: ${D1.just} of ${fed}</small>` : ''}</div>`).join('')}</div><p class="justs">${next}</p>
@@ -6766,7 +6775,7 @@ let n = 0;
   const eye = [0, 0, 0],
     aimAt = [0, 0, 0],
     foc = [0, 0, 0],
-    view = { x: 0, y: 0, z: 0, d: 12, e: 0.5, t: 0, close: 0, up: 0.5, clear: 0, vd: 0, ve: 0 }; // t: seconds since the walking camera took over; up: the tilt it goes for; clear: seconds a lower one would do; vd, ve: how fast distance and tilt change
+    view = { x: 0, y: 0, z: 0, turn: 0, spin: 0, d: 12, e: 0.5, t: 0, close: 0, up: 0.5, clear: 0, vd: 0, ve: 0 }; // t: seconds since the walking camera took over; up: the tilt it goes for; clear: seconds a lower one would do; vd, ve: how fast distance and tilt change
   // would the camera sit in a tree, a roof or a hillside here?
   function eyeBlocked(x, y, z) {
     if (y < World.y(x, z) + 1.8) return true;
@@ -6819,7 +6828,18 @@ let n = 0;
     v.z = near1(v.z, y.z + vz * (vz > 0 ? lead + 0.1 : lead), k);
     let d = clamp(6.1 / (0.933 * a), 10.6, 13.4);
     if (!calm) d *= talkOn || v.close > T ? 0.8 : 1 + 0.1 * (y.run || 0);
+    // A clear camera position can still look straight through the bank below it.
+    // Sample the rise towards the camera, including the slope immediately behind the feet.
     let e = 0.5;
+    if (v.bankX == null || Math.abs(y.x - v.bankX) + Math.abs(y.z - v.bankZ) > 0.18) {
+      v.bankX = y.x;
+      v.bankZ = y.z;
+      let rise = 0;
+      for (let dz = 0.45; dz < 10; dz += 0.45)
+        rise = Math.max(rise, (World.height(y.x, y.z + dz) - y.y - 0.14) / dz);
+      v.bank = Math.min(1.28, Math.atan(rise) + 0.09);
+    }
+    e = Math.max(e, v.bank);
     while (e < 0.95 && eyeBlocked(v.x, v.y + 1 + d * Math.sin(e), v.z + d * Math.cos(e))) e += 0.075;
     if (e >= 0.95) d *= 0.75;
     // rise to look over a crown, if a modest rise is enough; otherwise it is only seen through
@@ -6835,11 +6855,22 @@ let n = 0;
     if (still) (v.d = d), (v.e = e), (v.vd = v.ve = 0);
     else glide(v, 'd', 'vd', d, 4.4, dt), glide(v, 'e', 've', v.up, 4.4, dt);
     const up = v.e - 0.08; // tips the view up so that you stand at about 58% of the height, clear of the thumb
-    eye[0] = aimAt[0] = foc[0] = v.x;
+    // Look past the shoulder when the speaker is directly behind the player's head.
+    const speaker = Bubbles.list.find(q => q.kind === 'say' && q.body !== y && Town.pals.includes(q.body) &&
+      y.z > q.body.z && y.z - q.body.z < 2.6 && Math.abs(y.x - q.body.x) < 1.1)?.body;
+    if (speaker && v.speaker !== speaker) v.side = speaker.x > y.x ? 1 : -1;
+    v.speaker = speaker;
+    const angle = speaker && !y.mv && v.e < 0.85 && !calm ? v.side * Math.min(1.05, 1.1 - Math.abs(y.x - speaker.x)) : 0;
+    if (still) (v.turn = angle), (v.spin = 0);
+    else glide(v, 'turn', 'spin', angle, 7, dt);
+    const sx = Math.sin(v.turn), sz = Math.cos(v.turn);
+    eye[0] = v.x + sx * v.d * Math.cos(v.e);
+    aimAt[0] = eye[0] - sx * v.d * Math.cos(up);
+    foc[0] = v.x;
     eye[1] = v.y + 1 + v.d * Math.sin(v.e);
-    eye[2] = v.z + v.d * Math.cos(v.e);
+    eye[2] = v.z + sz * v.d * Math.cos(v.e);
     aimAt[1] = eye[1] - v.d * Math.sin(up);
-    aimAt[2] = eye[2] - v.d * Math.cos(up);
+    aimAt[2] = eye[2] - sz * v.d * Math.cos(up);
     foc[1] = v.y;
     foc[2] = v.z;
     World.aim(eye, aimAt, foc, v.t > 1.2 ? 1 : 1 - Math.exp(-dt * (4 + 40 * (v.t / 1.2) ** 3)));
@@ -6925,8 +6956,9 @@ let n = 0;
           d = wide ? 6.2 : 7.4,
           tx = Shops.OX + s.x * 0.86 + (wide ? (s.x > 0 ? -1 : 1) * 0.17 * a * d : 0),
           ty = wide ? 0.95 : 0.95 - d * 0.2,
-          tz = s.z * 0.75 + 0.55;
-        return World.aim([tx, ty + d * 0.56, tz + d * 0.82], [tx, ty, tz], [Shops.OX, 0, 3], snap ? 1 : 1 - Math.exp(-5 * dt));
+          tz = s.z * 0.75 + 0.55,
+          side = !Shops.theme.seat && s.z < s.at[1] - 0.5 ? Math.sign(s.x - s.at[0]) * 0.38 : 0;
+        return World.aim([tx + side * d, ty + d * (side ? 0.65 : 0.56), tz + d * (side ? 0.66 : 0.82)], [tx, ty, tz], [Shops.OX, 0, 3], snap ? 1 : 1 - Math.exp(-5 * dt));
       }
       const up = a < 0.8 ? 0.68 : 0.5, // steeper on a phone, so that the room fills the height
         zz = z - (a < 0.8 ? 0.2 : 0);
@@ -7264,7 +7296,7 @@ let n = 0;
     U.uCutY.value = you.y + 0.3;
     U.uCutZ.value = 999;
     U.uCutN.value = walk && !inside(you.x) ? 5.2 : 8.6;
-    Peek.houses(World.cam.position, dt, walk && !Doors.busy && !bench && !Photo.on && !inside(you.x));
+    Peek.houses(World.cam.position, dt, walk && !Doors.busy && !bench && !Photo.on && !inside(you.x), you);
     if (walk && !bench && !Photo.on && $('card').hidden && !inside(you.x)) {
       const q = World.project(you.x, you.y + 1, you.z),
         pr = World.R.getPixelRatio();

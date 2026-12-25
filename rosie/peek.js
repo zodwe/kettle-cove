@@ -117,7 +117,7 @@ const Peek = (() => {
   function undress(g) {
     for (const top of [g, ...(g.userData.parts || [])]) top.traverse((o) => o.userData.solid && ((o.material = o.userData.solid), (o.userData.solid = null)));
   }
-  function houses(c, dt, on) {
+  function houses(c, dt, on, player) {
     const all = [World.cafeHouse, ...Object.values(World.houses)];
     for (const q of mists) if (q.of && !all.includes(q.of)) q.of = null; // the cafe has been built anew meanwhile
     for (const g of all) {
@@ -134,7 +134,11 @@ const Peek = (() => {
       }
       let d = 99;
       for (const b of u.box) d = Math.min(d, b.distanceToPoint(c));
-      const want = on && d < (u.mist ? OUT : IN) && !(hid && !u.mist);
+      // The tall tower can block the whole path even when its roof is far from the camera.
+      const [lx, lz] = World.PLACES.light;
+      const behind = g === World.houses.light && player && player.z < lz && c.z > lz &&
+        Math.abs(player.x + (c.x - player.x) * (lz - player.z) / (c.z - player.z) - lx) < (u.mist ? 2.9 : 2.5);
+      const want = on && (behind || (d < (u.mist ? OUT : IN) && !(hid && !u.mist)));
       if (!want && !u.gone) continue;
       if (!u.mist) {
         let set = mists.find((q) => !q.of);
