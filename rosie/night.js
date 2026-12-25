@@ -369,7 +369,7 @@ const Night = (() => {
       d = (wide ? 6.4 : 8.2) + (pay && !wide ? 1.4 : pay ? 0 : -0.8),
       b = Nest.bed,
       tx = clamp(b.x, Nest.OX - Nest.W / 2 + 2, Nest.OX + Nest.W / 2 - 1.55) + (wide ? k * a * 0.14 * d : 0),
-      ty = 0.75 - (wide ? 0 : k * d * 0.355),
+      ty = 0.75 - (wide ? 0 : k * d * (0.06 + 155 / World.h)), // the taller the screen, the more room above the card
       z = Math.max(1.2, b.z);
     return [[tx - (wide ? 1.1 : 0.5), ty + d * 0.62, z + d * 0.78], [tx, ty, z], [Nest.OX, 0, 3]];
   }

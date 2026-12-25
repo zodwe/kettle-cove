@@ -73,6 +73,17 @@ const Photo = (() => {
     localStorage.removeItem(KEY);
     return true;
   }
+  // the oldest photo makes room; false when there is none
+  function thin() {
+    const L = album();
+    if (!L.length) return false;
+    L.pop();
+    try {
+      localStorage.removeItem(KEY);
+      if (L.length) localStorage.setItem(KEY, JSON.stringify(L));
+    } catch {}
+    return true;
+  }
   // the window of the finder: upright on a phone, lying down in a wide window
   function fit() {
     const W = World.w,
@@ -360,6 +371,7 @@ const Photo = (() => {
       if (k === '-') zoom(1.14);
       if (k === 'Enter' && document.activeElement?.tagName !== 'BUTTON') snap();
     },
+    thin,
     size: () => api.on && fit(),
     // eye, what it looks at, and what the shadows gather round
     view() {

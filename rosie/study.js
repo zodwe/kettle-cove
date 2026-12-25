@@ -7,7 +7,7 @@ const Study = (() => {
     G = 'gloss',
     O = [0, 0, 0],
     FLAT = [Math.PI / 2, 0, 0],
-    AT = [1.02, 0.99, 0.33]; // on the bench in the cafe
+    AT = [1.85, 1.0, 2.2]; // on the counter in the cafe, right of the slate
   const ms = (n) => MINS[Math.min(n, MINS.length - 1)] * 6e4,
     now = () => api.clock(),
     begin = (id, n) => ({ id, at: now(), ms: ms(n), cut: 0, fed: 0 }),
@@ -22,7 +22,7 @@ const Study = (() => {
     const s = Math.ceil(t / 1000),
       m = Math.ceil(s / 60),
       h = Math.floor(m / 60);
-    return s < 60 ? `${s} seconds` : m < 60 ? `${m} minute${m > 1 ? 's' : ''}` : m % 60 && h < 5 ? `${h} h ${m % 60} min` : `${h} hour${h > 1 ? 's' : ''}`;
+    return s < 60 ? `${s} second${s === 1 ? '' : 's'}` : m < 60 ? `${m} minute${m > 1 ? 's' : ''}` : m % 60 && h < 5 ? `${h} h ${m % 60} min` : `${h} hour${h > 1 ? 's' : ''}`;
   };
 
   /* ---------- on the bench ---------- */

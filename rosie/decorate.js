@@ -659,7 +659,7 @@ const Decorate = (() => {
       const o = u.g,
         mine = slide?.far && slide.i === i;
       o.position.x += ((mine ? slide.x : R.RING(i)[0]) - o.position.x) * (mine ? 1 : k);
-      o.position.y += (R.COUNTER.top + (mine ? 0.16 : 0) - o.position.y) * k;
+      o.position.y += (R.BENCH.top + (mine ? 0.16 : 0) - o.position.y) * k;
       if (u.pop !== undefined) {
         u.pop = Math.min(1, u.pop + dt * 4);
         o.scale.setScalar((u.size || 1) * (G.calm ? 1 : 0.6 + 0.4 * u.pop + Math.sin(u.pop * Math.PI) * 0.12));
@@ -674,7 +674,7 @@ const Decorate = (() => {
     if (ring.visible && !p) {
       ring.material.color.set(slide?.far ? (slide.out ? '#8fb3c4' : '#7fdc78') : '#ffe08a');
       ring.rotation.set(-Math.PI / 2, 0, 0);
-      ring.position.set(R.RING(slide?.far ? slide.i : pick)[0], R.COUNTER.top + 0.025, R.COUNTER.z);
+      ring.position.set(R.RING(slide?.far ? slide.i : pick)[0], R.BENCH.top + 0.025, R.BENCH.z);
       ring.scale.set(1.0, 0.98, 1);
     }
     if (p) {
@@ -700,7 +700,7 @@ const Decorate = (() => {
     const [brush, spin, crate] = h.children;
     brush.hidden = pick < 0 || !!sel;
     if (!h.hidden && pick >= 0 && !sel) {
-      const [x, y] = World.project(R.RING(pick)[0] + R.OX, 2.15, R.COUNTER.z);
+      const [x, y] = World.project(R.RING(pick)[0] + R.OX, 2.15, R.BENCH.z);
       spin.hidden = true;
       crate.hidden = false;
       h.style.translate = `${clamp(x, 70, World.w - 70).toFixed(1)}px ${clamp(y, 66, World.h - $('tray').offsetHeight - 8).toFixed(1)}px`;
