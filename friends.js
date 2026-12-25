@@ -114,31 +114,136 @@ const Bond = (() => {
     }
     return null;
   }
+  const SEAT = 0.57, // from the middle of the log to each of them
+    BEFORE = 0.8, // where they stand before it
+    HOP = 0.45, // seconds up and down again
+    REST = 10.2; // and how long they sit
+  // an open place close by, with nothing and nobody on it, or right in front of it either
+  function clearing(mx, mz, wide) {
+    const others = (D.api.people?.() || []).filter((o) => o !== D.b && o !== D.y);
+    for (let r = 0; r < 13; r += 1)
+      for (let i = 0; i < (r ? 12 : 1); i++) {
+        const x = mx + Math.cos(i * 0.524) * r,
+          z = mz + Math.sin(i * 0.524) * r,
+          y = World.y(x, z),
+          flat = (p, q) => good(p, q) && Math.abs(World.y(p, q) - y) < 0.12;
+        if (![-1.4, -0.7, 0, 0.7, 1.4].every((k) => (wide ? [-0.7, 0, 0.8, 1.6, 2.4] : [0, 0.8]).every((q) => flat(x + k, z + q)))) continue;
+        if (!World.trees.every((t) => Math.abs(t.x - x) > 2.2 || t.z < z - 0.5 || t.z > z + 7)) continue;
+        if (others.some((o) => Math.abs(o.x - x) < 2.4 && o.z > z - 1.6 && o.z < z + (wide ? 5 : 2))) continue;
+        const e = Walk.path(D.y.x, D.y.z, x, z + BEFORE).pop(),
+          f = Walk.path(D.b.x, D.b.z, x, z + BEFORE).pop();
+        if ([e, f].every((q) => q && Math.hypot(q[0] - x, q[1] - z - BEFORE) < 0.6)) return [x, z];
+      }
+    return null;
+  }
+  // what happens while they sit: [when, what]
+  const QUIET = [
+    [0.7, ({ b }) => emote(b, 'heart', 1.6)],
+    [1.2, () => glance(1)],
+    [2.8, () => glance(0)],
+    [3.2, ({ y }) => gesture(y, 'hum', 4)],
+    [4.4, ({ b }) => emote(b, 'note', 1.6)],
+    [6.6, ({ b }) => glance(1, b)],
+    [7.6, ({ y }) => (glance(1, y), emote(y, 'heart', 1.6))],
+    [9.6, () => glance(0)],
+  ];
+  // they turn their heads to each other (1) or look out in front of them (0)
+  function glance(k, only) {
+    for (const { o, side } of D.two) if (!only || only === o) o.gaze = side * 1.05 * k;
+  }
+  // from the ground (0) up onto the log (1): h
+  function perch(h) {
+    const up = h > 0 && h < 1;
+    for (const { o, x } of D.two) {
+      const k = up ? h * h * (3 - 2 * h) : h;
+      o.x = x;
+      o.z = D.c[1] + BEFORE + (0.1 - BEFORE) * k;
+      o.lift = up ? Math.sin(h * Math.PI) * 0.34 : 0;
+      o.sit = h > 0.5 ? 1 : 0;
+      o.mv = 0;
+      o.ry = 0;
+    }
+  }
+  function sitting(dt) {
+    const { b, y } = D,
+      was = D.u || 0;
+    D.u = was + dt;
+    if (D.log.scale.x < 1) {
+      // down it plops while they are still on their way
+      const u = Math.min(1, D.t / 0.5),
+        [x, z] = D.c;
+      D.log.scale.setScalar(Math.max(0.001, still ? 1 : u < 0.6 ? u / 0.6 : 1 + Math.sin(((u - 0.6) / 0.4) * Math.PI) * 0.08));
+      if (u >= 1) D.log.scale.setScalar(1);
+      if (!D.thud && u >= 0.6) {
+        D.thud = 1;
+        Sound.play('thud');
+        for (let i = 0; i < 6; i++) Life.puff('dust', x + (i - 2.5) * 0.36, World.y(x, z) + 0.1, z + 0.28, (i - 2.5) * 0.12, 0.25, 0.25, 0.3, 0.8, '#efe2c8');
+      }
+    }
+    if (D.st === 'walk') {
+      let there = true;
+      for (const { o, x } of D.two) if (!o.done && !(o.done = D.api.go(o, dt, 3.1))) there = false;
+      if (!there && D.u < 9) return;
+      for (const { o } of D.two) (o.done = 0), (o.path = []), (o.mv = 0), (o.from = [o.x, o.z]);
+      D.st = 'turn';
+      D.u = 0;
+    } else if (D.st === 'turn') {
+      // the last step into place, and round to face the view
+      const k = Math.min(1, D.u / 0.45);
+      for (const { o, x } of D.two) {
+        o.x = o.from[0] + (x - o.from[0]) * k;
+        o.z = o.from[1] + (D.c[1] + BEFORE - o.from[1]) * k;
+        o.ry = 0;
+        o.act = null;
+      }
+      if (D.u > 0.6) (D.st = 'up'), (D.u = 0);
+    } else if (D.st === 'up') {
+      perch(Math.min(1, D.u / HOP));
+      if (D.u < HOP) return;
+      Sound.play('plop');
+      glance(0);
+      D.st = 'rest';
+      D.u = 0;
+    } else if (D.st === 'rest') {
+      perch(1);
+      for (const [at, f] of QUIET) if (was < at && D.u >= at) f(D);
+      if (D.u > REST) (D.st = 'down'), (D.u = 0), (b.act = y.act = null);
+    } else {
+      perch(1 - Math.min(1, D.u / HOP));
+      if (D.u < HOP) return;
+      // the log stays until you have gone on
+      left = { you: y, log: D.log, at: D.c, box: [D.c[0], D.c[1], 0.95, 0.25, 0] };
+      bits.length = 0;
+      World.blocks.push(left.box);
+      end(4);
+    }
+  }
+  let left = null; // the log you sat on last
+  function tidy(now) {
+    if (!left || (!now && Math.hypot(left.you.x - left.at[0], left.you.z - left.at[1]) < 17)) return;
+    World.scene.remove(left.log);
+    const i = World.blocks.indexOf(left.box);
+    if (i >= 0) World.blocks.splice(i, 1);
+    left = null;
+  }
   const BEGIN = {
+    // the two of you stroll over to a log, hop up on it, and sit for a while
     sit() {
       const { b, y } = D,
-        mx = (b.x + y.x) / 2,
-        mz = (b.z + y.z) / 2;
-      let c = null;
-      for (let r = 0; r < 13 && !c; r += 1) for (let i = 0; i < 12 && !c; i++) {
-        const x = mx + Math.cos(i * 0.524) * r,
-          z = mz + Math.sin(i * 0.524) * r;
-        if ([-1, 0, 1].every((s) => good(x + s, z)) && good(x, z + 0.7) && World.trees.every((t) => Math.abs(t.x - x) > 2 || t.z < z || t.z > z + 6)) c = [x, z];
-      }
+        c = clearing((b.x + y.x) / 2, (b.z + y.z) / 2, true) || clearing((b.x + y.x) / 2, (b.z + y.z) / 2, false);
       if (!c) return false;
-      D.api.fade(); // it may be a few steps away
-      put('log', c[0], c[1]);
       D.c = c;
+      D.log = put('log', ...c);
+      D.log.scale.setScalar(0.001);
+      D.st = 'walk';
+      // whoever is further left takes the left end: nobody walks through the other
       const s = y.x <= b.x ? -1 : 1;
-      [y, b].forEach((o, i) => {
-        o.x = c[0] + (i ? -s : s) * 0.5;
-        o.z = c[1] + 0.12;
-        o.y = World.y(c[0], c[1]);
-        o.ry = 0;
-        o.sit = 1;
-        o.mv = 0;
-        o.path = [];
+      D.two = [y, b].map((o, i) => {
+        const x = c[0] + (i ? -s : s) * SEAT;
+        o.path = Walk.path(o.x, o.z, x, c[1] + BEFORE);
+        o.sit = 0;
         o.act = null;
+        return { o, x, side: i ? s : -s }; // side: where the other one sits
       });
       b.mine = 1;
       return true;
@@ -180,6 +285,7 @@ const Bond = (() => {
   }
   function start(k, b, y, api) {
     stop();
+    tidy(true);
     D = { k, b, y, api, t: 0 };
     if (BEGIN[k]()) return true;
     stop();
@@ -190,7 +296,8 @@ const Bond = (() => {
     const { b, y, k } = D;
     b.mine = 0;
     b.run = 0;
-    if (k === 'sit') y.sit = b.sit = 0;
+    if (k === 'sit')
+      for (const o of [y, b]) (o.sit = o.lift = o.done = 0), (o.mv = 0), (o.path = []), (o.gaze = undefined);
     for (const m of bits) World.scene.remove(m);
     bits.length = 0;
     Walk.ring('goal2', 0, 0, 1, 0);
@@ -221,13 +328,11 @@ const Bond = (() => {
     compose();
   }
   function tick(dt) {
-    if (!D) return;
+    if (!D) return tidy();
     const { b, y, k, api } = D;
     D.t += dt;
     if (k === 'sit') {
-      b.mv = 0;
-      if (Math.floor(D.t / 2.1) !== Math.floor((D.t - dt) / 2.1) && D.t < 7.5) emote(D.t % 4.2 < 2.1 ? b : y, ['note', 'heart', 'spark'][Math.floor(D.t / 2.1) % 3], 1.5);
-      if (D.t > 8) end(4);
+      sitting(dt);
     } else if (k === 'race') {
       b.run = 1;
       const there = D.t > 0.5 && Town_go(b, dt, 5.2),
@@ -256,12 +361,12 @@ const Bond = (() => {
     }
   }
   const Town_go = (b, dt, v) => D.api.go(b, dt, v);
-  // both of you, on the log
+  // both of you, on the log: from in front, a little to one side
   function view(a) {
     const [x, z] = D.c,
-      y = World.y(x, z) + 0.9,
-      R = Math.max(5.4, 3.4 / (0.933 * a));
-    return [[x + (still ? 0 : Math.sin(D.t * 0.12) * 0.7), y + R * 0.3, z + R * 0.95], [x, y + 0.2, z], [x, y - 0.9, z]];
+      y = World.y(x, z) + 0.95,
+      R = Math.max(5.6, 3.9 / (0.933 * a));
+    return [[x + 1.1 + (still ? 0 : Math.sin(D.t * 0.16) * 0.6), y + R * 0.27, z + R * 0.96], [x, y + 0.25, z], [x, y - 0.9, z]];
   }
-  return { MAKE, mesh, pic, taste, start, stop, tick, sing, view, get on() { return D; } };
+  return { MAKE, mesh, pic, taste, start, stop, tick, sing, view, get on() { return D; }, get left() { return left; }, get close() { return D?.k === 'sit' && D.st !== 'walk'; } };
 })();

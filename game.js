@@ -6052,7 +6052,7 @@ let n = 0;
       if (bench) Rest.tick(dt);
       if (!calm) Homeways.tick(dt, this.you, e.free && !sheetOn && !talkOn && !busy() && !held.length, (S.hat || '') + S.top + S.feet + S.back + S.face);
       if (Wish.busy) Wish.tick(dt, S);
-      if (Bond.on && !talkOn && !sheetOn && $('card').hidden) Bond.tick(dt); // a race waits while you read
+      if ((Bond.on || Bond.left) && !talkOn && !sheetOn && $('card').hidden) Bond.tick(dt); // a race waits while you read
       Pets.tick({ bed: Nest.here(this.you.x) && (S.care.bed || Nest.bunks) && (phase === 'evening' || phase === 'night' || (Pets.mate?.rest || 0) > 14) && !cared ? Nest.bunks?.[0] || Nest.PET : null, loft: (phase === 'evening' || phase === 'night') && !cared && Nest.here(this.you.x) ? Nest.bunks?.[1] : null, you: this.you, show: e.show && e.town && phase !== 'arrive' && phase !== 'decor', still: phase === 'open', night: e.night, pals: this.pals, folk, hungry: !!S.pet && !(fedNow() && sipNow()), quiet: talkOn || sheetOn || Nest.here(this.you.x) || !!Care.game.on || !!Bond.on || !!Fish.on || Stars.on || !!(cared && !cared.r) }, t, dt);
       if (this.host && !Shops.here(this.you.x)) this.host = void this.kill(this.host);
       this.whole(dt);
@@ -6599,7 +6599,7 @@ let n = 0;
       view.z = y.z;
       return World.aim(...Care.view(a), snap ? 1 : 1 - Math.exp(-4 * dt));
     }
-    if (Bond.on?.k === 'sit') {
+    if (Bond.close) {
       view.t = 0;
       return World.aim(...Bond.view(a), snap ? 1 : 1 - Math.exp(-2.6 * dt));
     }
@@ -7967,7 +7967,7 @@ let n = 0;
         gesture(b, 'cheer', 1);
         Sound.play('splash');
       },
-      fade: () => (dawn(), later(0, () => camera(true))),
+      people: () => [...Town.pals, ...Pets.all],
       show: songKeys,
       right: () => (gesture(b, 'cheer', 0.9), Sound.play('star')),
       wrong: () => (emote(b, 'question', 1.2), Sound.play('thud')),

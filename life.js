@@ -1655,7 +1655,7 @@ const Life = (() => {
     for (const b of e.pals) {
       const L = b.L;
       if (!L) continue;
-      const show = !(Decorate.on && Decorate.home) && near(b.x, b.z, 30) && (b.mine || b.z < World.cam.position.z - 6.6); // nobody's head fills the picture
+      const show = !(Decorate.on && Decorate.home) && near(b.x, b.z, 30) && (!!b.mine || b.z < World.cam.position.z - 6.6); // true or false, nothing else (swift.js). Nobody's head fills the picture
       const seen = show && World.inView(b.x, b.y + 1, b.z, 6); // 6 metres: a long evening shadow may still reach into the picture
       b.R.g.visible = b.R.g.matrixWorldAutoUpdate = show; // no bones are worked out for people nobody sees
       if (!show || !near(b.x, b.z, 26)) continue;
