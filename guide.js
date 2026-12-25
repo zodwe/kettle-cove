@@ -5,7 +5,8 @@ const Guide = (() => {
   const HAND =
     '<svg width="62" height="66" viewBox="0 0 62 66" fill="#fffdf6" stroke="#1f4657" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 8c0-7 10-7 10 0v18c3-3 8-2 9 1 4-2 7 0 8 3 4-1 7 1 7 5v9c0 11-7 18-18 18-9 0-14-4-18-11L8 37c-3-6 4-10 8-5l6 7z"/><path d="M41 28v8M49 31v6" fill="none" stroke-width="2.4"/><path d="M27 5.500v5" stroke="#ffb7a8" stroke-width="4"/></svg>';
   const ARROW = '<svg width="44" height="44" viewBox="0 0 44 44" fill="#ffd24d" stroke="#1f4657" stroke-width="3" stroke-linejoin="round"><path d="M8 4l32 18L8 40l5-18z"/></svg>';
-  let steps = [],
+  let veiled = () => false, // something lies over the place the hand would point at
+    steps = [],
     seen = null,
     on = null,
     wait = 0,
@@ -16,7 +17,7 @@ const Guide = (() => {
     y = 0;
   function show(s, dt) {
     const a = s.at();
-    if (!a) return hide(), false;
+    if (!a || veiled(a)) return hide(), false;
     const W = innerWidth,
       H = innerHeight,
       r = a.getBoundingClientRect?.();
@@ -56,8 +57,9 @@ const Guide = (() => {
     if (e) e.hidden = true;
   }
   return {
-    init(list, el) {
+    init(list, el, over) {
       steps = list;
+      veiled = over || veiled;
       e = el;
     },
     get on() {

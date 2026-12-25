@@ -102,22 +102,22 @@ const HOMES = {
 };
 // one short sentence each, 12 words at most
 const CHAT = {
-  pell: ['You’re up early! So am I.', 'You’re just in time to wave me off!', 'I’ve got post for every house today!', 'I can’t stop, but it’s lovely to see you!'],
-  bram: ['The wind’s from the west. It’ll be a fine day.', 'I used to sail that way every morning.', 'Smart outfit, that. You’d pass inspection on my deck.'],
-  thimble: ['Knock on my lid if you ever need me.', 'I found the best rock pool on the beach!', 'I counted three hundred waves this morning.'],
-  nim: ['I’m practising being a very small cloud.', 'The frogs like it when I visit the pond.', 'I’ll try not to rain on you.'],
-  juniper: ['Your cafe looks tiny from up at the lighthouse!', 'Every kite I make gets a number and a name!', 'I think that island moved. I’m keeping notes!'],
-  marlo: ['You’re just in time for my concert!', 'I’ll play until I get hungry.', 'Do you hear the waves? They keep the beat.'],
-  quill: ['...the water is very clear today.', '...I know your footsteps by now.', '...a boat captain waved to me last night.'],
-  finlo: ['The tide’s just right for fishing.', 'I had fish for breakfast. And for lunch.', 'I saved you a good worm!'],
-  rory: ['Good evening! Or morning. It’s dark under here.', 'I’m on verse nine. The hero has just found soup.', 'If you hear a twang, that’s me saying hello.'],
-  iris: ['I was that postbox just now. Did you notice?', 'Good photos need patience, and snacks.', 'Smile! No, a real one. There it is!'],
-  rusty: ['I heard a beep! It was my own buttons.', 'Most of it’s rubbish. That’s half the fun.', 'Pirates never came here. I checked.'],
-  poppy: ['Mind your feet, I’ve just planted seeds there!', 'I sing to my tulips. They grow better.', 'There’s soil on my nose, isn’t there?'],
-  tumble: ['I’m on my way to the beach. I left yesterday.', 'There’s no need to hurry on a day like this.', 'I tried every bench in town. This one’s best.'],
-  basil: ['I’ve run out of blue paint again.', 'Everything in this town wants to be painted!', 'Stand there a second. The light is wonderful!'],
-  olive: ['I was up all night looking at a comet.', 'Come and see the stars with me some night.', 'I’m awake! I was only resting my eyes.'],
-  hush: ['i saved you a very pretty snowflake', 'it’s nice and quiet here', 'listen. you can hear the sea'],
+  pell: ['You’re up early! So am I.', 'You’re just in time to wave me off!', 'I’ve got post for every house today!', 'I can’t stop, but it’s lovely to see you!', 'I know every dog in town by name.', 'My bag is heavy today. Somebody ordered bricks.', 'I once delivered a letter to a whale. True story!', 'Your letterbox squeaks. I like it. It says hello.'],
+  bram: ['The wind’s from the west. It’ll be a fine day.', 'I used to sail that way every morning.', 'Smart outfit, that. You’d pass inspection on my deck.', 'I’ve got a knot for every day of the year.', 'My beard tells me the weather. It’s rarely wrong.', 'A ship’s cat taught me how to nap.', 'I once raced a dolphin. The dolphin let me win.'],
+  thimble: ['Knock on my lid if you ever need me.', 'I found the best rock pool on the beach!', 'I counted three hundred waves this morning.', 'I walk sideways when I’m happy. Watch!', 'My teapot echoes. I say good morning twice.', 'I polished my spout, just in case of visitors.', 'Did you know shells whisper back?'],
+  nim: ['I’m practising being a very small cloud.', 'The frogs like it when I visit the pond.', 'I’ll try not to rain on you.', 'I had a bath and got a bit bigger.', 'A bird sat on me today. I held very still.', 'Do you think clouds can learn to dance?', 'I made a puddle shaped like a heart.'],
+  juniper: ['Your cafe looks tiny from up at the lighthouse!', 'Every kite I make gets a number and a name!', 'I think that island moved. I’m keeping notes!', 'My longest kite tail is made of old socks!', 'What do you think fish think kites are?', 'I counted a hundred and two steps to my door!', 'I wrote your name on a kite. It flew the best!'],
+  marlo: ['You’re just in time for my concert!', 'I’ll play until I get hungry.', 'Do you hear the waves? They keep the beat.', 'I bowed so low that I rolled away.', 'Somebody clapped! Oh, it was a door.', 'I named my concertina Beatrice. She’s very loud.', 'An artist must have pudding before every show.'],
+  quill: ['...the water is very clear today.', '...I know your footsteps by now.', '...a boat captain waved to me last night.', '...I fold a paper boat for every quiet day.', '...the fish have stopped being afraid of me.', '...somebody left me a biscuit. Was it you?', '...I practised smiling. Did you see it?'],
+  finlo: ['The tide’s just right for fishing.', 'I had fish for breakfast. And for lunch.', 'I saved you a good worm!', 'I can hold my breath longer than most kettles boil.', 'My best catch was a boot. It even fitted!', 'I keep a lucky pebble under my arm. Always.', 'Never whistle near the nets. The crabs join in.'],
+  rory: ['Good evening! Or morning. It’s dark under here.', 'I’m on verse nine. The hero has just found soup.', 'If you hear a twang, that’s me saying hello.', 'I met a worm who hums in tune.', 'What rhymes with marmalade? I’ve been stuck all week.', 'I sang to a carrot. It didn’t want to leave.', 'My guitar has sand in it. Now it goes shhh.'],
+  iris: ['I was that postbox just now. Did you notice?', 'Good photos need patience, and snacks.', 'Smile! No, a real one. There it is!', 'I took a photo of your shadow. It was lovely.', 'I matched the fence so well that somebody painted me.', 'One of my eyes is watching you. Hello!', 'I once hid so well that I forgot where I was.'],
+  rusty: ['I heard a beep! It was my own buttons.', 'Most of it’s rubbish. That’s half the fun.', 'Pirates never came here. I checked.', 'I found nine spoons today. Who keeps burying spoons?', 'This hole is for looking. That one’s for falling in.', 'I dug up a bell! Then a cow asked for it.', 'A bent coin is still a coin, I always say.'],
+  poppy: ['Mind your feet, I’ve just planted seeds there!', 'I sing to my tulips. They grow better.', 'There’s soil on my nose, isn’t there?', 'I told the weeds a joke. They’re still growing.', 'Every seed is a present that opens by itself.', 'I gave my watering can a name. It’s Gerald.', 'A bee fell asleep in my hat, bless it.'],
+  tumble: ['I’m on my way to the beach. I left yesterday.', 'There’s no need to hurry on a day like this.', 'I tried every bench in town. This one’s best.', 'I waved to a snail. It overtook me.', 'My shell is bigger inside than you’d think.', 'I’m saving my running for a special day.', 'Somebody asked me the way. We’re both still here.'],
+  basil: ['I’ve run out of blue paint again.', 'Everything in this town wants to be painted!', 'Stand there a second. The light is wonderful!', 'I sat on my palette. I’m wearing a sunset.', 'Today I’m only painting things that are round.', 'My best brush is my own tail. Don’t tell!', 'I drew a door on a wall. Somebody knocked!'],
+  olive: ['I was up all night looking at a comet.', 'Come and see the stars with me some night.', 'I’m awake! I was only resting my eyes.', 'I named a star after my slippers.', 'I yawned so wide that I scared a moth.', 'My telescope is great for finding lost kites.', 'I dreamed I was awake. It was exhausting.'],
+  hush: ['i saved you a very pretty snowflake', 'it’s nice and quiet here', 'listen. you can hear the sea', 'a moth sat on my nose. we were both polite', 'i know a very good corner, if you need one', 'i was brave today. i said hello to a crab', 'i keep all the quiet moments in my head'],
 };
 // after sunset they may say this instead
 const EVENING = {
@@ -274,7 +274,8 @@ const MOVES = {
   burl: { house: 'work', lv: 1, far: 10, side: 1.1, you: 2.9, // a willow stands on the left
     line: 'This is the perfect spot for my workshop!', done: 'The workshop is open!' },
   finlo: { house: 'bait', stands: 1, line: 'My gran’s old fishing hut! I’m home!', done: 'Moved in!' },
-  nutmeg: { house: 'cot1', lv: 4, line: 'There’s room for all my animals here!', done: 'The pet shop is open!' },
+  nutmeg: { house: 'cot1', lv: 3, soon: 1, // the first pet comes in your first week
+    line: 'There’s room for all my animals here!', done: 'The pet shop is open!' },
   swatch: { house: 'cot2', lv: 3, line: 'I can’t wait to paint this place!', done: 'The paint shop is open!' },
   truffle: { house: 'gift', lv: 6, small: 1, line: 'It looks like a present! I have to live here!', done: 'The gift shop is open!' },
   mabel: { house: 'tailor', lv: 5, line: 'I’ll sew right by that window, dear!', done: 'The tailor is open!' },

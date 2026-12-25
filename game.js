@@ -79,6 +79,8 @@
     winAt: 0, // the size of the cafe when its first windows were put there
     now: 0, // how much of today has gone
     till: 0, // what the cafe took today: yours at bedtime
+    mid: 0, // saved while the cafe was open: whoever closes the game then left guests sitting
+    lent: [-1, 0], // Finlo's rod: which day, and how many casts it had
     dawn: { pts: {}, got: {}, served: 0, crew: {} }, // how things stood this morning, what you gathered since, and who worked
     best: 0, // the best day so far
     pace: 1,
@@ -363,7 +365,7 @@
     if (newer()) return void (phase !== 'title' && aside()); // never an old cafe over a newer one
     steady(S);
     S.last = phase === 'title' ? Math.min(lastSeen, S.last) : Date.now(); // not back until the door opens: the honesty jar still counts from then
-    if (['morning', 'open', 'evening'].includes(phase)) S.now = clock / DAY_LEN;
+    if (['morning', 'open', 'evening'].includes(phase)) (S.now = clock / DAY_LEN), (S.mid = +(phase === 'open'));
     try {
       const s = JSON.stringify(S);
       localStorage.setItem(KEY, s);
@@ -738,7 +740,7 @@
     Sound.play('buy');
     return true;
   }
-  const matName = (k) => ({ fruit: 'fruit', ground: 'forage', shell: 'shells', wood: 'wood', fish: 'fish' })[k];
+  const matName = (k) => ({ fruit: 'fruit', ground: 'wild finds', shell: 'shells', wood: 'wood', fish: 'fish' })[k];
   const costHtml = (cost) =>
     `<span class="cost${dealNow() && parts(cost).some(([k]) => k === 'coins') ? ' deal' : ''}">${parts(cost)
       .map(([k, n]) => `<b class="${have(k) < n ? 'short' : ''}"><i data-i="icon:${k === 'coins' ? 'coin' : k}:20"></i>${num(n)}</b>`)
@@ -1024,6 +1026,7 @@
   const LUCKY = { sp: 'cat', col: '#ffcf4a', acc: 'scarf', ac: '#e8566f', lucky: 1 };
 
   function morning() {
+    const left = phase === 'title' && S.mid; // the page was closed while guests were still sitting there
     phase = 'morning';
     run = toBuild = null; // a day that begins anew, also after Start over, does not go on counting
     $('intro').hidden = true;
@@ -1071,6 +1074,7 @@
     save();
     walk = true;
     nav();
+    if (left) toast('Your guests went home. Your money is safe.', 'icon:coin');
     arrival = null;
     $('season').hidden = true;
     $('hud').hidden = false;
@@ -1080,7 +1084,10 @@
   const CONTEST_DAY = 13, // the second Sunday of the season
     FISHSET = ['fishhat', 'fishcoat', 'fishboots', 'fishbag'],
     contestOn = () => (S.contest?.day === S.total && S.contest.place === undefined && phase !== 'evening' ? S.contest : null),
-    canFish = () => S.tool.rod > 0 || S.finlo === 2 || !!contestOn(), // he lends you a rod for the lesson and the contest
+    LENT = 3, // casts a day with Finlo's rod
+    canFish = () => S.tool.rod > 0 || S.finlo > 1 || !!contestOn(), // he lends you a rod for the lesson and the contest, and later for a few casts a day
+    lending = () => !S.tool.rod && S.finlo > 2 && !contestOn(),
+    castsLeft = () => LENT - (S.lent[0] === S.total ? S.lent[1] : 0),
     ranks = (c) => [...c.R, ['you', c.mine]].sort((a, b) => b[1] - a[1]);
   function fishNews() {
     if (!S.finlo && S.total > 1 && coveLevel() > 2) {
@@ -1102,8 +1109,18 @@
     if (day < 1 || (S.here.burl && (!S.finlo || S.here.finlo) && day - S.moved < 3 + (day % 2)) || S.moved === day) return null;
     const lvOf = (id) => MOVES[id].lv || REG[id].lv,
       L = Object.keys(MOVES).filter((id) => !S.here[id] && (MOVES[id].lv ? coveLevel() >= MOVES[id].lv || (id === 'burl') : id === 'finlo' ? S.finlo > 0 : S.met[id]) && (id === 'burl' || id === 'finlo' || Gossip.ready(S.guest, id)));
-    return L.includes('burl') ? 'burl' : L.includes('finlo') ? 'finlo' : L.sort((a, b) => lvOf(a) - lvOf(b))[0] || null;
+    return L.includes('burl') ? 'burl' : L.includes('finlo') ? 'finlo' : L.sort((a, b) => !!MOVES[b].soon - !!MOVES[a].soon || lvOf(a) - lvOf(b))[0] || null;
   };
+  // something they have not said just now: the last few lines wait their turn
+  const spoken = {};
+  function freshOf(id, L) {
+    const was = (spoken[id] ||= []),
+      left = L.filter((s) => !was.includes(s)),
+      s = rnd(left.length ? left : L.filter((s) => s !== was.at(-1)).concat(L).slice(0, Math.max(1, L.length - 1)));
+    was.push(s);
+    if (was.length > 4) was.shift();
+    return s;
+  }
   let calmT = 0; // how long you have been standing about in town
   function comer(dt) {
     if (phase !== 'morning' || !canWalk() || bench || Bond.on || Fish.on || !$('catch').hidden || Room.here(Town.you.x) || inside(Town.you.x)) return void (calmT = 0);
@@ -1462,15 +1479,21 @@
         const d = GRANS[i];
         S.gran.found[i] = 1;
         S.gran.last = S.total;
-        learnt(d.id);
+        const on = learnt(d.id); // there was room on the menu
         xpPart(XP_PART.story);
         granShow();
         repaint();
-        card(`<div class="post recipe"><i data-i="food:${d.id}:170"></i><h2>${d.name}</h2><p>${Gran.PAGES[i].note}</p><em>Gran May</em><small>Recipe ${Object.keys(S.gran.found).length} of 4. You can cook it now!</small></div><button class="go">I’ll make it!</button>`);
+        card(`<div class="post recipe"><i data-i="food:${d.id}:170"></i><h2>${d.name}</h2><p>${Gran.PAGES[i].note}</p><em>Gran May</em><small>Recipe ${Object.keys(S.gran.found).length} of 4. You can cook it now!</small></div><button class="go">${on ? 'I’ll make it!' : 'Put it on the menu'}</button>`);
         nav();
         Sound.play('level');
         buzz(30);
-        $('card').onclick = (e) => e.target.closest('.go') && (Sound.play('tap'), card(), nav());
+        $('card').onclick = (e) => {
+          if (!e.target.closest('.go')) return;
+          Sound.play('tap');
+          card();
+          nav();
+          if (!on) (swapIn = d.id), sheet('menu'); // full: which one makes room?
+        };
       }),
     );
   }
@@ -1525,6 +1548,12 @@
       toast('New: seafood recipes!', 'food:fishchips');
       Sound.play('star');
       nav();
+    });
+    later(13, () => {
+      const b = Town.pals.find((b) => b.r?.id === 'finlo');
+      if (S.tool.rod) return;
+      if (b && walk) say(b, 'Borrow my rod every day! We’ll share what you catch.');
+      toast('Finlo lends you his rod: three casts a day', 'icon:t-rod');
     });
   }
   /* ---------- treasures, and your own house ---------- */
@@ -2684,6 +2713,14 @@ let n = 0;
     p.flip = 0;
     Sound.play('flip');
   }
+  // burnt: a round black puff, and something silly to say about it
+  const OOPS = ['Extra crunchy! Let’s try that one again.', 'That’s not lunch. That’s a campfire.', 'Even the gulls said no, thank you.', 'You have invented coal!', 'The smoke just spelled OOPS.', 'Don’t worry. Gran burned her first ten.', 'A dragon would have loved that one.'],
+    sooty = (i) => {
+      const [x, z] = Room.RING(i);
+      Service.soot(Room.OX + x, 1.35, z);
+    };
+  let oops = 0,
+    lentT = 0; // how long the last cast with a borrowed rod has been over
   // off the ring: onto a plate, or into the bin
   function lift3(i, m = 1) {
     const p = pans[i],
@@ -2692,6 +2729,8 @@ let n = 0;
     if (st === 'burnt') {
       if (p.c.st === 'cook') p.c.st = 'order';
       Sound.play('no');
+      sooty(i);
+      if (!p.chef) emote(Town.you, 'sweat', 1.6), toast(OOPS[oops++ % OOPS.length], 'icon:emo-sweat', 1);
       return null;
     }
     const q = (p.turned ? 1 : 0) + (st === 'gold' ? 1 : 0);
@@ -2723,9 +2762,9 @@ let n = 0;
   let trailT = 0; // steam behind whatever is carried
   const tray3 = new THREE.Vector3();
   // what they paid, over their head until you have seen it; the tip drops in a moment later
-  function leftCoins(b, n, tip, lucky) {
+  function leftCoins(b, n, tip, lucky, just) {
     const e = document.createElement('span');
-    e.innerHTML = `<i data-i="icon:coin:30"></i><b>${num(n)}</b>${tip ? `<em><i data-i="icon:heart:20"></i>+${num(tip)} tip</em>` : ''}`;
+    e.innerHTML = `<i data-i="icon:coin:30"></i><b>${num(n)}</b>${just ? '<u>Just right!</u>' : ''}${tip ? `<em><i data-i="icon:heart:20"></i>+${num(tip)} tip</em>` : ''}`;
     icons(e);
     Bubbles.add('paid', b, 3.6, 'paid' + (lucky ? ' lucky' : ''), e);
   }
@@ -2751,6 +2790,7 @@ let n = 0;
     c.st = 'eat';
     c.t = 0;
     c.happy = true;
+    c.just = perfect; // cooked golden: it shows with the coins
     c.pay = p; // left on the table when they go
     // how the visit was, from 0 to 1: the wait, how clean it is, the plate, and whether they got what they fancied
     c.visit = clamp(0.5 * quick + 0.3 * (filthy() ? 0 : clean()) + 0.2 * [0, 0.6, 1][plate.q] - (c.right === false ? 0.15 : 0) - (c.sorry ? 0.15 : 0), 0, 1);
@@ -3107,7 +3147,7 @@ let n = 0;
     if (filthy()) S.dawn.mess = (S.dawn.mess || 0) + Math.round(p * 0.12);
     run.tips = (run.tips || 0) + tip;
     earn(p + (tip ? share(tip) : 0));
-    leftCoins(c.b, p, tip, c.lucky);
+    leftCoins(c.b, p, tip, c.lucky, c.just);
     if (!c.at) return;
     Service.pay(...c.at, c.lucky ? 9 : c.gold ? 5 : 3, Service.tink);
   }
@@ -3250,7 +3290,7 @@ let n = 0;
         const now = panState(p);
         if (now === was || p.chef) continue;
         if (now === 'gold' || now === 'cue') Sound.play(now === 'gold' ? 'find' : 'tap');
-        if (now === 'burnt') Sound.play('thud');
+        if (now === 'burnt') Sound.play('thud'), sooty(pans.indexOf(p));
       }
     gossip(dt);
     work(dt);
@@ -4024,7 +4064,7 @@ let n = 0;
   // on top of the staff page: how many work today, as many as you like
   function shiftLine() {
     const L = Object.keys(TEAM).filter((k) => onShift(k).length).map((k) => { const n = onShift(k).length; return `<span><i data-i="staff:${onShift(k)[0]}:34"></i>${n} ${n > 1 ? TEAM[k] : TEAM[k].slice(0, -1)}</span>`; });
-    return L.length ? `<div class="tips team"><b>On shift</b>${L.join('')}</div>` : '';
+    return L.length ? `<div class="tips team"><b>Working today</b>${L.join('')}</div>` : '';
   }
   // the tips of the day, and who gets what
   function tipLine() {
@@ -4039,7 +4079,7 @@ let n = 0;
     const good = run.served ? 1 + (run.perfect >= run.served * 0.4) + (run.perfect >= run.served * 0.7) : 0,
       up = coveLevel() > (run.lv || 1),
       from = up ? 0 : clamp((run.xp - XP_TO[coveLevel()]) / LEVEL_XP(coveLevel()), 0, 1);
-    card(`<div class="rate" aria-label="${good} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < good ? 'on' : ''}" style="--i:${i}"><i data-i="icon:star:${i === 1 ? 76 : 60}"></i></span>`).join('')}</div>
+    card(`<div class="rate" aria-label="${good} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < good ? 'on' : ''}" style="--i:${i}"><i data-i="icon:star:${i === 1 ? 76 : 60}"></i></span>`).join('')}</div>${run.served ? `<p class="justs">Just right: ${run.perfect} of ${run.served}</p>` : ''}
   <div class="stats"><div><i data-i="icon:coin:34"></i><b data-n="${run.coins}">${num(run.coins)}</b></div><div><i data-i="icon:tray:34"></i><b data-n="${run.served}">${run.served}</b></div><div><i data-i="icon:heart:34"></i><b data-n="${run.hearts}">${run.hearts}</b></div></div>
   ${tipLine()}<div class="lvl ${up ? 'up' : ''}"><b>${coveLevel()}</b>${`<div class="bar big"><i style="--from:${from * 100}%;width:${levelPart() * 100}%"></i></div>`}</div>
   ${winCard(won)}${S.boxes + S.gold ? boxBtn('id="box"') : ''}
@@ -4447,6 +4487,8 @@ let n = 0;
       { id: 'log', text: 'Tap to chop', secs: 8, when: () => free() && near?.word === 'Chop', at: () => $('act') },
     ],
     $('guide'),
+    // under a card, a talk or somebody's words there is nothing to point at; over a page only what is on that page
+    (a) => talkOn || !$('card').hidden || Fish.on || (sheetOn && !(a.nodeType && $('sheet').contains(a))) || (phase !== 'open' && !sheetOn && !inside(Town.you.x) && Bubbles.list.some((b) => b.kind === 'say')),
   );
   function hint(h, fn) {
     const e = $('hint');
@@ -4732,7 +4774,7 @@ let n = 0;
     save();
     repaint();
   }
-  const PERK = { coins: 'Better takings', ground: 'More forage', guests: 'More guests', fruit: 'More fruit', xp: 'Faster levels', fish: 'More fish', easy: 'Longer gold', lucky: 'Golden guests', deal: 'Friend’s prices in the shop', bank: 'Your coins grow faster' };
+  const PERK = { coins: 'More coins', ground: 'More wild finds', guests: 'More guests', fruit: 'More fruit', xp: 'Faster levels', fish: 'More fish', easy: 'Longer gold', lucky: 'Golden guests', deal: 'Friend’s prices in the shop', bank: 'Your coins grow faster' };
   const roomBtn = '<button class="go alt" data-decorate><i data-i="icon:sofa:36"></i>Decorate</button>';
   let wearSlot = 'hat'; // the drawer of the wardrobe that is open
   // Pages give [title, html]; pages that sell things show the purse on top.
@@ -4786,7 +4828,7 @@ let n = 0;
     rod() {
       const lv = S.tool.rod,
         step = toolStep('rod');
-      return tile('icon:t-rod:80', step ? toolName('rod', lv) : 'Moonsilver rod', `${dots(lv, 5)}<span class="who">${step ? FISH.filter((f) => f.rod === lv + 1).slice(0, 4).map((f) => swimmer(f)).join('') : ''}</span>`, step ? offer(step, 'data-tool="rod"') : onNow('Finest'), step && !open(step) ? 'locked' : '');
+      return tile('icon:t-rod:80', step ? toolName('rod', lv) : 'Moonsilver rod', `${lv ? '' : `<small>With your own you can fish all day</small>`}${dots(lv, 5)}<span class="who">${step ? FISH.filter((f) => f.rod === lv + 1).slice(0, 4).map((f) => swimmer(f)).join('') : ''}</span>`, step ? offer(step, 'data-tool="rod"') : onNow('Finest'), step && !open(step) ? 'locked' : '');
     },
     bait(n, i) {
       const own = S.tool.bait > i,
@@ -5044,8 +5086,8 @@ let n = 0;
       'Recipes',
       `<h3 class="sec">${swapIn ? `Swap which one for ${D[swapIn].name}?` : 'Today’s menu'}</h3><div class="pick four menu${swapIn ? ' swap' : ''}">${Array.from({ length: MENU_MAX }, (_, i) => {
         const d = D[S.menu[i]];
-        return d ? `<button data-unserve="${d.id}" aria-label="${swapIn ? 'Swap' : 'Take off'}: ${d.name}"><i data-i="food:${d.id}:66"></i><span><i data-i="icon:coin:18"></i>${num(price(d.id, false))}</span></button>` : '<button disabled aria-label="Empty"><b>+</b></button>';
-      }).join('')}</div>${studyRow()}${recipeTiles('New recipes', soon(DISHES.filter((d) => !S.dish[d.id] && d.id !== S.study?.id && (knows(d) || S.here[d.need])), 2), (d) => tile(`food:${d.id}:100`, d.name, open(d) && !S.study && hasKit(d.id) ? `<small class="clock">Takes ${Study.words(Study.ms(S.studied))}</small>` : '', open(d) && !hasKit(d.id) ? kitFirst(d) : S.study && open(d) ? '<span class="lock">One at a time</span>' : offer(d, `data-learn="${d.id}"`), open(d) ? '' : 'locked'))}${recipeTiles(
+        return d ? `<button data-unserve="${d.id}" aria-label="${swapIn ? 'Swap' : 'Take off'}: ${d.name}"><i data-i="food:${d.id}:66"></i><span><i data-i="icon:coin:18"></i>${num(price(d.id, false))}</span></button>` : `<button ${swapIn ? 'disabled' : 'data-fill'} aria-label="Add a dish"><b>+</b></button>`;
+      }).join('')}</div>${studyRow()}${recipeTiles('New recipes', soon(DISHES.filter((d) => !S.dish[d.id] && d.id !== S.study?.id && (knows(d) || S.here[d.need])), 2), (d) => tile(`food:${d.id}:100`, d.name, open(d) ? `<span class="worth"><small>Sells for</small><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${!S.study && hasKit(d.id) ? `<small class="clock">Takes ${Study.words(Study.ms(S.studied))}</small>` : ''}` : '', open(d) && !hasKit(d.id) ? kitFirst(d) : S.study && open(d) ? '<span class="lock">One at a time</span>' : offer(d, `data-learn="${d.id}"`), open(d) ? '' : 'locked'))}${recipeTiles(
         'Your recipes',
         DISHES.filter((d) => S.dish[d.id]).reverse(),
         (d) => {
@@ -5111,8 +5153,8 @@ let n = 0;
           return tile(
             `staff:${s.id}:104`,
             s.name,
-            k || open(s) ? `<small>${ROLES[s.role][0]}, ${num(wageOf(s))} a day</small>${s.role === 'keep' ? '' : `<small>${['3 breaks', '2 breaks', '2 breaks', '1 break', 'Hardly any breaks'][(k || s.skill) - 1]}</small>`}${starRow(k || s.skill, 'skill')}` : '',
-            !k ? offer(s, `data-hire="${s.id}"`, 'Hire') : !on ? useBtn(`data-shift="${s.id}"`, 'On shift') : (k < 5 ? buyBtn(trainCost(s), `data-train="${s.id}"`, 'Train ') : '') + useBtn(`data-rest="${s.id}"`, 'Day off'),
+            k || open(s) ? `<small>${ROLES[s.role][0]}, ${num(wageOf(s))} a day</small><p class="does">${ROLES[s.role][1]}${on && k < 5 ? ` <em>Training: ${ROLES[s.role][2]}${s.role === 'keep' ? '' : ', fewer breaks'}.</em>` : ''}</p>${s.role === 'keep' ? '' : `<small>${['3 breaks', '2 breaks', '2 breaks', '1 break', 'Hardly any breaks'][(k || s.skill) - 1]}</small>`}${starRow(k || s.skill, 'skill')}` : '',
+            !k ? offer(s, `data-hire="${s.id}"`, 'Hire') : !on ? useBtn(`data-shift="${s.id}"`, 'Work today') : (k < 5 ? buyBtn(trainCost(s), `data-train="${s.id}"`, 'Train ') : '') + useBtn(`data-rest="${s.id}"`, 'Day off'),
             on ? 'on' : k || open(s) ? '' : 'locked',
           );
         })
@@ -5126,7 +5168,7 @@ let n = 0;
         return [
           r.name,
           `<div class="pal"><i data-i="folk:${id}:128"></i><div><h2>${r.name}</h2><small>${r.role}</small><span class="fav"><i data-i="icon:heart:26"></i><i data-i="food:${r.fav}:52"></i></span></div></div><div class="facts"><p><i data-i="${BONDS[id].item ? 'icon:' + itemPic(BONDS[id].item, S.season) : w0(BONDS[id])}:40"></i>${BONDS[id].tip}</p><p><i data-i="icon:star:40"></i>${PERK[BONDS[id].bonus]}, stronger with every heart</p>${S.met[id] ? `<p><i data-i="icon:cup:40"></i>Often comes in at about ${hourOf(id)}</p>${S.guest.last[id] ? `<p><i data-i="folk:${S.guest.last[id].to}:40"></i>Last chatted with ${esc(whoIs(S.guest.last[id].to))}</p>` : ''}` : ''}${Object.keys(bondOf(id).knows).length ? `<p class="knows">${PRESENTS.filter((g) => g.id in S.bond[id].knows).map((g) => `<span><i data-i="gift:${g.id}:44"></i>${tasteOf(S.bond[id].knows[g.id])}</span>`).join('')}</p>` : ''}</div><div class="tiles">${r.ch
-            .map((c, i) => (i < k ? `<div class="tile"><i data-i="icon:m-${c.pic}:76"></i><p>${esc(c.memo)}</p></div>` : `<div class="tile empty"><i data-i="icon:heart:34"></i>${i === k ? barOf((S.pts[id] || 0) / STEPS[k]) : ''}</div>`))
+            .map((c, i) => (i < k ? `<div class="tile"><i data-i="icon:m-${c.pic}:76"></i><p>${esc(c.memo)}</p></div>` : `<div class="tile empty"><i data-i="icon:heart:34"></i>${i === k ? barOf((S.pts[id] || 0) / STEPS[k]) + (storyDue(r) ? '<small class="due">Go and say hi!</small>' : '') : ''}</div>`))
             .join('')}</div>`,
         ];
       }
@@ -5137,7 +5179,7 @@ let n = 0;
           .map((r) => {
             const k = S.told[r.id] || 0;
             if (!known(r)) return tile(`folk:${r.id}:104`, '?', '', `<span class="lock">${open(r) ? 'Soon' : 'Level ' + r.lv}</span>`, 'locked');
-            return `<button class="tile" data-pal="${r.id}"><i data-i="folk:${r.id}:104"></i><h3>${r.name}</h3><span class="hearts" aria-label="${k} of 4">${'♥'.repeat(k)}<s>${'♥'.repeat(4 - k)}</s></span>${barOf(k > 3 ? 1 : (S.pts[r.id] || 0) / STEPS[k])}</button>`;
+            return `<button class="tile" data-pal="${r.id}"><i data-i="folk:${r.id}:104"></i><h3>${r.name}</h3><span class="hearts" aria-label="${k} of 4">${'♥'.repeat(k)}<s>${'♥'.repeat(4 - k)}</s></span>${barOf(k > 3 ? 1 : (S.pts[r.id] || 0) / STEPS[k])}${storyDue(r) ? '<small class="due">Go and say hi!</small>' : ''}</button>`;
           })
           .join('')}</div>`,
       ];
@@ -5482,6 +5524,18 @@ let n = 0;
       hud();
       nav();
       return sheet(page);
+    }
+    // an empty place on the menu: down to what could stand there
+    if (d.fill !== undefined) {
+      const m = $('sheet').querySelector('main'),
+        to = m.querySelector('[data-serve]') || m.querySelector('[data-learn]') || m.querySelector('.study');
+      Sound.play('tap');
+      if (!m.querySelector('[data-serve]')) toast('All your recipes are on it. Learn a new one!', 'icon:tray', 1);
+      const t = to?.closest('.tile') || to;
+      if (!t) return;
+      t.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+      for (const b of m.querySelectorAll('[data-serve]')) b.closest('.tile').classList.add('pickme');
+      return;
     }
     if (d.serve || d.unserve) {
       const M = S.menu,
@@ -6285,7 +6339,7 @@ let n = 0;
       const q = (S.creel[f.id] ||= [0, 0]),
         C = contestOn();
       q[0]++;
-      q[1] += Math.round(f.pay * lerp(0.7, 1.5, (cm - f.cm[0]) / (f.cm[1] - f.cm[0])));
+      q[1] += Math.round((lending() ? 0.5 : 1) * f.pay * lerp(0.7, 1.5, (cm - f.cm[0]) / (f.cm[1] - f.cm[0])));
       if (C && cm > C.mine) {
         const was = ranks(C).findIndex(([w]) => w === 'you');
         C.mine = cm;
@@ -6412,9 +6466,10 @@ let n = 0;
       const E = S.errand;
       const own = TALK[r.id];
       // sooner or later they let slip what they like
-      const hint = S.here.truffle && !Object.values(bondOf(r.id).knows).includes(3) && Math.random() < (bondOf(r.id).heard ? 0.12 : 0.4);
+      const hint = S.here.truffle && !(spoken[r.id] || []).includes(own.taste) && !Object.values(bondOf(r.id).knows).includes(3) && Math.random() < (bondOf(r.id).heard ? 0.12 : 0.4);
       const now = nowIs();
-      let line = hint ? own.taste : isNight() && Math.random() < 0.5 && fitsNow(EVENING[r.id], ...now) ? EVENING[r.id] : Math.random() < 0.25 && fitsNow(own.season[S.season], ...now) ? own.season[S.season] : rnd(timely(CHAT[r.id], ...now));
+      const news = (s) => fitsNow(s, ...now) && !(spoken[r.id] || []).includes(s);
+      let line = hint ? own.taste : isNight() && Math.random() < 0.5 && news(EVENING[r.id]) ? EVENING[r.id] : Math.random() < 0.25 && news(own.season[S.season]) ? own.season[S.season] : freshOf(r.id, timely(CHAT[r.id], ...now));
       if (E && !E.done && E.who === r.id) {
         if ((S.bag[E.item] || 0) >= E.n) {
           S.bag[E.item] -= E.n;
@@ -6441,6 +6496,7 @@ let n = 0;
       }
       const lamp = !(E && !E.done && E.who === r.id) && this.lampline(b);
       if (hint && line === own.taste && !lamp) bondOf(r.id).heard = 1;
+      if (!lamp && spoken[r.id]?.at(-1) !== line) (spoken[r.id] ||= []).push(line), spoken[r.id].length > 4 && spoken[r.id].shift();
       say(b, lamp ? lamp : hint ? line : S.you && !S.chatted.includes(r.id) && fitsNow(own.you, ...now) && Math.random() < 0.4 ? own.you.replace('{you}', S.you) : line);
       if (r.id !== 'finlo' || S.finlo > 2) careBar(b);
       if (!S.chatted.includes(r.id)) {
@@ -7394,6 +7450,7 @@ let n = 0;
     castT = -9;
   function goFish(s) {
     if (!canFish()) return;
+    if (lending() && !castsLeft()) return toast('Finlo lends you his rod again tomorrow', 'icon:t-rod', 1);
     careOff(); // nobody's card stays open over the water
     const y = Town.you;
     y.x = s.x;
@@ -7902,6 +7959,7 @@ let n = 0;
       if (s?.page && stopUp(s)) return { x: s.at[0], z: s.at[1], r: 0.4, look: World.PLACES[s.id], fn: () => visit(s) };
       if (house.id === 'cafe' && ground && World.y(ground[0], ground[1]) > 0.9 && Cafe.floor(ground[0], ground[1]) != null && house.y < 1.6) return { x: ground[0], z: ground[1], r: 0.1 };
       if (house.id === 'cafe') return { x: 1.2, z: 2, r: 0.5, look: World.PLACES.cafe, fn: ['morning', 'evening'].includes(phase) ? visitCafe : null };
+      if (house.id === 'light') return { x: 28.7, z: -25.4, r: 0.4, look: World.PLACES.light, fn: knock };
       // no shop: walk up to the wall that was tapped
       return { x: house.x, z: house.z, r: 0.1 };
     }
@@ -7920,6 +7978,21 @@ let n = 0;
       return { x: at[0], z: at[1], r: 0.3, look: [ground[0], ground[1]], fn: () => {} };
     }
     return { x: ground[0], z: ground[1], r: 0.1 };
+  }
+  // the lighthouse: nobody lets you in, but somebody answers
+  let knocks = 0;
+  function knock() {
+    const o = Town.pals.find((b) => b.r?.id === 'juniper');
+    gesture(Town.you, 'pick', 0.7);
+    Sound.voice('juniper', 'knock');
+    later(1, () => {
+      const L = !S.here.juniper
+        ? ['Only an echo answers. Nobody lives here yet.', 'Something rustled! Oh. It was a kite string.']
+        : o
+          ? ['Nobody’s in. Juniper is out with a kite!', 'A note says: gone flying, back for tea.']
+          : ['“I’m counting stairs! Come back when it’s light!”', '“Who’s there? I’m in my pyjamas!”'];
+      toast(L[knocks++ % L.length], S.here.juniper ? 'folk:juniper' : 'icon:house', 1);
+    });
   }
   const atWork = () => phase !== 'evening' && phase !== 'fest';
   const petsNow = () => {
@@ -8395,8 +8468,13 @@ let n = 0;
       y = Town.you;
     dest = null;
     if (!Care.start(o, y, c.toy, {
-      thrown: () => (gesture(y, 'cheer', 0.5), Sound.play('cast')),
+      thrown() {
+        gesture(y, 'cheer', 0.5);
+        Sound.play('cast');
+        if (!S.hints.catch) hint('Tap when the rings meet');
+      },
       caught(q, o) {
+        if (!S.hints.catch) (S.hints.catch = 1), hint();
         const [x, py] = World.project(o.x, o.y + 1.3, o.z);
         burst(x, py, q > 1 ? '#ffd24d' : '#ffffff', q > 1 ? 22 : 10);
         float(x, py - 20, q > 1 ? 'Perfect!' : 'Got it!', q > 1 ? '#ffe27a' : '#fff', 24);
@@ -8405,8 +8483,9 @@ let n = 0;
         buzz(12);
       },
       missed: (o) => (emote(o, 'question', 1), Sound.play('thud')),
-      left: nav,
+      left: () => (hint(), nav()),
       over(r) {
+        hint();
         const id = r.o.id,
           adored = PET_LOVES[id] === r.toy,
           first = c.did[id] !== S.total;
@@ -8804,14 +8883,22 @@ let n = 0;
   $('act').addEventListener('pointerup', (e) => {
     if (reeling) return (reeling = false); // letting go of the line is no new cast
     const r = $('act').getBoundingClientRect();
-    if (Math.hypot(e.clientX - r.x - r.width / 2, e.clientY - r.y - r.height / 2) < r.width * 0.75) use();
+    if (Math.hypot(e.clientX - r.x - r.width / 2, e.clientY - r.y - r.height / 2) >= r.width * 0.75) return;
+    // the second half of a double tap: on what has just come up under the finger (Done, then this button), or on what the first half turned it into (Sit, then Stand up)
+    const now = performance.now(),
+      word = $('act').textContent,
+      twice = (now - used.t < 450 && used.word !== word) || (pressed.b && !pressed.b.startsWith('act') && now - pressed.t < 450 && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 30);
+    if (twice && !atOnce && !Fish.on) return;
+    used = { t: now, word };
+    use();
   });
   $('act').onclick = (e) => {
     if (!e.detail) use(); // keyboard and screen readers
   };
   // The second half of a double tap never presses what the first half brought under the finger: a dearer rod, the button of the next card.
   // Bubbles over heads and pans are left out: there quick hands are part of the game.
-  let pressed = {};
+  let pressed = {},
+    used = { t: -1e4, word: '' };
   addEventListener('click', (e) => {
     if (!e.detail || atOnce) return;
     const b = e.target.closest?.('button:not(#tags *)'),
@@ -8997,7 +9084,7 @@ let n = 0;
     if (n > 0) (S.last = Date.now()), phase === 'open' ? ((run.coins += n), (S.till += n)) : (S.coins += n); // yours at once, seen after the tap
     save();
     talk(
-      `${L.join('')}${n > 0 ? `<p class="jar"><i data-i="icon:coin:34"></i>${num(n)} from the honesty jar</p>` : ''}<button class="go">${end ? 'Read the letter' : 'Lovely'}</button>`,
+      `${L.join('')}${n > 0 ? `<p class="jar"><i data-i="icon:coin:34"></i>${num(n)} that guests left while you were away</p>` : ''}<button class="go">${end ? 'Read the letter' : 'Lovely'}</button>`,
       onShift('keep')[0] ? 'staff-' + onShift('keep')[0] : 'you',
       'Welcome back!',
     );
@@ -9087,6 +9174,9 @@ let n = 0;
     Gather.tick(dt);
     if (Fish.on && (!walk || bench)) Fish.leave();
     if (!sheetOn && !talkOn) Fish.tick(dt);
+    // the last cast is done: a moment to look at the catch, and the rod goes back
+    lentT = Fish.on && lending() && !castsLeft() && ['ready', 'show'].includes(Fish.state) ? lentT + dt : 0;
+    if (lentT > 3.4) (lentT = 0), Fish.leave(), toast('Finlo has his rod back. See you tomorrow!', 'icon:t-rod');
     if (phase !== 'title') Projects.tick(dt);
     metalTick(dt);
     eclipse();
@@ -9235,6 +9325,16 @@ let n = 0;
       calm,
       you: () => Town.you,
       rod: () => Math.max(1, S.tool.rod),
+      // your own rod: as often as you like. Finlo's: a few casts a day
+      may() {
+        if (!lending()) return true;
+        const n = castsLeft();
+        if (!n) return false;
+        S.lent = [S.total, LENT - n + 1];
+        saveSoon = 1.2;
+        toast(['Your last cast with Finlo’s rod today', 'One more cast after this one', 'Finlo lends you his rod: three casts'][n - 1], 'icon:t-rod', 1);
+        return true;
+      },
       bait: () => S.baitOn || 0,
       odd() {
         if (S.finlo < 3 || !Object.keys(S.fish).length) return null;
@@ -9412,6 +9512,7 @@ let n = 0;
         reach,
         tapAt,
         carePet: (o) => careBar(o),
+        goFish, knock, save, mover,
         away,
         metalMap,
         photoWish, gigOn, gig,

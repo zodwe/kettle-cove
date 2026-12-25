@@ -536,10 +536,10 @@ const BREAKS = {
 };
 // Staff: hiring is free; `wage` is paid every day they work, at bedtime. lesson: what training costs is reckoned from this. Skill runs from 1 to 5 stars. role: run = carries orders out, cook = starts orders, keep = minds the cafe while you are away.
 const ROLES = {
-  run: ['Server', 'Carries orders.'],
-  cook: ['Cook', 'Cooks orders.'],
-  clean: ['Cleaner', 'Scrubs tables and floor.'],
-  keep: ['Night keeper', 'Earns while you’re away.'],
+  run: ['Server', 'Carries orders to the tables.', 'faster feet'],
+  cook: ['Cook', 'Cooks what guests order.', 'better food'],
+  clean: ['Cleaner', 'Scrubs, and empties the bin.', 'quicker cleaning'],
+  keep: ['Night keeper', 'Earns coins while you’re not playing.', 'more coins'],
 };
 const STAFF = [
   {

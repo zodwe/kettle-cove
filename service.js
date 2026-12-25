@@ -130,6 +130,13 @@ const Service = (() => {
   // a curl of steam that rises and unwinds
   const wisp = (x, y, z, s = 1) => puff(x + R(0.2) * s, y, z, R(0.05), 0.42 + Math.random() * 0.12, 0, 0.66 * s, 1.7, '#ffffff', 0.62, 3);
   const R = (a) => (Math.random() - 0.5) * a,
+    // something went up in smoke: a fat black cloud that rolls apart
+    soot = (x, y, z) => {
+      for (let i = 0; i < 12; i++) {
+        const a = i * 0.52;
+        puff(x + Math.cos(a) * 0.12, y + (i % 3) * 0.1, z + 0.1, Math.cos(a) * 0.55, 0.7 + Math.random() * 0.6, Math.sin(a) * 0.3, 0.42 + Math.random() * 0.2, 1.5 + Math.random() * 0.5, i % 4 ? '#3c3644' : '#6a6272', 0.8);
+      }
+    },
     steam = (x, y, z, s = 1) => puff(x + R(0.16) * s, y, z + R(0.1), R(0.12), 0.42 + Math.random() * 0.25, 0, 0.26 * s, 1.5, '#ffffff', 0.5);
   function pop(x, y, z, cols, n, kind = 2, v = 1.7, big = 0.2) {
     if (calm) return;
@@ -642,5 +649,5 @@ const Service = (() => {
   return {
     // for the tests: so many coins are in it
     stuff: (n) => (fill = n),
-    puff, init, tick, plate, sat, guest, place, pay, pop, shower, steam, land, trail, empty, chime, tink, JAR, CUPS, calm, STAY };
+    puff, soot, init, tick, plate, sat, guest, place, pay, pop, shower, steam, land, trail, empty, chime, tink, JAR, CUPS, calm, STAY };
 })();

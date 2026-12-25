@@ -5242,3 +5242,57 @@ body:has(#night:not([hidden])) #toast {
     margin: 0;
   }
 }
+
+/* ---------- what ten children asked about ---------- */
+.tile .does {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.tile .does em {
+  display: block;
+  font-style: normal;
+  color: var(--soft);
+}
+.due {
+  color: #a8293f;
+}
+.pick.menu button[data-fill] {
+  background: none;
+  border: 2px dashed #c9bb97;
+  box-shadow: none;
+  place-content: center;
+  font-size: 26px;
+  color: var(--soft);
+}
+.tile.pickme {
+  animation: pickme 0.7s ease-in-out 3;
+}
+@keyframes pickme {
+  50% {
+    transform: scale(1.03);
+    box-shadow: 0 0 0 4px #ffd24d;
+  }
+}
+.calm .tile.pickme {
+  animation: none;
+  box-shadow: 0 0 0 4px #ffd24d;
+}
+.paid u {
+  grid-column: 1 / -1;
+  justify-self: center;
+  text-decoration: none;
+  font-size: 15px;
+  color: #966000;
+}
+.paid.lucky u {
+  color: #6b4400;
+}
+.justs {
+  margin: 0;
+  text-align: center;
+  font-size: 17px;
+}
+.tile .worth small {
+  font-size: 15px;
+}
