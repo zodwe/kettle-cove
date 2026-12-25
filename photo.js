@@ -89,9 +89,10 @@ const Photo = (() => {
     const W = World.w,
       H = World.h,
       wide = W > H,
-      h = Math.min(H - (wide ? 246 : 292), wide ? (W - 40) / 1.45 : (W - 28) * 1.25),
+      low = wide && H <= 480, // a phone on its side: poses and buttons stand left and right, so the picture has the height
+      h = low ? Math.min(H - 76 - parseFloat(getComputedStyle(box).paddingBottom), (W - 290) / 1.45) : Math.min(H - (wide ? 246 : 292), wide ? (W - 40) / 1.45 : (W - 28) * 1.25),
       w = wide ? h * 1.45 : h / 1.25,
-      y = wide ? 66 : Math.max(74, (H - 214 - h) / 2 + 30);
+      y = low ? 64 : wide ? 66 : Math.max(74, (H - 214 - h) / 2 + 30);
     win = [(W - w) / 2, y, w, h];
     Object.assign($('.finder').style, { left: win[0] + 'px', top: win[1] + 'px', width: w + 'px', height: h + 'px' });
     lens();

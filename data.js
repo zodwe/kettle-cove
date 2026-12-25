@@ -79,6 +79,7 @@ const GRANS = [
   { id: 'float', name: 'Sleepy island float', uses: 'shell', base: 62, cook: 2.8, lv: 1, kind: 'cold', season: 3, gran: 3 },
 ];
 const DISHES = [
+  // In the order of their level: the recipe page shows them like this. need: Finlo has opened his shop and shares his recipes
   { id: 'coffee', name: 'Harbour coffee', uses: 'ground', base: 5, cook: 2.2, lv: 1, cost: { coins: 0 }, kind: 'warm' },
   { id: 'biscuit', name: 'Jar biscuits', uses: 'ground', base: 5, cook: 2.2, lv: 1, cost: { coins: 0 }, kind: 'baked' },
   {
@@ -102,15 +103,14 @@ const DISHES = [
     kind: 'baked',
   },
   {
-    id: 'pie',
-    name: 'Pumpkin pie',
-    uses: 'fruit',
-    base: 10,
-    cook: 3.8,
-    lv: 4,
-    cost: { coins: 240 },
-    kind: 'baked',
-    season: 0,
+    id: 'toast',
+    name: 'Seaweed egg toast',
+    uses: 'wood',
+    base: 14,
+    cook: 3.2,
+    lv: 2,
+    cost: { coins: 45 },
+    kind: 'warm',
   },
   {
     id: 'popcorn',
@@ -122,7 +122,6 @@ const DISHES = [
     cost: { coins: 130 },
     kind: 'warm',
   },
-  // seafood (need: Finlo has opened his shop and shares his recipes)
   {
     id: 'fishchips',
     name: 'Fish and chips',
@@ -135,6 +134,17 @@ const DISHES = [
     kind: 'warm',
   },
   {
+    id: 'pie',
+    name: 'Pumpkin pie',
+    uses: 'fruit',
+    base: 10,
+    cook: 3.8,
+    lv: 4,
+    cost: { coins: 240 },
+    kind: 'baked',
+    season: 0,
+  },
+  {
     id: 'lemonade',
     name: 'Sunny lemonade',
     uses: 'fruit',
@@ -145,17 +155,17 @@ const DISHES = [
     kind: 'cold',
     season: 3,
   },
-  {
-    id: 'toast',
-    name: 'Seaweed egg toast',
-    uses: 'wood',
-    base: 14,
-    cook: 3.2,
-    lv: 2,
-    cost: { coins: 45 },
-    kind: 'warm',
-  },
   { id: 'toastie', name: 'Cheese toastie', uses: 'wood', base: 15, cook: 3.2, lv: 5, cost: { coins: 440 }, kind: 'warm' },
+  {
+    id: 'waffle',
+    name: 'Berry waffles',
+    uses: 'fruit',
+    base: 18,
+    cook: 3.4,
+    lv: 5,
+    cost: { coins: 420 },
+    kind: 'baked',
+  },
   {
     id: 'icecream',
     name: 'Sea salt ice cream',
@@ -169,16 +179,6 @@ const DISHES = [
   },
   { id: 'chai', name: 'Spiced chai', uses: 'wood', base: 17, cook: 2.8, lv: 6, cost: { coins: 700 }, kind: 'warm', season: 1 },
   { id: 'corn', name: 'Buttered corn', uses: 'ground', base: 17, cook: 3, lv: 6, cost: { coins: 700 }, kind: 'warm' },
-  {
-    id: 'waffle',
-    name: 'Berry waffles',
-    uses: 'fruit',
-    base: 18,
-    cook: 3.4,
-    lv: 5,
-    cost: { coins: 420 },
-    kind: 'baked',
-  },
   {
     id: 'cocoa',
     name: 'Toasted cocoa',
@@ -752,7 +752,7 @@ const WALLS = [
   { id: 'stars', name: 'Moon and stars', a: '#3c4a7c', b: '#364373', wood: '#5a4a78', art: 'stars', c: '#f8dd8c', pan: 'arch', trim: '#e2bd6a', lv: 34, cost: { coins: 165000 } },
   { id: 'orrery', name: 'Observatory', a: '#35525c', b: '#314c56', wood: '#83553f', art: 'orrery', c: '#e0b468', pan: 'books', lv: 36, cost: { coins: 185000 } },
 ];
-// kind: how it is laid (plank and check in room.js, all others in floors.js). joint: what shows between the pieces.
+// kind: how it is laid (floors.js). joint: what shows between the pieces.
 const FLOORS = [
   { id: 'oak', name: 'Old oak', kind: 'plank', a: '#dcae7e', b: '#c6905f', cost: 0 },
   { id: 'painted', name: 'Painted boards', kind: 'painted', a: '#f6ecd8', b: '#c3d9cd', joint: '#a08c78', lv: 2, cost: { coins: 75 } },
@@ -856,14 +856,14 @@ const DECOR = [
   { id: 'fountain', name: 'Little fountain', lv: 34, cost: { coins: 90000 }, charm: 0.01, on: 'floor', w: 1.05, d: 1.05 },
   { id: 'glasswin', name: 'Moonlit window', lv: 36, cost: { coins: 98000 }, charm: 0.01, on: 'wall', w: 0.95, d: 0.2, low: 0.47, top: 0.47 },
   // walldecor.js. For the look alone: charm 0, the coins a day brings stay as they are
-  { id: 'pressed', name: 'Pressed flowers', lv: 5, cost: { coins: 180 }, charm: 0, on: 'wall', w: 1.24, d: 0.2, low: 0.36, top: 0.36, over: 1 },
-  { id: 'platerow', name: 'Plate rack', lv: 6, cost: { coins: 300 }, charm: 0, on: 'wall', w: 1.62, d: 0.2, low: 0.42, top: 0.24, over: 1 },
-  { id: 'herbs', name: 'Dried herbs', lv: 7, cost: { coins: 430 }, charm: 0, on: 'wall', w: 1.5, d: 0.2, low: 0.41, top: 0.16, over: 1 },
-  { id: 'kites', name: 'Paper kites', lv: 8, cost: { coins: 640 }, charm: 0, on: 'wall', w: 1.55, d: 0.2, low: 0.57, top: 0.4, over: 1 },
-  { id: 'wlamp', name: 'Bellflower lamp', lv: 9, cost: { coins: 850 }, charm: 0, on: 'wall', w: 0.85, d: 0.2, low: 0.3, top: 0.27, over: 1 },
-  { id: 'covemap', name: 'Map of the cove', lv: 11, cost: { coins: 1600 }, charm: 0, on: 'wall', w: 1.4, d: 0.2, low: 0.48, top: 0.55, over: 1 },
-  { id: 'helm', name: 'Ship’s wheel', lv: 14, cost: { coins: 3500 }, charm: 0, on: 'wall', w: 1.05, d: 0.2, low: 0.52, top: 0.52, over: 1 },
-  { id: 'papermoon', name: 'Paper moon', lv: 18, cost: { coins: 7600 }, charm: 0, on: 'wall', w: 1, d: 0.2, low: 0.45, top: 0.5, over: 1 },
+  { id: 'pressed', name: 'Pressed flowers', lv: 5, cost: { coins: 180 }, charm: 0, on: 'wall', w: 1.24, d: 0.2, low: 0.36, top: 0.36 },
+  { id: 'platerow', name: 'Plate rack', lv: 6, cost: { coins: 300 }, charm: 0, on: 'wall', w: 1.62, d: 0.2, low: 0.42, top: 0.24 },
+  { id: 'herbs', name: 'Dried herbs', lv: 7, cost: { coins: 430 }, charm: 0, on: 'wall', w: 1.5, d: 0.2, low: 0.41, top: 0.16 },
+  { id: 'kites', name: 'Paper kites', lv: 8, cost: { coins: 640 }, charm: 0, on: 'wall', w: 1.55, d: 0.2, low: 0.57, top: 0.4 },
+  { id: 'wlamp', name: 'Bellflower lamp', lv: 9, cost: { coins: 850 }, charm: 0, on: 'wall', w: 0.85, d: 0.2, low: 0.3, top: 0.27 },
+  { id: 'covemap', name: 'Map of the cove', lv: 11, cost: { coins: 1600 }, charm: 0, on: 'wall', w: 1.4, d: 0.2, low: 0.48, top: 0.55 },
+  { id: 'helm', name: 'Ship’s wheel', lv: 14, cost: { coins: 3500 }, charm: 0, on: 'wall', w: 1.05, d: 0.2, low: 0.52, top: 0.52 },
+  { id: 'papermoon', name: 'Paper moon', lv: 18, cost: { coins: 7600 }, charm: 0, on: 'wall', w: 1, d: 0.2, low: 0.45, top: 0.5 },
   { id: 'rugdaisy', name: 'Daisy rug', lv: 5, cost: { coins: 190 }, charm: 0, on: 'rug', w: 2, d: 2 },
   { id: 'rugwave', name: 'Wavy runner', lv: 8, cost: { coins: 620 }, charm: 0, on: 'rug', w: 2.7, d: 1 },
   { id: 'rugpatch', name: 'Patchwork rug', lv: 10, cost: { coins: 1250 }, charm: 0, on: 'rug', w: 2.25, d: 1.85 },

@@ -67,7 +67,19 @@ const Feet = (OX, shut, size) => {
         line.push(q);
       }
     }
-    if (from[s] === undefined) return [[bx, bz]];
+    if (from[s] === undefined) {
+      // No way there: as near as feet can get, not straight through the furniture. (Somebody who is shut in themselves still gets out.)
+      const n = line.length,
+        been = wave(s);
+      if (line.length <= n) return [[bx, bz]];
+      let q = s,
+        qd = 1e9;
+      for (const c of line) {
+        const d = (atX(c % GW) - bx) ** 2 + (atZ((c / GW) | 0) - bz) ** 2;
+        if (been[c] && d < qd) (qd = d), (q = c);
+      }
+      return path(ax, az, atX(q % GW), atZ((q / GW) | 0));
+    }
     const P = [[ax, az]];
     for (let c = s; ; c = from[c]) {
       P.push([atX(c % GW), atZ((c / GW) | 0)]);
@@ -92,9 +104,18 @@ const Feet = (OX, shut, size) => {
   };
   // everything that can be walked to from (x, z); gives can(x, z, far): does somebody get this close?
   function flood(sx, sz) {
-    const been = new Uint8Array(grid.length),
-      line = [freeCell(sx, sz)];
-    been[line[0]] = 1;
+    const been = wave(freeCell(sx, sz));
+    return (x, z, far = 0.45) => {
+      const c = freeCell(x, z);
+      return c >= 0 && !!been[c] && Math.hypot(atX(c % GW) - x, atZ((c / GW) | 0) - z) < far;
+    };
+  }
+  // every cell that hangs together with this one; they are left in `line`
+  function wave(c) {
+    const been = new Uint8Array(grid.length);
+    line.length = 0;
+    line.push(c);
+    been[c] = 1;
     for (let h = 0; h < line.length; h++) {
       const x = line[h] % GW,
         y = (line[h] / GW) | 0;
@@ -107,10 +128,7 @@ const Feet = (OX, shut, size) => {
         line.push(q);
       }
     }
-    return (x, z, far = 0.45) => {
-      const c = freeCell(x, z);
-      return c >= 0 && !!been[c] && Math.hypot(atX(c % GW) - x, atZ((c / GW) | 0) - z) < far;
-    };
+    return been;
   }
   return { lay, path, collide, flood };
 };

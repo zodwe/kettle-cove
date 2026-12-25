@@ -21,7 +21,9 @@ const Oom = (() => {
     fin = 0, // seconds of waving left
     met = 0, // it has seen you on the beach
     glad = 0, // seconds of happily closed eyes
-    peek = 0; // seconds of one open eye among the stones
+    peek = 0, // seconds of one open eye among the stones
+    gaze = 0, // where it looks, -1 left to 1 right
+    sighed = false;
   // somebody to hang a feeling over
   const head = { x: -7, y: 1.4, z: -28.5, look: 'oom', R: { tall: 0 } };
   const el = () => document.getElementById('memory');
@@ -110,7 +112,11 @@ const Oom = (() => {
     titled = o.title;
     p += (to - p) * Math.min(1, dt * 0.9);
     const T = o.t;
-    for (const i of [0, 1]) eyes[i] += (e[i] * (Math.sin(T * 0.83) > 0.985 ? 0.05 : 1) - eyes[i]) * Math.min(1, dt * 14);
+    // blinks: a slow one, now and then a quick second one, and once in a while a wink with one eye
+    const B = T % 7.6,
+      shut = (B > 5 && B < 5.2) || (B > 5.45 && B < 5.55 && T % 22.8 < 7.6),
+      wink = T % 53 > 40 && T % 53 < 40.7;
+    for (const i of [0, 1]) eyes[i] += (e[i] * (shut || (wink && i) ? 0.05 : 1) - eyes[i]) * Math.min(1, dt * 14);
     // the first time you come down to the beach it lifts a fin
     const near = y && y.z < -12.5 && y.z > -30 && Math.abs(y.x + 6) < 12;
     if (near && !met && !on && !asleep && w.wave) fin = 3.6;
@@ -121,7 +127,19 @@ const Oom = (() => {
     World.oom.wave = fin > 0 ? 1 : 0;
     World.oom.peek = peek > 0 ? 1 : 0;
     World.oom.often = n > 0; // now and then it looks for longer
-    World.oom.look = y && !o.title ? Math.max(-1, Math.min(1, (y.x + 6) / 14)) : 0;
+    // it looks at you, but sometimes something out in the bay is more interesting: first left, then right
+    const far = T % 31,
+      to2 = y && !o.title ? (far > 24 && !on && fin <= 0 && !near ? (far < 27.5 ? -1.3 : 1.3) : Math.max(-1, Math.min(1, (y.x + 6) / 14))) : 0;
+    gaze += (to2 - gaze) * Math.min(1, dt * 3);
+    World.oom.look = gaze;
+    // the end of a deep breath: two soft clouds out of the nostrils
+    const out = Math.cos(T * 1.05) < 0 && (World.oom.sigh || 0) > 0.55 && p > 0.7 && y && Math.hypot(y.x + 6, y.z + 20) < 22;
+    if (out && !sighed && !G.calm) {
+      const q = Math.min(1, (p - 0.5) / 0.75),
+        up = 0.05 + p * 6.4 - 4.2;
+      for (let i = 0; i < 6; i++) Life.puff('puff', -7 + q * 0.8 + (i % 2 ? 0.34 : -0.34), up, -33 + q * 5 + 4.5, (i % 2 ? 0.35 : -0.35) * (1 + i * 0.15), 0.12 + i * 0.07, 0.7 + i * 0.1, 0.26 + i * 0.04, 1.9 + i * 0.12, '#f4fbff', -0.12);
+    }
+    sighed = out;
     World.oom.asleep = asleep || (w.p > 0.7 && !w.eyes[0]);
     return p;
   }

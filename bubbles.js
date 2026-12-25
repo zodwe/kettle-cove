@@ -104,7 +104,7 @@ const Bubbles = {
       const o = b.body,
         up = o.R ? Math.max(1.6, o.R.tall + 0.4) : this.tall[o.look] || 2.3; // just clear of the hat
       const [x, y, f] = World.project(o.x, o.y + up + (o.sit ? 0.2 : 0), o.z);
-      const on = f !== false && x > -40 && x < World.w + 40 && y > roof + 44 && y < World.h + 40;
+      const on = f !== false && !(o.L && o.R?.g.visible === false) && x > -40 && x < World.w + 40 && y > roof + 44 && y < World.h + 40;
       if (b.on !== on) (b.on = on), (b.e.style.visibility = on ? '' : 'hidden');
       if (!on) continue;
       b.w ||= b.i.offsetWidth / 2 + 8;

@@ -2,12 +2,12 @@
 // On the bench behind the counter lie a book and a bowl that stirs itself; when it is done, a covered dish waits there for as long as you like.
 // What is going on is in the save: S.study = { id, at: when it began, ms: how long it takes, cut: what help has taken off, fed: how often it was helped }.
 const Study = (() => {
-  const MINS = [2, 8, 20, 45, 90, 180, 300, 480], // the first is ready before you have closed up, the later ones overnight
+  const MINS = [2, 8, 20, 45, 90, 150, 210, 300], // the first is ready before you have closed up, the later ones overnight; with fifty recipes longer ones pile up
     FED = 5, // something from the bag helps this often
     G = 'gloss',
     O = [0, 0, 0],
     FLAT = [Math.PI / 2, 0, 0],
-    AT = [1.85, 1.0, 2.2]; // on the counter in the cafe, right of the slate
+    AT = [1.88, 1.0, 2.2]; // on the counter in the cafe, right of the slate
   const ms = (n) => MINS[Math.min(n, MINS.length - 1)] * 6e4,
     now = () => api.clock(),
     begin = (id, n) => ({ id, at: now(), ms: ms(n), cut: 0, fed: 0 }),
@@ -15,8 +15,8 @@ const Study = (() => {
     left = (s) => (s ? clamp(s.ms - s.cut - Math.max(0, now() - s.at), 0, s.ms) : 0),
     done = (s) => !!s && left(s) <= 0,
     part = (s) => (s ? 1 - left(s) / s.ms : 0),
-    // every guest you serve takes off a hundredth, and ten seconds at least; the right ingredient a twentieth
-    serve = (s) => (s.cut += Math.max(1e4, s.ms * 0.01)),
+    // every guest you serve takes off a seventieth or so, and ten seconds at least; the right ingredient a twentieth
+    serve = (s) => (s.cut += Math.max(1e4, s.ms * 0.015)),
     feed = (s) => (s.fed++, (s.cut += s.ms * 0.05));
   const words = (t) => {
     const s = Math.ceil(t / 1000),

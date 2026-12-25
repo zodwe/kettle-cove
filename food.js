@@ -29,6 +29,40 @@ const { FOOD3, food3, BITS } = (() => {
     for (let i = 0; i < 4; i++) k.e('#5fb457', [x + Math.cos(i * 1.6) * r * 0.5, y + r * 0.95, z + Math.sin(i * 1.6) * r * 0.5], [r * 0.5, r * 0.16, r * 0.3], [0, -i * 1.6, 0], G, 0);
     for (let i = 0; i < 5; i++) k.add(GEO.sph(4, 3), '#ffe08a', [x + Math.cos(i * 1.1 + 0.2) * r * 0.86, y + (i % 2 ? 0.25 : -0.1) * r, z + Math.sin(i * 1.1 + 0.2) * r * 0.86], r * 0.1, O, G, 0);
   };
+  // a skin over nu by nv points: fn(u, v), each 0 to 1, gives [x, y, z, shade]; it always faces away from its own middle
+  const skin = (nu, nv, fn) => {
+    const P = [],
+      C = [],
+      I = [],
+      mid = [0, 0, 0];
+    for (let i = 0; i <= nu; i++)
+      for (let j = 0; j <= nv; j++) {
+        const [x, y, z, s = 1] = fn(i / nu, j / nv);
+        P.push(x, y, z);
+        C.push(s, s, s);
+        (mid[0] += x), (mid[1] += y), (mid[2] += z);
+        if (i && j) {
+          const d = i * (nv + 1) + j,
+            a = d - nv - 2;
+          I.push(a, d - 1, a + 1, a + 1, d - 1, d);
+        }
+      }
+    const g = new THREE.BufferGeometry(),
+      n = P.length / 3;
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    g.setIndex(I);
+    g.computeVertexNormals();
+    const N = g.attributes.normal.array;
+    let out = 0;
+    for (let i = 0; i < P.length; i++) out += N[i] * (P[i] - mid[i % 3] / n);
+    if (out < 0) {
+      for (let i = 0; i < N.length; i++) N[i] *= -1;
+      for (let i = 0; i < I.length; i += 3) [I[i], I[i + 1]] = [I[i + 1], I[i]];
+      g.setIndex(I);
+    }
+    return g;
+  };
   // a closed eye
   const arcGeo3 = () => (arcGeo3.g ||= new THREE.TorusGeometry(1, 0.22, 5, 10, Math.PI).rotateZ(Math.PI));
   const FOOD3 = {
@@ -124,55 +158,72 @@ const { FOOD3, food3, BITS } = (() => {
     },
     shell(k, b) {
       plate(b, '#bfe3e6', '#3f8fb0', 0.38);
+      // baked in a shell: eight ribs that run together at the foot, browner towards the rim
+      const ribs = skin(40, 7, (u, v) => {
+        const a = (u - 0.5) * 2.1,
+          rib = 0.5 - 0.5 * Math.cos(u * 16 * Math.PI),
+          r = (0.03 + 0.97 * v) * (0.27 + 0.016 * rib) * (1 - 0.1 * (2 * u - 1) ** 2),
+          h = Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 6)) * Math.sin(Math.PI * Math.min(1, 0.2 + 0.8 * v) ** 1.5) ** 0.6;
+        return [Math.sin(a) * r, 0.03 + (0.085 + 0.024 * rib * v) * h, 0.12 - Math.cos(a) * r, (0.68 + 0.32 * rib) * (v > 0.95 ? 0.66 : v > 0.8 ? 0.84 : 1)];
+      });
       const one = (x, y, z, ry, rx, s) => {
         k.push(x, y, z, ry, s, rx);
-        k.add(GEO.sph(14, 8), '#c9782f', [0, -0.01, 0.01], [0.2, 0.05, 0.19]); // browned edge
-        for (let i = -3; i < 4; i++) {
-          const a = i * 0.3;
-          k.add(GEO.sph(9, 6), i % 2 ? '#f6bd62' : '#fbcb76', [Math.sin(a) * 0.095, 0.035, 0.115 - Math.cos(a) * 0.115], [0.043, 0.055, 0.135], [0, -a, 0], G, 0.3);
-        }
-        k.add(GEO.sph(8, 6), '#f0ad50', [0, 0.02, 0.15], [0.09, 0.05, 0.06], O, G);
-        dab(k, -0.07, 0.088, 0.02, 0.034, 0.008, [0, 0.9, 0]);
+        k.add(GEO.sph(14, 8), '#c9782f', [0, 0.015, -0.03], [0.2, 0.04, 0.15], O, 'lit');
+        k.add(ribs, '#ffd07a', O, 1, O, G, 0.05);
+        k.add(GEO.sph(10, 7), '#f0ad50', [0, 0.045, 0.11], [0.065, 0.045, 0.05], O, G);
         k.pop();
       };
-      one(0.07, 0.15, -0.07, 0.25, 0.55, 1.12);
-      one(-0.07, 0.115, 0.13, -0.3, 0.2, 1.12);
-      berry(k, 0.23, 0.12, 0.17, 0.062);
-      leaf(k, 0.2, 0.09, 0.24, 0.6, 0.9);
+      one(0.0, 0.25, -0.1, 0.0, 0.85, 1.05);
+      one(-0.145, 0.13, 0.08, 0.3, 0.5, 1.05);
+      one(0.145, 0.13, 0.1, -0.3, 0.5, 1.05);
+      berry(k, 0.0, 0.13, 0.27, 0.055);
+      leaf(k, 0.05, 0.1, 0.28, 0.6, 0.85);
     },
     pie(k, b) {
       plate(b, '#dcebcf', '#7fae72', 0.38);
-      const P = [[-0.27, 0], [0.19, 0.21], [0.19, -0.21]];
       k.push(-0.02, 0, 0.03, -0.62);
-      k.shape('#c98442', P, 0.05, [0, 0.075, 0], FLAT, 'lit');
-      k.shape('#ee7f2c', [[-0.24, 0], [0.19, 0.19], [0.19, -0.19]], 0.13, [0, 0.165, 0], FLAT, G, 0.025);
-      k.shape('#ff9c45', [[-0.21, 0], [0.17, 0.165], [0.17, -0.165]], 0.012, [0, 0.258, 0], FLAT, G, 0.008);
-      for (let i = 0; i < 6; i++) k.add(GEO.sph(9, 6), i % 2 ? '#d38d47' : '#e2a45c', [0.215, 0.235, -0.2 + i * 0.08], [0.058, 0.07, 0.05]); // pinched crust
-      k.x('#c98442', [0.215, 0.13, 0], 0.07, 0.17, 0.44, 0.03);
-      dab(k, -0.05, 0.276, -0.03, 0.05, 0.007, [0, 0.4, 0]);
+      k.shape('#e9b56a', [[-0.27, 0], [0.19, 0.21], [0.19, -0.21]], 0.035, [0, 0.07, 0], FLAT, 'lit');
+      k.shape('#ee7f2c', [[-0.25, 0], [0.19, 0.195], [0.19, -0.195]], 0.1, [0, 0.165, 0], FLAT, G, 0.02);
+      k.shape('#ff9c45', [[-0.21, 0], [0.17, 0.165], [0.17, -0.165]], 0.012, [0, 0.236, 0], FLAT, G, 0.008);
+      // the crust: a wall, and a rim pinched with finger and thumb
+      k.x('#dc9c50', [0.215, 0.135, 0], 0.06, 0.17, 0.43, 0.025);
+      k.add(skin(72, 9, (u, v) => {
+        const w = 0.5 - 0.5 * Math.cos(u * 18 * Math.PI),
+          r = (0.042 + 0.01 * w) * Math.min(1, 9 * Math.min(u, 1 - u) + 0.02) ** 0.5,
+          a = v * TAU + 2;
+        return [0.215 + Math.cos(a) * r * 1.25 + (w - 0.5) * 0.022, 0.235 + Math.sin(a) * r, (u - 0.5) * 0.5, 0.84 + 0.16 * w];
+      }), '#f0b868', O, 1, O, G, 0.1);
+      dab(k, -0.05, 0.252, -0.03, 0.05, 0.007, [0, 0.4, 0]);
       k.pop();
-      cream(k, 0.0, 0.29, 0.02, 0.92);
-      k.push(0.13, 0.33, 0.13, 0.3, 1, 0.9); // a biscuit leaf
-      k.add(GEO.sph(8, 5), '#c96a3a', O, [0.055, 0.016, 0.08], O, G);
+      cream(k, 0.02, 0.265, 0.0, 1);
+      k.push(-0.03, 0.262, 0.17, 0.45, 1, 0, 0.12); // a leaf of pastry
+      k.e('#e2a04e', [0, 0.004, 0], [0.075, 0.014, 0.04], O, G);
+      k.e('#b87030', [0, 0.017, 0], [0.06, 0.004, 0.005], O, G, 0);
+      for (const s of [-1, 1]) for (const x of [-0.02, 0.02]) k.e('#b87030', [x, 0.015, s * 0.015], [0.018, 0.004, 0.004], [0, -s * 0.7, 0], G, 0);
       k.pop();
     },
     toast(k, b) {
+      // two slices of a round-topped loaf, one leaning on the other; on it a ribbon of seaweed and a fried egg
       plate(b, '#fff8ea', '#4f7fb0', 0.4);
-      k.push(0, 0.1, 0, 0.2);
-      k.x('#c8803c', [0, 0.02, 0], 0.5, 0.11, 0.48, 0.055);
-      k.x('#f8dba2', [0, 0.05, 0], 0.44, 0.075, 0.42, 0.035, O, G);
-      k.x('#2f6a50', [0.0, 0.1, 0.0], 0.4, 0.02, 0.5, 0.01, O, G); // seaweed hangs over the edge
-      k.x('#2f6a50', [0, 0.055, 0.253], 0.4, 0.1, 0.018, 0.008, O, G);
-      k.add(GEO.sph(16, 8), '#fffef8', [0, 0.115, 0], [0.2, 0.034, 0.18], O, G, 0.08);
-      k.add(GEO.sph(10, 6), '#fffef8', [0.12, 0.112, 0.09], [0.1, 0.028, 0.09], O, G, 0.08);
-      k.add(GEO.sph(10, 6), '#fffef8', [-0.13, 0.112, -0.06], [0.1, 0.028, 0.1], O, G, 0.08);
-      k.add(GEO.sph(16, 10), '#ffae1c', [0, 0.143, 0], [0.105, 0.075, 0.105], O, G, 0.15);
-      dab(k, -0.035, 0.207, 0.03, 0.026, 0.014, [0.3, 0.5, 0.3]);
-      const r = rng(4);
-      for (let i = 0; i < 7; i++) {
-        const a = i * 0.9 + 0.3;
-        k.x('#58a548', [Math.cos(a) * 0.145, 0.15, Math.sin(a) * 0.135], 0.035, 0.012, 0.013, 0.004, [0, r() * 3, 0], G);
-      }
+      const loaf = (w, h) => Array.from({ length: 21 }, (_, i) => {
+        const a = (i / 20) * Math.PI, // the crown bulges over the sides
+          c = Math.cos(a);
+        return [Math.sign(c) * Math.abs(c) ** 0.6 * w * 1.08, h * 0.35 + Math.sin(a) ** 0.6 * h * 0.62];
+      }).concat([[-w * 0.94, h * 0.12], [-w * 0.94, -h], [w * 0.94, -h], [w * 0.94, h * 0.12]]);
+      const slice = (y, z, ry, rx) => {
+        k.push(0, y, z, ry, 1, rx);
+        k.shape('#c27a36', loaf(0.25, 0.24), 0.05, O, O, 'lit', 0.022);
+        k.shape('#ffe2a4', loaf(0.215, 0.205), 0.02, [0, 0, 0.042], O, 'lit', 0.01);
+      };
+      slice(0.135, -0.06, -0.2, -1.4);
+      k.pop();
+      slice(0.27, 0.0, 0.1, -1.02);
+      for (const x of [-0.1, 0.115]) k.x('#2c6048', [x, -0.03, 0.016], 0.12, 0.515, 0.1, 0.012, [0, 0, x * 0.5], G);
+      const w = [[0, 0.02, 0.155, 0.135], [0.12, -0.03, 0.085, 0.08], [-0.13, 0.05, 0.08, 0.075], [-0.07, -0.08, 0.09, 0.07], [0.08, 0.1, 0.09, 0.07]];
+      for (const [x, y, p, q] of w) k.add(GEO.sph(14, 7), '#fffef8', [x, y, 0.075], [p, q, 0.027], O, G, 0.05);
+      k.add(GEO.sph(16, 10), '#ffa91a', [0.0, 0.02, 0.095], [0.085, 0.085, 0.06], O, G, 0.15);
+      dab(k, -0.03, 0.055, 0.147, 0.02, 0.012, [0, 0, 0.5]);
+      for (let i = 0; i < 7; i++) k.x('#58a548', [Math.cos(i * 0.9 + 0.3) * 0.125, 0.02 + Math.sin(i * 0.9 + 0.3) * 0.11, 0.1], 0.032, 0.013, 0.012, 0.004, [0, 0, i * 2], G);
       k.pop();
     },
     cocoa(k, b) {
@@ -293,7 +344,7 @@ const { FOOD3, food3, BITS } = (() => {
       k.push(-0.04, 0.33, -0.03, 0.42, 1, 0.1, 0);
       k.s('#e9a03c', O, [0.27, 0.085, 0.115], O, G, 0.12);
       k.add(GEO.cone(4), '#d98c30', [0.3, 0.0, 0], [0.12, 0.17, 0.035], [0, 0, Math.PI / 2], G, 0);
-      for (let i = 0; i < 16; i++) k.s(i % 2 ? '#f6bb5a' : '#d98c30', [-0.2 + (i % 6) * 0.075, 0.062 - Math.abs((i % 6) - 2) * 0.006, ((i * 7) % 5) * 0.036 - 0.07], [0.034, 0.02, 0.028], O, G, 0);
+      for (let i = 0; i < 16; i++) k.e(i % 2 ? '#f6bb5a' : '#d98c30', [-0.2 + (i % 6) * 0.075, 0.062 - Math.abs((i % 6) - 2) * 0.006, ((i * 7) % 5) * 0.036 - 0.07], [0.034, 0.02, 0.028], O, G, 0);
       k.pop();
       // a slice of lemon and a pot of green peas
       k.push(-0.16, 0.36, 0.17, 0.3, 1, -0.7, 0);
@@ -302,7 +353,7 @@ const { FOOD3, food3, BITS } = (() => {
       for (let i = 0; i < 3; i++) k.x('#ffd95e', [0, 0.019, 0], 0.14, 0.004, 0.009, 0.002, [0, i * 1.047, 0], G);
       k.pop();
       k.c('#fffaf0', [0.18, 0.27, 0.15], 0.08, 0.1, 1.15, O, G);
-      for (let i = 0; i < 9; i++) k.s(i % 2 ? '#7cc25c' : '#5fae48', [0.18 + Math.cos(i * 2.4) * 0.018 * Math.sqrt(i) * 1.1, 0.325, 0.15 + Math.sin(i * 2.4) * 0.018 * Math.sqrt(i) * 1.1], 0.027, O, G, 0);
+      for (let i = 0; i < 9; i++) k.e(i % 2 ? '#7cc25c' : '#5fae48', [0.18 + Math.cos(i * 2.4) * 0.018 * Math.sqrt(i) * 1.1, 0.325, 0.15 + Math.sin(i * 2.4) * 0.018 * Math.sqrt(i) * 1.1], 0.027, O, G, 0);
     },
     crab(k, b) {
       // a soft roll, split and full to the brim, and a small crab who seems pleased about it
@@ -331,35 +382,38 @@ const { FOOD3, food3, BITS } = (() => {
       k.pop();
     },
     lobster(k, b) {
-      // the grandest plate in town: a whole lobster on green leaves
+      // the grandest plate in town: a whole lobster, claws up, on a heap of salad
       plate(b, '#fff6e6', '#4f86c2', 0.43);
-      for (let i = 0; i < 11; i++) leaf(k, Math.cos(i * 0.571) * 0.24, 0.075, Math.sin(i * 0.571) * 0.18, -i * 0.571, 1.45, i % 2 ? '#7cc25c' : '#5fae48');
+      k.e('#5fae48', [0, 0.14, -0.11], [0.27, 0.12, 0.19], O, G);
+      for (let i = 0; i < 13; i++) leaf(k, Math.cos(i * 0.483) * 0.2, 0.09, Math.sin(i * 0.483) * 0.16 - 0.04, -i * 0.483, 1.6, i % 2 ? '#8fd068' : '#6fbf56');
       const R = '#e2473a',
-        L = '#f4705a';
-      k.push(0, 0.1, 0, 0.35);
-      k.s(R, [0, 0.06, 0.07], [0.095, 0.08, 0.135], O, G, 0.1);
-      for (let i = 0; i < 4; i++) k.s(i % 2 ? L : R, [0, 0.055 - i * 0.005, -0.075 - i * 0.06], [0.085 - i * 0.01, 0.062 - i * 0.007, 0.046], O, G);
-      for (let i = -2; i < 3; i++) k.e(L, [i * 0.045, 0.03, -0.31 + Math.abs(i) * 0.014], [0.028, 0.014, 0.06], [0, i * -0.42 + Math.PI, 0], G);
+        L = '#f8765e';
+      k.push(0, 0.29, -0.04, 0.1, 1, -1.13); // from here on y runs up along its back and z away from it
+      k.s(R, [0, 0.05, 0], [0.1, 0.145, 0.085], O, G, 0.1);
+      for (let i = 0; i < 4; i++) k.add(GEO.sph(14, 8), i % 2 ? R : L, [0, -0.085 - i * 0.062, 0.004 + i * 0.002], [0.092 - i * 0.009, 0.05, 0.07 - i * 0.006], O, G, 0.1);
+      for (let i = -2; i < 3; i++) k.e(i % 2 ? R : L, [i * 0.05, -0.35 + Math.abs(i) * 0.022, 0.012], [0.032, 0.066, 0.016], [0, 0, i * 0.42], G);
       for (const s of [-1, 1]) {
-        k.tube(R, [[s * 0.07, 0.04, 0.13], [s * 0.18, 0.05, 0.13], [s * 0.2, 0.05, 0.2]], 0.021, G);
-        k.s(L, [s * 0.2, 0.065, 0.25], [0.066, 0.045, 0.09], [0, s * -0.15, 0], G);
-        k.e(R, [s * 0.225, 0.065, 0.335], [0.026, 0.026, 0.06], [0, s * -0.25, 0], G);
-        k.e(R, [s * 0.165, 0.065, 0.325], [0.02, 0.022, 0.05], [0, s * 0.3, 0], G);
-        for (let i = 0; i < 3; i++) k.cap(R, [s * 0.13, 0.025, 0.06 - i * 0.055], 0.012, 0.09, [0, s * 0.25 * (i - 1), s * 1.25], G);
-        k.s('#4a3038', [s * 0.038, 0.12, 0.17], 0.02, O, G, 0);
-        k.tube('#c93c33', [[s * 0.025, 0.09, 0.19], [s * 0.07, 0.2, 0.24], [s * 0.14, 0.24, 0.17]], 0.007, G);
-        k.e('#ffa9a0', [s * 0.062, 0.075, 0.172], [0.02, 0.012, 0.012], [0, s * 0.6, 0], 'lit', 0);
+        k.tube(R, [[s * 0.07, 0.1, 0], [s * 0.17, 0.09, 0], [s * 0.225, 0.17, 0.01]], 0.024, G);
+        k.add(GEO.sph(14, 9), L, [s * 0.235, 0.245, 0.015], [0.078, 0.095, 0.052], [0, 0, s * -0.1], G, 0.1);
+        k.add(GEO.sph(10, 8), L, [s * 0.262, 0.345, 0.015], [0.042, 0.085, 0.036], [0, 0, s * 0.2], G, 0);
+        k.add(GEO.sph(10, 8), R, [s * 0.185, 0.325, 0.015], [0.026, 0.066, 0.028], [0, 0, s * -0.28], G, 0);
+        for (let i = 0; i < 3; i++) k.cap(R, [s * 0.13, 0.03 - i * 0.055, -0.03], 0.013, 0.09, [0, 0, s * (1.35 + i * 0.25)], G);
+        k.s('#4a3038', [s * 0.046, 0.135, 0.075], 0.021, O, G, 0);
+        k.s('#ffffff', [s * 0.046 - 0.006, 0.143, 0.093], 0.006, O, G, 0);
+        k.tube('#c93c33', [[s * 0.03, 0.18, 0.02], [s * 0.06, 0.28, 0.06], [s * 0.12, 0.35, 0.05]], 0.007, G);
+        k.e('#ffa9a0', [s * 0.07, 0.095, 0.066], [0.02, 0.013, 0.01], [0, s * 0.6, 0], 'lit', 0);
       }
-      dab(k, -0.035, 0.137, 0.06, 0.02, 0.008);
+      k.t('#4a3038', [0, 0.1, 0.084], 0.016, 0.24, Math.PI, [0, 0, Math.PI]);
+      dab(k, -0.03, 0.0, 0.082, 0.02, 0.01, [0, 0, 0.6]);
       k.pop();
-      for (const [x, z, a] of [[0.29, 0.12, 0.4], [-0.3, -0.1, 2.4]]) {
-        k.push(x, 0.11, z, a, 1, -0.6);
+      for (const [x, z, a] of [[0.27, 0.16, 0.4], [-0.31, 0.03, -0.3]]) {
+        k.push(x, 0.12, z, a, 1, -0.6);
         k.s('#ffd23e', O, [0.075, 0.045, 0.04], O, G);
         k.e('#fff3b0', [0, 0.02, 0.016], [0.062, 0.028, 0.024], O, G, 0);
         k.pop();
       }
-      k.c('#fffaf0', [-0.27, 0.1, 0.15], 0.06, 0.06, 1.15, O, G);
-      k.c('#ffd24d', [-0.27, 0.132, 0.15], 0.054, 0.012, 1, O, G, 0);
+      b.c('#fffaf0', [-0.22, 0.09, 0.22], 0.065, 0.07, 1.15, O, G);
+      k.c('#ffd24d', [-0.22, 0.128, 0.22], 0.06, 0.012, 1, O, G, 0);
     },
     dumpling(k, b) {
       for (const y of [0.04, 0.12]) b.c(y < 0.1 ? '#c98e4c' : '#dfa963', [0, y, 0], 0.36, 0.075);
@@ -418,5 +472,5 @@ const { FOOD3, food3, BITS } = (() => {
     o.userData.food = o.children[1];
     return o;
   };
-  return { FOOD3, food3, BITS: { plate, dab, leaf, cream, berry } };
+  return { FOOD3, food3, BITS: { plate, dab, leaf, cream, berry, skin } };
 })();

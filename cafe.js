@@ -449,7 +449,7 @@ const Cafe = (() => {
         if (Decor.BY[p.id].on !== 'rug') feet.push([x, z, Math.max(Decor.BY[p.id].w, Decor.BY[p.id].d) / 2]);
       }
     }
-    g.add(k.mesh(), dry.mesh('dry'));
+    g.add(k.mesh('cafe'), dry.mesh('dry'));
     seatAt = null;
     if (chairs.length) {
       const sm = seats.mesh('dry');
@@ -474,7 +474,10 @@ const Cafe = (() => {
     api.sign = [AT[0], HIGH + h + 0.52, AT[1] + d / 2 + 0.86, 1.42, 0.38]; // middle, half width, half height
     g.add(sg);
 
-    smokeCloud([at(tip)], g, W);
+    // winter lights along the lower edge of the awning, one in every dip
+    const lw = w - 0.7,
+      ln = own.awning ? Math.round(lw / 0.36) | 1 : 12;
+    smokeCloud([at(tip)], g, W, Array.from({ length: ln + 1 }, (_, i) => at([-lw / 2 + (i * lw) / ln, own.awning ? 2.53 : 2.6, d / 2 + (own.awning ? 0.93 : 0.72)])));
     scene.add(g);
     W.lan = halo;
     W.cafeHouse = g;

@@ -4,6 +4,8 @@ const U = {
   uFocus: { value: new THREE.Vector3() },
   uBend: { value: 0.0019 },
   uSnow: { value: 0 },
+  uFresh: { value: 0 }, // new snow, 0 to 1: it grows thicker through a day of snowfall
+  uStrew: { value: new THREE.Vector4() }, // what lies on the roofs: colour of the leaves or petals, and how many
   uTime: { value: 0 },
   uRim: { value: new THREE.Color('#ffe9c9') },
   uWind: { value: 1 },
@@ -30,6 +32,11 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
 const col = (c) => new THREE.Color(c),
   mixc = (a, b, t) => col(a).lerp(col(b), t);
 
+// Autumn leaves or petals lying on a roof, painted, not built: one in some of the squares, each turned its own way
+const LITTER = `if(uStrew.w>0.){ float up=smoothstep(.3,.5,normalize(vWN).y); if(up>0.){ vec2 lg=vWP.xz*2.7,lc=floor(lg); vec4 lh=fract(sin(vec4(dot(lc,vec2(12.9,78.2)),dot(lc,vec2(39.3,11.1)),dot(lc,vec2(73.1,52.2)),dot(lc,vec2(26.6,94.7))))*4375.5);
+      vec2 lp=fract(lg)-.5-(lh.xy-.5)*.42; float la=lh.z*6.3; lp=vec2(lp.x*cos(la)+lp.y*sin(la),lp.y*cos(la)-lp.x*sin(la)); float le=length(lp*vec2(1.,1.75+abs(lp.x)*3.)),fw=fwidth(lg.x)*.7+.02;
+      diffuseColor.rgb=mix(diffuseColor.rgb,uStrew.rgb*mix(vec3(1.15,1.25,1.1),vec3(.85,.5,.55),lh.z*uStrew.w*2.5)*(1.-.25*smoothstep(.05,.0,abs(lp.y))),up*step(lh.w,uStrew.w)*smoothstep(.27+fw,.27-fw,le)); } }
+      `;
 function patch(m, o = {}) {
   const key = JSON.stringify(o) + m.type;
   m.customProgramCacheKey = () => key;
@@ -37,7 +44,7 @@ function patch(m, o = {}) {
     Object.assign(s.uniforms, U);
     const lit = !m.isMeshBasicMaterial;
     s.vertexShader =
-      'uniform vec3 uFocus;uniform float uBend,uTime,uWind;uniform sampler2D uNear;uniform vec4 uPlace;varying float vPool;varying vec3 vWN,vWP;\n' +
+      'uniform vec3 uFocus;uniform float uBend,uTime,uWind,uSnow;uniform sampler2D uNear;uniform vec4 uPlace;varying float vPool;varying vec3 vWN,vWP;\n' +
       (o.paint ? 'attribute vec4 aT;varying vec4 vT;\n' : '') +
       s.vertexShader
         .replace(
@@ -51,7 +58,8 @@ function patch(m, o = {}) {
       #endif
       float a=${o.sway}*uWind; transformed.x+=sin(uTime*1.7+q.x*.6+q.z*.4)*a*${o.tip ? 'position.y' : 'smoothstep(.5,4.,position.y)'}; transformed.z+=cos(uTime*1.3+q.x*.5+q.z*.7)*a*.6*${o.tip ? 'position.y' : 'smoothstep(.5,4.,position.y)'}; }`
           : ''
-      }`,
+      }${o.house ? `transformed.y+=uSnow*.075*smoothstep(.5,.85,objectNormal.y)*step(${o.house.toFixed(1)},position.y); // snow lies thick on a house, but not on boards below this height` : ''}
+`,
         )
         .replace(
           '#include <project_vertex>',
@@ -70,14 +78,22 @@ function patch(m, o = {}) {
       }
       vec2 dd=wP.xz-uFocus.xz; wP.y-=dot(dd,dd)*uBend; vec4 mvPosition=viewMatrix*wP; gl_Position=projectionMatrix*mvPosition;`,
         );
-    let f = 'uniform vec4 uCut;uniform float uCutY,uCutZ,uSnow,uTime,uSat;uniform vec3 uRim,uSunD,uSoft,uFace,uLamp;uniform vec4 uMoon;varying float vPool;varying vec3 vWN,vWP;\n' + (o.paint ? 'uniform sampler2D uPaint;varying vec4 vT;\n' : '') + s.fragmentShader;
+    let f = 'uniform vec4 uCut,uStrew;uniform float uCutY,uCutZ,uSnow,uFresh,uTime,uSat;uniform vec3 uRim,uSunD,uSoft,uFace,uLamp;uniform vec4 uMoon;varying float vPool;varying vec3 vWN,vWP;\n' + (o.paint ? 'uniform sampler2D uPaint;varying vec4 vT;\n' : '') + s.fragmentShader;
     if (o.snow)
       f = f.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.96,1.)${o.paint ? '*(.89+pt*vec3(.6,.44,.26))' : ''},uSnow*smoothstep(.45,.72,normalize(vWN).y${o.paint ? '+pt*.3' : ''}));`,
+      ${o.house ? LITTER : ''}diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.96,1.)${o.paint ? '*(.89+pt*vec3(.6,.44,.26))' : ''},uSnow*smoothstep(.45,.72,normalize(vWN).y+uFresh*.16${o.paint ? '+pt*.3' : ''}));`,
       ); // paint makes the edge of the snow uneven
     if (o.paint) f = f.replace('#include <color_fragment>', '#include <color_fragment>\n' + Paint.objects(o));
+    // glass: the sky slides over it as you walk by; at night every window has its own warmth
+    if (o.w)
+      f = f.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+      { float lt=smoothstep(-.1,.25,diffuse.r-diffuse.b), sl=fract((vWP.x+vWP.z+vWP.y*.8-cameraPosition.x*.14)*.42); float sh=smoothstep(.1,.14,sl)*smoothstep(.36,.32,sl)+.7*smoothstep(.42,.45,sl)*smoothstep(.53,.5,sl);
+      diffuseColor.rgb+=sh*mix(vec3(.24,.21,.17),vec3(.09,.08,.055),lt); float tw=sin(vWP.x*1.3+vWP.z*.9+2.)*sin(vWP.z*1.1-vWP.x*.7); diffuseColor.rgb*=mix(vec3(1.),vec3(1.)+tw*vec3(.04,.09,.2),lt); }`,
+      );
     if (o.cut)
       f = f.replace(
         '#include <clipping_planes_fragment>',
@@ -128,6 +144,8 @@ function patch(m, o = {}) {
 }
 const MAT = {
   lit: patch(new THREE.MeshLambertMaterial({ vertexColors: true }), { snow: 1, cut: 1, paint: 1 }), // things that snow settles on
+  house: patch(new THREE.MeshLambertMaterial({ vertexColors: true }), { snow: 1, cut: 1, paint: 1, house: -99 }), // the same with thick snow, leaves and petals
+  cafe: patch(new THREE.MeshLambertMaterial({ vertexColors: true }), { snow: 1, cut: 1, paint: 1, house: 1.8 }), // and for the cafe, whose deck stays level
   folk: patch(new THREE.MeshLambertMaterial({ vertexColors: true }), { paint: 'felt' }),
   glow: patch(new THREE.MeshBasicMaterial({ vertexColors: true }), { rim: 0, cut: 1 }),
   win: patch(new THREE.MeshBasicMaterial({ vertexColors: true }), { rim: 0, w: 1, cut: 1 }),
@@ -145,7 +163,7 @@ const GEO = {
   sph: (a = 14, b = 10) => G3('s' + a + b, () => new THREE.SphereGeometry(1, a, b)),
   cyl: (t = 1, n = 16) => G3('c' + t + n, () => new THREE.CylinderGeometry(t, 1, 1, n, 1)),
   cone: (n = 16) => G3('k' + n, () => new THREE.ConeGeometry(1, 1, n, 1)),
-  tor: (r, a = TAU, n = 18) => G3('t' + r + a, () => new THREE.TorusGeometry(1, r, 7, n, a)),
+  tor: (r, a = TAU, n = 18) => G3('t' + r + a + '/' + n, () => new THREE.TorusGeometry(1, r, 7, n, a)),
   cap: (r, l) => G3('p' + r + l, () => new THREE.CapsuleGeometry(r, l, 3, 9)),
   box(w, h, d, r = 0.08, n = 4) {
     return G3(['b', w, h, d, r, n].map((x) => +x?.toFixed?.(3) || x).join(), () => {

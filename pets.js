@@ -275,65 +275,91 @@ const Pets = (() => {
   // o: x, y, z, ry, mv (metres a second), sit 0..1, nap 0..1, hop (seconds left), look (turn of the head)
   function pose(o, t) {
     const m = o.m,
-      w = Math.min(1, o.mv / 1.2),
-      sit = o.sit,
+      N = PetWays.N,
       nap = o.nap,
       ph = o.ph,
       s = Math.sin(ph),
       up = o.hop > 0 ? Math.sin((1 - o.hop / 0.55) * Math.PI) : 0,
       breath = Math.sin(t * (nap ? 1.5 : 2.6) + o.n) * 0.014,
-      run = clamp((o.mv - 2.6) / 2, 0, 1);
+      run = clamp((o.mv - 2.6) / 2, 0, 1),
+      // its own way of doing all this is in N now (petways.js)
+      w = PetWays.now(o, t, Math.min(1, o.mv / 1.2), run, up, !o.mv && !up && !o.act && !o.tied && !o.climb),
+      rise = Math.max(N.rise, N.pretty),
+      sit = Math.max(o.sit, N.seat) * (1 - Math.max(N.stand, rise));
     o.g.position.set(o.x, o.y, o.z);
     o.g.rotation.y = o.ry;
-    o.all.position.y = Math.abs(s) * w * (0.03 + run * 0.09) + up * 0.34 + (m.float ? 0.1 + Math.sin(t * 1.7 + o.n) * 0.07 - nap * 0.3 : 0);
+    o.all.position.y = Math.abs(s) * w * (0.03 + run * 0.09) * PetWays.BOB[o.id] + up * 0.34 * PetWays.LEAP[o.id] + (m.float ? 0.1 + Math.sin(t * 1.7 + o.n) * 0.07 - nap * 0.3 : 0);
     o.all.rotation.z = (m.waddle || 0) * s * 0.15 * w + (o.shake > 0 ? Math.sin(t * 38) * 0.2 * Math.min(1, o.shake * 3) : 0);
     o.all.rotation.x = m.float ? w * 0.2 : run * s * 0.1;
     // what the acts add: tilt turns the whole body about its middle, lift raises it, spin turns it round
-    const tilt = o.tilt || 0,
-      mid = m.tall * 0.38;
+    const tilt = (o.tilt || 0) + N.tx,
+      turn = (o.spin || 0) + N.ty,
+      mid = N.h || m.tall * 0.38,
+      over = mid * Math.sin(N.tz);
     o.all.rotation.x += tilt;
-    o.all.rotation.y = o.spin || 0;
-    o.all.position.y += mid * (1 - Math.cos(tilt)) + (o.lift || 0);
-    o.all.position.z = -mid * Math.sin(tilt);
+    o.all.rotation.y = turn;
+    o.all.rotation.z += N.tz;
+    o.all.position.y += mid * (1 - Math.cos(tilt) * Math.cos(N.tz)) + (o.lift || 0) + N.up;
+    o.all.position.x = over * Math.cos(turn) - mid * Math.sin(tilt) * Math.sin(turn);
+    o.all.position.z = -over * Math.sin(turn) - mid * Math.sin(tilt) * Math.cos(turn);
     if (o.big) o.g.scale.setScalar(o.big);
-    o.all.scale.set(1 + breath * 0.5 - up * 0.06, 1 - breath - nap * (m.float ? 0 : 0.08) + up * 0.1, 1 + breath * 0.5 - up * 0.06);
+    o.all.scale.set(1 + breath * 0.5 - up * 0.06, 1 - breath - (nap - N.flat) * (m.float ? 0 : 0.08) + up * 0.1 + N.sq, 1 + breath * 0.5 - up * 0.06);
+    if (N.sq) (o.all.scale.x -= N.sq * 0.6), (o.all.scale.z -= N.sq * 0.6);
     // sitting: the front stays up, the back goes down
-    const lean = m.sit * sit * (1 - nap),
-      low = m.hip * nap * (m.float ? 0 : 0.92);
+    // up on its hind legs or upright on its bottom: the back is almost straight, over the hips
+    const flat = nap - N.flat,
+      lean = m.sit * sit * (1 - nap) + 1.25 * rise,
+      low = m.hip * flat * (m.float ? 0 : 0.92);
     o.body.rotation.x = -lean;
-    o.body.position.y = -lean * 0.12 - low;
-    o.body.position.z = -lean * 0.03;
+    o.body.position.y = -lean * 0.12 - low + N.rise * 0.48 + Math.max(0, N.pretty - N.rise) * 0.35;
+    o.body.position.z = -lean * 0.03 + rise * 0.29;
     const c = Math.cos(lean),
       q = Math.sin(lean),
       put = (e, [x, y, z]) => e.position.set(x, y * c + z * q + o.body.position.y, z * c - y * q + o.body.position.z);
     put(o.head, m.neck);
     put(o.tail, m.rump);
-    o.head.scale.setScalar(1 - 0.75 * (o.hide || 0));
-    o.head.position.z -= 0.22 * (o.hide || 0);
-    o.head.position.y -= nap * (m.float ? 0 : Math.max(0, m.neck[1] - 0.2 - m.hip) * 0.75);
-    o.head.rotation.set(Math.sin(t * 0.9 + o.n) * 0.05 + nap * 0.16 - up * 0.25 + s * s * 0.05 * w, o.look * (1 - nap), Math.sin(t * 0.55 + o.n * 2) * 0.09 * (1 - w) + nap * 0.12);
-    const wag = o.glad > 0 ? 16 : w ? 9 : 2.2;
-    o.tail.rotation.set(lean * 0.5, Math.sin(t * wag) * (o.glad > 0 ? 0.55 : 0.25) * (1 - nap), 0);
+    const hide = Math.max(o.hide || 0, N.hide);
+    o.head.scale.setScalar(1 - 0.75 * hide);
+    o.head.position.z += N.hb - 0.22 * hide;
+    o.head.position.y += N.hu;
+    o.head.position.x = N.side;
+    o.tail.position.y += N.au;
+    o.tail.scale.setScalar(1 + N.along);
+    o.head.position.y -= flat * (m.float ? 0 : Math.max(0, m.neck[1] - 0.2 - m.hip) * 0.75);
+    o.head.rotation.set(Math.sin(t * 0.9 + o.n) * 0.05 + flat * 0.16 - up * 0.25 + s * s * 0.05 * w + N.hx, o.look * (1 - nap) + N.hy, Math.sin(t * 0.55 + o.n * 2) * 0.09 * (1 - w) * (1 - N.flat) + flat * 0.12 + N.hz);
+    const wag = (o.glad > 0 ? 16 : w ? 9 : 2.2) * PetWays.WAG[o.id];
+    o.tail.rotation.set(lean * 0.5 + N.ax, Math.sin(t * wag) * (o.glad > 0 ? 0.55 : 0.25) * (1 - nap) + N.ay, 0);
     const k = 0.62 * w + run * 0.25,
-      down = m.float ? 0 : m.hip * 0.6 * nap;
+      down = m.float ? 0 : m.hip * 0.6 * flat,
+      c0 = Math.cos(ph),
+      gait = PetWays.STEP[o.id];
     o.legs.forEach((e, i) => {
       if (!m.four) {
-        e.rotation.x = m.float ? Math.sin(t * 2.1 + i * 1.6) * 0.16 + w * 0.5 : i ? -s * k : s * k;
+        if (m.slow) {
+          // two feet of the shell to a piece, one at the front and one at the back: lifted and set down, not swung
+          e.position.set(0, m.hip - down + Math.max(0, i ? -c0 : c0) * 0.045 * w, (i ? s : -s) * 0.06 * w);
+          return;
+        }
+        e.rotation.x = m.float ? Math.sin(t * 2.1 + i * 1.6) * 0.16 + w * 0.5 : (i ? -s * k : s * k) + (i ? N.l3 : N.l2);
+        e.rotation.z = m.float ? (i ? -1 : 1) * N.out * 0.4 : 0;
+        e.scale.x = e.scale.z = m.float ? 1 + N.out * 0.7 : 1;
         e.position.y = m.hip - down;
         return;
       }
       const hind = i > 1,
         [x, z] = m.four[hind ? 1 : 0],
         side = i % 2 ? -1 : 1,
-        fold = sit * (1 - nap);
+        go = gait(i, s, c0, ph, run) * k,
+        fold = Math.max(sit * (1 - nap), N.pretty * (1 - N.rise));
+      e.rotation.z = side * N.out;
       if (hind) {
         // sitting: the hind legs lie forward beside the tummy
         e.position.set(side * (x + fold * 0.05), lerp(m.hip - down, 0.055, fold), lerp(z, z + 0.05, fold));
-        e.rotation.x = -fold * 1.5 - side * s * k;
+        e.rotation.x = -fold * 1.5 + go + (i === 2 ? N.l2 : N.l3);
       } else {
         put(e, [side * x, m.hip, z]);
         e.position.y += low - down;
-        e.rotation.x = side * s * k;
+        e.rotation.x = go + (i ? N.l1 : N.l0);
       }
     });
   }
@@ -394,11 +420,14 @@ const Pets = (() => {
   }
   // each has its own side of you
   const SIDE = [0.75, -0.75, 1.5, -1.5, 0.1, 2.3, -2.3];
+  const front = (x) => (Nest.here(x) ? Nest.D : Shops.here(x) ? Shops.D : 1e9) - 0.55; // how far to the front a room goes
   function beside(o, u) {
     const i = out.indexOf(o),
       a = u.ry + Math.PI + SIDE[i % 7],
-      r = 1.2 + (i % 3) * 0.45;
-    [o.x, o.z] = World.collide(u.x + Math.sin(a) * r, u.z + Math.cos(a) * r);
+      r = 1.2 + (i % 3) * 0.45,
+      z = u.z + Math.cos(a) * r;
+    // through a door they come in with you: nobody is left on the step outside, where a tap means the door
+    [o.x, o.z] = World.collide(u.x + Math.sin(a) * r, z > front(u.x) ? 2 * u.z - z : z);
     o.y = World.y(o.x, o.z);
     o.ry = u.ry;
     still(o);
@@ -406,6 +435,7 @@ const Pets = (() => {
   function still(o) {
     o.act = o.route = o.goal = null;
     o.tilt = o.lift = o.spin = o.hide = o.shake = 0;
+    o.hi = o.slip = o.beg = o.hail = 0;
     o.stuck = 0;
     o.pause = 1 + Math.random() * 2;
   }
@@ -428,7 +458,7 @@ const Pets = (() => {
     if (!free) {
       // they do not walk through each other either
       for (const q of out)
-        if (q !== o && q.g.visible && !q.act) {
+        if (q !== o && q.g.visible && (!q.act || q.act.id === 'hello')) {
           const w = Math.hypot(nx - q.x, nz - q.z);
           if (w < 0.62 && w > 0.01) {
             nx += ((nx - q.x) / w) * Math.min(0.62 - w, dt * 2);
@@ -515,7 +545,7 @@ const Pets = (() => {
             r = 1.2 + Math.random() * (R - 1.2),
             x = u.x + Math.sin(a) * r,
             z = u.z + Math.cos(a) * r;
-          if (!World.stands(x, z, 0.05) || World.wet(x, z) || Math.abs(World.y(x, z) - World.y(o.x, o.z)) > 0.6 || near2(x, z, 1.15, o)) continue;
+          if (z > front(x) || !World.stands(x, z, 0.05) || World.wet(x, z) || Math.abs(World.y(x, z) - World.y(o.x, o.z)) > 0.6 || near2(x, z, 1.15, o)) continue;
           o.goal = [x, z];
           o.quick = Math.random() < 0.25;
           o.long = 7;
@@ -729,6 +759,41 @@ const Pets = (() => {
         }
       },
     },
+    // good morning! Up to you, and then each in its own way (hello in petways.js)
+    hello: {
+      rest: 0,
+      go(o, a, dt, t, e) {
+        const u = e.you,
+          d = Math.max(0.01, far(o, u));
+        o.sit = 0;
+        if (!a.k) {
+          o.mv = 0;
+          if (a.t < a.with) return face4(o, u, dt), false;
+          o.slip = o.id === 'penguin' && d > 1.6 ? 1 : 0;
+          if (o !== mate || d < 1.1 || o.stuck > 0.5 || a.t > a.with + 3) (a.k = 1), (a.t = 0), (a.at = [o.x, o.z, Math.atan2(o.x - u.x, o.z - u.z)]);
+          else step(o, u.x + ((o.x - u.x) / d) * 0.95, u.z + ((o.z - u.z) / d) * 0.95, 3.2, dt);
+          return false;
+        }
+        const T = a.t;
+        o.slip = 0;
+        o.mv = 0;
+        o.hi = 1;
+        o.hiT = T;
+        o.glad = 1;
+        const round = T < 2.5 && !PetWays.still && o.stuck < 0.4;
+        if (o.id === 'duck' && round) step(o, a.at[0] + Math.sin(T * 3.4) * 0.4, a.at[1] + Math.cos(T * 3.4) * 0.4, 1.5, dt);
+        else if (o === mate && (o.id === 'kitten' || o.id === 'jelly') && round) {
+          const w = a.at[2] + T * 1.9 + 0.5;
+          step(o, u.x + Math.sin(w) * 0.95, u.z + Math.cos(w) * 0.95, o.id === 'jelly' ? 2.4 : 2, dt);
+        } else face4(o, u, dt);
+        if (o.id === 'pup' && T > 2 && !a.leapt) (a.leapt = 1), (o.hop = PetWays.still ? 0 : 0.55);
+        if (T > 0.9 && !a.sung) {
+          a.sung = 1;
+          if (o === mate) emote(o, 'heart');
+        }
+        return T > 3;
+      },
+    },
     // what only this one does
     trick: {
       rest: 20,
@@ -768,6 +833,7 @@ const Pets = (() => {
         if (o.id === 'penguin') {
           // slides on its tummy
           o.tilt = 1.35 * smooth(0, 0.3, T) * (1 - smooth(1.7, 2.1, T));
+          o.lift = -0.15 * smooth(0, 0.3, T) * (1 - smooth(1.7, 2.1, T));
           if (T < 1.8) run(3.4 * (1 - T / 1.9));
           return T > 2.4;
         }
@@ -776,10 +842,20 @@ const Pets = (() => {
           if (T > 2.7 && !a.sung) (a.sung = 1), emote(o, 'spark');
           return T > 3.3;
         }
-        // the duckling and the jellyfish twirl
+        if (o.id === 'duck') {
+          // after its own tail, twice round, and then the world goes on turning
+          o.spin = smooth(0.1, 1.7, T) * TAU * 2;
+          o.mv = T < 1.6 ? 1.8 : 0;
+          o.ph += T < 1.6 ? dt * 14 : 0;
+          if (T > 1.7) o.shake = 0;
+          o.tilt = T > 1.7 ? Math.sin(T * 7) * 0.12 * (1 - smooth(2.2, 3, T)) : 0;
+          if (T > 1.8 && !a.sung) (a.sung = 1), emote(o, 'question');
+          return T > 3;
+        }
+        // the jellyfish twirls
         o.spin = smooth(0.2, 1.6, T) * TAU * 2;
-        o.lift = Math.sin(clamp(T / 1.8, 0, 1) * Math.PI) * (o.m.float ? 0.55 : 0.2);
-        if (T > 0.7 && !a.sung) (a.sung = 1), emote(o, o.m.float ? 'spark' : 'note');
+        o.lift = Math.sin(clamp(T / 1.8, 0, 1) * Math.PI) * 0.55;
+        if (T > 0.7 && !a.sung) (a.sung = 1), emote(o, 'spark');
         return T > 2;
       },
     },
@@ -866,14 +942,38 @@ const Pets = (() => {
     const d = far(o, u),
       up = d < 2.6 && o.nap < 0.5;
     o.sit += (1 - o.sit) * Math.min(1, dt * 6);
+    if (o.hail > 0) {
+      // a guest! (hail)
+      o.hail -= dt;
+      o.hailT += dt;
+      const q = o.guest,
+        a = Math.atan2(q.x - o.x, q.z - o.z);
+      face3(o, clamp(Math.atan2(Math.sin(a - o.front), Math.cos(a - o.front)), -1.1, 1.1) + o.front, dt * 5);
+      o.awake = Math.max(o.awake || 0, 3);
+    } else if (o.inside) face3(o, o.front, dt * 1.5);
     const sleepy = (o.spot?.[3] || night > 0.5) && !(o.awake > 0);
     o.awake = Math.max(0, (o.awake || 0) - dt);
     o.nap += ((sleepy ? 1 : 0) - o.nap) * Math.min(1, dt * 2);
     o.want = up ? clamp(Math.atan2(Math.sin(Math.atan2(u.x - o.x, u.z - o.z) - o.ry), Math.cos(Math.atan2(u.x - o.x, u.z - o.z) - o.ry)), -0.9, 0.9) : Math.sin(performance.now() / 2300 + o.n) * 0.4;
     o.look += (o.want - o.look) * Math.min(1, dt * 4);
   }
+  // somebody comes in close by: once for every guest, and a pause between two
+  function lookOut(o, folk, dt) {
+    if ((o.pauseG = (o.pauseG || 0) - dt) > 0) return;
+    for (const c of folk)
+      if (c.st === 'walk' && c.id > (o.met || 0) && c.b.z < Room.d && far(o, c.b) < 4.2) {
+        o.met = c.id;
+        o.guest = c.b;
+        o.hail = 2.6;
+        o.hailT = 0;
+        o.pauseG = 9 + ((o.n * 3) % 5);
+        if (c.lucky) (o.hop = 0.55), emote(o, 'star'); // a golden one
+        return;
+      }
+  }
   // e: you, show (are pets about at all), still (the cafe is open and you stand at the stove), night
   // bed: [x, z] where your own one sleeps at home
+  // folk: the guests. hungry: yours has not eaten or drunk today
   // quiet: nobody starts anything (indoors, at night, while you talk)
   function tick(e, t, dt) {
     ears = e.you;
@@ -907,12 +1007,14 @@ const Pets = (() => {
           o.inn = n < 4;
           [o.x, o.z] = World.collide(...[[Room.OX - Room.w / 2 + 0.75, 4.3], [Room.OX - Room.w / 2 + 1.35, Room.d - 0.7], [Room.OX + Room.w / 2 - 1.35, Room.d - 0.7], [Room.OX + Room.w / 2 - 0.7, 5.2]][Math.min(3, n)]);
           o.y = 0;
-          o.ry = -s * 0.5;
+          o.ry = o.front = -s * 0.5;
+          o.met = 0;
         }
         if (o === mate) o.awake = 9;
+        if (e.folk) lookOut(o, e.folk, dt);
         laze(o, e.you, dt, 0);
       } else if (o.inside) {
-        o.inside = 0;
+        o.inside = o.hail = 0;
         if (o.along) o.fetch = 1;
         else {
           [o.x, o.z, o.ry] = o.home;
@@ -929,6 +1031,8 @@ const Pets = (() => {
       } else if (o.along) roam(o, e.you, dt, Nest.here(e.you.x) ? 2.4 : 3.9);
       else if (e.night > 0.5 || (o.spot[3] && !(o.awake > 0)) || o.wait > 0) laze(o, e.you, dt, e.night), (o.wait = Math.max(0, (o.wait || 0) - dt));
       else (o.awake = Math.max(0, (o.awake || 0) - dt)), roam(o, { x: o.spot[0], z: o.spot[1], ry: 0, mv: 0 }, dt, 2.6);
+      // hungry, and you stand there
+      o.beg = e.hungry && o === mate && !care && !bed && !e.still && !o.act && !o.tied && !o.mv && !o.hop && !e.you.mv && o.nap < 0.2 && far(o, e.you) < 3.4 && (o.wait > 0 || t % 10 < 3.6) ? 1 : 0;
       o.shake = Math.max(0, (o.shake || 0) - dt);
       if (y !== null) o.y = lerp(o.y, y, Math.min(1, dt * 16));
       else o.y += (World.y(o.x, o.z) + (bed ? (bed[2] || 0.22) * (o.lie || 0) : 0) - o.y) * Math.min(1, dt * (o.mv ? 14 : 30));
@@ -971,6 +1075,17 @@ const Pets = (() => {
       if (!mate || mate.hop) return;
       mate.hop = 0.55;
       mate.glad = 1.5;
+    },
+    // you are up: your own pet comes to you, the others greet from where they are, one after the other
+    hello() {
+      let n = 0;
+      for (const o of out)
+        if (o.along && !o.tied) {
+          if (o.act) end(o);
+          still(o);
+          o.nap = o.rest = 0;
+          o.act = { k: 0, t: 0, id: 'hello', with: o === mate ? 0.3 : 0.9 + n++ * 0.5 };
+        }
     },
     // the new friend jumps for joy
     greet() {

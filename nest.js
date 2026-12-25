@@ -238,7 +238,7 @@ const Nest = (() => {
       const m = new THREE.Group();
       put(m, p);
       if (p.id === 'hpet') m.add(petCorner(o.bed));
-      else if (o.loose) m.add(Decor.model(p.id, o.season, live));
+      else if (o.loose) m.add(Decor.model(p.id, o.season, live), ...(onWall(p) || onRug(p) ? [] : [RoomLight.shade([RoomLight.foot(BY[p.id])])]));
       else {
         k.push(m.position.x, m.position.y, m.position.z, m.rotation.y).push(0, 0, 0, 0, 1, m.rotation.x);
         Decor.MAKE[p.id](k, o.season);
@@ -258,7 +258,15 @@ const Nest = (() => {
     const pane = Outlook.pane(1.05, 0.8, view, o.season);
     pane.position.set(win(), 2.0, 0.08);
     g.add(pane);
-    g.add(k.mesh('dry'));
+    RoomLight.corners(k, W, D);
+    const plain = k.mesh('dry');
+    g.add(plain);
+    // while you decorate, each piece carries its own shade about; otherwise the room finds it for all of them
+    const glow = RoomLight.shining(mine.map((p) => (onWall(p) ? { ...p, x: p.r ? (p.r === 1 ? -W / 2 : W / 2) : p.x, z: p.r ? p.z : 0, y: Room.hang(p, base) || 1.7 } : p)));
+    glow.push([shelfX(), 1.5, 0.7, 2.8, 0.55, 0, 0]); // your treasures never stand in the dark
+    if (o.loose) for (const q of parts) g.remove(q.g);
+    RoomLight.room(g, 'home', OX, W, D, glow);
+    if (o.loose) for (const q of parts) g.add(q.g);
     g.position.x = OX;
     g.userData.near = true; // World.inside leaves it alone
     g.userData.room = true;

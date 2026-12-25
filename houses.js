@@ -238,7 +238,7 @@ const Houses = (() => {
     arch(k, c, w, h, 0.09, 0.1);
     for (const s of [-1, 1]) k.lo(mixc(c, '#1b2a3a', 0.25), [s * w * 0.17, h * 0.4, 0.145], 0.035, h * 0.76, 0.02, 0.01);
     low(k, frame, [0, h - w * 0.5, 0.13], w * 0.27, 0.06, 1, 12, FLAT);
-    low(k, '#ffffff', [0, h - w * 0.5, 0.15], w * 0.2, 0.06, 1, 12, FLAT, 'win', 0);
+    low(k, '#ffffff', [0, h - w * 0.5, 0.15], w * 0.2, 0.06, 1, 12, FLAT, 'win', -0.2);
     k.e('#ffd24d', [w * 0.34, h * 0.42, 0.19], 0.065);
     k.lo('#c3b6b4', [0, 0.05, 0.4], w + 0.45, 0.2, 0.62, 0.09);
     k.pop();
@@ -247,7 +247,7 @@ const Houses = (() => {
     const { w = 0.8, h = 0.85, ry = 0, frame = DARK, sill, tilt = 0 } = o;
     k.push(x, y, z, ry, 1, 0, tilt);
     k.lo(frame, [0, 0, 0], w + 0.22, h + 0.22, 0.14, 0.07);
-    k.lo('#ffffff', [0, 0, 0.05], w, h, 0.09, 0.03, [0, 0, 0], 'win', 0);
+    k.lo('#e6e4e2', [0, 0, 0.05], w, h, 0.09, 0.03, [0, 0, 0], 'win', -0.28); // darker under the lintel
     k.lo(CREAM, [0, 0, 0.1], 0.06, h, 0.03, 0.01);
     k.lo(CREAM, [0, h * 0.08, 0.1], w, 0.06, 0.03, 0.01);
     if (sill) {
@@ -265,7 +265,7 @@ const Houses = (() => {
     const { ry = 0, frame = DARK, deep = 0.12 } = o;
     k.push(x, y, z, ry);
     low(k, frame, [0, 0, 0], r + 0.1, deep, 1, 16, FLAT);
-    low(k, '#ffffff', [0, 0, 0.04], r, deep, 1, 16, FLAT, 'win', 0);
+    low(k, '#e6e4e2', [0, 0, 0.04], r, deep, 1, 16, FLAT, 'win', -0.28);
     k.lo(CREAM, [0, 0, deep / 2 + 0.05], 0.05, r * 1.9, 0.03, 0.01);
     k.lo(CREAM, [0, 0, deep / 2 + 0.05], r * 1.9, 0.05, 0.03, 0.01);
     k.pop();
@@ -289,6 +289,14 @@ const Houses = (() => {
     k.lathe(c, [[0, 0], [0.24, 0], [0.31, 0.32], [0.25, 0.64], [0, 0.62]], [x, 0, z]);
     for (const y of [0.16, 0.48]) low(k, '#5a6478', [x, y, z], 0.3, 0.05, 1, 12);
   };
+  // a thin stovepipe with a hat, h tall
+  const pipe = (k, x, y, z, h, c = '#5a6478') => {
+    low(k, c, [x, y + h / 2, z], 0.1, h, 1, 8);
+    k.add(GEO.cone(8), mixc(c, '#2a3040', 0.25), [x, y + h + 0.05, z], [0.21, 0.16, 0.21]);
+  };
+  // where the winter lights hang: along a line that sags, or round a wall
+  const line = (a, b, n, sag = 0.1) => Array.from({ length: n }, (_, i) => { const t = i / (n - 1); return [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - sag * Math.abs(Math.sin(t * Math.PI * Math.max(1, Math.round(n / 5)))), lerp(a[2], b[2], t)]; }),
+    arc = (r, y, n, x = 0, from = -1.7, to = 1.7, rz = r) => Array.from({ length: n }, (_, i) => { const a = lerp(from, to, i / (n - 1)); return [x + Math.sin(a) * r, y - (i % 2) * 0.05, Math.cos(a) * rz]; });
   /* ---------- the shops ---------- */
   function work(k, H) {
     // Open barn with a two-toothed saw roof
@@ -354,6 +362,7 @@ const Houses = (() => {
     low(k, '#6b7488', [-1.45, 3.3, -0.8], 0.15, 1.5, 1, 9, [0, 0, 0.07]);
     k.add(GEO.cone(9), '#566076', [-1.5, 4.15, -0.8], [0.3, 0.24, 0.3], [0, 0, 0.07]);
     H.smoke(-1.5, 4.2, -0.8);
+    H.lights(line([-2, 2.36, 1.72], [2.05, 2.28, 1.78], 13));
     H.block(0, 0, 2.2, 1.65);
     H.block(1.46, 1.95, 0.65, 0.4);
     // whale weathervane
@@ -369,7 +378,12 @@ const Houses = (() => {
       for (const s of [-1, 1]) v.e('#e8b04a', [-0.68, 0.36, s * 0.1], [0.15, 0.05, 0.13], [s * 0.4, 0, 0.6]);
       rod(v, '#4b5668', [[-0.6, -0.12, 0], [0.6, -0.12, 0]], 0.028, 4);
       v.add(GEO.cone(6), '#e8566f', [0.68, -0.12, 0], [0.1, 0.22, 0.1], [0, 0, -Math.PI / 2]);
-    }, (g, t) => (g.rotation.y = H.ry + Math.sin(t * 0.35) * 1.1 + Math.sin(t * 0.9) * 0.25));
+    }, (g, t) => {
+      // it follows the wind; every so often it swims a whole round, up and down like a real one
+      const u = U.uWind.value < 0.5 ? 0 : smooth(31, 34.5, t % 41);
+      g.rotation.y = H.ry + Math.sin(t * 0.35) * 1.1 + Math.sin(t * 0.9) * 0.25 + u * TAU;
+      g.rotation.z = Math.sin(u * TAU * 2) * 0.16;
+    });
   }
   function tailor(k, H) {
     // Tall, narrow, leaning; patchwork roof; giant spool and washing
@@ -416,12 +430,19 @@ const Houses = (() => {
         v.lo(c, [x, -h / 2, 0], w, h, 0.05, 0.03);
         for (const y of [0.3, 0.62]) v.lo(s, [x, -h * y, 0], w * 0.99, 0.09, 0.07, 0.02);
       }
-    }, (g, t) => (g.rotation.x = Math.sin(t * 1.4) * 0.16 * U.uWind.value + 0.06), 1);
+    }, (g, t) => {
+      // it swings, and now and then a gust gets under it, holds it up, and lets it fall with a flutter
+      const u = t % 17,
+        up = smooth(9, 9.9, u) * (1 - smooth(11.6, 12.5, u));
+      g.rotation.x = (Math.sin(t * 1.4) * 0.16 * (1 - up * 0.7) + up * (0.7 + Math.sin(t * 13) * 0.05) + Math.sin((u - 12.5) * 6) * 0.22 * (u > 12.5 ? Math.exp((12.5 - u) * 1.3) : 0)) * Math.min(1.3, U.uWind.value) + 0.06;
+      g.rotation.z = Math.sin(t * 1.9 + 1) * 0.02 * U.uWind.value;
+    }, 1);
     k.made = 4;
     k.lo('#c98f78', [X - 0.6, 5.1, -0.6], 0.46, 1.5, 0.46, 0.08, [0, 0, 0.1]);
     k.lo('#a96d5c', [X - 0.68, 5.85, -0.6], 0.62, 0.18, 0.62, 0.07, [0, 0, 0.1]);
     k.made = 0;
     H.smoke(X - 0.68, 6, -0.6);
+    H.lights(line([-0.85, 2.2, 1.5], [2.1, 2.17, 1.5], 10, 0.07));
     H.block(X, 0, 1.35, 1.3);
     H.block(-1.4, 1.4, 0.55);
     H.block(-2.4, -0.1, 0.15);
@@ -494,6 +515,7 @@ const Houses = (() => {
     k.lo('#a96d5c', [1.78, 3.82, -0.6], 0.66, 0.18, 0.66, 0.07, [0, 0, -0.05]);
     k.made = 0;
     H.smoke(1.78, 3.95, -0.6);
+    H.lights([...line([-0.1, 1.92, 1.56], [2.45, 1.92, 1.56], 9), ...arc(1.6, 3.84, 13, TX)]);
     H.block(1.0, -0.05, 1.4, 1.3);
     H.block(TX, 0, 1.2);
     H.block(0.12, 1.95, 0.3);
@@ -547,6 +569,7 @@ const Houses = (() => {
     rod(k, '#5a6478', [[-1.4, 2.7, -0.5], [-1.4, 3.7, -0.5], [-1.28, 3.95, -0.5], [-1.24, 4.3, -0.5]], 0.15, 8);
     k.add(GEO.cone(9), '#46505f', [-1.24, 4.5, -0.5], [0.32, 0.24, 0.32]);
     H.smoke(-1.24, 4.5, -0.5);
+    H.lights(line([0.2, 1.62, 1.74], [2.1, 1.25, 1.3], 7, 0.05));
     // fish on a pole, swims in the wind
     rod(k, TIMBER, [[2.15, -0.2, -0.6], [2.2, 2.4, -0.6], [2.15, 4.3, -0.6]], 0.055, 5);
     H.part(2.15, 4.2, -0.6, (v) => {
@@ -619,6 +642,7 @@ const Houses = (() => {
     k.made = 0;
     low(k, '#d9805a', [x, y + 0.2, -0.55], 0.17, 0.3, 0.8, 9);
     H.smoke(x, y + 0.35, -0.55);
+    H.lights(Array.from({ length: 13 }, (_, i) => { const a = 0.3 + i * 0.212, c = Math.cos(a); return [Math.sign(c) * Math.abs(c) ** 0.85 * 1.86, 0.2 + Math.sin(a) ** 0.95 * 2.72, 1.74]; }));
     bush(k, 1.65, 1.62, 0.34, '#ffffff');
     bush(k, -1.75, 1.55, 0.28, '#ff9fbd');
     // wind chime by the door
@@ -663,6 +687,7 @@ const Houses = (() => {
     low(k, '#c98f78', [-0.75, 4.5, -0.55], 0.2, 1.2, 0.85, 9, [0, 0, 0.12]);
     k.made = 0;
     H.smoke(-0.82, 5.15, -0.55);
+    H.lights(arc(1.58, 3.68, 14, 0.12));
     rod(k, DARK, [[0.12, 3.5, 0.7], [0.12, 3.55, 2.02]], 0.11, 7);
     H.part(0.12, 3.55, 1.96, (v) => {
       low(v, '#e8566f', [0, 0, 0.12], 0.2, 0.2, 0.7, 10, FLAT);
@@ -719,6 +744,7 @@ const Houses = (() => {
     low(k, '#5a6478', [1.65, 2.05, -0.05], 0.1, 0.9, 1, 7);
     k.add(GEO.cone(7), '#46505f', [1.65, 2.56, -0.05], [0.2, 0.16, 0.2]);
     H.smoke(1.65, 2.6, -0.05);
+    H.lights(arc(1.6, 6.56, 16));
     // boots by the step
     for (const s of [-1, 1]) k.lo('#ffc23d', [-1.15 + s * 0.1, 0.17, 1.62], 0.14, 0.34, 0.2, 0.06, [0, 0.2 * s, 0]);
     W.light = H.at(0, 7.4, 0);
@@ -785,6 +811,7 @@ const Houses = (() => {
     k.made = 0;
     low(k, '#d9805a', [1.28, 4.22, -0.6], 0.18, 0.3, 0.8, 9);
     H.smoke(1.28, 4.4, -0.6);
+    H.lights(line([-2.3, 1.84, 2.17], [2.3, 1.84, 2.17], 16));
     // letter box and step stones
     low(k, TIMBER, [-2.0, 0.45, 2.3], 0.07, 0.9, 1, 7);
     k.lo('#e0604f', [-2.0, 1.02, 2.3], 0.34, 0.32, 0.5, 0.12);
@@ -882,6 +909,7 @@ const Houses = (() => {
       q.e('#ffd98a', [-1.8, 1.96, 1.98], [0.12, 0.15, 0.12], [0, 0, 0], 'glow', 0);
     });
     H.lamp(-1.8, 1.96, 2.0);
+    H.lights([...line([-1.62, 1.96, 1.5], [0, 3.02, 1.5], 7, -0.03), ...line([0.24, 2.86, 1.5], [1.62, 1.96, 1.5], 6, -0.03)]);
     W.openBait = (on) => {
       lit.visible = on;
       shut.visible = !on;
@@ -947,17 +975,24 @@ const Houses = (() => {
     for (const x of [0.32, 1.4, 2.48]) for (const z of [-0.98, 1.18]) k.lo('#fffaf0', [x, 1.2, z], 0.09, 1.5, 0.09, 0.03);
     for (const z of [-0.98, 1.18]) for (const y of [0.62, 1.95]) k.lo('#fffaf0', [1.4, y, z], 2.3, 0.09, 0.09, 0.03);
     for (const y of [0.62, 1.95]) k.lo('#fffaf0', [2.48, y, 0.1], 0.09, 0.09, 2.2, 0.03);
-    for (const x of [0.86, 1.94]) k.lo('#bfe6e2', [x, 1.28, 1.17], 0.98, 1.24, 0.03, 0.01, [0, 0, 0], 'win');
-    k.lo('#bfe6e2', [2.47, 1.28, 0.1], 0.03, 1.24, 2.05, 0.01, [0, 0, 0], 'win');
+    for (const x of [0.86, 1.94]) k.lo('#e2ece4', [x, 1.28, 1.17], 0.98, 1.24, 0.03, 0.01, [0, 0, 0], 'win', -0.28);
+    k.lo('#e2ece4', [2.47, 1.28, 0.1], 0.03, 1.24, 2.05, 0.01, [0, 0, 0], 'win', -0.28);
     for (const s of [-1, 1]) {
-      k.lo('#cfeeea', [1.4, 2.35, 0.1 + s * 0.6], 2.36, 0.05, 1.42, 0.02, [s * 0.62, 0, 0], 'win');
+      k.lo('#eef6f0', [1.4, 2.35, 0.1 + s * 0.6], 2.36, 0.05, 1.42, 0.02, [s * 0.62, 0, 0], 'win');
       for (const x of [0.28, 1.4, 2.52]) k.lo('#fffaf0', [x, 2.36, 0.1 + s * 0.6], 0.08, 0.08, 1.5, 0.03, [s * 0.62, 0, 0]);
     }
     k.lo('#fffaf0', [1.4, 2.77, 0.1], 2.45, 0.1, 0.12, 0.04);
-    for (let i = 0; i < 9; i++) k.e(['#ff8fab', '#ffd24d', '#8fce6a'][i % 3], [0.6 + (i % 5) * 0.4, 0.85 + (i % 3) * 0.16, 1.0 - (i % 2) * 0.25], 0.16 + (i % 2) * 0.05);
+    for (let i = 0; i < 6; i++) {
+      // what grows inside, pressed against the glass
+      const x = 0.52 + i * 0.35,
+        y = 0.86 + ((i * 7) % 3) * 0.15;
+      for (const [a, b, q] of [[-0.07, -0.16, 0.13], [0.08, -0.1, 0.12], [0, 0.02, 0.1]]) low(k, a ? (i % 2 ? '#5f9f52' : '#74b05c') : '#8cc46c', [x + a, y + b, 1.18 + b * 0.03], q, 0.03, 1, 8, FLAT, 'lit', 0);
+      low(k, ['#ff8fab', '#ffd24d', '#ffffff'][i % 3], [x + 0.02, y + 0.12, 1.19], 0.085, 0.03, 1, 7, FLAT, 'lit', 0);
+    }
     // pots, a barrow, sunflowers against the wall
     for (const [x, z, q] of [[0.2, 1.6, '#ff8fab'], [0.75, 1.72, '#ffffff'], [2.75, 1.4, '#ffd24d']]) low(k, '#d9805a', [x, 0.18, z], 0.19, 0.36, 1.25, 10), k.e('#6fae5c', [x, 0.46, z], [0.24, 0.18, 0.24]), k.e(q, [x - 0.07, 0.6, z + 0.1], 0.08), k.e(q, [x + 0.1, 0.55, z + 0.06], 0.07);
     H.smoke(-0.95, 3.8, -0.1);
+    H.lights(arc(1.92, 1.92, 12, -0.95, -1.5, 1.1));
     stones(k, -1.3);
     H.block(0.1, 0.05, 2.45, 1.5);
   }
@@ -979,6 +1014,7 @@ const Houses = (() => {
     k.lo('#c79a86', [1.2, 2.9, -0.7], 0.5, 1.0, 0.5, 0.1, [0, 0, -0.08]);
     low(k, '#d9805a', [1.24, 3.5, -0.7], 0.17, 0.3, 0.8, 9);
     H.smoke(1.25, 3.7, -0.7);
+    H.lights(arc(2.3, 1.42, 17, 0, -1.6, 1.6, 2.1));
     // a very long bench and a stack of parcels nobody hurried
     k.lo('#c4946a', [2.35, 0.45, 1.75], 1.3, 0.1, 0.42, 0.04);
     for (const s of [-1, 1]) k.lo('#a9714f', [2.35 + s * 0.5, 0.2, 1.75], 0.12, 0.42, 0.36, 0.03);
@@ -995,13 +1031,21 @@ const Houses = (() => {
     for (const s of [-1, 1]) for (const z of [-1.26, 1.3]) rod(k, TIMBER, [[s * 1.6, 0.1, z], [s * 1.57, 2.95, z * 0.97]], 0.1, 7);
     // a single slope, so the north light gets in
     k.push(0, 3.05, 0, 0, 1, 0, 0);
-    for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) k.lo(['#c96a8a', '#b85a7c', '#d97f9a'][(i * 2 + j) % 3], [-1.76 + i * 0.44, 1.02 - j * 0.24, -1.4 + j * 0.62], 0.42, 0.09, 0.72, 0.04, [0.37, 0, 0]);
-    k.lo('#fff6e4', [0, 0.45, 0.0], 3.9, 0.08, 3.5, 0.03, [0.37, 0, 0]);
+    const r = rng(31);
+    for (let j = 0; j < 6; j++)
+      for (let i = 0; i < 8; i++) {
+        // big round tiles, and a few where he tried a colour
+        const z = 1.5 - j * 0.57,
+          c = (i * 5 + j * 11) % 23 === 3 ? ['#ffd24d', '#7fb6e6', '#8fc7a0'][j % 3] : ['#c96a8a', '#b85a7c', '#d97f9a'][(r() * 3) | 0];
+        tile(k, vary(c, r()), -1.72 + i * 0.47 + (j % 2) * 0.23, 0.5 - z * 0.388 + 0.05, z, 0.37, 0.48, 0.86);
+      }
+    k.lo('#a34d6e', [0, 0.45, 0.0], 3.86, 0.1, 3.5, 0.03, [0.37, 0, 0]);
+    rod(k, '#a34d6e', [[-1.95, 1.13, -1.62], [0, 1.08, -1.62], [1.95, 1.13, -1.62]], 0.1, 6);
     k.pop();
     body(k, '#fdf3e2', [[2.9, 3.3, 1.5, 0, -0.5], [3.85, 3.2, 0.3, 0, -1.1]], 0.3, 20);
     // the big window
     k.lo(TIMBER, [0.72, 1.62, 1.42], 1.7, 1.75, 0.12, 0.05);
-    k.lo('#bfe6e2', [0.72, 1.62, 1.47], 1.5, 1.55, 0.06, 0.02, [0, 0, 0], 'win');
+    k.lo('#e2ece4', [0.72, 1.62, 1.47], 1.5, 1.55, 0.06, 0.02, [0, 0, 0], 'win', -0.28);
     for (const x of [0.22, 0.72, 1.22]) k.lo('#fff6e4', [x, 1.62, 1.51], 0.06, 1.55, 0.04, 0.02);
     for (const y of [1.2, 1.75]) k.lo('#fff6e4', [0.72, y, 1.51], 1.5, 0.06, 0.04, 0.02);
     door(k, -0.95, 0.05, 1.4, '#4f8fae', { w: 0.95, h: 1.85 });
@@ -1013,7 +1057,9 @@ const Houses = (() => {
     k.lo('#8fd0e0', [-2.75, 1.18, 2.02], 0.85, 0.38, 0.05, 0.01, [-0.12, 0, 0]);
     k.lo('#f3dfa8', [-2.75, 0.86, 2.06], 0.85, 0.2, 0.05, 0.01, [-0.12, 0, 0]);
     k.e('#ff9f4a', [-2.53, 1.24, 2.05], [0.08, 0.08, 0.02]);
-    H.smoke(1.2, 4.0, -0.9);
+    pipe(k, 1.2, 3.6, -0.9, 0.8);
+    H.smoke(1.2, 4.5, -0.9);
+    H.lights(line([-1.9, 2.78, 1.72], [1.9, 2.78, 1.72], 13));
     stones(k, -0.95);
     bush(k, -1.75, 1.65, 0.3, '#c9a0f0');
     H.block(0, 0, 1.85, 1.5);
@@ -1051,6 +1097,7 @@ const Houses = (() => {
     H.lamp(-1.7, 1.9, 2.0);
     rod(k, DARK, [[-1.7, 2.3, 1.55], [-1.7, 2.35, 2.0], [-1.7, 2.1, 2.0]], 0.035, 5);
     k.lo('#ffe9a8', [-1.7, 1.95, 2.0], 0.22, 0.3, 0.22, 0.07, [0, 0, 0], 'win');
+    H.lights(arc(2.09, 2.22, 17));
     stones(k, -0.75, 4, 2.3);
     H.block(0, 0, 2.15);
     H.block(2.7, 2.3, 0.38);
@@ -1089,6 +1136,7 @@ const Houses = (() => {
     rod(k, DARK, [[0.95, 1.9, 0.1], [1.2, 1.94, 0.16], [1.24, 1.76, 0.17]], 0.028, 4);
     k.e('#ffd98a', [1.24, 1.6, 0.17], [0.13, 0.16, 0.13], [0, 0, 0], 'glow', 0);
     H.lamp(1.24, 1.6, 0.2);
+    H.lights(line([-1.1, 1.93, 0.55], [1.1, 1.93, 0.55], 8, 0.05));
     bush(k, -0.95, 0.22, 0.22, '#ffc23d');
     bush(k, 0.85, 0.2, 0.18, '#ff8fa3');
     H.block(0, 0, 1, 0.3);
@@ -1149,6 +1197,7 @@ const Houses = (() => {
       low(k, '#fff2dc', [x, h / 2, z], 0.09, h, 0.8, 8);
       k.e(c, [x, h, z], [0.24, 0.15, 0.24]);
     }
+    H.lights(arc(1.74, 1.72, 14));
     stones(k, -0.12, 3, 1.4);
     H.block(0, 0, 1.0);
   }
@@ -1199,13 +1248,16 @@ const Houses = (() => {
     for (const s of [0, 1]) rod(k, TIMBER, [[-1.95, 0, 0.1 + s * 0.9], [-1.95, 1.2, 0.1 + s * 0.9]], 0.045, 6);
     rod(k, TIMBER, [[-1.95, 1.18, 0.1], [-1.95, 1.18, 1.0]], 0.03, 5);
     for (const [z, c] of [[0.32, P], [0.78, '#9fdcd6']]) k.lo(c, [-1.95, 0.92, z], 0.06, 0.54, 0.36, 0.03);
-    H.smoke(-0.7, 3.5, -0.8);
+    pipe(k, -0.85, 2.9, -0.8, 1.0, '#e8a0b0');
+    H.smoke(-0.85, 4.0, -0.8);
+    H.lights(arc(1.95, 2.32, 16));
     H.lamp(-0.35, 1.9, 1.7);
     stones(k, -0.35, 3, 1.9);
     H.block(0, 0, 1.5);
     H.block(1.62, 1.25, 0.22);
     H.block(-1.95, 0.55, 0.12, 0.55);
   }
+  const STAR = Array.from({ length: 10 }, (_, i) => [Math.sin(i * 0.6283) * (i % 2 ? 0.055 : 0.12), Math.cos(i * 0.6283) * (i % 2 ? 0.055 : 0.12)]);
   // Truffle: a present as big as a cottage. The lid does not quite fit, and the bow is the chimney’s neighbour
   function giftbox(k, H) {
     const C = '#fff1da',
@@ -1216,8 +1268,8 @@ const Houses = (() => {
     // the box: papered in cream with little stars, a band of mint at the foot
     k.lo(C, [0, 1.16, 0], 2.72, 2.4, 2.42, 0.12);
     k.lo(M, [0, 0.24, 0], 2.8, 0.42, 2.5, 0.09);
-    for (const [x, y] of [[-1.12, 0.78], [-0.62, 1.92], [1.13, 1.98], [0.66, 0.72]]) for (let j = 0; j < 5; j++) k.e('#f6cf7a', [x + Math.sin(j * 1.257) * 0.05, y + Math.cos(j * 1.257) * 0.05, 1.215], [0.036, 0.036, 0.014]);
-    for (const s of [-1, 1]) for (const [y, z] of [[0.8, -0.75], [1.75, 0.8], [1.95, -0.65], [0.75, 0.75]]) for (let j = 0; j < 5; j++) k.e('#f6cf7a', [s * 1.365, y + Math.cos(j * 1.257) * 0.05, z + Math.sin(j * 1.257) * 0.05], [0.014, 0.036, 0.036]);
+    for (const [x, y] of [[-1.12, 0.78], [-0.62, 1.92], [1.13, 1.98], [0.66, 0.72]]) k.shape('#f6cf7a', STAR, 0.02, [x, y, 1.215], [0, 0, x], 'lit', 0);
+    for (const s of [-1, 1]) for (const [y, z] of [[0.8, -0.75], [1.75, 0.8], [1.95, -0.65], [0.75, 0.75]]) k.shape('#f6cf7a', STAR, 0.02, [s * 1.365, y, z], [z * 0.6, Math.PI / 2, 0], 'lit', 0);
     // ribbon up all four sides
     k.lo(R, [0, 1.16, -0.02], 0.5, 2.42, 2.5, 0.03);
     k.lo(R, [0, 1.16, 0], 2.8, 2.42, 0.46, 0.03);
@@ -1254,8 +1306,8 @@ const Houses = (() => {
           c = (s < 0 ? ['#ff8f6b', '#ffd05a', '#f277a0'] : ['#ffffff', '#b59be8', '#ff9fbd'])[i % 3],
           y = 0.62 + ((i * 5) % 4) * 0.05;
         rod(k, '#7fae72', [[s * 0.92, 0.32, 1.62], [s * 0.92 + Math.sin(a) * r * 1.3, y, 1.62 + Math.cos(a) * r]], 0.014, 4);
-        k.e(c, [s * 0.92 + Math.sin(a) * r * 1.3, y + 0.03, 1.62 + Math.cos(a) * r], [0.075, 0.06, 0.075]);
-        k.e(i % 2 ? '#fff3c0' : '#ffcf4a', [s * 0.92 + Math.sin(a) * r * 1.3, y + 0.075, 1.63 + Math.cos(a) * r], 0.028);
+        k.add(GEO.sph(6, 4), c, [s * 0.92 + Math.sin(a) * r * 1.3, y + 0.03, 1.62 + Math.cos(a) * r], [0.08, 0.065, 0.08]);
+        k.add(GEO.sph(5, 3), i % 2 ? '#fff3c0' : '#ffcf4a', [s * 0.92 + Math.sin(a) * r * 1.3, y + 0.075, 1.63 + Math.cos(a) * r], 0.028);
       }
     }
     pane(k, 1.36, 1.3, -0.62, { ry: Math.PI / 2, w: 0.5, h: 0.6, frame: '#fffaf2' });
@@ -1278,6 +1330,7 @@ const Houses = (() => {
       k.pop();
     }
     H.lamp(0, 1.86, 1.6);
+    H.lights(line([-1.5, 2.16, 1.46], [1.5, 2.26, 1.46], 11, 0.06));
     stones(k, 0, 3, 1.95);
     H.block(0, 0, 1.4, 1.26);
     H.block(1.66, 0.6, 0.3, 0.45);
@@ -1335,6 +1388,7 @@ const Houses = (() => {
     k.lo('#8fa3ad', [-1.74, 0.16, 1.08], 0.26, 0.36, 0.05, 0.04, [-0.14, 0, -0.1]);
     stones(k, -0.05, 3, 2.35);
     H.smoke(0.95, 3.1, -0.3);
+    H.lights(line([-1.2, 1.9, 1.94], [1.1, 1.9, 1.94], 8, 0.05));
     H.lamp(-0.05, 1.8, 1.75);
     H.block(-0.75, 0, 1.12);
     H.block(0.75, 0, 1.12);
@@ -1444,6 +1498,7 @@ const Houses = (() => {
     }
     stones(k, -1.05, 3, 1.5);
     H.lamp(1.3, 2.4, 0.6);
+    H.lights(line([-1.7, 2.24, 1.06], [1.7, 2.24, 1.06], 11, 0.05));
     H.block(-0.8, 0, 1.12);
     H.block(0.8, 0, 1.12);
     H.block(2.5, 1.2, 0.22);
@@ -1521,7 +1576,9 @@ const Houses = (() => {
     porthole(k, 0.86, 1.16, 1.48, 0.15, { frame: '#ffd24d' });
     for (const [x, c] of [[-1.0, '#ffc23d'], [-0.86, '#ff9fbd'], [-1.14, '#9fdcd6']]) k.e(c, [x, 1.05 + (x + 1) * 0.5, 1.5], [0.1, 0.1, 0.05]);
     barrel(k, 1.7, 1.25, '#c98a55');
-    H.smoke(0.3, 2.35, -0.5);
+    pipe(k, 0.45, 2.1, -0.5, 0.7);
+    H.smoke(0.45, 2.9, -0.5);
+    H.lights(Array.from({ length: 11 }, (_, i) => { const a = 0.2 + i * 0.274; return [Math.cos(a) * 1.42, 0.57 + Math.sin(a) ** 0.8 * 1.56, 1.5]; }));
     H.block(0, -0.1, 1.45);
   }
   // Quill: a lantern you can live in
@@ -1536,6 +1593,7 @@ const Houses = (() => {
     hat(k, '#5f7199', 1.0, 0.9, 2.5, 3, 10, 0.05, 4);
     k.t('#f2bd45', [0.04, 3.52, 0], 0.17, 0.25);
     H.lamp(0, 2.1, 0.7);
+    H.lights(arc(1.03, 2.5, 10));
     stones(k, 0, 3, 1.35);
     H.block(0, 0, 0.98);
   }
@@ -1570,32 +1628,42 @@ const Houses = (() => {
     k.lo('#4aa3a8', [0.01, 0.97, d * 0.2 + 0.13], 0.34, 0.2, 0.04, 0.02, [0, 0, 0.05]);
   }
   /* ---------- putting them in the world ---------- */
-  function smokeCloud(P, scene, W) {
-    // Six puffs a chimney, all in one draw call
+  let smokeM = null; // one for all the smoke: the drawing keeps every material of this kind for ever
+  // Six puffs a chimney, and the little coloured lights that hang from the eaves in winter (L): all in one draw call
+  function smokeCloud(P, scene, W, L = []) {
     const p = [],
       s = [];
     for (const c of P) for (let i = 0; i < 6; i++) (p.push(...c), s.push(i / 6 + c[0] * 0.13));
+    L.forEach((c, i) => (p.push(...c), s.push(-1 - (i % 5)))); // below nothing: a light, and which colour
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     g.setAttribute('s', new THREE.Float32BufferAttribute(s, 1));
-    const u = { uFocus: U.uFocus, uBend: U.uBend, uTime: still ? { value: 3 } : U.uTime, uWind: U.uWind, uRim: U.uRim, px: { value: 700 }, k: { value: 1 } },
+    const u = smokeM?.uniforms || { uFocus: U.uFocus, uBend: U.uBend, uTime: still ? { value: 3 } : U.uTime, uWind: U.uWind, uRim: U.uRim, uSnow: U.uSnow, uCut: U.uCut, px: { value: 700 }, k: { value: 1 }, n: { value: 0 } },
       m = new THREE.Points(
         g,
-        new THREE.ShaderMaterial({
+        (smokeM ||= new THREE.ShaderMaterial({
           uniforms: u,
           transparent: true,
           depthWrite: false,
-          vertexShader:
-            'attribute float s;uniform vec3 uFocus;uniform float uBend,uTime,uWind,px;varying float a;void main(){float q=fract(uTime*.13+s);vec3 p=position+vec3(q*q*1.3*uWind+sin(q*6.+s*20.)*.14,q*2.3,0.);a=smoothstep(0.,.12,q)*(1.-q)*.62;vec2 d=p.xz-uFocus.xz;p.y-=dot(d,d)*uBend;vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=(.34+q*.75)*px/-m.z;}',
-          fragmentShader:
-            'uniform vec3 uRim;uniform float k;varying float a;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(mix(vec3(1.),uRim,.4)*k,a*smoothstep(.5,.2,d));}',
-        }),
+          vertexShader: `attribute float s;uniform vec3 uFocus;uniform float uBend,uTime,uWind,uSnow,px,n;varying float a,w;varying vec4 c;
+          void main(){ float q=fract(uTime*.13+s),z; vec3 p=position; c=vec4(0.);
+            if(s<-.5){ float i=-s; z=(.17+n*.2)*uSnow; a=.8+.2*sin(uTime*1.6+i*2.4+p.x*3.);
+              c=vec4(i<1.5?vec3(1.,.36,.33):i<2.5?vec3(1.,.8,.3):i<3.5?vec3(.35,.8,.75):i<4.5?vec3(1.,.55,.75):vec3(.5,.68,1.),1.); }
+            else { p+=vec3(q*q*1.3*uWind+sin(q*6.+s*20.)*.14,q*2.3,cos(q*5.+s*9.)*.1); a=smoothstep(0.,.12,q)*(1.-q)*(.62+.2*uSnow); z=.34+q*.75; c.r=n*smoothstep(.4,0.,q); }
+            vec2 d=p.xz-uFocus.xz; p.y-=dot(d,d)*uBend; vec4 m=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; w=-m.z; gl_PointSize=z*px/w; if(z<=0.)gl_Position.z=2.*gl_Position.w; }`,
+          fragmentShader: `uniform vec3 uRim;uniform vec4 uCut;uniform float k,n;varying float a,w;varying vec4 c;
+          void main(){ float d=length(gl_PointCoord-.5);
+            if(c.a>.5){ vec2 q=gl_FragCoord.xy-uCut.xy; if(q.y<0.)q.y*=.42; if(uCut.z>1.&&w<uCut.w&&length(q)<uCut.z)discard; // gone where the house is seen through (kit.js, cut)
+              float e=mix(.42,.2,n),o=smoothstep(e,e-.09,d),h=smoothstep(.5,.0,d); gl_FragColor=vec4(mix(c.rgb,vec3(1.,.97,.85),(.25+n*.35)*smoothstep(e,0.,d)),max(o,h*h*n*.6)*mix(1.,a,.6)*smoothstep(6.6,8.4,w)); }
+            else gl_FragColor=vec4(mix(mix(vec3(1.),uRim,.4)*k,vec3(1.,.74,.45),c.r*.55),a*smoothstep(.5,.2,d)); }`,
+        })),
       );
     m.frustumCulled = false;
     m.renderOrder = 3;
     m.onBeforeRender = (R, sc, cam) => {
       u.px.value = (R.domElement.height * cam.projectionMatrix.elements[5]) / 2;
       u.k.value = 1 - (W.night || 0) * 0.35;
+      u.n.value = W.night || 0;
     };
     scene.add(m);
     return m;
@@ -1603,7 +1671,8 @@ const Houses = (() => {
   const NOOK = ['gift', 'salon', 'bank', 'wagon', 'snap', 'strum', 'teapot', 'shroom', 'hull', 'lamp', 'cocoon'];
   function* build(W, scene, height, PLACES, square) {
     const moving = [],
-      puffs = [];
+      puffs = [],
+      bulbs = [];
     // leave room round each mesh for the curve of the world, then let the camera skip what it cannot see
     const roomy = (g) => g.children.forEach((m) => (m.geometry.computeBoundingSphere(), (m.geometry.boundingSphere.radius += 3)));
     // where the low windows of a house are and which way they look, read from its glass: [x, y, z, nx, nz]
@@ -1630,7 +1699,7 @@ const Houses = (() => {
       o.panes = L.filter((e) => e[5] > 0.08 && (e[0] / e[5] - o.x) * e[3] + (e[2] / e[5] - o.z) * e[4] > 0).map(([x, y, z, nx, nz, s]) => [x / s, y / s, z / s, nx / Math.hypot(nx, nz), nz / Math.hypot(nx, nz)]);
     };
     const put = (fn, [x, z, ry = 0], id) => {
-      const o = { x, z, y: height(x, z) - 0.03, ry, parts: [], blocks: [], lamps: [], panes: [], puffs: [puffs.length, 0], on: 1 }, // all that belongs to this house
+      const o = { x, z, y: height(x, z) - 0.03, ry, parts: [], blocks: [], lamps: [], panes: [], puffs: [puffs.length, 0], bulbs: [bulbs.length, 0], on: 1 }, // all that belongs to this house
         k = new Kit(),
         v = new THREE.Vector3(),
         s = Math.sin(ry),
@@ -1646,6 +1715,7 @@ const Houses = (() => {
           scene,
           moving,
           smoke: (a, b, d) => puffs.push(at(a, b, d)),
+          lights: (L) => L.forEach((p) => bulbs.push(at(...p))),
           lamp: (a, b, d) => (o.lamps.push(at(a, b, d)), W.lamps.push(o.lamps.at(-1))),
           block: (a, b, w, d) => (o.blocks.push([x + a * c + b * s, z - a * s + b * c, w, ...(d ? [d, ry] : [])]), W.blocks.push(o.blocks.at(-1))),
           part(a, b, d, draw, turn, noShadow) {
@@ -1668,11 +1738,12 @@ const Houses = (() => {
       if (k.door) layStones(k, o, W, height);
       lightFrom(k.b.win, o);
       W.panes.push(...o.panes);
-      const g = k.mesh();
+      const g = k.mesh('house');
       roomy(g);
       scene.add(g);
       o.g = g;
       o.puffs[1] = puffs.length;
+      o.bulbs[1] = bulbs.length;
       if (id) homes[id] = o;
       return g;
     };
@@ -1685,7 +1756,12 @@ const Houses = (() => {
     }
     W.SQUARE = square;
     W.houses.fountain = put(fountain, square);
-    const smoke = smokeCloud(puffs, scene, W);
+    const smoke = smokeCloud(puffs, scene, W, bulbs);
+    const hang = (o, up) => {
+      const p = smoke.geometry.attributes.position;
+      for (let i = o.bulbs[0]; i < o.bulbs[1]; i++) p.setY(puffs.length * 6 + i, bulbs[i][1] - (up ? 0 : 999));
+      p.needsUpdate = true;
+    };
     // which buildings stand: { work: 1, ... }; the cafe, your home and the landmarks always do
     const plots = {};
     W.setHomes = (on) => {
@@ -1701,7 +1777,7 @@ const Houses = (() => {
         for (const [L, mine] of [[W.blocks, o.blocks], [W.lamps, o.lamps], [W.panes, o.panes]])
           for (const b of mine) up ? L.push(b) : L.splice(L.indexOf(b), 1);
         for (let i = o.puffs[0] * 6; i < o.puffs[1] * 6; i++) p.setY(i, puffs[(i / 6) | 0][1] - (up ? 0 : 999));
-        p.needsUpdate = true;
+        hang(o, up);
         if (!up && !plots[id]) {
           const k = new Kit(),
             big = NOOK.includes(id) ? 2.2 : 3.4;
@@ -1721,6 +1797,7 @@ const Houses = (() => {
       const o = homes[id],
         sy = Math.max(0.001, s * (1 + sq)),
         sx = Math.max(0.001, s * (1 - sq * 0.5));
+      hang(o, s === 1 && !sq);
       o.g.scale.set(sx, sy, sx);
       o.g.position.set(o.x * (1 - sx), o.y * (1 - sy), o.z * (1 - sx));
       for (const g of o.parts) {

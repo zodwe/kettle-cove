@@ -64,19 +64,26 @@ const Sea = (() => {
   const TIDE = `vec3 tide(float x,float uTime){float k=fract(uTime*.1+.12*sin(x*.19)+.04*sin(x*.61+2.));float r=.8+.22*sin(x*.45)+.14*sin(x*1.3+1.);
     float u=smoothstep(0.,.3,k)*(1.-smoothstep(.3,1.,k));return vec3(mix(-.75,r,u),r,k<.3?.35:mix(1.,.35,smoothstep(.5,1.,k)));}`;
   /* Sand by the sea and under it. Goes at the end of the ground shader, where p is the place and d the distance from the shore. */
-  const groundHead = 'uniform sampler2D uSea;uniform vec3 uSeaT;uniform float uNight;' + TIDE;
+  const groundHead = 'uniform sampler2D uSea;uniform vec3 uSeaT,uSeaSky;uniform float uNight;' + TIDE;
   const groundBody = `
       if(d<2.4){ vec3 td=tide(p.x,uTime); float wob=(far.r+dt.g*.3)*.35; vec3 sd=uSand*(1.+dt.g*.3*near+far.r*.12);
         float wet=smoothstep(td.y+.12,td.y-.1,d+wob)*td.z; wet=max(wet,smoothstep(.12,-.25,d+wob)); float fresh=smoothstep(td.x-.1,td.x+.15,d);
         // the line of froth each wave leaves behind
         diffuseColor.rgb=mix(diffuseColor.rgb,sd*vec3(.71,.69,.71),wet*step(-3.,d)*.9); diffuseColor.rgb+=vec3(.16,.17,.18)*smoothstep(.1,.0,abs(d+wob-td.y))*fresh*smoothstep(.4,.7,td.z)*(1.-uNight*.6);
+        // sand the wave has just left is a mirror for a moment: the sky lies on it, most where you look along it, and lamps shine twice
+        if(wet>.01){ vec3 sv=normalize(cameraPosition-vWP); float mir=wet*smoothstep(-.6,.1,d)*(.24+.9*pow(1.-clamp(sv.y,0.,1.),1.6))*(.8+far.r*.9);
+          diffuseColor.rgb=mix(diffuseColor.rgb,uSeaSky,clamp(mir*.72,0.,.7)); diffuseColor.rgb*=1.+vPool*wet*.7; }
+        // where the highest waves turn back they leave small shells, pebbles and shreds of weed
+        if(near>.01&&d>.3){ vec2 pq=p*3.6+dt.rg*.4,pi=floor(pq); vec2 ph=fract(sin(vec2(dot(pi,vec2(12.9,78.2)),dot(pi,vec2(39.3,11.1))))*43758.5); float li=exp(-pow((d-1.32+wob*.8+.2*sin(p.x*1.1))*2.4,2.));
+          vec2 pd=(fract(pq)-.5-(ph-.5)*.5)*vec2(1.,1.35); float pr=.1+.13*fract(ph.x*7.3); vec3 pc=ph.y<.34?vec3(1.,.93,.86):ph.y<.6?vec3(.93,.66,.62):ph.y<.8?vec3(.5,.47,.52):vec3(.33,.38,.2);
+          float on=step(1.-li*.6,ph.x)*near; diffuseColor.rgb*=1.-.28*on*smoothstep(pr+.09,pr-.02,length(pd-vec2(.05,.06))); diffuseColor.rgb=mix(diffuseColor.rgb,pc*(1.-pd.y*.8),on*smoothstep(pr,pr-.06,length(pd))); }
         if(d<.3){ float dp=smoothstep(.2,-8.,d); vec2 q=p*.13; float a=texture2D(uSea,q+vec2(uTime*.011,uTime*.007)+dt.rg*.02).b,b=texture2D(uSea,q*1.27+vec2(-uTime*.009,uTime*.012)+.4).b;
           float ca=smoothstep(.62,.93,min(a,b)+.16)*(1.-dp)*smoothstep(.2,-.9,d); vec3 bed=sd*mix(vec3(.9,.9,.86),uSeaT*1.1,.25+dp*.55);
           bed*=1.+.16*sin(d*7.+far.r*16.+sin(p.x*.9)*1.4)*near*(1.-dp); // ripples in the sand
           float weed=smoothstep(.13,.3,far.r+.16*sin(p.x*.43+1.)*sin(p.y*.37))*smoothstep(-2.4,-4.,d); bed=mix(bed,vec3(.12,.34,.3),weed*.6);
           diffuseColor.rgb=mix(diffuseColor.rgb,bed,smoothstep(.1,-.5,d))+ca*vec3(.34,.36,.28)*(1.-uNight*.75); } }`;
 
-  const FRAG = (shore) => `uniform float uTime,uGlit,uRain,uSnow,uNight,uBend;uniform vec3 uDeep,uShal,uMid,uFoam,uFogC,uGlC,uSkyC,uSunV,uFocus;uniform vec4 uOom,uRock[6],uBuoy[6];uniform sampler2D uSea,uMask;varying vec3 vP;varying vec4 vF;varying float vD;${shore}${TIDE}
+  const FRAG = (shore) => `uniform float uTime,uGlit,uRain,uSnow,uNight,uBend;uniform vec3 uDeep,uShal,uMid,uFoam,uFogC,uGlC,uSkyC,uSunV,uFocus;uniform vec4 uOom,uRock[6],uBuoy[6],uHull[4],uQuay;uniform sampler2D uSea,uMask,uNear;varying vec3 vP;varying vec4 vF;varying float vD;${shore}${TIDE}
     vec2 h2(vec2 p){return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5);}
     float drops(vec2 p){vec2 i=floor(p),h=h2(i);float t=fract(uTime*(.8+.4*h.y)+h.x);float r=length(fract(p)-.5-.22*(h-.5));return smoothstep(.05,.0,abs(r-t*.42))*(1.-t);}
     void main(){vec2 p=vP.xz;vec3 V=cameraPosition-vP;float vl=length(V);V/=vl;
@@ -116,11 +123,19 @@ const Sea = (() => {
       // foam round the islet and the rocks
       float ring=isl+.35*(L1-.5)+.1*sin(uTime*.8); f=max(f,smoothstep(.36,.08,ring)*step(-1.3,isl)*.9); f=max(f,smoothstep(.12,0.,abs(ring-.95-.35*sin(uTime*.6)))*.3*smoothstep(.35,.7,L1));
       for(int i=0;i<6;i++){float q=length((p-uRock[i].xy)*vec2(1.,1.15))-uRock[i].z+.4*(L1-.5)+.08*sin(uTime+float(i));f=max(f,smoothstep(.32,.05,q)*step(-1.5,q)*.85);}
+      // the quay and the moored boats: a dark, trembling image under the edge, a line of foam that laps, small rings that run away from a rocking hull
+      float qd=length(max(abs(p-uQuay.xy)-uQuay.zw,0.));
+      if(qd<2.4){ float lap=qd+.34*(L1-.5)-.07-.07*sin(uTime*1.1+p.x*1.7+p.y*1.3); c*=1.-.42*smoothstep(1.7,.1,qd+s.y*2.2); a=max(a,.5*smoothstep(1.2,0.,qd));
+        f=max(f,smoothstep(.2,.04,lap)*.85); float r1=fract(uTime*.16+.1*sin(p.x*.9)); f=max(f,smoothstep(.09,.0,abs(lap-.15-r1*1.1))*(1.-r1)*smoothstep(.3,.62,L1)*.55); }
+      for(int i=0;i<4;i++){ vec2 q=p-uHull[i].xy; if(dot(q,q)<16.){ vec2 b=vec2(q.x*uHull[i].w-q.y*uHull[i].z,q.x*uHull[i].z+q.y*uHull[i].w); float g=length(b*vec2(1.,.46)),h=(g-.62)*mix(1.,1.7,smoothstep(0.,1.6,abs(b.y))),H=h+.26*(L1-.5);
+        c*=1.-.45*smoothstep(1.,.0,h+s.x*2.4+s.y*1.4); a=max(a,.55*smoothstep(.9,0.,h));
+        f=max(f,smoothstep(.17,.03,H-.03*sin(uTime*.8+float(i)*1.7))*.8);
+        for(int j=0;j<2;j++){ float t=fract(uTime*.13+float(i)*.37+float(j)*.5); f=max(f,smoothstep(.07,.0,abs(h+s.x*.5-t*1.7))*(1.-t)*smoothstep(0.,.15,t)*.34); } } }
       a=max(a,f*.95)*smoothstep(-.03,.05,ed);
     #endif
       // sky on the water where you look along it, sun or moon in the ripples
       vec3 n=normalize(vec3(-s.x*.4,1.,-s.y*CALM)); float fr=pow(1.-max(dot(V,n),0.),3.);
-      c=mix(c,uSkyC,fr*mix(.55,.38,uNight)*SKY); a=max(a,fr*.5*step(.01,a));
+      c=mix(c,uSkyC,fr*mix(.55,.3,uNight)*SKY); a=max(a,fr*.5*step(.01,a));
       vec3 r=reflect(-V,n); float az=dot(normalize(r.xz),normalize(uSunV.xz)); float sp=smoothstep(.93,.998,az)*smoothstep(.3,.02,abs(r.y-uSunV.y));
       vec2 g=p*vec2(1.5,2.7),gi=floor(g),gh=h2(gi); float tw=pow(.5+.5*sin(uTime*(1.4+gh.x)+gh.y*40.),5.)*smoothstep(.36,.04,length((fract(g)-.5-.3*(gh-.5))*vec2(1.,1.9)));
       float path=smoothstep(.86,.995,dot(normalize(-V.xz),normalize(uSunV.xz)));
@@ -128,6 +143,7 @@ const Sea = (() => {
       // each lamp over the water draws a trembling line towards you
       if(uNight>.02)for(int i=0;i<6;i++){vec2 q=p-uBuoy[i].xy,z=normalize(cameraPosition.xz-uBuoy[i].xy);float u=dot(q,z),v=q.x*z.y-q.y*z.x+s.x*1.7;
         c+=vec3(1.,.62,.26)*uNight*uBuoy[i].z*(smoothstep(-.3,.5,u)*exp(-v*v*(5./(1.+max(u,0.)*.35)))*exp(-max(u,0.)*.17)*(.45+.9*smoothstep(-.1,.16,s.y))+.3*exp(-dot(q,q)*.22));}
+      if(uNight>.02){ vec4 nl=texture2D(uNear,(p+s*1.6-vec2(-50.,-62.))/vec2(140.625,100.)); c=mix(c,vec3(1.,.68,.34),nl.g*uNight*(.14+.5*smoothstep(-.06,.2,s.y+s.x*.5))); } // mixed, not added: added to blue it would turn pink
       if(uRain>.01&&near>.01){float dr=drops(p*1.3)+drops(p*1.7+.5);f=max(f,dr*.42*uRain*near);}
     #ifdef POND
       f=max(f,smoothstep(.42,.62,vF.w+(lace-.5)*.5)*.9);
@@ -153,7 +169,7 @@ const Sea = (() => {
 
   let W, su, H0;
   const mat = (shore, pond) =>
-    new THREE.ShaderMaterial({ uniforms: su, transparent: true, side: pond ? THREE.DoubleSide : THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, defines: pond ? { POND: 1, SKY: '.6', CALM: '.5' } : { SKY: '1.', CALM: '(.2+.55*smoothstep(.5,.85,W.b))' }, vertexShader: VERT, fragmentShader: FRAG(shore) });
+    new THREE.ShaderMaterial({ uniforms: su, transparent: true, side: pond ? THREE.DoubleSide : THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: pond ? -1 : -2, polygonOffsetUnits: pond ? -2 : -30, defines: pond ? { POND: 1, SKY: '.6', CALM: '.5' } : { SKY: '1.', CALM: '(.2+.55*smoothstep(.5,.85,W.b))' }, vertexShader: VERT, fragmentShader: FRAG(shore) });
   const mesh = (V, I, m, F) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3));
@@ -182,6 +198,13 @@ const Sea = (() => {
       [-34, -62, 1.45, '#fffaf0', '#ff9d7a', 1.5, 1],
       [22, -72, 1.45, '#d95f6a', '#ffffff', 1.7, 1],
     ];
+  // fish that leap: x, z, when (0..1 of eleven seconds), how (0 a plain leap, 1 with a roll, 2 three skips)
+  const LEAPS = [
+    [4.4, -26.6, 0, 2],
+    [-13.6, -27.6, 0.37, 0],
+    [7, -29, 0.62, 1],
+    [-2, -24.4, 0.81, 0],
+  ];
   /* Things that move by themselves, all in one mesh: the shader bobs, sails, flies or jumps each piece. aL is the piece's own place and phase, aK what it does and a number for it. */
   const lively = () => {
     const all = { p: [], n: [], c: [], t: [], i: [], l: [], k: [] },
@@ -283,12 +306,7 @@ const Sea = (() => {
     fish.e('#7fb4d6', [0, 0, 0], [0.1, 0.14, 0.3]);
     fish.e('#eaf6ff', [0, -0.05, 0.03], [0.085, 0.1, 0.25]);
     fish.shape('#5b93bd', [[0, 0], [0.2, 0.16], [0.14, 0], [0.2, -0.16]], 0.03, [0, 0, -0.26], [0, Math.PI / 2, 0], 'lit', 0);
-    [
-      [0.5, -26, 0],
-      [-13.6, -27.6, 0.37],
-      [7, -29, 0.62],
-      [-2, -24.4, 0.81],
-    ].forEach(([x, z, ph], i) => put(fish, x, 0, z, ph, 3, 0, i % 2 ? 1.2 : -1.3));
+    if (!matchMedia('(prefers-reduced-motion:reduce)').matches) for (const [x, z, ph, way] of LEAPS) put(fish, x, 0, z, ph, 3, way);
     const g = new THREE.BufferGeometry(),
       at = (n, a, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, s));
     at('position', all.p, 3);
@@ -307,11 +325,14 @@ const Sea = (() => {
           s.vertexShader.replace(
             'vec4 wP=vec4(transformed,1.);',
             `{ vec3 P=aL.xyz; float h=aL.w,t=uTime;
-        if(aK.x<1.5){ transformed.xy=rot(transformed.xy,.06*sin(t*.9+h)); transformed.yz=rot(transformed.yz,.04*sin(t*.7+h*1.7)); P.y+=.07*sin(t*.8+h);
+        if(aK.x<1.5){ float g=1.+1.3*pow(.5+.5*sin(t*.17+h*.4),6.); // now and then a bigger swell rolls through
+          transformed.xy=rot(transformed.xy,.06*g*sin(t*.9+h)); transformed.yz=rot(transformed.yz,.04*g*sin(t*.7+h*1.7)); P.y+=.07*g*sin(t*.8+h);
           if(aK.x>.5)P.x=mod(P.x+t*aK.y+70.,140.)-70.; }
         else if(aK.x<2.5){ float a=t*.22+h,b=smoothstep(-.2,.5,sin(t*.5+h)); transformed.y+=abs(transformed.x)*(.1+.34*b*sin(t*7.+h)); transformed.xy=rot(transformed.xy,.3);
           transformed.xz=rot(transformed.xz,a); P+=vec3(cos(a)*aK.y,sin(t*.4+h)*.7,sin(a)*aK.y*.6); }
-        else if(aK.x<3.5){ float u=fract(t/11.+h)*13.; if(u<1.){ P.y+=u*(1.-u)*4.6-.25; vec2 f=vec2(cos(h*9.),sin(h*9.)); P.xz+=f*(u-.5)*1.8; transformed.yz=rot(transformed.yz,(u-.5)*2.2); } else P.y=-6.; }
+        else if(aK.x<3.5){ // one leap, one with a roll in it, or three skips, each lower than the last. The rings on the water are in wild.js
+          float T=aK.y>1.5?3.:1.,u=fract(t/11.+h)*13.; if(u<T){ float q=fract(u); vec2 f=vec2(cos(h*9.),sin(h*9.)); P.y+=q*(1.-q)*4.6*(1.-.27*floor(u))-.2; P.xz+=f*(u-.5*T)*1.5;
+            if(aK.y>.5&&aK.y<1.5)transformed.xy=rot(transformed.xy,q*6.2832); transformed.yz=rot(transformed.yz,(q-.5)*2.2); transformed.xz=vec2(transformed.x*f.y+transformed.z*f.x,transformed.z*f.y-transformed.x*f.x); } else P.y=-6.; }
         else { float u=fract(t*.13+h); P.y+=.05*abs(sin(u*50.))*step(u,.12); transformed.xz=rot(transformed.xz,.5*smoothstep(.4,.45,u)-.5*smoothstep(.8,.85,u)); }
         transformed+=P; }
         vec4 wP=vec4(transformed,1.);`,
@@ -376,7 +397,7 @@ const Sea = (() => {
         if (i) I.push(0, i + 1, i);
       }
       const pm = mat(H.GLSL, 1);
-      pm.fragmentShader = pm.fragmentShader.replace(/float bank=.*?,d=-bank;/, 'float bank=.9,d=-.9;');
+      pm.fragmentShader = pm.fragmentShader.replace(/float bank=.*?,d=-bank;/, `float bank=.12+1.15*(1.-length((p-vec2(${x.toFixed(3)},${z.toFixed(3)}))/vec2(1.02,.72))),d=-bank;`); // clear at the rim, deep in the middle
       mesh(V, I, pm, F);
       const star = (c, a, b, h, s, t) => {
         for (let i = 0; i < 5; i++) k.e(c, [a + Math.cos(t + i * 1.257) * 0.13 * s, h, b + Math.sin(t + i * 1.257) * 0.13 * s], [0.15 * s, 0.05 * s, 0.065 * s], [0, -(t + i * 1.257), 0]);
@@ -386,6 +407,9 @@ const Sea = (() => {
       star('#ffb3a0', x + 0.25, z + 0.05, y + 0.1, 1.2, 1.1);
       star('#f2a24f', -4.6, shoreAt(-4.6, 3.6), height(-4.6, shoreAt(-4.6, 3.6)) + 0.04, 1.3, 0.2);
       for (let i = 0; i < 6; i++) k.e('#c77fb0', [x - 0.35 + 0.09 * Math.cos(i), y + 0.12, z - 0.2 + 0.09 * Math.sin(i)], [0.05, 0.1, 0.05]);
+      // ribbons of green weed, and mussels that sit close together where a stone stays wet
+      for (const [a, b, h, q] of [[0.52, -0.3, 0.42, 0.3], [0.62, -0.22, 0.32, -0.2], [0.44, -0.2, 0.26, 0.5], [-0.62, 0.22, 0.24, -0.4]]) k.e(b < 0 ? '#8cc97a' : '#a5d186', [x + a, y + 0.03 + h * 0.5, z + b], [0.055, h * 0.55, 0.03], [0, q, q * 0.7]);
+      for (const [a, b, q] of [[0.88, 0.5, 0.3], [0.98, 0.4, 1.2], [0.8, 0.6, 2]]) k.e('#4c5a86', [x + a, y + 0.27, z + b], [0.085, 0.06, 0.05], [0.4, q, 0.3]);
       W.blocks.push([x, z, 0.95]);
     }
     // driftwood
@@ -615,7 +639,7 @@ const Sea = (() => {
     k.add(GEO.sph(32, 24), c, [0, -5.2, 0], [4.7, 5.7, 4.3], [0, 0, 0], 'lit', 0.3);
     k.add(GEO.sph(24, 18), l, [0, -8.4, 1.15], [3.5, 4.2, 3.6], [0, 0, 0], 'lit', 0.1);
     for (const s of [-1, 1]) {
-      k.s('#ff9aa8', [s * 3.05, -4.95, 2.98], [0.74, 0.42, 0.2], [0, s * 0.75, 0], 'lit', 0);
+      k.s('#ff9aa8', [s * 3.05, -4.95, 3.27], [0.74, 0.42, 0.14], [0, s * 0.66, 0], 'lit', 0);
       k.e(d, [s * 0.3, -4.3, 4.24], [0.1, 0.14, 0.08]);
     }
     k.t(d, [0, -4.62, 4.2], 1.2, 0.07, Math.PI * 0.72, [Math.PI, 0, Math.PI * 0.14]);
@@ -735,7 +759,8 @@ const Sea = (() => {
     const { p, eyes: ey, wave, peek: wink, often, look, asleep } = W.oom,
       fest = W.floats?.visible,
       q = clamp((p - 0.5) / 0.75, 0, 1),
-      breath = Math.sin(t * 1.05), // in and out, once in six seconds
+      sigh = p > 0.2 ? Math.sin(clamp(((t * 1.05 + 1.57) % (TAU * 5)) / TAU, 0, 1) * Math.PI) : 0, // every fifth breath is a very deep one
+      breath = Math.sin(t * 1.05) * (1 + sigh * 1.1), // in and out, once in six seconds
       up = smooth(0.95, 1.2, p);
     const dt = clamp(t - then, 0, 9);
     then = t;
@@ -747,7 +772,8 @@ const Sea = (() => {
     G.position.set(-7 + q * 0.8, 0.05 + p * 6.4 + breath * (0.1 + p * 0.09), -33 + q * 5);
     G.rotation.set(wake * (0.05 + 0.02 * Math.sin(t * 0.7)), 0.12 * q, wake * 0.035 * Math.sin(t * 0.55));
     G.scale.set(1 + breath * 0.012, 1, 1 + breath * 0.012);
-    tree.rotation.z = breath * 0.012;
+    tree.rotation.z = breath * 0.012 + sigh * 0.03 * Math.sin(t * 3);
+    W.oom.sigh = sigh;
     body.visible = freck.visible = p > 0.02;
     fins.forEach((f, i) => {
       f.visible = body.visible;
@@ -826,6 +852,8 @@ const Sea = (() => {
       uBuoy: {
         value: [...BOATS.slice(0, 4).map((b, i) => [b[0], b[1], i > 1 ? 1 : 0.8]), [30, -36.5, 0.9], [-6.3, -28.6, 0]].map((a) => new THREE.Vector4(a[0], a[1], a[2], 0)),
       },
+      uHull: { value: BOATS.slice(0, 4).map((b) => new THREE.Vector4(b[0], b[1], Math.sin(b[2]), Math.cos(b[2]))) },
+      uQuay: { value: new THREE.Vector4(W.QUAY.x, W.QUAY.z, W.QUAY.w / 2, W.QUAY.d / 2) },
       uGlit: { value: 1 },
       uRain: { value: 0 },
       uNight: { value: 0 },
@@ -833,9 +861,10 @@ const Sea = (() => {
     };
     W.gu.uSea = tex;
     W.gu.uSeaT = su.uShal;
+    W.gu.uSeaSky = su.uSkyC;
     W.gu.uNight = su.uNight;
     // the sea: rows that follow the shore, close together at the edge and wide apart far out
-    const rows = [2.4, 1.7, 1.1, 0.6, 0.2, -0.3, -1, -2, -3.5, -5.5, -8, -12, -17, -24, -34, -48, -66, -90, -130],
+    const rows = [2.4, 1.7, 1.1, 0.6, 0.2, -0.3, -1, -3.2, -8, -12, -17, -24, -34, -48, -66, -90, -130],
       xs = [];
     for (let x = -44; x <= 82; x++) xs.push(x);
     xs.unshift(-150, -110, -80, -60, -50);
@@ -848,7 +877,7 @@ const Sea = (() => {
         n = Math.sqrt(1 + s * s);
       rows.forEach((d, j) => {
         const z = H.shoreZ(c) + d * n;
-        V.push(x, d > -0.5 ? Math.max(0.03, H.height(x, z) + 0.045) : 0.03, z);
+        V.push(x, d > -0.5 ? Math.max(0.03, H.height(x, z) + 0.06) : 0.03, z);
         if (i && j) {
           const a = i * rows.length + j;
           I.push(a, a - rows.length - 1, a - 1, a, a - rows.length, a - rows.length - 1);
@@ -930,5 +959,5 @@ const Sea = (() => {
   };
   const DULL = col('#8fa9b4'),
     tmp = new THREE.Color();
-  return { build, env, oom, pose, tread, groundHead, groundBody };
+  return { LEAPS, build, env, oom, pose, tread, groundHead, groundBody };
 })();

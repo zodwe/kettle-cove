@@ -86,7 +86,7 @@ const Night = (() => {
       const turn = lerp(near(y.R.g.rotation.y, b.yaw), b.yaw, smooth(0, 0.8, u));
       if (u < 1) lay(x, z, h, 0, turn);
       else lay(w[0], w[1], lerp(0.24, 0.38, k), k, b.yaw + wig, wig);
-      return snug(c);
+      return snug(k); // flat as soon as you lie, or a wide hem looks through the blanket that is on its way
     }
     // up again
     const up = smooth(SIT, SIT + 0.45, t),

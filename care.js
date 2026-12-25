@@ -347,7 +347,7 @@ const Care = (() => {
   function start(o, y, toy, api) {
     const b = strip(y.x, y.z, true) || strip(y.x, y.z);
     if (!b) return false;
-    G = { o, y, toy, api, m: mesh(toy), a: [y.x, y.z], b, n: 0, st: 'go', t: 0, hits: 0, best: 0, got: 0 };
+    G = { o, y, toy, api, m: mesh(toy), a: [y.x, y.z], b, way: null, n: 0, st: 'go', t: 0, hits: 0, best: 0, got: 0 };
     World.scene.add(G.m);
     y.ry = Math.atan2(b[0] - y.x, b[1] - y.z);
     game.on = toy;
@@ -402,6 +402,12 @@ const Care = (() => {
     }
     bowls = bowls.filter((b) => b.t <= 3.1);
     if (!G) return;
+    if (Math.hypot(G.y.x - G.a[0], G.y.z - G.a[1]) > 1) {
+      // you went through a door or somewhere else
+      const { left } = G.api;
+      stop();
+      return left?.();
+    }
     const { o, y, a, b, m } = G,
       gy = World.y(o.x, o.z),
       top = gy + o.m.tall * 0.95;
@@ -411,7 +417,10 @@ const Care = (() => {
     if (G.st === 'go') {
       // it runs to its place
       m.position.set(y.x + Math.sin(y.ry) * 0.35, y.y + 0.95, y.z + Math.cos(y.ry) * 0.35);
-      if (step(o, b[0], b[1], o.m.slow ? 3.4 : 4.6, dt)) {
+      G.way ||= Walk.path(o.x, o.z, b[0], b[1]); // the first time it comes from anywhere: round the houses, not through them
+      const v = o.m.slow ? 3.4 : 4.6;
+      if (G.way.length) step(o, ...G.way[0], v, dt) && G.way.shift();
+      if (!G.way.length && step(o, b[0], b[1], v, dt)) {
         face(o, a[0], a[1], dt);
         if (G.t > 0.9) {
           enter('fly');

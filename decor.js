@@ -13,11 +13,13 @@ const Decor = (() => {
     TEAL = '#3f9aa0',
     INK = '#3a2f42',
     BLOOM = [['#ffb52e', '#e0705a', '#ffe08a'], ['#e23d4b', '#ffffff', '#e23d4b'], ['#ff9fbd', '#ffffff', '#ffd24d'], ['#ffd24d', '#ff8b5a', '#ffffff']],
-    dot = (k, c, p, s, b, r) => k.add(GEO.sph(7, 5), c, p, s, r || [0, 0, 0], b, 0.1),
-    ball = (k, c, p, s, b, r) => k.add(GEO.sph(12, 8), c, p, s, r || [0, 0, 0], b, 0.18),
+    // small ones need fewer corners
+    size = (s) => (Array.isArray(s) ? Math.max(...s) : s),
+    dot = (k, c, p, s, b, r) => k.add(size(s) < 0.036 ? GEO.sph(6, 4) : GEO.sph(7, 5), c, p, s, r || [0, 0, 0], b, 0.1),
+    ball = (k, c, p, s, b, r) => k.add(size(s) < 0.2 ? GEO.sph(10, 7) : GEO.sph(12, 8), c, p, s, r || [0, 0, 0], b, 0.18),
     flat = (k, c, p, rx, ry, h = 0.03, n = 20) => k.add(GEO.cyl(1, n), c, p, [rx, h, ry], FLAT, 'lit', 0), // a disc on the wall
-    ring = (k, c, p, r, t, b) => k.add(GEO.tor(t, TAU, 26), c, p, r, [0, 0, 0], b, 0),
-    lie = (k, c, p, r, t) => k.add(GEO.tor(t, TAU, 26), c, p, r, FLAT, 'lit', 0),
+    ring = (k, c, p, r, t, b) => k.add(GEO.tor(t, TAU, size(r) < 0.12 ? 14 : 26), c, p, r, [0, 0, 0], b, 0),
+    lie = (k, c, p, r, t) => k.add(GEO.tor(t, TAU, size(r) < 0.12 ? 14 : 26), c, p, r, FLAT, 'lit', 0),
     pts = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * TAU, i)),
     star = (r, q = 0.46) => pts(10, (a, i) => [Math.sin(a) * r * (i % 2 ? q : 1), Math.cos(a) * r * (i % 2 ? q : 1)]);
   const pot = (k, c, r = 0.22, h = 0.38) => {
@@ -56,7 +58,7 @@ const Decor = (() => {
     /* ---------- on the floor ---------- */
     fern(k) {
       pot(k, '#e8a07a', 0.23, 0.36);
-      for (let i = 0; i < 17; i++) frond(k, i % 3 ? '#6bab5c' : '#8cc470', i * 2.4, 0.36 + (i % 4) * 0.05, 0.34 + ((i * 5) % 7) * 0.055, 0.38, 0.055);
+      for (let i = 0; i < 17; i++) frond(k, i % 3 ? '#6bab5c' : '#8cc470', i * 2.4, 0.3 + (i % 4) * 0.03, 0.36 + ((i * 5) % 7) * 0.055, 0.38, 0.055);
     },
     season(k, s) {
       // a corner that changes with the year
@@ -265,6 +267,7 @@ const Decor = (() => {
       // the cat that waves luck in
       const g = '#f5c453',
         d = '#d99a2e';
+      k.push(0.04); // room for the paw before a wall
       k.lo('#c23f3c', [0, 0.07, 0], 0.62, 0.14, 0.52, 0.05);
       k.lo(GOLD, [0, 0.135, 0], 0.54, 0.05, 0.46, 0.02);
       ball(k, g, [0, 0.46, 0], [0.26, 0.33, 0.23]);
@@ -286,6 +289,7 @@ const Decor = (() => {
       flat(k, '#ffe58f', [0.02, 0.4, 0.29], 0.1, 0.14, 0.035, 18);
       flat(k, d, [0.02, 0.4, 0.31], 0.07, 0.11, 0.012, 18);
       flat(k, '#ffe58f', [0.02, 0.4, 0.318], 0.055, 0.092, 0.01, 18);
+      k.pop();
     },
     bigclock(k) {
       k.lo(DARK, [0, 0.08, 0], 0.6, 0.16, 0.4, 0.04);
@@ -305,7 +309,7 @@ const Decor = (() => {
     },
     tank(k) {
       const c = '#4f86a6';
-      k.lo(WOOD, [0, 0.27, 0], 1.3, 0.46, 0.48, 0.05);
+      k.lo(WOOD, [0, 0.25, 0], 1.3, 0.5, 0.48, 0.05);
       for (const s of [-1, 1]) {
         k.lo(PALE, [s * 0.32, 0.27, 0.235], 0.54, 0.36, 0.03, 0.02);
         dot(k, GOLD, [s * 0.1, 0.3, 0.265], 0.024);
@@ -391,6 +395,7 @@ const Decor = (() => {
       dot(k, CREAM, [0.0, 0.5, 0.25], [0.03, 0.024, 0.01]);
     },
     moonlamp(k) {
+      k.push(0.05);
       low(k, '#4a5590', [0, 0.04, 0], 0.26, 0.08, 0.85, 16);
       rod(k, '#4a5590', [[0, 0.05, 0], [0, 0.42, 0]], 0.03, 7);
       const P = [];
@@ -407,6 +412,7 @@ const Decor = (() => {
       ball(k, '#8f9ad0', [-0.08, 0.68, 0.06], [0.12, 0.07, 0.08]);
       dot(k, '#8f9ad0', [0.03, 0.7, 0.09], 0.06);
       for (const s of [-1, 1]) k.add(GEO.cone(5), '#6f7ab8', [0.03 + s * 0.035, 0.765, 0.085], [0.02, 0.045, 0.015]);
+      k.pop();
     },
     fountain(k) {
       const c = '#e6ddd2',
@@ -763,7 +769,7 @@ const Decor = (() => {
     }
     if (d.on === 'wall') {
       m.rotation.y = -0.3;
-      return { o, look: [((d.top || 0.35) - (d.low || 0.35)) / 2, 0.1, Math.max(d.w, 0.62, d.top + d.low) * 2.75] };
+      return { o, look: [((d.top || 0.35) - (d.low || 0.35)) / 2, 0.1, Math.max(d.w, 0.78, d.top + d.low) * 2.75] };
     }
     m.rotation.y = -0.45;
     const b = new THREE.Box3().setFromObject(m),

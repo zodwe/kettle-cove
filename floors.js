@@ -1,4 +1,4 @@
-// Floors with a pattern: herringbone, hexagons, terrazzo, painted boards, cobbles, mosaic, tatami, stars,
+// The floors: boards, big tiles, herringbone, hexagons, terrazzo, painted boards, cobbles, mosaic, tatami, stars,
 // and the six that go with a wallpaper: woven bricks, sweets, scales, parquet, a ship's deck, a star dial.
 // Each kind is a plan of flat pieces, used for the room itself, for the samples in the shop and for the little pictures.
 const Floors = (() => {
@@ -28,6 +28,25 @@ const Floors = (() => {
 
   // put(colour, corners, { gap, rim, made, y, whole }); R: x0, z0, x1, z1
   const PLANS = {
+    // long boards, each row broken in another place
+    plank(f, R, put, r) {
+      const m = Math.round((R[3] - R[1]) / 0.44),
+        d = (R[3] - R[1]) / m;
+      for (let j = 0; j < m; j++)
+        for (let x = R[0]; x < R[2] - 0.01; ) {
+          const L = Math.min(R[2] - x, 1.7 + r() * 1.9);
+          put(mixc(f.a, f.b, r()), rect(x, R[1] + j * d, L, d), { gap: 0.007, rim: 0.012, made: WOOD });
+          x += L;
+        }
+    },
+    // big tiles in two colours by turns
+    check(f, R, put, r) {
+      const nx = Math.ceil((R[2] - R[0]) / 0.98),
+        nz = Math.ceil((R[3] - R[1]) / 0.98),
+        w = (R[2] - R[0]) / nx,
+        d = (R[3] - R[1]) / nz;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) put(Houses.parts.vary((i + j) % 2 ? f.a : f.b, r(), 0.16), rect(R[0] + i * w, R[1] + j * d, w, d), { gap: 0.006, rim: 0.014, made: PAINT });
+    },
     // broad boards towards you, painted by turns
     painted(f, R, put, r) {
       const n = Math.max(3, Math.round((R[2] - R[0]) / 0.6)) | 1,
@@ -332,7 +351,8 @@ const Floors = (() => {
   }
 
   // lays the floor into a kit, its top at y = 0. One flat bed below shows in the joints.
-  const DEEP = 0.022;
+  const DEEP = 0.022,
+    JOINT = (f) => f.joint || (f.kind === 'check' ? '#' + mixc(f.b, '#a59c94', 0.4).getHexString() : '#8a5a45'); // light between tiles, brown between boards
   function lay(k, f, R) {
     const B = (k.b.lit ||= { p: [], n: [], c: [], t: [], i: [] }),
       v = new THREE.Vector3(),
@@ -368,21 +388,23 @@ const Floors = (() => {
           for (let i = 0; i < m; i++) B.i.push(at + m, at + ((i + 1) % m), at + i);
         } else for (let i = 1; i < m - 1; i++) B.i.push(at, at + i + 1, at + i);
       };
-    fan(rect(R[0], R[1], R[2] - R[0], R[3] - R[1]), -DEEP, col(f.joint), PAINT, 0.3);
+    fan(rect(R[0], R[1], R[2] - R[0], R[3] - R[1]), -DEEP, col(JOINT(f)), PAINT, 0.3);
     let s = 0;
     plan(f, R, (c, P, o) => {
       s = (s * 7.13 + 0.37) % 1;
       const up = o.rim ? inset(P, o.rim) : P;
       fan(up, o.y || 0, c, o.made, s);
       if (!o.rim) return;
+      // An edge falls half as far as it is wide. A steeper one would stand just along our line of sight, and such faces shine through a rug in tiny specks.
       const at = B.p.length / 3,
-        m = P.length;
+        m = P.length,
+        drop = Math.min(DEEP * 0.8, o.rim * 0.5);
       for (let i = 0; i < m; i++) {
         const [x, z] = up[i],
           [X, Z] = P[i],
           l = Math.hypot(X - x, Z - z) || 1;
         dot(x, 0, z, 0, 1, 0, c, 1, x, z, o.made);
-        dot(X, -DEEP * 0.8, Z, (X - x) / l, 0.75, (Z - z) / l, c, 0.8, X, Z, o.made);
+        dot(X, -drop, Z, (X - x) / l, 0.75, (Z - z) / l, c, 0.8, X, Z, o.made);
       }
       for (let i = 0; i < m; i++) {
         const a = at + i * 2,
@@ -393,9 +415,9 @@ const Floors = (() => {
   }
   // the same floor as a small flat picture, about two metres of it on a square of n
   function picture(g, f, n) {
-    const m = { mosaic: 2.8, deck: 3, dial: 2.8, parquet: 2.5 }[f.kind] || 2.2,
+    const m = { mosaic: 2.8, deck: 3, dial: 2.8, parquet: 2.5, check: 3.9, plank: 2.6 }[f.kind] || 2.2,
       s = n / m;
-    g.fillStyle = f.joint;
+    g.fillStyle = JOINT(f);
     g.fillRect(-n / 2, -n / 2, n, n);
     plan(f, [-m / 2, -m / 2, m / 2, m / 2], (c, P) => {
       g.fillStyle = '#' + c.getHexString();
@@ -404,5 +426,5 @@ const Floors = (() => {
       g.fill();
     });
   }
-  return { lay, picture, has: (f) => !!PLANS[f.kind] };
+  return { lay, picture };
 })();
