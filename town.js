@@ -262,6 +262,7 @@ const STOPS = [
   { id: 'field', name: 'Flower field', note: '', at: [55.4, 3.6, 0.2] },
   { id: 'dome', name: 'Star dome', note: 'Look at the stars', at: [72.6, -13.9, 2.9] },
   { id: 'beach', name: 'The beach', note: '', at: [-6.4, -15.2, 3.3] },
+  { id: 'quay', name: 'The quay', note: 'Fishing', at: [15.2, -21.6, 3.1] },
   { id: 'light', name: 'Lighthouse hill', note: '', at: [28.7, -25.4, 2.9] },
   { id: 'hill', name: 'Whisper hill', note: '', at: [-28.4, -20.4, 3.4] },
   { id: 'pond', name: 'Lily pond', note: '', at: [-19, 15, 3.7] },

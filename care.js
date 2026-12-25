@@ -334,15 +334,17 @@ const Care = (() => {
   }
   // the nearest good place for a game: [x, z], or null
   function room(x, z) {
-    for (const R of [0, 1.5, 3, 4.5, 6.5, 9])
+    if (strip(x, z, true) && open(x, z)) return [x, z];
+    // best with nothing in front of it; before you walk too far, one with a bush or a tree beside it does as well
+    for (const [R, clear] of [[1.5, 1], [3, 1], [4.5, 1], [0, 0], [1.5, 0], [3, 0], [4.5, 0], [6.5, 1], [6.5, 0], [9, 1], [9, 0], [12, 1], [15, 1]])
       for (let i = 0; i < (R ? 10 : 1); i++) {
         const p = x + Math.cos(i * 0.628) * R,
           q = z + Math.sin(i * 0.628) * R;
-        if (!World.stands(p, q, 0.02) || !open(p, q) || !strip(p, q, true)) continue;
+        if (!World.stands(p, q, 0.02) || (clear && !open(p, q)) || !strip(p, q, !!clear)) continue;
         const end = R ? Walk.path(x, z, p, q).pop() : [p, q];
         if (end && Math.hypot(end[0] - p, end[1] - q) < 0.3) return [p, q];
       }
-    return strip(x, z) ? [x, z] : null;
+    return null;
   }
   function start(o, y, toy, api) {
     const b = strip(y.x, y.z, true) || strip(y.x, y.z);

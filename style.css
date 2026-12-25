@@ -3073,16 +3073,39 @@ input {
 .cal .comp {
   background: #4aa3a82e;
 }
-#mapBox .glint {
-  position: absolute;
+/* a face on the map, or a spot that glows: tap it and you go there */
+#mapBox .face {
+  translate: -50% -50%;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  z-index: 1;
+}
+#mapBox .face:active {
+  background: #ffe27a88;
+}
+#mapBox .face.glint {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  margin: -19px 0 0 -19px;
-  border-radius: 50%;
+  z-index: 2;
   background: radial-gradient(#fff3b0, #ffe27a88 60%, #ffe27a00);
-  pointer-events: none;
+  animation: glint 1.5s ease-in-out infinite;
+}
+#mapBox .face.big {
+  width: 64px;
+  height: 64px;
+}
+#mapBox .face.big span {
+  position: absolute;
+  top: 58px;
+}
+@keyframes glint {
+  50% {
+    scale: 1.14;
+  }
+}
+.calm #mapBox .face.glint {
+  animation: none;
 }
 #catch em canvas {
   vertical-align: middle;
@@ -5208,4 +5231,14 @@ body:has(#care:not([hidden])) #catch {
 /* nothing covers a sleeping head */
 body:has(#night:not([hidden])) #toast {
   opacity: 0;
+}
+
+/* on a phone the flame for dishes that were just right hangs under the goal, where the row above has no room for it */
+@media (max-width: 559px) {
+  #hud #flow {
+    position: absolute;
+    top: calc(62px + var(--st));
+    right: 116px;
+    margin: 0;
+  }
 }

@@ -2413,7 +2413,7 @@ let n = 0;
       if (p) return Sound.play('tap'), sheet(p.dataset.page);
       if (e.target.closest('#open')) openCafe();
       if (e.target.closest('#stroll')) stroll();
-      if (e.target.closest('#decorate')) Sound.play('tap'), decorate();
+      if (e.target.closest('#decorate')) Sound.play('tap'), decorate(false); // the cafe, also when you are at home
     };
   }
   function openCafe() {
@@ -3147,7 +3147,7 @@ let n = 0;
     run.next -= dt;
     run.rush -= dt;
     // the last guest comes when the others have gone, or at closing time
-    if (!run.last && !run.closing && f > 0.94 && (f >= 1 || !folk.length) && spawn(1)) run.last = 1;
+    if (!run.last && !run.closing && f > 0.94 && (f >= 1 || !folk.length) && (spawn(1) || (f >= 1 && !folk.length))) run.last = 1; // with the only table still dirty nobody can come: the evening begins all the same
     if (run.closing) run.last = 1;
     if (f > LUNCH && !run.lunch) {
       run.lunch = 1;
@@ -4314,7 +4314,7 @@ let n = 0;
       ...(S.letter ? [{ t: `Letter for ${(REG[S.letter.to] || KEEPERS.find((k) => k.id === S.letter.to))?.name}`, i: 'gift:letter', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
       ...(Study.done(S.study) ? [{ t: 'Something’s under the lid', i: 'icon:tray', r: 'Look!', v: 1, now: 1, page: 'menu' }] : []),
       ...(eclDay() && clock < NOON * DAY_LEN ? [{ t: 'Eclipse', i: 'icon:eclipse', r: 'Noon', v: 0, now: 1, page: 'set' }] : []),
-      ...(phase === 'morning' && S.gran.hello && S.moved !== S.total && !S.letter && oomNext() >= 0 ? [{ t: 'Something stirs in the bay', i: 'icon:shell', r: 'Look!', v: 0, now: 1, page: 'map' }] : []),
+      ...(stirs() ? [{ t: 'Something stirs in the bay', i: 'icon:shell', r: 'Look!', v: 0, now: 1, page: 'map' }] : []),
       ...(gigOn() ? [{ t: 'Rory’s concert', i: 'folk:rory', r: 'Now', v: 0, now: 1, page: 'map' }] : []),
       ...(Gran.at ? [{ t: 'Gran’s hidden recipe', i: 'folk:gran', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
       ...(S.finlo === 1 ? [{ t: 'Cook for Finlo', i: 'folk:finlo', r: 'New', v: 0, now: 1, cook: 1 }] : S.finlo === 2 && S.here.finlo ? [{ t: 'Meet Finlo by the quay', i: 'folk:finlo', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
@@ -4568,7 +4568,7 @@ let n = 0;
   // a shop's page is there once its keeper lives in town; stopUp: does this place stand yet?
   const SHOP = { cafe: 'burl', wear: 'mabel', decor: 'swatch', petshop: 'nutmeg', pets: 'nutmeg', salon: 'curtis', bank: 'penny', gifts: 'truffle' },
     shown2 = (page) => (page === 'bait' ? S.finlo > 2 : !SHOP[page] || !!S.here[SHOP[page]] || !!S.vet),
-    stopUp = (s) => shown2(s.page) && (!World.homes[s.id] || !!World.homes[s.id].on);
+    stopUp = (s) => (!s.up || s.up()) && shown2(s.page) && (!World.homes[s.id] || !!World.homes[s.id].on);
   let lastPage = 'map',
     lastCafe = 'menu';
   $('nav').innerHTML = '<button id="menuBtn" aria-label="Menu"><i data-i="icon:bag:44"></i></button>';
@@ -4959,7 +4959,45 @@ let n = 0;
     return b ? [b.x, b.z] : KEEPERS.find((k) => k.id === id)?.at || HOMES[id] || [Town.you.x, Town.you.z];
   };
   // friends a goal sends you to: their face stands out on the map
+  const stirs = () => phase === 'morning' && S.gran.hello && S.moved !== S.total && !S.letter && oomNext() >= 0; // the whale waits at the beach
   const wanted = () => Town.pals.filter((q) => q.r && ((q.r.id === 'finlo' && S.finlo === 2) || (q.r.id === 'rory' && gigOn())));
+  // every face and every glowing spot on the map: { id, at: where it is now, pic: what glows there, if anything, name, go: what you do there }
+  const faces = () => {
+    if (phase === 'open' || phase === 'decor') return [];
+    const L = Town.pals.filter((b) => b.r).map((b) => ({ id: b.r.id, at: [b.x, b.z], b, name: b.r.name, pic: wanted().includes(b) && `folk:${b.r.id}:34` }));
+    if (Dig.at) L.push({ id: 'dig', at: Dig.at, pic: 'icon:spade:26', name: 'Something in the sand' });
+    if (stirs()) L.push({ id: 'wake', at: [-6.4, -16.6], pic: 'icon:shell:30', name: 'Something stirs in the bay', stop: 'beach', big: 1 });
+    if (Gran.at) L.push({ id: 'gran', at: Gran.at, pic: 'folk:gran:34', name: 'Gran’s hidden recipe', fn: () => reach(...Gran.at, 0.7, granTin) });
+    if (S.letter) {
+      const b = Town.pals.find((q) => (q.r || q.k)?.id === S.letter.to);
+      L.push({ id: 'letter', at: postTo(), b, pic: 'gift:letter:34', name: 'Your letter goes here', up: 1, stop: !b && STOPS.find((s) => s.id === KEEPERS.find((k) => k.id === S.letter.to)?.place)?.id });
+    }
+    return L;
+  };
+  // Tapped on the map: from far away you come out a few steps off, like at every other place there, and walk up the rest yourself
+  function meet(q) {
+    const y = Town.you;
+    if (q.stop) return Town.travel(STOPS.find((s) => s.id === q.stop));
+    const go = () => {
+      const { b } = q;
+      if (q.fn) q.fn();
+      else if (b) reach(b.x, b.z, 1.7, () => (greets(b) ? Town.hello(b) : Town.talk(b)), b);
+      else reach(...q.at, 0.6);
+    };
+    if (!inside(y.x) && Math.hypot(q.at[0] - y.x, q.at[1] - y.z) < 12) return go();
+    if (q.b) q.b.wait = Math.max(q.b.wait || 0, 8);
+    // some way off, on the side the camera looks from, and only where a way leads on from there
+    let at = null;
+    for (const r of [4.5, 3.4, 6]) for (const a of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4, Math.PI]) {
+      const x = q.at[0] + Math.sin(a) * r,
+        z = q.at[1] + Math.cos(a) * r;
+      if (at || !World.stands(x, z, 0.02) || World.wet(x, z)) continue;
+      const end = Walk.path(x, z, ...q.at).pop();
+      if (end && Math.hypot(end[0] - q.at[0], end[1] - q.at[1]) < 1.6) at = [x, z];
+    }
+    at ||= World.collide(q.at[0], q.at[1] + 1.6);
+    Town.travel({ at: [...at, Math.atan2(q.at[0] - at[0], q.at[1] - at[1])], then: () => later(0.25, go) });
+  }
   // where you are on the map: indoors, that is at the door of the building
   const mapAt = () => {
     const y = Town.you,
@@ -4972,8 +5010,11 @@ let n = 0;
       `<div id="mapBox"><canvas id="mapC" role="img" aria-label="Map of the cove"></canvas>${STOPS.filter(stopUp).map((p) => {
         const at = World.PLACES[p.id] || p.at,
           [x, y] = onMap(at[0], at[1]);
-        return `<button data-go="${p.id}" class="${navDot[p.page] ? 'dot' : ''}" style="left:${x * 100}%;top:${y * 100}%"><span>${{ cafe: 'Cafe', board: 'Notices', post: 'Post', beach: 'Beach', light: 'Lighthouse', bait: 'Bait shop', cot1: 'Pets', cot2: 'Paint', field: 'Flowers' }[p.id] || p.name}</span></button>`;
-      }).join('')}${Gran.at ? `<span class="glint" style="left:${onMap(...Gran.at)[0] * 100}%;top:${onMap(...Gran.at)[1] * 100}%"><i data-i="folk:gran:34"></i></span>` : ''}${Dig.at ? `<span class="glint" style="left:${onMap(...Dig.at)[0] * 100}%;top:${onMap(...Dig.at)[1] * 100}%"><i data-i="icon:spade:26"></i></span>` : ''}${wanted().map((q) => `<span class="glint" style="left:${onMap(q.x, q.z)[0] * 100}%;top:${onMap(q.x, q.z)[1] * 100}%"><i data-i="folk:${q.r.id}:34"></i></span>`).join('')}${S.letter ? `<span class="glint" style="left:${onMap(...postTo())[0] * 100}%;top:calc(${onMap(...postTo())[1] * 100}% - 26px)"><i data-i="gift:letter:34"></i></span>` : ''}</div>`,
+        return `<button data-go="${p.id}" class="${navDot[p.page] ? 'dot' : ''}" style="left:${x * 100}%;top:${y * 100}%"><span>${{ cafe: 'Cafe', board: 'Notices', post: 'Post', beach: 'Beach', light: 'Lighthouse', bait: 'Bait shop', cot1: 'Pets', cot2: 'Paint', field: 'Flowers', quay: 'Quay' }[p.id] || p.name}</span></button>`;
+      }).join('')}${faces().map((q) => {
+        const [x, y] = onMap(...q.at);
+        return `<button data-face="${q.id}" class="face${q.pic ? ' glint' : ''}${q.big ? ' big' : ''}" aria-label="${q.name}" style="left:${x * 100}%;top:${q.up ? `calc(${y * 100}% - 26px)` : y * 100 + '%'}">${q.pic ? `<i data-i="${q.pic}"></i>` : ''}${q.big ? `<span>${q.name}</span>` : ''}</button>`;
+      }).join('')}</div>`,
     ],
     goals: () => [
       `Cove level ${coveLevel()}`,
@@ -5203,7 +5244,7 @@ let n = 0;
         ? `<div class="tabs">${Object.entries(group)
             .filter(([k]) => shown2(k) && (k !== 'staff' || staffUp()))
             .map(([k, n]) => `<button data-page="${k}" aria-pressed="${k === id}"${k !== id && OWN.includes(k) && navDot[k] ? ' class="dot"' : ''}>${n}</button>`)
-            .join('')}${id in ROOMS[0] && phase !== 'open' && S.total ? '<button data-decorate>Decorate</button>' : ''}</div>`
+            .join('')}${id in ROOMS[0] && phase !== 'open' && S.total ? '<button data-decorate="cafe">Decorate</button>' : ''}</div>`
         : REG[arg] ? '<div class="tabs"><button data-page="pals"><b aria-hidden="true">‹</b> Friends</button></div>' 
         : `<h2>${t}</h2>`) +
       (inBag ? '<button class="x" aria-label="Close"><i data-i="icon:close:30"></i></button>' : '') +
@@ -5244,7 +5285,7 @@ let n = 0;
     }
     m.scrollTop = typeof arg === 'object' ? 0 : (old ?? 0);
     showSought(m);
-    if (id === 'map') m.scrollLeft = onMap(S.letter ? postTo()[0] : Gran.at && !gigOn() ? Gran.at[0] : (wanted()[0] || (phase === 'open' ? { x: 0 } : mapAt())).x, 0)[0] * $('mapBox').offsetWidth - m.clientWidth / 2;
+    if (id === 'map') m.scrollLeft = onMap(S.letter ? postTo()[0] : stirs() ? -6.4 : Gran.at && !gigOn() ? Gran.at[0] : (wanted()[0] || (phase === 'open' ? { x: 0 } : mapAt())).x, 0)[0] * $('mapBox').offsetWidth - m.clientWidth / 2;
   }
   function closeSheet() {
     if (!$('sheet').hidden) Sound.play('close');
@@ -5335,16 +5376,19 @@ let n = 0;
       // the places on the map lie over each other: the name under the finger counts, or else the nearest picture
       const far = (q) => {
         const r = q.getBoundingClientRect(),
+          f = q.dataset.face !== undefined && Math.hypot((r.left + r.right) / 2 - e.clientX, (r.top + r.bottom) / 2 - e.clientY);
+        if (f !== false) return f < 24 ? f - 100 : 1e4 + f; // a face is small and lies on top: right on it counts before any name
+        const
           n = q.lastElementChild.getBoundingClientRect(),
           on = e.clientX >= n.left && e.clientX <= n.right && e.clientY >= n.top && e.clientY <= n.bottom;
         return on ? -1 : Math.hypot((r.left + r.right) / 2 - e.clientX, (r.top + r.bottom) / 2 - e.clientY);
       };
-      b = [...b.parentNode.querySelectorAll('[data-go]')].reduce((p, q) => (far(q) < far(p) ? q : p), b);
+      if (!e.target.closest('.big')) b = [...b.parentNode.querySelectorAll('[data-go], [data-face]')].reduce((p, q) => (far(q) < far(p) ? q : p), b);
     }
     const d = b.dataset;
     let won;
     // what is bought makes room for the next thing on the shelf: the second tap of a quick pair must not buy that too
-    if (e.detail && b.querySelector('.cost') && performance.now() - paidAt < 450) return;
+    if (e.detail && b.querySelector('.cost') && performance.now() - paidAt < 600) return;
     // nor may it take off again what it has just put on
     if (d.put || d.off) {
       if (e.detail && !atOnce && performance.now() - wornAt < 350) return;
@@ -5379,7 +5423,14 @@ let n = 0;
     }
     if ('decorate' in d) {
       Sound.play('tap');
-      return phase === 'decor' ? closeSheet() : decorate();
+      return phase === 'decor' ? closeSheet() : decorate(d.decorate === 'cafe' ? false : undefined);
+    }
+    if (d.face) {
+      const q = faces().find((q) => q.id === d.face);
+      if (!q) return;
+      Sound.play('tap');
+      closeSheet();
+      return meet(q);
     }
     if (d.go) {
       if (phase === 'open' || phase === 'decor') return toast('After closing!', 'icon:cup');
@@ -7854,7 +7905,21 @@ let n = 0;
       // no shop: walk up to the wall that was tapped
       return { x: house.x, z: house.z, r: 0.1 };
     }
-    return ground && { x: ground[0], z: ground[1], r: 0.1 };
+    if (!ground) return null;
+    // far out at sea, on the sleeping islet or a boat: down to the shore on this side, and look out
+    if (World.shoreD(ground[0], ground[1]) < -1.5) {
+      const y = Town.you,
+        L = Math.hypot(ground[0] - y.x, ground[1] - y.z);
+      let at = null;
+      for (let q = L; q > 0 && !at; q -= 0.5) {
+        const x = y.x + ((ground[0] - y.x) / L) * q,
+          z = y.z + ((ground[1] - y.z) / L) * q;
+        if (World.shoreD(x, z) > 1.2 && World.stands(x, z, 0.02)) at = [x, z];
+      }
+      at ||= [y.x, y.z]; // no shore between here and there: only a look
+      return { x: at[0], z: at[1], r: 0.3, look: [ground[0], ground[1]], fn: () => {} };
+    }
+    return { x: ground[0], z: ground[1], r: 0.1 };
   }
   const atWork = () => phase !== 'evening' && phase !== 'fest';
   const petsNow = () => {
@@ -7863,10 +7928,10 @@ let n = 0;
   };
   // the little tray under a pet: feed, water, play, dress
   let cared = null;
-  const love = (id, n) => {
+  const love = (id, n, quiet) => {
     const was = hearts5(id);
     S.care.love[id] = (S.care.love[id] || 0) + n;
-    if (hearts5(id) > was) later(1.2, () => (toast(`${PETS.find((p) => p.id === id).name} loves you more!`, 'pet:' + id), Sound.play('star')));
+    if (hearts5(id) > was && !quiet) later(1.2, () => (toast(`${PETS.find((p) => p.id === id).name} loves you more!`, 'pet:' + id), Sound.play('star')));
   };
   const bestFood = () => [...PET_FOOD].reverse().find((f) => S.care.food[f.id] > 0);
   function careBar(o) {
@@ -8304,7 +8369,8 @@ let n = 0;
     fond();
   }
   function fond() {
-    for (const id in S.pets) love(id, id === S.pet ? 2 : 1);
+    const me = S.pets[cared?.id] ? cared.id : S.pet; // whoever you are looking after: the others get their share without a word
+    for (const id in S.pets) love(id, id === me ? 2 : 1, id !== me);
     addXp(XP.heart);
     save();
     hudWas = '';
@@ -8752,7 +8818,7 @@ let n = 0;
       n = { b: b && b.id + b.className + JSON.stringify(b.dataset) + b.textContent, x: e.clientX, y: e.clientY, t: performance.now(), from: performance.now(), last: performance.now() };
     n.gap = n.t - pressed.last;
     // A finger that missed the button the first time is no double tap, and whoever keeps tapping gets through after a second.
-    if (n.b && pressed.b && n.b !== pressed.b && n.t - pressed.t < 450 && n.t - pressed.from < 900 && Math.hypot(n.x - pressed.x, n.y - pressed.y) < 30) {
+    if (n.b && pressed.b && n.b !== pressed.b && n.t - pressed.t < 600 && n.t - pressed.from < 1000 && Math.hypot(n.x - pressed.x, n.y - pressed.y) < 30) {
       e.stopPropagation();
       e.preventDefault();
       pressed.t = pressed.last = n.t;
@@ -9345,6 +9411,7 @@ let n = 0;
         },
         reach,
         tapAt,
+        carePet: (o) => careBar(o),
         away,
         metalMap,
         photoWish, gigOn, gig,
