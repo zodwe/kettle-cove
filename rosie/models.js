@@ -3117,7 +3117,7 @@ function animate(R, t, o = NO) {
     M.lap = R.skirt ? 0.15 : 0; // out in front of a long hem, not through it
     M.k0 += Math.sin(t * 2.3) * 0.12;
     M.k1 -= Math.sin(t * 2.3) * 0.12;
-    M.z -= R.back || 0; // a wide lap needs room before the table
+    M.z -= (R.back || 0) + (R.scoot || 0); // a wide lap needs room before the table
     if (R.perch) perch(t, o);
     else if (!o.act && !o.happy) {
       M.a0x -= 0.55;
@@ -3125,6 +3125,7 @@ function animate(R, t, o = NO) {
       M.a0e -= 0.5;
       M.a1e -= 0.5;
     }
+    if (!o.act) R.heave?.(); // how they come down on it, and what the belly does to the table (shove.js)
   }
   if (o.act === 'habit') {
     // their two favourite things, over and over
@@ -3224,7 +3225,7 @@ function animate(R, t, o = NO) {
   b.head.rotation.set(S.hx, S.hy, S.hz);
   const hr = b.head.rest;
   b.head.position.set(hr[0], hr[1] + S.hu, hr[2] + S.hf);
-  if (S.puff > 0.004 || R.puffed) b.head.scale.set(1 + S.puff * 0.28, 1 - S.puff * 0.03, 1 + S.puff * 0.05), (R.puffed = S.puff > 0.004);
+  if (Math.abs(S.puff) > 0.004 || R.puffed) b.head.scale.set(1 + S.puff * 0.28, 1 - S.puff * 0.03, 1 + S.puff * 0.05), (R.puffed = Math.abs(S.puff) > 0.004);
   if (b.arm0) {
     b.arm0.rotation.set(S.a0x, 0, -S.a0z);
     b.arm1.rotation.set(S.a1x, 0, S.a1z);

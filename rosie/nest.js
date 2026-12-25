@@ -1,11 +1,18 @@
 // Your own house, seen from inside like the cafe (room.js) and just as far away from the cove, on the other side (OX).
-// One wall is the treasure shelf: one small board to begin with, a bigger piece of furniture every time it is full. What is still out there stays a surprise.
+// The treasure shelf (gshelf...) is one small board to begin with, a bigger piece of furniture every time it is full; it stands along any wall. What is still out there stays a surprise.
 // What else stands here is yours to move about: homeware.js and decor.js make the pieces, room.js says what fits, decorate.js is the hand.
 const Nest = (() => {
   const { low, rod } = Houses.parts,
     OX = -300,
-    WOOD = '#a9714f',
-    PALE = '#e0b588',
+    // the treasure shelf in every colour: boards, sides, back, knobs
+    WOODS = {
+      gshelf: ['#e0b588', '#a9714f', '#94644c', '#c98d62'],
+      gshelfwhite: ['#fffaf0', '#efe2cf', '#dfcdb6', '#f0bd4e'],
+      gshelfsea: ['#bfe0e8', '#5b9db5', '#417f98', '#fff3dc'],
+      gshelfrose: ['#ffdce0', '#e790a0', '#c97286', '#fff3dc'],
+      gshelfsage: ['#dfe9cc', '#8fae78', '#718f5e', '#f0bd4e'],
+      gshelfplum: ['#e7dcf2', '#a78ac4', '#8a6ea8', '#ffd98a'],
+    },
     // [places in a row, rows]: there is always room for one more
     GROW = [[3, 1], [4, 2], [5, 3], [7, 4], [9, 5], [12, 5]],
     SHELF = { step: 0.45, y: 0.12, h: 0.615, z: 0.24 },
@@ -14,12 +21,15 @@ const Nest = (() => {
     still = matchMedia('(prefers-reduced-motion:reduce)').matches,
     // where everything stands on the first day: the shelf in the middle of the back wall, the bed to its right
     FIRST = [
+      { id: 'gshelf', x: -0.75, z: 0, r: 0 },
+      { id: 'hwin', x: 3.85, z: 0, r: 0 },
       { id: 'hbed', x: 3.85, z: 1.27, r: 0 },
       { id: 'hward', x: 4.48, z: 4.05, r: 3 },
       { id: 'hfire', x: -4.45, z: 2.55, r: 1 },
       { id: 'hchair', x: -3.75, z: 5.25, r: 1 },
       { id: 'hlamp', x: -4.5, z: 4.1, r: 0 },
       { id: 'hrug', x: 0, z: 4.25, r: 0 },
+      { id: 'hmat', x: 0, z: 6.78, r: 0 },
     ],
     SPOTS = [
       { id: 'bed', y: 0.6, r: 62 },
@@ -31,7 +41,6 @@ const Nest = (() => {
   let W = 9.8,
     D = 7.4,
     all = null,
-    view = [],
     live = [], // what moves
     parts = [], // while decorating, every piece by itself
     boxes = [], // [x, z, half width, half depth] that feet go round
@@ -39,13 +48,14 @@ const Nest = (() => {
     base = null, // the empty room, as room.js wants to know it
     items = [], // your treasures, in the order you found them: { id, x, y, z, g: the mesh }
     big = 0, // how far the shelf has grown
+    found = 0, // how many treasures stand on it
     key = '',
     bunks = null, // where pets sleep in evenings.js's two beds, the lower one first: [x, z, how high, which way is front]
     cover = null, // the blanket on your bed
     hop = null; // the one that was tapped: { g, t }
   const here = (x) => x > OX - 60 && x < OX + 60,
-    onWall = Room.onWall,
-    onRug = Room.onRug;
+    { onWall, onRug, solidOn } = Room,
+    isGems = (p) => BY[p.id]?.kind === 'gems';
   const shut = (x, z, r = 0.27) => {
     x -= OX;
     if (z > D + 1 || Math.abs(x) > W / 2 + 1) return true;
@@ -59,18 +69,17 @@ const Nest = (() => {
   /* ---------- where things may stand ---------- */
   function plan(size) {
     [W, D] = NESTS[size].size;
-    const s = wide() / 2 + 0.1,
-      x = shelfX();
-    return {
-      w: W, d: D, rugs: 1.2, solid: [], bare: [],
-      keep: [[x, 0.55, Math.max(0.7, s), 0.55], [0, D - 0.4, 1.05, 0.5]], // in front of the shelf, and the door
-      hung: { 0: [[x - s, x + s], [win() - 1.0, win() + 1.0]], 1: [], 3: [] },
-    };
+    return { w: W, d: D, rugs: 0, solid: [], bare: [], keep: [[0, D - 0.4, 1.05, 0.5]] /* the door */, hung: { 0: [], 1: [], 3: [] } };
   }
   const stage = (n) => { const i = GROW.findIndex(([a, b]) => a * b > n); return i < 0 ? GROW.length - 1 : i; },
     wide = () => GROW[big][0] * SHELF.step + 0.5,
-    shelfX = () => -W / 2 + 4.15,
-    win = () => W / 2 - 1.05, // the window over the bed
+    // it grows by itself: what everybody else has to know about it
+    sized = () => HOMEWARE.filter(isGems).forEach((x) => Object.assign(x, big ? { w: wide() + 0.1, low: 0, top: boardY(GROW[big][1]) + 0.3 } : { w: wide() + 0.1, low: -0.85, top: 1.95 })),
+    first = (size) => ({ id: 'gshelf', x: -NESTS[size].size[0] / 2 + 4.15, z: 0, r: 0 }),
+    // the floor in front of it, where you stand to look
+    before = (p) => (p.r ? [(p.r === 1 ? -1 : 1) * (W / 2 - 0.55), p.z, 0.55, Math.max(0.7, wide() / 2 + 0.1)] : [p.x, 0.55, Math.max(0.7, wide() / 2 + 0.1), 0.55]),
+    // from the shelf into the room: a along the wall, b away from it
+    off = (p, a, b) => (p.r === 1 ? [-W / 2 + b, p.z - a] : p.r === 3 ? [W / 2 - b, p.z + a] : [p.x + a, b]),
     front = (p) => [Math.sin(((p.r || 0) * Math.PI) / 2), Math.cos(((p.r || 0) * Math.PI) / 2)];
   // places to stand beside a piece, the best first
   function around(p, sides) {
@@ -90,7 +99,7 @@ const Nest = (() => {
   // feet learn where everything is, and where you stand to use it. Can it all be reached?
   let ok = true;
   function stand(T, L) {
-    boxes = L.filter((p) => !onWall(p) && !onRug(p)).map(Room.foot);
+    boxes = L.filter(solidOn).map(Room.foot);
     lay();
     const can = flood(OX, D - 0.7),
       go = (s, C, x, z) => {
@@ -103,11 +112,12 @@ const Nest = (() => {
       },
       bed = kind('bed', L),
       ward = kind('ward', L),
-      pet = L.find((p) => p.id === 'hpet');
+      pet = L.find((p) => p.id === 'hpet'),
+      gems = L.find(isGems);
     ok = true;
     for (const s of SPOTS) {
       s.spot = null;
-      if (s.id === 'gems') (s.at = [shelfX(), 1.35]), (s.x = shelfX()), (s.z = 0.3), (s.on = true);
+      if (s.id === 'gems') (s.on = !!gems) && ((s.at = off(gems, 0, 1.35)), ([s.x, s.z] = off(gems, 0, 0.3)));
       else if (s.id === 'out') (s.at = [0, D - 0.5]), (s.x = 0), (s.z = D + 0.4), (s.on = true);
       else {
         const p = s.id === 'bed' ? bed : s.id === 'wear' ? ward : pet;
@@ -115,60 +125,91 @@ const Nest = (() => {
         else if (!go(s, around(p, s.id === 'bed'), p.x, p.z)) ok = false;
       }
     }
-    if (![-1, 0, 1].every((q) => can(OX + shelfX() + q * (wide() / 2 - 0.9), 1.35, 0.6))) ok = false;
+    if (gems && ![-1, 0, 1].every((q) => { const [x, z] = off(gems, q * Math.max(0, wide() / 2 - 0.9), 1.35); return can(OX + x, z, 0.6); })) ok = false;
   }
   const open = () => ok,
-    fits = (p, L, B = base) => !(BY[p.id].kind === 'bed' && p.r === 2) && Room.fits(p, L, B), // your head never lies towards the camera
-    nearest = (p, L, B = base, good = () => true) => Room.nearest(p, L, B, (q) => fits(q, L, B) && good(q));
+    fits = (p, L, B = base) => {
+      const gems = L.find((o) => o !== p && isGems(o));
+      if (!isGems(p)) return !(BY[p.id].kind === 'bed' && p.r === 2) /* your head never lies towards the camera */ && Room.fits(p, L, gems ? { ...B, keep: [...B.keep, before(gems)] } : B);
+      const h = BY[p.id].w / 2,
+        c = p.r ? p.z : p.x;
+      if (gems || ![0, 1, 3].includes(p.r) || (p.r ? c - h < 0.05 || c + h > D - 0.3 : Math.abs(c) + h > W / 2)) return false;
+      if (!big && p.r && Room.slope(c + h, D) < 1.95) return false; // a board needs a wall behind it
+      const f = before(p);
+      return ![...B.keep, ...L.filter((o) => o !== p && solidOn(o)).map(Room.foot)].some((k) => Room.meet(f, k)) && !L.some((o) => o !== p && onWall(o) && o.r === p.r && Math.abs((o.r ? o.z : o.x) - c) < h + BY[o.id].w / 2 + 0.05);
+    },
+    nearest = (p, L, B = base, good = () => true) => {
+      if (!isGems(p)) {
+        const gems = L.find((o) => o !== p && isGems(o));
+        return Room.nearest(p, L, gems ? { ...B, keep: [...B.keep, before(gems)] } : B, (q) => fits(q, L, B) && good(q));
+      }
+      const C = [];
+      for (const r of [0, 1, 3])
+        for (let c = r ? 0.5 : -W / 2; c < (r ? D : W / 2); c += 0.25) {
+          const q = { ...p, x: r ? 0 : c, z: r ? c : 0, r };
+          if (fits(q, L, B)) C.push([(r === (p.r || 0) ? 0 : 9) + Math.abs(c - (p.r ? p.z : p.x)), q]);
+        }
+      return C.sort((a, b) => a[0] - b[0]).find(([, q]) => good(q))?.[1] || null;
+    };
   // a saved house put right: a new size, or a bed for your pet that needs a corner
   function settle(size, L) {
     base = plan(size);
-    const out = [];
-    for (const p of [...L].sort((a, b) => !!BY[b.id]?.kind - !!BY[a.id]?.kind)) {
-      if (!BY[p.id] || out.some((q) => q.id === p.id)) continue;
-      const q = fits(p, out) ? p : nearest(p, out);
-      if (q) out.push({ id: q.id, x: q.x, z: q.z, r: q.r || 0 });
+    const out = [],
+      rank = (p) => (isGems(p) ? 0 : BY[p.id].kind ? 1 : Fittings.on(p) ? 3 : 2), // the shelf first, then bed and wardrobe, last what stands on shelves
+      entry = (q) => ({ id: q.id, ...Fittings.spot(q) });
+    L = L.filter((p) => BY[p.id]);
+    for (const p of (L.some(isGems) ? [...L] : [first(size), ...L]).sort((a, b) => rank(a) - rank(b))) {
+      if (out.some((q) => q.id === p.id || (isGems(p) && isGems(q)))) continue;
+      const q = fits(p, out) ? p : nearest(p, out) || (isGems(p) && p); // your treasures always have a shelf
+      if (q) out.push(entry(q));
     }
     stand([], out);
-    const off = [];
+    const away = [];
     for (let i = out.length; i-- && !ok; ) {
-      if (BY[out[i].id].kind || out[i].id === 'hpet' || onWall(out[i]) || onRug(out[i])) continue;
-      off.unshift(...out.splice(i, 1));
+      if (BY[out[i].id].kind || out[i].id === 'hpet' || !solidOn(out[i])) continue;
+      away.unshift(...out.splice(i, 1));
       stand([], out);
     }
     // only what is in the way goes into its box: the rest stands where it was, or close by
     let asks = 40;
-    for (const p of off) {
+    for (const p of away) {
       const way = (q) => (stand([], [...out, q]), ok),
         q = way(p) ? p : asks > 0 && nearest(p, out, base, (q) => asks-- > 0 && way(q));
-      if (q) out.push({ id: q.id, x: q.x, z: q.z, r: q.r || 0 });
+      if (q) out.push(entry(q));
     }
-    if (off.length) stand([], out);
-    return out;
+    if (away.length) stand([], out);
+    return Fittings.sync(out, api);
   }
   // a bigger house: what stood along the right and the front wall moves along with it
   function grow(from, to, L) {
     const [w, d] = NESTS[from].size,
       [W2, D2] = NESTS[to].size;
-    return L.map((p) => ({ ...p, x: p.x > w / 4 ? p.x + (W2 - w) / 2 : p.x < -w / 4 ? p.x - (W2 - w) / 2 : p.x, z: p.z > d * 0.62 ? p.z + D2 - d : p.z }));
+    return L.map((p) => ({ ...p, x: p.x > w / 4 ? p.x + (W2 - w) / 2 : p.x < -w / 4 ? p.x - (W2 - w) / 2 : p.x, z: p.z > d * 0.62 ? p.z + D2 - d : p.z })); // what stands on a shelf finds it again by itself (Fittings.sync)
   }
   function put(g, p) {
+    if (Fittings.on(p)) return Fittings.put(g, p, parts.length ? parts : now.decor, api);
+    if (isGems(p)) {
+      const [x, z] = off(p, 0, 0);
+      return g.position.set(x, 0, z), g.rotation.set(0, ((p.r || 0) * Math.PI) / 2, 0);
+    }
     const wall = onWall(p);
     g.position.set(wall && p.r ? (p.r === 1 ? -W / 2 : W / 2) : p.x, wall ? Room.hang(p, base) || 1.7 : onRug(p) ? 0.004 : 0, wall && !p.r ? 0 : p.z);
     g.rotation.y = ((p.r || 0) * Math.PI) / 2;
     if (wall) Room.lean(g, p, g.position.y);
   }
-  // the top row fills first, from the left
+  // the top row fills first, from the left; counted from the middle of the shelf
   const place = (i) => {
     const [n, rows] = GROW[big];
-    return [shelfX() + ((i % n) - (n - 1) / 2) * SHELF.step, boardY(rows - 1 - Math.floor(i / n)) + 0.045, SHELF.z];
+    return [((i % n) - (n - 1) / 2) * SHELF.step, boardY(rows - 1 - Math.floor(i / n)) + 0.045, SHELF.z];
   };
   const boardY = (row) => (big ? SHELF.y + row * SHELF.h : 1.28);
-  function shelf(k) {
-    const { h } = SHELF,
+  // Places for other things, the last one first: treasures come from the other end. Once they meet, the shelf grows, and at its longest treasures go first.
+  const slots = () => { const all = GROW[big][0] * GROW[big][1]; return Array.from({ length: Math.max(0, all - found) }, (_, i) => place(all - 1 - i)); };
+  function shelf(k, id = 'gshelf') {
+    const [PALE, WOOD, BACK, KNOB] = WOODS[id],
       [, rows] = GROW[big],
       w = wide(),
-      x = shelfX();
+      x = 0;
     if (!big) {
       // one board on two brackets, put up by yourself
       k.lo(PALE, [x, 1.28, 0.22], w, 0.08, 0.42, 0.03);
@@ -179,15 +220,15 @@ const Nest = (() => {
       return;
     }
     const top = boardY(rows);
-    k.lo('#94644c', [x, top / 2, 0.05], w, top, 0.08, 0.03);
+    k.lo(BACK, [x, top / 2, 0.05], w, top, 0.08, 0.03);
     for (const s of [-1, 1]) {
       k.lo(WOOD, [x + s * (w / 2), top / 2 + 0.05, 0.22], 0.13, top + 0.1, 0.44, 0.04);
-      k.e('#c98d62', [x + s * (w / 2), top + 0.17, 0.22], [0.09, 0.09, 0.09]);
+      k.e(KNOB, [x + s * (w / 2), top + 0.17, 0.22], [0.09, 0.09, 0.09]);
     }
     for (let i = 0; i <= rows; i++) k.lo(i === rows ? WOOD : PALE, [x, boardY(i), 0.22], w + (i === rows ? 0.35 : 0), i === rows ? 0.13 : 0.075, i === rows ? 0.56 : 0.42, 0.03);
     // the grandest ones have a carved crest: a shell between two waves
     if (big > 2) {
-      k.e('#c98d62', [x, top + 0.14, 0.16], [0.34, 0.2, 0.06]);
+      k.e(KNOB, [x, top + 0.14, 0.16], [0.34, 0.2, 0.06]);
       for (let i = -2; i < 3; i++) rod(k, PALE, [[x, top + 0.07, 0.225], [x + i * 0.11, top + 0.27 - Math.abs(i) * 0.035, 0.215]], 0.018, 4);
       for (const s of [-1, 1]) k.e(WOOD, [x + s * 0.44, top + 0.09, 0.16], [0.2, 0.09, 0.05], [0, 0, -s * 0.25]);
     }
@@ -220,34 +261,38 @@ const Nest = (() => {
       World.scene.remove(all);
       all.traverse((q) => q.geometry && !q.userData.keep && q.geometry.dispose()); // shared shapes are simply sent again
     }
-    big = stage(Object.keys(o.gems).length);
+    found = Object.keys(o.gems).filter((id) => Treasure.BY[id]).length;
+    big = Math.max(stage(found), GROW.findIndex(([a, b], i) => i === GROW.length - 1 || a * b >= found + o.put.filter((p) => p.s === 'gems').length));
+    sized();
     const mine = settle(o.size, o.pets ? (o.put.some((p) => p.id === 'hpet') ? o.put : [...o.put, { id: 'hpet', x: W / 2 - 1, z: 5.6, r: 0 }]) : o.put.filter((p) => p.id !== 'hpet')),
       g = new THREE.Group(),
       k = new Kit();
     now = { T: [], places: {}, decor: mine };
     bunks = bunksOf(mine.find((p) => p.id === 'hbunk'));
     all = g;
-    view = [];
     items = [];
     live = [];
     parts = [];
     cover = null;
     g.add(Room.shell(k, 'home', { w: W, d: D, season: o.season, wall: o.wall, floor: o.floor, live }));
-    shelf(k);
-    Object.keys(o.gems).filter((id) => Treasure.BY[id]).forEach((id, i) => {
-      const [x, y, z] = place(i),
-        m = Treasure.model(id);
-      m.position.set(x, y, z);
-      m.scale.setScalar(SIZE);
-      m.rotation.y = -(x - shelfX()) * 0.05;
-      g.add(m);
-      items.push({ id, x, y, z, g: m });
-    });
     for (const p of mine) {
       const m = new THREE.Group();
       put(m, p);
+      if (isGems(p)) {
+        m.updateMatrix();
+        Object.keys(o.gems).filter((id) => Treasure.BY[id]).forEach((id, i) => {
+          const at = place(i),
+            q = Treasure.model(id),
+            [x, y, z] = new THREE.Vector3(...at).applyMatrix4(m.matrix).toArray();
+          q.position.set(...at);
+          q.scale.setScalar(SIZE);
+          q.rotation.y = -at[0] * 0.05;
+          m.add(q);
+          items.push({ id, x, y, z, g: q, at: off(p, at[0], 1.35) });
+        });
+      }
       if (p.id === 'hpet') m.add(petCorner(o.bed));
-      else if (o.loose) m.add(Decor.model(p.id, o.season, live), ...(onWall(p) || onRug(p) ? [] : [RoomLight.shade([RoomLight.foot(BY[p.id])])]));
+      else if (o.loose) m.add(Decor.model(p.id, o.season, live), ...(!solidOn(p) ? [] : [RoomLight.shade([RoomLight.foot(BY[p.id])])]));
       else {
         k.push(m.position.x, m.position.y, m.position.z, m.rotation.y).push(0, 0, 0, 0, 1, m.rotation.x);
         Decor.MAKE[p.id](k, o.season);
@@ -259,20 +304,13 @@ const Nest = (() => {
       if (o.loose) parts.push({ ...p, g: m });
       if (m.children.length) g.add(m);
     }
-    Room.bits.rug(k, 0, D - 0.62, 0.72, 0.36, ['#8a9a4a', '#d9c98a', '#8a9a4a']); // the doormat
-    // a window over the bed
-    k.push(win(), 2.0, 0.02);
-    Outlook.frame(k, 1.05, 0.8, { season: o.season, curtain: '#fdf0dc', trim: '#9fc6c2' });
-    k.pop();
-    const pane = Outlook.pane(1.05, 0.8, view, o.season);
-    pane.position.set(win(), 2.0, 0.08);
-    g.add(pane);
     RoomLight.corners(k, W, D);
     const plain = k.mesh('dry');
     g.add(plain);
     // while you decorate, each piece carries its own shade about; otherwise the room finds it for all of them
     const glow = RoomLight.shining(mine.map((p) => (onWall(p) ? { ...p, x: p.r ? (p.r === 1 ? -W / 2 : W / 2) : p.x, z: p.r ? p.z : 0, y: Room.hang(p, base) || 1.7 } : p)));
-    glow.push([shelfX(), 1.5, 0.7, 2.8, 0.55, 0, 0]); // your treasures never stand in the dark
+    const chest = mine.find(isGems);
+    if (chest) { const [x, z] = off(chest, 0, 0.7); glow.push([x, 1.5, z, 2.8, 0.55, 0, 0]); } // your treasures never stand in the dark
     if (o.loose) for (const q of parts) g.remove(q.g);
     RoomLight.room(g, 'home', OX, W, D, glow);
     if (o.loose) for (const q of parts) g.add(q.g);
@@ -284,10 +322,7 @@ const Nest = (() => {
     light();
   }
   function light() {
-    if (!World.ku || !view.length) return;
-    Room.light(World, view);
-    const own = all.getObjectByName('pane'); // the window seat brings a window of its own
-    if (own) Room.light(World, own.looks);
+    if (World.ku) Room.light(World, Fittings.panes(all)); // every window, and the one over the window seat
   }
   function move(t) {
     if (!World.indoors || !all?.visible) return;
@@ -324,10 +359,14 @@ const Nest = (() => {
       s = SPOTS[0];
     return { x: OX + p.x, z: p.z, yaw: ((p.r || 0) * Math.PI) / 2, side: [OX + s.at[0], s.at[1]] };
   }
-  return {
-    OX, SPOTS, FIRST, stage, here, shut, collide, path, build, light, move, at, show, grow,
+  // the shelf changes its colour: the treasures move from one to the other
+  function dress(p) {
+    if (isGems(p)) for (const q of items) p.g.add(q.g);
+  }
+  const api = {
+    OX, SPOTS, FIRST, slots, shelf, dress, first, stage, here, shut, collide, path, build, move, at, show, grow,
     // the same as room.js offers decorate.js
-    fits, nearest, stand, open, place: put, snap: Room.snap, onWall, onRug, foot: Room.foot, PLACES: [], mat: null, home: true,
+    fits, nearest, stand, open, place: put, snap: Room.snap, onWall, onRug, bigRug: Room.bigRug, solidOn, STEP: null, light, foot: Room.foot, PLACES: [], mat: null, home: true,
     // under: what happens under your blanket (homeware.js)
     quilt: (o, t) => cover?.set(o, t),
     get bed() { return bed(); },
@@ -336,4 +375,6 @@ const Nest = (() => {
     get W() { return W; }, get D() { return D; }, get w() { return W; }, get d() { return D; },
     get items() { return items; }, get group() { return all; }, get parts() { return parts; }, get base() { return base; }, get now() { return now; }, get live() { return live; },
   };
+  for (const x of HOMEWARE.filter(isGems)) Decor.MAKE[x.id] = (k) => shelf(k, x.id);
+  return api;
 })();

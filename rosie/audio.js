@@ -259,6 +259,111 @@ const Sound = (() => {
       for (let i = 0; i < 16; i++) add(x, env(filt(hiss(0.09, q), 1700 + q() * 2200, 1.4), (t) => Math.sin(Math.PI * Math.min(1, t / 0.085)) ** 2), 0.3 + q(), q() * 0.42);
       return done(x, 0.02, 0.1);
     },
+    /* mouths: what food says when it is bitten, and drinks when they go down */
+    // hard and dry: a handful of small cracks, the big ones first
+    crunch(q) {
+      const x = blank(0.24);
+      for (let i = 0; i < 13; i++) add(x, env(filt(hiss(0.03, q), 900 + q() * 1900, 1.6), (t) => Math.exp(-t * 150)), (1 - i / 16) * (0.5 + q()), q() * q() * 0.17);
+      ring(x, 260, 0.25, 0.018);
+      return done(x, 0.002, 0.05);
+    },
+    // thin and light, like the first bite of a wafer
+    crisp(q) {
+      const x = blank(0.2);
+      for (let i = 0; i < 9; i++) add(x, env(filt(hiss(0.018, q), 2600 + q() * 2600, 2), (t) => Math.exp(-t * 230)), 0.4 + q() * 0.8, i * 0.013 + q() * 0.012);
+      return done(x, 0.002, 0.04);
+    },
+    // one clean crack: sugar, a pod, chocolate
+    snap(q) {
+      const x = blank(0.14);
+      ring(x, 880, 0.7, 0.012);
+      ring(x, 1510, 0.4, 0.008);
+      return done(add(x, env(filt(hiss(0.05, q), 3000, 1.1), (t) => Math.exp(-t * 120)), 1.2), 0.001, 0.04);
+    },
+    // soft: lips close over it
+    munch(q) {
+      const x = env(filt(hiss(0.17, q), (t) => 420 + 900 * Math.sin(Math.min(1, t / 0.15) * Math.PI), 2.4), (t) => Math.sin(Math.PI * Math.min(1, t / 0.16)) ** 1.4);
+      const y = blank(0.17);
+      ring(y, 175, 0.4, 0.03);
+      return done(add(x, y, 1), 0.01, 0.04);
+    },
+    // wet and round: jelly, cream, rice
+    squish(q) {
+      const x = blank(0.2);
+      let p = 0;
+      const n = hiss(0.2, q);
+      for (let i = 0; i < x.length; i++) {
+        const t = i / SR,
+          k = Math.min(1, t / 0.15);
+        p += (TAU * (300 + 330 * Math.sin(k * Math.PI) + 45 * n[i])) / SR;
+        x[i] = Math.sin(p) * Math.sin(Math.PI * k) * (0.7 + 0.3 * Math.sin(t * 240));
+      }
+      return done(x, 0.01, 0.04);
+    },
+    // air and noodles: it climbs until it is in
+    slurp(q) {
+      const x = env(filt(hiss(0.42, q), (t) => 750 + 2300 * Math.min(1, t / 0.36) ** 1.6, 3.2), (t) => Math.sin(Math.PI * Math.min(1, t / 0.41)) ** 0.7 * (0.65 + 0.35 * Math.sin(t * 170 + 5 * Math.sin(t * 23))));
+      return done(x, 0.03, 0.04);
+    },
+    // hardly anything: a little air over hot tea
+    sip(q) {
+      const x = env(filt(hiss(0.2, q), (t) => 1700 + 1500 * Math.min(1, t / 0.18), 4), (t) => Math.sin(Math.PI * Math.min(1, t / 0.19)) ** 1.2);
+      return done(x, 0.02, 0.04);
+    },
+    // down it goes: a drop that falls in a bottle
+    gulp() {
+      const x = blank(0.2);
+      let p = 0;
+      for (let i = 0; i < x.length; i++) {
+        const t = i / SR,
+          k = Math.min(1, t / 0.075);
+        p += (TAU * (430 - 220 * k + (t > 0.075 ? 380 * Math.min(1, (t - 0.075) / 0.07) : 0))) / SR;
+        x[i] = Math.sin(p) * Math.min(1, t / 0.01) * (t < 0.075 ? 1 : 0.55) * Math.exp(-t * 9);
+      }
+      return done(x, 0.006, 0.05);
+    },
+    // a tongue
+    lick(q) {
+      const x = env(filt(hiss(0.1, q), (t) => 1100 + 1400 * t * 10, 3), (t) => Math.sin(Math.PI * Math.min(1, t / 0.095)));
+      ring(x, 640, 0.3, 0.012);
+      return done(x, 0.006, 0.03);
+    },
+    // the end of a straw: bubbles that find no more to drink
+    rattle(q) {
+      const x = blank(0.62);
+      for (let i = 0; i < 17; i++) {
+        const y = blank(0.05),
+          f = 260 + q() * 420;
+        let p = 0;
+        for (let j = 0; j < y.length; j++) {
+          const t = j / SR;
+          p += (TAU * (f + 5200 * t)) / SR;
+          y[j] = Math.sin(p) * Math.sin(Math.PI * Math.min(1, t / 0.045));
+        }
+        add(x, y, 0.5 + q() * 0.6, i * 0.032 + q() * 0.02);
+      }
+      return done(add(x, env(filt(hiss(0.6, q), 1500, 1.6), (t) => Math.sin(Math.PI * Math.min(1, t / 0.58))), 0.35), 0.01, 0.06);
+    },
+    // blowing into it
+    blub(q) {
+      const x = blank(0.5);
+      for (let i = 0; i < 7; i++) add(x, NOISES.plop(), 0.6 + q() * 0.4, i * 0.055 + q() * 0.015);
+      return done(x, 0.004, 0.06);
+    },
+    // oh, pardon
+    burp() {
+      const x = blank(0.3);
+      let p = 0;
+      for (let i = 0; i < x.length; i++) {
+        const t = i / SR,
+          f = 118 + 46 * Math.sin(Math.min(1, t / 0.26) * Math.PI);
+        p += (TAU * f) / SR;
+        const pulse = 0.5 + 0.5 * Math.sin(p * 0.25);
+        x[i] = (Math.sin(p) + 0.8 * Math.sin(2 * p) + 0.7 * Math.sin(3 * p) + 0.45 * Math.sin(4 * p) + 0.25 * Math.sin(5 * p)) * Math.sin(Math.PI * Math.min(1, t / 0.28)) ** 0.6 * (0.6 + 0.4 * pulse);
+      }
+      return done(filt(x, 900, 0.8, 'low'), 0.015, 0.05);
+    },
+    puff: (q) => done(env(filt(hiss(0.4, q), 900, 0.8), (t) => Math.sin(Math.PI * Math.min(1, t / 0.38)) ** 1.5), 0.03, 0.08),
     // axe on a log: low knock and a crack
     // a pair of scissors: two blades, a breath apart
     snip(q) {
@@ -1120,6 +1225,12 @@ const Sound = (() => {
       N('uke', 76, t + 0.42, 0.3, 0.16);
     },
     scrub: (t) => X('rustle', t, 0.16, { rate: 1.7 * vary(0.12) }),
+    // a table is pushed: wood over boards, and what stands on it rattles
+    shove: (t, i = 0, k = 1) => {
+      X('grass', t, 0.3 * k, { rate: 0.55 * vary(0.05) });
+      X('brush', t + 0.02, 0.1 * k, { rate: 0.4 * vary(0.08), len: 0.2 });
+      for (let n = 0; n < 3; n++) X('clink', t + 0.03 + n * 0.055, 0.05 * k * (1 - n * 0.25), { rate: 1.5 + i * 0.12 + n * 0.16 });
+    },
     clean: (t) => run('pno', [79, 84, 88], t, 0.06, 0.4, 0.13),
     cloth: (t) => X('rustle', t, 0.14, { rate: 0.75 * vary(0.1) }),
     thud: (t) => X('grass', t, 0.24, { rate: 0.8 * vary() }),
@@ -1211,6 +1322,109 @@ const Sound = (() => {
       if (end) spoken = at;
     }
     dip(0.8, at - t);
+  }
+
+  /* ---------- at the table ----------
+     A bite is the noise of the food, chewed the way this one chews, with a small "nom" on their own instrument.
+     MEAL: [noise, how high] and what comes with it. MOUTH: [how high, seconds between chews, steps of the noms, how loud those are] */
+  const MEAL = {
+      biscuit: ['crunch', 1.1], shell: ['munch', 1.2, 'crisp', 0.8], toast: ['crunch', 0.92, 'squish', 0.9], popcorn: ['crisp', 1.25, 'munch', 1.6], fishchips: ['crisp', 0.85, 'munch', 0.85], pie: ['munch', 0.8, 'crunch', 0.75], toastie: ['crunch', 0.8, 'slurp', 1.5],
+      waffle: ['crisp', 0.72, 'squish', 1.1], icecream: ['lick', 1, 'squish', 1.5], corn: ['crunch', 1.45, 'squish', 1.7], pizza: ['munch', 0.7, 'slurp', 1.25], cupcake: ['squish', 1.25, 'munch', 1.35], chowder: ['slurp', 0.72], sushi: ['squish', 0.8, 'crisp', 1.05], shortbread: ['crunch', 0.7, 'munch', 1.05],
+      noodles: ['slurp', 1.05, 'slurp', 1.3], pretzel: ['snap', 0.75, 'crunch', 0.95], pancake: ['munch', 0.92, 'squish', 0.75], smores: ['snap', 1.1, 'squish', 0.68], sundae: ['lick', 0.85, 'crisp', 1.4], crumpet: ['munch', 1.05, 'lick', 0.75], omelette: ['squish', 0.95, 'munch', 0.95], crab: ['munch', 1.12, 'crunch', 1.25],
+      swirl: ['munch', 0.86, 'lick', 1.15], peach: ['crisp', 1.6, 'slurp', 1.7], taco: ['crunch', 1.25, 'crisp', 0.95], macaron: ['crisp', 1.12, 'squish', 1.35], dipped: ['snap', 1.35, 'squish', 1.2], curry: ['slurp', 0.85, 'munch', 0.75], parfait: ['squish', 1.4, 'crisp', 1.5], croissant: ['crisp', 0.95, 'munch', 1.25],
+      iceberg: ['lick', 1.25, 'slurp', 1.15], skewers: ['snap', 0.6, 'munch', 1.0], tart: ['crunch', 1.0, 'squish', 1.05], dumpling: ['squish', 0.7, 'slurp', 1.4], lolly: ['lick', 1.45, 'snap', 1.6], paella: ['munch', 1.3, 'crunch', 1.6], lobster: ['snap', 0.5, 'squish', 0.85], souffle: ['squish', 1.55, 'puff', 1.4],
+      star: ['squish', 1.75, 'squish', 2.1], cake: ['munch', 1.45, 'squish', 1.45], crumble: ['crunch', 0.85, 'munch', 0.9], buns: ['munch', 0.96, 'crisp', 1.75], trifle: ['squish', 1.15, 'lick', 0.95],
+    },
+    MOUTH = {
+      pell: [1.3, [0.09, 0.09, 0.09], [0, 0, 4], 0.6], // tock tock tock
+      bram: [0.68, [0.24, 0.28], [0, -1], 1],
+      finlo: [1, [0.12, 0.2], [2, 0], 0.9],
+      thimble: [1.35, [0.16], [4, 2], 0.7],
+      nim: [1.15, [0.3], [3, 0], 0.7],
+      juniper: [1.2, [0.1, 0.14, 0.1], [0, 2, 4], 0.9],
+      marlo: [0.74, [0.2, 0.2, 0.2], [0, 1, 0], 0.7],
+      quill: [0.88, [0.34], [2, -2], 0.8],
+      hush: [1.5, [0.13, 0.13], [4, 5], 0.5],
+      poppy: [1.25, [0.08, 0.16, 0.08], [2, 5, 2], 0.7],
+      tumble: [0.62, [0.42], [0, 0], 1],
+      basil: [1.05, [0.15, 0.15], [3, 1], 0.75],
+      olive: [0.95, [0.26, 0.13], [4, 1], 0.7],
+      burl: [0.56, [0.17, 0.17, 0.3], [0, 0, -2], 1.1],
+      mabel: [1.08, [0.19, 0.11], [0, 3], 0.8],
+      nutmeg: [1.55, [0.055, 0.055, 0.055, 0.055, 0.055], [5, 4, 5], 0.7],
+      swatch: [0.84, [0.22, 0.34], [3, 0], 0.85],
+      truffle: [1.4, [0.11, 0.07, 0.11], [2, 4, 5], 0.7],
+      curtis: [0.9, [0.14, 0.24], [5, 0], 0.7],
+      rory: [0.7, [0.27, 0.13], [0, 4], 0.9],
+      iris: [1.12, [0.38], [5, -1], 0.7],
+      rusty: [0.78, [0.12, 0.12, 0.26], [1, 0, 1], 0.9],
+      penny: [1.02, [0.1, 0.1, 0.2, 0.1], [0, 4, 0], 0.65],
+      gran: [0.98, [0.21, 0.21], [1, 2], 0.7],
+      you: [1.1, [0.15, 0.18], [0, 2], 0.8],
+      // the visitors: [..., which instrument]
+      cat: [1.18, [0.18, 0.12], [2, 3], 0.7, '~1'],
+      rabbit: [1.48, [0.065, 0.065, 0.065, 0.065], [4, 4], 0.6, '~0'],
+      otter: [1.06, [0.11, 0.19, 0.11], [1, 3, 1], 0.7, '~2'],
+      bear: [0.6, [0.25, 0.25], [-3, -3], 1, '~2'],
+      fox: [0.94, [0.16, 0.3], [3, 2], 0.7, '~0'],
+      frog: [0.8, [0.09, 0.32], [-2, 3], 0.9, '~2'],
+      mouse: [1.7, [0.05, 0.05, 0.05, 0.09, 0.05], [6, 5], 0.55, '~1'],
+      hedgehog: [1.28, [0.13, 0.07, 0.13], [2, -1], 0.7, '~0'],
+    },
+    mouthOf = (who) => MOUTH[who] || MOUTH.you,
+    // one short note of their own, mouth shut
+    nom = (who, step, t, len, vol, bend = 0) => {
+      const id = VOICES[who] ? who : mouthOf(who)[4] || 'you',
+        V = voiceOf(id),
+        m = fit(V[0] + [0, 2, 4, 7, 9][((step % 5) + 5) % 5] + 12 * Math.floor(step / 5), t);
+      shot(`say:${id}`, t, V[3] * vol, fxOut, { rate: 2 ** ((m - V[0]) / 12), len, rise: 0.012, fall: 0.07, bend });
+    };
+  let fed = []; // when the last bites were: a full cafe must not sound like a stable
+  const crowded = (t) => ((fed = fed.filter((a) => a > t - 0.8)), fed.length > 3 || (fed.push(t), false));
+  // who: a friend, or what a visitor is; i: which bite; last: the plate is empty; tune: a stranger's own shade, -1 to 1
+  function bite(t, who, dish, i = 0, last = false, tune = 0) {
+    if (crowded(t)) return;
+    const [a, high, b, also] = MEAL[dish] || ['munch', 1],
+      [size, gaps, steps, loud] = mouthOf(who),
+      r = size ** 0.7 * (1 + tune * 0.06),
+      v = 0.13;
+    X(a, t, v, { rate: r * high * vary(0.04) });
+    if (b) X(b, t + 0.05 + 0.03 / size, v * 0.55, { rate: r * also * vary(0.04) });
+    let at = t + 0.1;
+    gaps.forEach((g, n) => {
+      at += g * (0.95 + rnd() * 0.1);
+      X(n % 2 && b ? b : 'munch', at, v * (0.5 - n * 0.05), { rate: r * (n % 2 && b ? also : 1.05 + n * 0.04) * vary(0.05) });
+    });
+    // nom, nom. The last one is swallowed, and was good
+    const s = steps[i % steps.length];
+    nom(who, s, t + 0.1 + gaps[0], 0.09, 0.05 * loud);
+    if (last) X('gulp', at + 0.16, 0.08, { rate: r }), nom(who, s + 2, at + 0.3, 0.16, 0.06 * loud, 1.5);
+  }
+  // a drink: what: sip, gulp, slurp, lap, suck, rattle, blub, puff, burp, hic, aah, ow, down
+  function drink(t, who, what, dish, i = 0, tune = 0) {
+    if (what !== 'aah' && what !== 'rattle' && crowded(t)) return;
+    const [size, , steps, loud] = mouthOf(who),
+      hash = [...dish].reduce((h, c) => (h * 7 + c.charCodeAt(0)) % 11, 3) / 11, // thick or thin
+      r = size ** 0.6 * (0.86 + hash * 0.28) * (1 + tune * 0.06),
+      w = [...who].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 5), // every throat is built a little differently
+      down = (t, v, q) => (X('gulp', t, v, { rate: q, bend: (w % 9) - 4 }), w % 3 && X('gulp', t + 0.09 + (w % 7) * 0.012, v * 0.5, { rate: q * (w % 2 ? 1.28 : 0.8) }));
+    const D = {
+      sip: () => (X('sip', t, 0.13, { rate: r }), down(t + 0.24, 0.1, r * 1.1 * 1.03 ** i), nom(who, steps[i % steps.length], t + 0.34, 0.1, 0.05 * loud)), // mm
+      gulp: () => (down(t, 0.16, r * 0.9 * 1.04 ** i), i % 3 === 2 && nom(who, steps[1 % steps.length], t + 0.12, 0.08, 0.04 * loud)),
+      slurp: () => (X('slurp', t, 0.12, { rate: r * 0.62 }), X('slurp', t + 0.5 / r, 0.12, { rate: r * 0.75 })),
+      lap: () => (X('lick', t, 0.12, { rate: r * vary(0.06) }), X('plop', t + 0.05, 0.05, { rate: 1.6 * r }), i % 2 && nom(who, steps[0], t + 0.1, 0.06, 0.035 * loud)),
+      suck: () => (X('slurp', t, 0.075, { rate: r * 1.25 * 1.02 ** i, len: 0.22 }), X('gulp', t + 0.1, 0.07, { rate: r * 1.25 * 1.03 ** i })),
+      rattle: () => X('rattle', t, 0.14, { rate: r * vary(0.05) }),
+      blub: () => X('blub', t, 0.14, { rate: r * 0.8 }),
+      puff: () => X('puff', t, 0.1, { rate: r }),
+      sniff: () => [0, 0.16].forEach((d) => X('sip', t + d, 0.05, { rate: r * 0.8 })),
+      burp: () => X('burp', t, 0.15, { rate: r * 1.15 }),
+      hic: () => nom(who, steps[0] + 3, t, 0.07, 0.11 * loud, 7),
+      ow: () => nom(who, 4, t, 0.12, 0.1 * loud, -4),
+      aah: () => nom(who, steps[0] + 4, t, 0.42, 0.075 * loud, -3),
+      down: () => X('clink', t, 0.05, { rate: 1.15 * r ** 0.4 }),
+    };
+    D[what]?.();
   }
 
   /* ---------- where you are ---------- */
@@ -1460,6 +1674,13 @@ const Sound = (() => {
       FX[k](t, ...a);
     },
     voice,
+    // at the table: see bite and drink
+    eat(...a) {
+      if (ready() && O.fx) bite(c.currentTime + 0.005, ...a);
+    },
+    drink(...a) {
+      if (ready() && O.fx) drink(c.currentTime + 0.005, ...a);
+    },
     scene,
     // plays [{ who, m, at, len, vol }] (music.js) in the key of the season; nothing: stop at once
     perform(notes, secs = 0) {
@@ -1532,7 +1753,7 @@ const Sound = (() => {
         O.bars.push({ t, d, p: bar.p, i: bar.i, chord: chords(bar.p, bar.p === 'I' || bar.p === 'R' ? (bar.i % 2 ? 2 : 0) : bar.i).join('+') });
         t += d;
       }
-      return { FX, speak, hear, buf, NOISES, PLACE, VOICES, TONES, live: () => live, note: (n) => tone(n.who, n.m, n.at, n.len, n.vol, fxOut) };
+      return { FX, speak, hear, buf, bite, drink, MEAL, MOUTH, NOISES, PLACE, VOICES, TONES, live: () => live, note: (n) => tone(n.who, n.m, n.at, n.len, n.vol, fxOut) };
     },
   });
   return O;

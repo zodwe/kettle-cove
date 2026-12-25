@@ -56,7 +56,6 @@ const Room = (() => {
     n = 2, // tables that stand here
     season = 0,
     all = null,
-    view = [],
     lamps = [],
     units = [], // what stands on the counter, place by place: { g, id, tint, start, stop, move } (kitchen.js)
     solid = [], // [x, z, radius] that feet go round
@@ -106,9 +105,19 @@ const Room = (() => {
       if (n < 2) return [[a + 1.08, b + 0.1], [a - 1.08, b + 0.1], [a, b + 1.05]];
       return [[a, tz + P.d + 0.42], [a + (tx - a) * 0.5, tz + P.d + 0.42], ...(ry ? [] : [[tx + Math.sign(a - tx) * (P.w + (n > 2 ? 0.9 : 0.42)), tz + 0.1]])];
     },
+    // with the table right against a wall: from its other end, or from behind the chair
+    over = (i) => {
+      const { x, z, tx, tz, n, ry } = SEAT[i],
+        P = Furnish.PLAN(n),
+        s = Math.sign(tx - TB[i][0]) || 1;
+      return n < 2 ? [] : [...(ry ? [] : [[tx + s * (P.w + 0.42), tz + 0.1]]), [x, z - 0.72], [x + 0.72, z - 0.3], [x - 0.72, z - 0.3]];
+    },
+    sides = (i) => {
+      const L = round(i).filter(got);
+      return L.length ? L : over(i).filter(got);
+    },
     toTable = (i, x, z) =>
-      round(i)
-        .filter(got)
+      sides(i)
         .sort((p, q) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(q[0] - x, q[1] - z))[0] || collide(TB[i][0], SEAT[i].tz + 1.1),
     toRing = (i) => [OX + RING(i)[0], STOVE],
     toPass = (i, x, z) => (z > COUNTER.z ? [OX + PASS(i)[0], COUNTER.z + 0.95] : [OX + PASS(i)[0], CHEF]),
@@ -155,15 +164,16 @@ const Room = (() => {
     },
     meet = (a, b) => Math.abs(a[0] - b[0]) < a[2] + b[2] - 0.04 && Math.abs(a[1] - b[1]) < a[3] + b[3] - 0.04,
     onWall = (p) => p.id && Decor.BY[p.id].on === 'wall',
-    onRug = (p) => p.id && Decor.BY[p.id].on === 'rug';
-  // windows in the back wall for every size of room: [middle, width]
-  const panes = (big) => (big > 1 ? [-1, 1].map((s) => [s * ((1.65 + SIZES[big][0] / 2) / 2) + (s < 0 ? 0.42 : -0.52), 1.25]) : big ? [[-2.45, 0.95], [2.5, 1.05]] : [[-2.12, 0.66], [2.12, 0.72]]);
+    onRug = (p) => p.id && Decor.BY[p.id].on === 'rug',
+    // it stands on the floor and is in the way of feet
+    bigRug = (p) => onRug(p) && !Decor.BY[p.id].mat, // it lies where the first rug lay
+    solidOn = (p) => !p.id || Decor.BY[p.id].on === 'floor';
   // the room as it is built, before anything of yours is put in
   function plan(own) {
     const big = [1, 2, 3].filter((i) => own['room' + (i + 1)]).length,
       [w, d] = SIZES[big];
     return {
-      own, size: big, w, d, yard: !!own.terrace, far: own.terrace ? d + YARD.to : d,
+      own, size: big, w, d, step: 1, yard: !!own.terrace, far: own.terrace ? d + YARD.to : d,
       solid: [[-w / 2 + 0.98, 0.72 - BACK, 0.62], [-1.72, d - 0.55, 0.28], ...(own.gram ? [[-w / 2 + 0.62, 3.6, 0.35]] : []), ...(own.tower ? [5.3, 4.3, 3.5].map((z) => [w / 2 - 0.62, z, 0.55]) : [])],
       keep: [
         [0, 1.65, WIDE(big) + 0.85, 1.65], // the kitchen and the way round it
@@ -176,9 +186,9 @@ const Room = (() => {
       ],
       // what hangs already: [from, to] along each wall
       hung: {
-        0: [[-1.34, 1.34], [-w / 2, -w / 2 + 1.5], [w / 2 - 1.7, w / 2], ...panes(big).map(([x, q]) => [x - q / 2 - 0.42, x + q / 2 + 0.42])],
-        1: [[-BACK, d * 0.2 + 0.95]],
-        3: [[-BACK, d * 0.2 + 0.95], ...(own.tower ? [[2.8, 6]] : [])],
+        0: [[-1.27, 1.27], [-w / 2, -w / 2 + 1.4], [w / 2 - 1.66, w / 2]], // the shelf with the pans, the stove pipe, the menu
+        1: [],
+        3: own.tower ? [[3.25, 6]] : [],
       },
     };
   }
@@ -187,24 +197,33 @@ const Room = (() => {
   const slope = (z, d) => lerp(3.25, 0.62, smooth(0.12, 0.8, z / d)),
     // how high the middle of a wall piece hangs; 0: it does not fit there
     hang = (p, B = base) => {
-      const { w, low, top } = Decor.BY[p.id],
+      const { w, low, top, window } = Decor.BY[p.id],
         edge = p.r ? slope(p.z + w / 2, B.d) - top : 9;
+      if (window) {
+        // a window never reaches down to the rail: it would run across the glass
+        const y = Math.min(p.r ? 1.82 : 1.88, edge + 0.12);
+        return y - low < RAIL + 0.02 ? 0 : y;
+      }
       let y = Math.min(1.95, edge - 0.2);
       if (y - low < RAIL) y = Math.max(y, Math.min(RAIL + low, edge - 0.06)); // a little closer to the edge, if that lifts it off the rail
       return y - low < 0.72 ? 0 : y;
     },
     // Where the walls sink, a piece hangs in front of the rail, which stands out from the wall: a long one leans, its top on the wall and its foot on the rail; a short one hangs on the rail.
     lean = (g, p, y) => {
-      const { low, top } = Decor.BY[p.id],
+      const { low, top, window } = Decor.BY[p.id],
         up = y + top - RAIL,
-        over = p.r && y - low < RAIL,
+        over = p.r && !window && y - low < RAIL,
         s = over && up > 0.3 ? OUT / up : 0;
       g.rotation.order = 'YXZ';
       g.rotation.x = -Math.asin(s);
       if (over) g.position.x += (p.r === 1 ? 1 : -1) * (s ? top * s : OUT);
     };
   // may p be here, next to these others?
+  // A doormat may also lie outside before the step.
+  const STEP_Z = 0.62,
+    onStep = (p, B = base) => p.id && Decor.BY[p.id].mat && p.x === 0 && Math.abs(p.z - B.d - STEP_Z) < 0.02;
   function fits(p, L, B = base) {
+    if (Fittings.on(p)) return Fittings.free(p, L);
     if (onWall(p)) {
       const h = Decor.BY[p.id].w / 2,
         c = p.r ? p.z : p.x;
@@ -213,15 +232,18 @@ const Room = (() => {
       return !L.some((o) => o !== p && onWall(o) && o.r === p.r && Math.abs((o.r ? o.z : o.x) - c) < h + Decor.BY[o.id].w / 2 + 0.05);
     }
     const f = foot(p);
+    if (onStep(p, B) && B.step) return !L.some((o) => o !== p && onRug(o) && meet(f, foot(o)));
     if (B.yard && f[1] > B.d) {
       if (Math.abs(f[0]) + f[2] > YARD.w || f[1] - f[3] < B.d + YARD.from || f[1] + f[3] > B.far) return false;
     } else if (Math.abs(f[0]) + f[2] > B.w / 2 - 0.05 || f[1] - f[3] < 0.05 || f[1] + f[3] > B.d - 0.12) return false;
     if (onRug(p)) return f[1] - f[3] > (B.rugs ?? 2.75) && !L.some((o) => o !== p && onRug(o) && meet(f, foot(o)));
-    return !B.keep.some((k) => meet(f, k)) && !L.some((o) => o !== p && !onWall(o) && !onRug(o) && meet(f, foot(o)));
+    return !B.keep.some((k) => meet(f, k)) && !L.some((o) => o !== p && solidOn(o) && meet(f, foot(o)));
   }
   // the closest place where it fits; good: a second opinion
   function nearest(p, L, B = base, good = () => true) {
+    if (Fittings.on(p)) return Fittings.nearest(p, L);
     const C = [];
+    if (p.id && B.step && Decor.BY[p.id].mat) C.push([Math.hypot(p.x, B.d + STEP_Z - p.z), 0, B.d + STEP_Z, 0]);
     for (const r of onWall(p) ? [p.r, 0, 1, 3] : [p.r || 0])
       for (let z = onWall(p) && !r ? 0 : STEP; z < (onWall(p) ? (r ? B.d : STEP) : B.far || B.d); z += STEP)
         for (let x = onWall(p) && r ? 0 : -snap(B.w / 2); x <= (onWall(p) && r ? 0 : B.w / 2); x += STEP) C.push([Math.hypot(x - p.x, z - p.z) + (r === p.r ? 0 : 9), x, z, r]);
@@ -251,14 +273,14 @@ const Room = (() => {
         solid.push([x + chair[0], z + chair[1], 0.3]);
       }
     });
-    for (const p of L) if (!onWall(p) && !onRug(p)) boxes.push(foot(p));
+    for (const p of L) if (solidOn(p)) boxes.push(foot(p));
     lay();
     way = null;
   }
   // What can be reached from the door: the hob, the plates, where staff wait, every chair, every table.
   function reached() {
     const can = (way ||= flood(...gate()));
-    return [Array.from({ length: BENCH.n }, (_, i) => i).every((i) => can(...toRing(i))), can(...toPass(0, 0, 9)), can(...HOME.run, 0.8), can(...HOME.clean, 0.8), ...TB.map((_, i) => SEAT[i].z > D /* the terrace is open all round: nobody's garden is ever cleared for this */ || can(...beside(i)) && round(i).some((p) => !shut(...p, 0.2) && can(...p)))];
+    return [Array.from({ length: BENCH.n }, (_, i) => i).every((i) => can(...toRing(i))), can(...toPass(0, 0, 9)), can(...HOME.run, 0.8), can(...HOME.clean, 0.8), ...TB.map((_, i) => SEAT[i].z > D /* the terrace is open all round: nobody's garden is ever cleared for this */ || can(...beside(i)) && sides(i).length > 0)];
   }
   // nothing may be cut off that can be reached in the bare room (with a stair in the smallest room, not everything can)
   // for tests: which of them cannot be reached now
@@ -275,6 +297,7 @@ const Room = (() => {
     base = plan(own);
     [W, D] = [base.w, base.d];
     COUNTER.w = WIDE(base.size);
+    Fittings.fit(base.size);
     BENCH.n = SLOTS[base.size];
     BENCH.from = -W / 2 + 1.62; // next to the iron stove
     BENCH.to = W / 2 - 0.12;
@@ -282,7 +305,7 @@ const Room = (() => {
     stand(PLACES.slice(0, count).map(([x, z]) => ({ x, z, n: 1 })).filter((p) => fits(p, [])), []); // a table that shuts off the kitchen is no excuse
     base.bare = reached();
     base.bare = [...base.bare.slice(0, 4), ...Array(40).fill(true)]; // whatever the tables seat, every chair must be reached
-    let L = decor.filter((p, i) => Decor.BY[p.id] && decor.findIndex((q) => q.id === p.id) === i).map((p) => ({ ...p }));
+    let L = decor.filter((p, i) => Decor.BY[p.id] && decor.findIndex((q) => q.id === p.id) === i).map((p) => ({ ...p })).sort((a, b) => !!Fittings.on(a) - !!Fittings.on(b)); // shelves before what stands on them
     const T = [],
       mine = { ...places };
     for (const early of [true, false])
@@ -307,8 +330,8 @@ const Room = (() => {
     L = kept;
     stand(T, L);
     const off = [];
-    while (L.length && !open()) {
-      off.unshift(L.pop());
+    while (L.some(solidOn) && !open()) {
+      off.unshift(...L.splice(L.findLastIndex(solidOn), 1));
       stand(T, L);
     }
     if (!open()) {
@@ -323,7 +346,7 @@ const Room = (() => {
       stand(T, L);
     }
     // only what is in the way goes back into its box; all the rest stays
-    L = fill(T, off, L);
+    L = Fittings.sync(fill(T, off, L), api);
     return { T, places: mine, decor: L };
   }
   let stuck = '';
@@ -332,7 +355,7 @@ const Room = (() => {
     let asks = 40; // looking whether the way is open takes long: in a very full room the last pieces go into their box
     for (const p of more) {
       if (!Decor.BY[p.id] || L.some((q) => q.id === p.id)) continue;
-      const way = (q) => onWall(q) || onRug(q) || (stand(T, [...L, q]), open()),
+      const way = (q) => !solidOn(q) || (stand(T, [...L, q]), open()),
         // where it was, or else the closest place where nobody is shut out
         q = fits(p, [...T, ...L]) && way(p) ? p : asks > 0 && nearest(p, [...T, ...L], base, (q) => asks-- > 0 && way(q));
       if (q) L.push({ ...q });
@@ -382,12 +405,13 @@ const Room = (() => {
   function auto(id, seed = 0) {
     const s = seed % 2 ? 1 : -1,
       p = { id, r: 0, x: 0, z: 0 };
-    if (onRug(p)) p.z = 6;
+    if (Decor.BY[id].mat) p.z = D + STEP_Z;
+    else if (onRug(p)) p.z = 6;
     else if (onWall(p)) p.x = s * 2;
     const rest = [...now.T, ...now.decor],
-      good = (c) => onWall(c) || onRug(c) || (stand(now.T, [...now.decor, c]), open());
+      good = (c) => !solidOn(c) || (stand(now.T, [...now.decor, c]), open());
     let q = null;
-    if (onWall(p) || onRug(p)) q = nearest(p, rest, base, good);
+    if (!solidOn(p)) q = nearest(p, rest, base, good);
     else {
       // furniture likes a wall at its side, the tall things further back, so nothing hides behind it
       let best = 1e9;
@@ -396,11 +420,11 @@ const Room = (() => {
         for (let z = 3.5; z < D - 0.5; z += 1) {
           const c = nearest({ ...p, x: e * (W / 2 - hw - 0.1), z }, rest, base, good);
           if (!c) continue;
-          const v = (W / 2 - hw - Math.abs(c.x)) * 2 + c.z * 0.3 + (e === s ? 0 : 0.4) + now.decor.reduce((m, o) => m + (!onWall(o) && !onRug(o) && Math.abs(o.x - c.x) < hw + foot(o)[2] - 0.1 && Math.abs(o.z - c.z) < 2 ? 1.6 : 0), 0);
+          const v = (W / 2 - hw - Math.abs(c.x)) * 2 + c.z * 0.3 + (e === s ? 0 : 0.4) + now.decor.reduce((m, o) => m + (solidOn(o) && Math.abs(o.x - c.x) < hw + foot(o)[2] - 0.1 && Math.abs(o.z - c.z) < 2 ? 1.6 : 0), 0);
           if (v < best) (best = v), (q = c);
         }
     }
-    if (q) now.decor.push(q);
+    if (q) now.decor.push(q), Fittings.sync(now.decor, api);
     stand(now.T, now.decor);
     return q;
   }
@@ -493,7 +517,7 @@ const Room = (() => {
     for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) < 0 ? 0 : q.getZ(i) < 0 ? a : e);
     return g;
   };
-  function walls(k, p) {
+  function walls(k, p, doormat = true) {
     const T = 0.16,
       strip = 0.42,
       N = Math.round(W / strip),
@@ -564,8 +588,7 @@ const Room = (() => {
       // flowers along the top of it
       for (let i = 0; i < Math.round(L / 1.5); i++) clump(k, s * (1.7 + i * 1.5), 0.64, D + 0.02, 0.55, 3, 0.13);
     }
-    k.lo('#c97a5c', [0, 0.0, D + 0.62], 1.7, 0.06, 0.85, 0.03); // mat
-    k.lo('#f3dcae', [0, 0.02, D + 0.62], 1.4, 0.05, 0.6, 0.03);
+    if (doormat) k.lo('#c97a5c', [0, 0.0, D + 0.62], 1.7, 0.06, 0.85, 0.03), k.lo('#f3dcae', [0, 0.02, D + 0.62], 1.4, 0.05, 0.6, 0.03);
   }
   /* ---------- the kitchen ---------- */
   // the stoves, from the dented one you start with to the one lit by fireflies (UPGRADES in data.js)
@@ -580,16 +603,11 @@ const Room = (() => {
     rod(k, '#e8b04a', [[-w + 0.1, 0.16, z + d + 0.1], [w - 0.1, 0.16, z + d + 0.1]], 0.03, 6);
     // the pass: a slate in the middle where plates wait
     k.lo('#7a8794', [-0.25, top + 0.03, z], 3.24, 0.05, d * 2 - 0.14, 0.03);
-    // to the left the sink and a board to chop on, to the right flour and whatever is being found out (study.js), the tip jar at the very end
+    // to the left the sink, to the right flour and whatever is being found out (study.js), the tip jar at the very end
     const sx = -w + (size ? 0.55 : 0.36); // the smallest counter has everything a little closer together
     low(k, '#e8f2f2', [sx, top, z], 0.32, 0.05, 1, 18);
     low(k, '#a9c6cc', [sx, top + 0.012, z], 0.26, 0.05, 1, 18);
     rod(k, '#e8b04a', [[sx, top, z - 0.36], [sx, top + 0.32, z - 0.36], [sx, top + 0.32, z - 0.14]], 0.03, 6);
-    k.push(size ? -w + 1.3 : -2.18, top, z, 0, size ? 1 : 0.68);
-    k.lo(PALE, [0, 0.03, 0], 0.72, 0.05, 0.46, 0.03, [0, 0.08, 0]);
-    k.add(GEO.cap(0.1, 0.2), '#d98a4a', [-0.08, 0.13, 0], 1, [0, 0.4, Math.PI / 2]);
-    for (const [q, c] of [[0.2, '#e8604c'], [0.26, '#8fc06a']]) dot(k, c, [q, 0.1, q > 0.22 ? -0.1 : 0.08], 0.07);
-    k.pop();
     low(k, CREAM, [w - 0.62, top + 0.15, z - 0.12], 0.15, 0.3, 0.9, 10);
 
     /* the long bench along the back wall, where everything that cooks stands side by side */
@@ -726,10 +744,11 @@ const Room = (() => {
       rod(k, WOOD, [[x - 0.52, 0, 5.8], [x - 0.52, 1, 5.75], [x - 0.52, 2.4, 3.4]], 0.05, 6);
     }
   }
-  const light = (W3, list = view) => Outlook.light(W3.ku, W3.night || 0, list);
+  const light = (W3, list = Fittings.panes(all)) => Outlook.light(W3.ku, W3.night || 0, list);
 
   // puts the mesh of a table or a piece where it belongs
   function place(g, p) {
+    if (Fittings.on(p)) return Fittings.put(g, p, parts.length ? parts : now.decor, api);
     const wall = onWall(p);
     g.position.set(wall && p.r ? (p.r === 1 ? -W / 2 : W / 2) : p.x, wall ? hang(p) || 1.7 : onRug(p) ? 0.004 : 0, wall && !p.r ? -K : p.z);
     g.rotation.y = ((p.r || 0) * Math.PI) / 2;
@@ -765,7 +784,7 @@ const Room = (() => {
   function shine(g, own, loose) {
     // under every table and chair, and under whatever else stands on the floor
     const under = (n) => [n > 1 ? [0, 0, Furnish.PLAN(n).w - 0.12, 0.42, 0.42, 0.42] : [0, 0, 0.55, 0.55, 0.34, 0.44, 1], ...Furnish.PLAN(n).seats.map(({ chair: [x, z] }) => [x, z, 0.21, 0.21, 0.17, 0.42])],
-      thing = (p) => (onWall(p) || onRug(p) ? [] : [RoomLight.foot(Decor.BY[p.id])]),
+      thing = (p) => (!solidOn(p) ? [] : [RoomLight.foot(Decor.BY[p.id])]),
       L = [];
     if (loose) for (const p of parts) (L.length = 0), L.push(...(p.id ? thing(p) : under(p.n))), L.length && p.g.add(RoomLight.shade(L));
     L.length = 0;
@@ -792,7 +811,7 @@ const Room = (() => {
     // windows in the side walls, and more of them where the walls sink away before us
     const R = [];
     for (const s of [-1, 1]) {
-      R.push([s * (W / 2 - 0.05), 1.95, D * 0.2, 1, 0.5, 0.62, s, 1]);
+      for (const p of now.decor) if (p.r === (s < 0 ? 1 : 3) && Decor.BY[p.id].window) R.push([s * (W / 2 - 0.05), 1.95, p.z, 1, 0.5, 0.62, s, 1]);
       for (const z of size > 1 ? [0.44, 0.63, 0.82] : [0.5, 0.78]) R.push([s * (W / 2 - 0.05), 1.95, D * z, 1, 0.72, 0.85, s]);
       R.push([s * W * 0.27, 1.95, D, 0, 0.72, 0.85, 1]);
     }
@@ -815,38 +834,25 @@ const Room = (() => {
     [W, D] = SIZES[size];
     n = o.tables;
     lamps = [];
-    view = [];
     live = [];
     parts = [];
+    const tops = [];
     const g = new THREE.Group(),
       k = new Kit();
     floor(k, fl);
-    walls(k, wall);
+    walls(k, wall, false); // the mat is a piece of its own here
     kitchen(k, own, told);
     decor(k, own);
     lampsUp(k);
     yield;
-    // windows on both sides of the shelves, and one in each side wall
-    const look = { season, curtain: own.awning ? '#ffe3dc' : '#fff1d6', trim: own.awning ? '#ee6c58' : '#f2b8a0', flowers: true },
-      hole = (x, y, z, ry, w, h) => {
-        k.push(x, y, z, ry);
-        Outlook.frame(k, w, h, look);
-        k.pop();
-        const p = Outlook.pane(w, h, view, season);
-        p.position.set(x + Math.sin(ry) * 0.06, y, z + Math.cos(ry) * 0.06);
-        p.rotation.y = ry;
-        g.add(p);
-      };
-    for (const [x, w] of panes(size)) hole(x, 1.88, 0.02 - K, 0, w, w > 1 ? 0.95 : 0.9);
-    for (const s of [-1, 1]) hole(s * (W / 2 - 0.02), 1.82, D * 0.2, -s * Math.PI * 0.5, 1.05, 0.72);
     mat = null;
-    if (o.loose || !mine.some(onRug)) { // yours instead
+    if (o.loose || !mine.some(bigRug)) { // yours instead
       const r = o.loose ? new Kit() : k;
       if (size > 0) rug(r, 0, 5.9, size > 1 ? 2.9 : 2.3, size > 1 ? 1.9 : 1.6, ['#5f9f9b', '#fbeed3', '#e58f7b']);
       else rug(r, 0, 5.7, 1.9, 1.35, ['#5f9f9b', '#fbeed3', '#e58f7b']);
       if (o.loose) {
         g.add((mat = r.mesh('dry')));
-        mat.visible = !mine.some(onRug);
+        mat.visible = !mine.some(bigRug);
       }
     }
     // while decorating everything gets a mesh of its own, otherwise it all melts into the room
@@ -854,7 +860,11 @@ const Room = (() => {
       const { x, z, n: many } = T[i],
         own = o.loose ? new Kit() : k;
       own.push(o.loose ? 0 : x, 0, o.loose ? 0 : z);
-      Furnish.table(own, { set: o.set, chair: o.chair, n: many, season });
+      const count = () => Object.fromEntries(Object.entries(own.b).map(([q, B]) => [q, B.p.length / 3])),
+        from = count();
+      let to;
+      Furnish.table(own, { set: o.set, chair: o.chair, n: many, season, mark: () => (to = count()) });
+      if (!o.loose) tops.push(Object.keys(to).filter((q) => to[q] > (from[q] || 0)).map((q) => ({ mesh: q, n: from[q] || 0, end: to[q] })));
       own.pop();
       if (o.loose) {
         const m = new THREE.Group();
@@ -890,10 +900,14 @@ const Room = (() => {
     const green = Outlook.around('cafe', around, live);
     green.position.z = -K; // it begins at the back wall
     yield;
-    g.add(green, k.mesh('dry'));
+    const whole = k.mesh('dry'),
+      names = Object.keys(k.b);
+    for (const L of tops) for (const q of L) q.mesh = whole.children[names.indexOf(q.mesh)];
+    g.add(green, whole);
     g.position.x = OX;
     scene.add(g);
     all = g;
+    api.tops = o.loose ? null : tops; // which corners of the room are whose table (shove.js)
     units = []; // the old ones went with the old room
     kits(o.bar || [], o.tint);
     api.w = W;
@@ -936,7 +950,7 @@ const Room = (() => {
         units.length = i;
         break;
       }
-      units[i] = u = id ? Kitchen.unit(id, c) : board(i);
+      units[i] = u = id ? Kitchen.unit(id, c) : bare(); // an empty place stays bare until you buy something for it
       u.id = id;
       u.tint = c;
       u.g.position.set(RING(i)[0], BENCH.top, BENCH.z - (u.size > 1 ? 0.05 : 0));
@@ -945,16 +959,10 @@ const Room = (() => {
     }
     units.forEach((u, i) => (u.home = RING(i)[0]));
   }
-  // an empty place: something to chop, and something to chop it on
-  function board(i) {
-    const k = new Kit(),
-      g = new THREE.Group();
-    k.lo(PALE, [0, 0.04, 0], 0.72, 0.05, 0.46, 0.03, [0, i % 2 ? -0.1 : 0.12, 0]);
-    if (i % 2) for (const [q, c] of [[-0.18, '#e8604c'], [0.02, '#e8604c'], [0.2, '#8fc06a']]) dot(k, c, [q, 0.12, 0.02], 0.085);
-    else k.add(GEO.cap(0.075, 0.2), '#d98a4a', [-0.05, 0.13, 0], 1, [0, 0.4, Math.PI / 2]), dot(k, '#ffd35c', [0.23, 0.11, 0.06], 0.07);
-    g.add(k.mesh('folk'));
-    return { g, gone: () => (g.removeFromParent(), g.traverse((q) => q.geometry?.dispose())) };
-  }
+  const bare = () => {
+    const g = new THREE.Group();
+    return { g, gone: () => g.removeFromParent() };
+  };
   // P: what each of them is making, [{ dish, k: 0..1 raw to golden, flip: seconds since it was turned, burnt }] or null. How that looks: kitchen.js, cooking.js
   function hob(P, t, dt) {
     units.forEach((u, i) => {
@@ -1048,6 +1056,7 @@ const Room = (() => {
       }
       const s = 1 - 0.65 * d.k;
       g.scale.set(s, 1, s);
+      g.position.z = d.z; // on a table that is being pushed about
     }
   }
   /* ---------- the bin by the door ---------- */
@@ -1126,7 +1135,7 @@ const Room = (() => {
     get size() { return size; },
     get group() { return all; },
     w: W, d: D, far: D,
-    fits, nearest, stand, open, cut, settle, auto, place, hang, lean, slope, snap, onWall, onRug, foot,
+    fits, nearest, stand, open, cut, settle, auto, place, hang, lean, slope, snap, onWall, onRug, bigRug, solidOn, onStep, foot, meet, STEP: STEP_Z,
     get parts() { return parts; },
     get base() { return base; },
     get now() { return now; },

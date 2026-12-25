@@ -220,9 +220,10 @@ const Furnish = (() => {
     dot(k, BLOOMS[season][2], [a, 1.02, z + 0.05], 0.045);
   }
   // seat: the kit its chairs go into
-  function table(k, { set = 'pine', chair = 'pine', n = 1, season = 0, seat = k, bare = false } = {}) {
+  function table(k, { set = 'pine', chair = 'pine', n = 1, season = 0, seat = k, bare = false, mark } = {}) {
     (TABLE[set] || TABLE.pine)(k, n);
     if (!bare) dressed(k, n, season);
+    mark?.(); // so far it is the table, from here on the chairs
     chairs(seat, chair, n);
   }
   // for the shop: kind is table, chair or seats
