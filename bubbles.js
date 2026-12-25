@@ -48,6 +48,7 @@ Object.assign(ICON, {
     face(g, 0, 3.4, {});
   },
 });
+const AT3 = new THREE.Vector3();
 const Bubbles = {
   list: [], // { body, e, t, len, kind }, at most one of each kind over a head
   box: null,
@@ -84,6 +85,7 @@ const Bubbles = {
     let gone = 0;
     for (const b of this.list) {
       b.t += dt;
+      if (b.asleep && b.body.act !== 'sleep') (b.asleep = 0), (b.len = Math.min(b.len, b.t + 0.22)); // awake again: no more Zs
       if (b.t > b.len - 0.22) b.i.classList.add('out');
       if (b.t > b.len) {
         this.end(b);
@@ -91,6 +93,19 @@ const Bubbles = {
       }
     }
     if (gone) this.list = this.list.filter((b) => !b.dead);
+  },
+  // where the top of somebody's head is: over their feet, or, when they lie, sit or nod, wherever the head has gone
+  top(o, k) {
+    const head = o.R?.head || o.head,
+      up = o.R ? Math.max(1.6, o.R.tall + 0.4) : this.tall[o.look] || 2.3; // just clear of the hat
+    AT3.set(o.x, o.y + up + (o.sit ? 0.2 : 0), o.z);
+    if (!head?.getWorldPosition) return AT3;
+    const flat = o.R && Math.abs(o.R.g.rotation.x) > 0.4;
+    if (k !== 'doze' && !flat) return AT3;
+    const y = AT3.y;
+    head.getWorldPosition(AT3);
+    AT3.y = o.R && !flat ? Math.max(AT3.y + 0.5, y - 0.35) : AT3.y + (o.R ? 0.45 : 0.3);
+    return AT3;
   },
   place() {
     if (!this.list.length) return;
@@ -102,13 +117,13 @@ const Bubbles = {
     const roof = this.high;
     for (const b of this.list) {
       const o = b.body,
-        up = o.R ? Math.max(1.6, o.R.tall + 0.4) : this.tall[o.look] || 2.3; // just clear of the hat
-      const [x, y, f] = World.project(o.x, o.y + up + (o.sit ? 0.2 : 0), o.z);
+        q = this.top(o, b.kind),
+        [x, y, f] = World.project(q.x, q.y, q.z);
       const on = f !== false && !(o.L && o.R?.g.visible === false) && x > -40 && x < World.w + 40 && y > roof + 44 && y < World.h + 40;
       if (b.on !== on) (b.on = on), (b.e.style.visibility = on ? '' : 'hidden');
       if (!on) continue;
       b.w ||= b.i.offsetWidth / 2 + 8;
-      const px = b.kind !== 'feel' ? Math.max(b.w, Math.min(World.w - b.w, x)) : x;
+      const px = b.kind !== 'feel' && b.kind !== 'doze' ? Math.max(b.w, Math.min(World.w - b.w, x)) : x;
       // a feeling pops above the words
       const words = b.kind !== 'say' && this.list.find((q) => q.body === o && (q.kind === 'say' || (b.kind === 'feel' && q.kind === 'paid')));
       const lift = words ? (words.h ||= words.i.offsetHeight + 4) : 0;
@@ -131,10 +146,20 @@ function say(body, text, secs) {
 // a feeling: heart, note, sleep, spark, sweat, question, bang, star. Or any picture, such as 'food:pie' or 'icon:coin'
 function emote(body, kind, secs) {
   if (!body) return;
+  if (kind === 'sleep') return doze(body, secs);
   const [k, id] = kind.includes(':') ? kind.split(':') : ['icon', 'emo-' + kind],
     pic = kind.includes(':');
   if (k === 'icon' && !ICON[id]) return;
   Bubbles.add('feel', body, secs || 1.8, pic ? 'thing' : 'feel', icon(k, id, pic ? 54 : 44));
+}
+// asleep: three Zs that rise from the head, one after another, for as long as this is asked for again
+function doze(body, secs = 2.6) {
+  const now = Bubbles.list.find((b) => b.body === body && b.kind === 'doze');
+  if (now && now.t < now.len - 0.25) return void (now.len = Math.max(now.len, now.t + secs));
+  const s = document.createElement('span');
+  for (let i = 0; i < 3; i++) s.append(Object.assign(document.createElement('b'), { textContent: i ? 'z' : 'Z' }));
+  Bubbles.add('doze', body, secs, 'zz' + (body.R ? '' : ' small'), s);
+  Bubbles.list.at(-1).asleep = body.act === 'sleep';
 }
 // play one movement: wave, cheer, bow, shake, pick, fish, sleep, dance, look. animate() reads b.act and b.actT.
 function gesture(body, act, secs = 1.4) {

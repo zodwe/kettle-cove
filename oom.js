@@ -139,7 +139,8 @@ const Oom = (() => {
     if (out && !sighed && !G.calm) {
       const q = Math.min(1, (p - 0.5) / 0.75),
         up = 0.05 + p * 6.4 - 4.2;
-      for (let i = 0; i < 6; i++) Life.puff('puff', -7 + q * 0.8 + (i % 2 ? 0.34 : -0.34), up, -33 + q * 5 + 4.5, (i % 2 ? 0.35 : -0.35) * (1 + i * 0.15), 0.12 + i * 0.07, 0.7 + i * 0.1, 0.26 + i * 0.04, 1.9 + i * 0.12, '#f4fbff', -0.12);
+      // down and out to the sides, thin and a little blue: never two white spots over its eyes
+      for (let i = 0; i < 4; i++) Life.puff('puff', -7 + q * 0.8 + (i % 2 ? 0.34 : -0.34), up - 0.15, -33 + q * 5 + 4.5, (i % 2 ? 0.75 : -0.75) * (1 + i * 0.2), -0.3 - i * 0.06, 0.6 + i * 0.1, 0.15 + i * 0.03, 1.5 + i * 0.12, '#a9d3d3', -0.05);
     }
     sighed = out;
     World.oom.asleep = asleep || (w.p > 0.7 && !w.eyes[0]);

@@ -1039,7 +1039,7 @@ const Pets = (() => {
       o.ph += dt * (o.m.slow ? 7 : 5.5) * Math.sqrt(o.mv) * 1.35;
       o.hop = Math.max(0, o.hop - dt);
       o.glad = Math.max(0, o.glad - dt);
-      if (o.nap > 0.8 && Math.random() < dt * 0.09 && far(o, e.you) < 12) emote(o, 'sleep');
+      if (o.nap > 0.8 && o.g.visible && far(o, e.you) < 12) emote(o, 'sleep', 1);
       o.g.visible = e.show && (!e.still || o.inn) && Math.abs(o.x - e.you.x) < 20 && Math.abs(o.z - e.you.z) < 24;
       if (o.g.visible) pose(o, t);
     }
