@@ -826,7 +826,7 @@
       burst(innerWidth / 2, 90, '#ffd24d', 26);
       const y = Town.you;
       // never with a rod, a tool or plates in the hands
-      if (y && (held.length || armful(y) || (y.act && y.act !== 'cheer' && !Joys.is(y.act)) || !Joys.play(y, 'level'))) y.cheer = T + 1.6;
+      if (y && (held.length || armful(y) || (y.act && y.act !== 'cheer' && !Joys.is(y.act) && !Moods.is(y.act)) || !Joys.play(y, 'level'))) y.cheer = T + 1.6;
       nav();
     }
     hud();
@@ -2430,6 +2430,7 @@ let n = 0;
     run = { coins: 0, served: 0, perfect: 0, hearts: 0, xp: S.xp, lv: coveLevel(), n: 0, best: 0, seen: {}, ...was, day: S.total, next: 0.8, rush: 0, shut: 0, last: 0, closing: 0 };
     pans = Array(12).fill(null);
     if (!was) Service.empty();
+    run.first = Noses.open();
     held = [];
     ready = [];
     jobs = [];
@@ -2622,7 +2623,7 @@ let n = 0;
         tb,
         reg,
         who, // a friend or a neighbour with a name: guests.js knows their words
-        look: who || (lucky ? LUCKY : rnd(LOOKS)),
+        look: who || (lucky ? LUCKY : run.first?.shift() || rnd(LOOKS)), // whoever had their nose against the window comes in first
         lucky,
         st: 'walk',
         dish,
@@ -3164,9 +3165,9 @@ let n = 0;
           if (c.reg) blame(c, 2);
           b.path = Shove.leave(c, Room.goOut(c.tb));
         }
-      } else if (c.st === 'eat' && c.t > Service.STAY && !c.said && lastWord(c)) {
+      } else if (c.st === 'eat' && c.t > Service.STAY + (c.treat || 0) && !c.said && lastWord(c)) {
         c.said = c.t; // stays in the chair until you have read it
-      } else if (c.st === 'eat' && c.t > (c.said ? c.said + 4.3 : Service.STAY)) {
+      } else if (c.st === 'eat' && c.t > (c.said ? c.said + 4.3 : Service.STAY + (c.treat || 0))) {
         if (c.reg?.id === 'finlo' && S.finlo === 1) {
           S.finlo = 2;
           if (S.here.finlo) later(1, () => toast('Meet Finlo by the quay!', 'folk:finlo'));
@@ -3330,7 +3331,7 @@ let n = 0;
       if ((answer.t -= dt) > 0) return;
       const { c, line, to } = answer;
       answer = null;
-      if (folk.includes(c) && c.b.sit) say(c.b, line, 4), folk.includes(to) && gesture(to.b, 'cheer', 0.9);
+      if (folk.includes(c) && c.b.sit) say(c.b, line, 4);
       return;
     }
     if (hush > 0) return;
@@ -3354,8 +3355,9 @@ let n = 0;
         if (!talk) continue;
         const [one, two] = talk[0][0] === p.who ? [p, q] : [q, p];
         say(one.b, talk[0][1], 4);
-        gesture(one.b, 'wave', 0.8);
-        answer = { t: 4.3, c: two, to: one, line: talk[1][1] };
+        const wait = Math.max(4.3, READ(talk[0][1]));
+        Banter.words(one, two, wait);
+        answer = { t: wait, c: two, to: one, line: talk[1][1] };
         hush = 16;
         return;
       }
@@ -3952,6 +3954,7 @@ let n = 0;
   ${tipLine()}<div class="lvl ${up ? 'up' : ''}"><b>${coveLevel()}</b>${`<div class="bar big"><i style="--from:${from * 100}%;width:${levelPart() * 100}%"></i></div>`}</div>
   ${winCard(won)}${S.boxes + S.gold ? boxBtn('id="box"') : ''}
   <button class="go" id="next">${clock < CLOSE * DAY_LEN ? 'Back to town' : 'Done'}</button>`);
+    if (won) $('card').scrollTop = 1e4; // the next parcel lies under what the last one held: both are in sight
     $('card').classList.toggle('still', !!won);
     if (!won && !calm) countUp($('card').querySelectorAll('[data-n]'));
     $('card').onclick = (e) => {
@@ -5825,7 +5828,7 @@ let n = 0;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       b.R.g.rotation.y += d * Math.min(1, dt * 11);
       b.wk = (b.wk || 0) + ((b.mv ? 1 : 0) - (b.wk || 0)) * Math.min(1, dt * 12);
-      if (b.act && ((b.actT += dt) > b.actLen || (b.mv && Joys.is(b.act)))) b.act = null; // off you go: a small joy never holds you up
+      if (b.act && ((b.actT += dt) > b.actLen || (b.mv && (Joys.is(b.act) || Moods.is(b.act))))) b.act = null; // off you go: a small joy never holds you up
       if (b.look === 'nim') Drips.under(b);
       if (o.away) return; // outside the picture: no need to move arms and legs
       const u = this.you; // people nearby turn to look at you, or at your camera
@@ -6843,6 +6846,7 @@ let n = 0;
     passTick(dt);
     giveWay(dt);
     if (you.sweep) Detect.hold(you, you.sweep);
+    mood(you, dt);
     Outdoors.tools(you);
     Night.pose();
     for (const b of Town.crew) {
@@ -6864,6 +6868,7 @@ let n = 0;
     // the windows at home and in the shops show what time it is
     if (inside(you.x) && (lightT -= dt) < 0) (lightT = 1.5), (Nest.here(you.x) ? Nest : Shops).light();
     if (run) Shove.tick(dt, folk, soil);
+    Banter.tick(dt, folk);
     for (const c of folk) {
       Service.guest(c, dt);
       Town.pose(c.b, t, dt, {
@@ -6884,6 +6889,13 @@ let n = 0;
     if (Movein.on) Town.pose(Movein.on.b, t, dt);
     for (const b of Gran.folk()) Town.pose(b, t, dt);
     Gran.move(t);
+    Noses.tick(dt, t, {
+      on: phase === 'morning' && S.total > 0 && !(run?.day === S.total) && !['rain', 'snow'].includes(weather()) && clock < DAY_LEN * 0.6,
+      day: S.total,
+      looks: LOOKS,
+      you,
+      open: $('veil').classList.contains('on') || clock < 1.5,
+    });
     for (const b of Town.pals) if (b.fest) Town.pose(b, t, dt, { happy: fest?.to > 0.7 });
     Town.live(t, dt);
     if (Decorate.on) phase === 'decor' ? Decorate.tick(dt) : Decorate.close();
@@ -7509,6 +7521,18 @@ let n = 0;
       f();
     }
   }
+  // cold, late, or something fresh from the oven: it shows (moods.js)
+  function mood(y, dt) {
+    const out = !inside(y.x) && !(Room.here(y.x) && !Room.outside(y.z)),
+      cook = phase === 'open',
+      p = cook && !out ? pans.find((p) => p && D[p.dish].kind === 'baked' && panState(p) === 'gold') : null;
+    Moods.tick(y, dt, {
+      cold: !out ? 0 : sky === 2 ? 1 : S.season === 1 ? 0.5 : 0,
+      late: !cook && (phase === 'evening' || isNight()),
+      smell: p ? Room.toRing(p.i) : null,
+      free: (cook || (walk && !bench && ['morning', 'evening'].includes(phase))) && y.R.g.visible && !y.sit && !held.length && !armful(y) && !y.sweep && !Fish.on && !Bond.on && !Doors.busy && !Night.on && !sheetOn && !talkOn && !busy() && $('card').hidden,
+    });
+  }
   function halt(y) {
     y.vx = y.vz = y.on = y.run = 0;
     if (phase !== 'open') y.mv = 0;
@@ -7675,6 +7699,7 @@ let n = 0;
         treeT = d;
       }
     }
+    for (const b of Noses.all) see(b.x, b.z, 0.7, 0.7, { x: b.x, z: b.z, r: 1.6, wave: true, o: b, fn: () => (Town.hello(b), Noses.seen(b)) }, 32);
     for (const b of Town.pals) see(b.x, b.z, 0.85, 0.85, { x: b.x, z: b.z, r: 1.7, wave: greets(b), o: b, fn: () => (greets(b) ? Town.hello(b) : Town.talk(b)) }, 34);
     for (const b of Pets.all) if (b.g.visible) see(b.x, b.z, 0.4, 0.5, { x: b.x, z: b.z, r: 1.1, o: b, look: [b.x, b.z], fn: () => stroke(b) }, 30);
     for (const l of Town.loot)
@@ -9077,6 +9102,7 @@ let n = 0;
       kill: (b) => Town.kill(b),
     });
     Doors.init({ calm });
+    Noses.init({ body: (look, x, z) => Town.body(look, x, z), pose: (...a) => Town.pose(...a), kill: (b) => Town.kill(b) });
     Oom.init({ calm, veil, you: () => Town.you });
     Sights.init({ emote, blocked: eyeBlocked, you: () => Town.you });
     Night.init({

@@ -60,9 +60,11 @@ const Doors = (() => {
     }
   }
   function steam(d) {
-    for (let i = 0; i < 5; i++) {
-      world(d, (i / 4 - 0.5) * d.w * 0.7, d.h * 0.75, IN + 0.1);
-      Life.puff('puff', v.x, v.y, v.z, 0, 0.35 + 0.1 * (i % 2), 0.25, 0.2, 1.2, '#fffaf0', -0.1);
+    // out at both sides of the door and up, never a white band across the head of who goes in
+    for (let i = 0; i < 6; i++) {
+      const a = i % 2 ? 1 : -1;
+      v.set(a * (0.5 + 0.04 * i), 0.75 + 0.16 * i, 0.3).applyMatrix4(d.m);
+      Life.puff('puff', v.x, v.y, v.z, a * 0.22, 0.4 + 0.05 * i, 0.1, 0.09 + 0.015 * i, 1 + 0.08 * i, '#dcc9ae', -0.1);
     }
   }
 
