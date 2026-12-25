@@ -111,9 +111,12 @@ const Decorate = (() => {
     aim(px, py);
     const hit = ray.intersectObjects(kits().filter((u) => u.id).map((u) => u.g), true)[0];
     if (hit) for (let o = hit.object; o; o = o.parent) { const i = kits().findIndex((u) => u.g === o); if (i >= 0) return i; }
-    return -1;
+    // just missed: some of them are low or thin
+    const at = kits().map((u, i) => World.project(R.OX + R.RING(i)[0], TOP - 0.1, R.BENCH.z)),
+      near = Math.min(26, (at[1][0] - at[0][0]) * 0.55);
+    return at.findIndex((q, i) => kits()[i].id && Math.abs(q[0] - px) <= near && Math.abs(q[1] - py) <= near);
   }
-  const nearestPlace = (x) => clamp(Math.round((x - R.RING(0)[0]) / 1.02), 0, kits().length - 1);
+  const nearestPlace = (x) => clamp(Math.round((x - R.RING(0)[0]) / (R.RING(1)[0] - R.RING(0)[0])), 0, kits().length - 1);
   function swap(i, j) {
     const B = G.bar.list;
     [B[i], B[j]] = [B[j], B[i]];

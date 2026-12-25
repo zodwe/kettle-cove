@@ -592,6 +592,7 @@ const Fish = (() => {
       for (const m of prize.children) m.geometry.dispose();
       prize.clear();
       prize.add(...(fish.gem ? api.model(fish.id) : fish3(fish.id)).children);
+      for (const m of prize.children) if (m.material === MAT.dry) m.material = MAT.folk; // the other kind is cut away in front of the camera, and a treasure stayed unseen
     }
     prize.scale.setScalar(LONG[fish.size] * lerp(0.9, 1.12, (cm - fish.cm[0]) / (fish.cm[1] - fish.cm[0])));
   }

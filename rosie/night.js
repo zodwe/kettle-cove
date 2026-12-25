@@ -127,7 +127,7 @@ const Night = (() => {
         }
         return;
       }
-      if (on.tale) return void ((v.target.closest('.go') && on.tale > 1 ? rise() : e.classList.add('all')), (on.tale = 2));
+      if (on.tale) return void ((v.target.closest('.go') && (on.tale > 1 || G.calm || on.all > on.heard) ? rise() : e.classList.add('all')), (on.tale = 2));
       if (v.target.closest('.go') && on.paid) on.sum.story ? tale() : rise();
       else if (!on.paid) hurry();
     };
@@ -149,6 +149,7 @@ const Night = (() => {
     const { story: s, soon: L } = on.sum,
       e = $('night');
     on.tale = 1;
+    on.heard = on.all + 0.8 + (s.tell.length - 1) * 1.5; // all of it stands there by then (style.css)
     Sound.play('open');
     e.className = 'done tale';
     e.innerHTML = `<div class="pay"><i data-i="folk:${s.who}:110"></i><h2>${s.name}</h2>${s.tell.map((l, i) => `<p style="--i:${i}">${l}</p>`).join('')}<small>${s.by} will write you the end.</small>${soon(L)}<button class="go">Good night</button></div>`;

@@ -254,6 +254,74 @@
       } else serve([fire, glow, grate, brush], f, k);
     },
   });
+  way('corn', 'griddle', ['#fff3a8', '#ffd23e', '#8fcf6a'], {
+    make: () => {
+      const cob = (C, toast) => shape((k) => BITS.cob(k, C, 12, toast));
+      const silk = shape((k) => { for (let i = 0; i < 7; i++) k.tube(i % 2 ? '#c98a4a' : '#e0b068', [[0.28, 0, 0], [0.36, cos(i * 0.9) * 0.03, sin(i * 0.9) * 0.03], [0.42 + (i % 3) * 0.02, cos(i * 0.9) * 0.08, sin(i * 0.9) * 0.08]], 0.007, G); }),
+        pale = group(cob(['#ecd88a', '#fff0a8', '#fff6c4', '#ffe98e'], 0), silk),
+        gold = cob(['#f2a92a', '#ffd23e', '#ffdc5c', '#ffc632'], 0.08),
+        husk = many(6, (k, i) => {
+          k.e(i % 2 ? '#8fcf6a' : '#7cc058', [0.28, 0.076, 0], [0.33, 0.024, 0.115], O, G, 0.1);
+          k.e('#b4e08c', [0.25, 0.096, 0], [0.24, 0.007, 0.012], O, G, 0);
+        }),
+        tail = shape((k) => k.cap('#a9c978', [-0.36, 0, 0], 0.036, 0.1, [0, 0, Math.PI / 2], G));
+      const ear = group(pale, gold, husk, tail);
+      ear.userData = { pale, gold, husk };
+      return {
+        iron: shape((k) => {
+          k.lo(IRON, [0, 0.035, 0], 0.86, 0.07, 0.56, 0.035, O, G);
+          k.x('#38415a', [0, 0.066, 0], 0.76, 0.012, 0.46, 0.005, O, G);
+          for (let i = 0; i < 9; i++) k.cap('#5d6884', [-0.32 + i * 0.08, 0.072, 0], 0.012, 0.4, FLAT, G);
+          k.cap(WOOD, [0, 0.05, 0.42], 0.036, 0.2, FLAT);
+        }),
+        ear,
+        butter: shape((k) => (k.x('#fff3a4', [0, 0.03, 0], 0.13, 0.06, 0.11, 0.02, O, G, 0), k.s('#ffe470', O, [0.1, 0.014, 0.08], O, G, 0))),
+        drops: many(6, (k) => ball(k, '#ffe470', O, [0.018, 0.026, 0.018])),
+        hot: spots(9, ['#ffe89a', '#fff6cf'], 0.018),
+      };
+    },
+    move({ iron, ear, butter, drops, hot }, { k, u, t, turned, burnt, f }) {
+      // the cob rolls to and fro in its green coat; in the middle it leaps and throws the coat open; then butter rides on it until it has melted
+      const { pale, gold, husk } = ear.userData,
+        b = big(u),
+        open = turned ? smooth(0.25, 0.8, u) : 0,
+        fall = turned ? smooth(0.56, 0.64, k) : 0,
+        melt = smooth(0.62, 0.95, k),
+        z = sin(t * 2.4) * 0.09 * (1 - open * 0.75);
+      fresh([iron, ear, butter, drops, hot]);
+      iron.position.x = sin(t * 27) * 0.003;
+      ear.position.set(0.03, 0.2 + b * 0.62, z);
+      ear.rotation.set(z / 0.13 + (u < 1 ? TAU * 2 * smooth(0, 1, u) : 0), 0, b * 0.35);
+      ear.scale.setScalar(0.92);
+      gold.visible = turned && u > 0.45;
+      pale.visible = !gold.visible;
+      husk.children.forEach((m, i) => {
+        const a = (i * TAU) / 6;
+        m.position.set(-0.27, cos(a) * 0.045, sin(a) * 0.045);
+        m.rotation.set(a, 0, open * (2.35 + sin(open * Math.PI) * 0.5) + (turned ? 0 : 0.03 + Math.max(0, sin(t * 5 + i * 2)) * 0.05 * smooth(0.15, 0.4, k)));
+        m.scale.setScalar(1 - open * 0.42);
+      });
+      const on = turned && k > 0.56 && !burnt;
+      butter.visible = on;
+      butter.position.set(0.04 + sin(t * 1.9) * 0.15 * fall, 0.325 + 0.45 * (1 - fall * fall), z);
+      butter.rotation.set(sin(t * 5) * 0.07, 0.4, cos(t * 1.9) * -0.16);
+      butter.scale.set(1 + melt * 0.25, 1 - melt * 0.72, 1 + melt * 0.25);
+      drops.children.forEach((m, i) => {
+        const q = (t * 1.3 + i * 0.37) % 1,
+          s = i % 2 ? 1 : -1;
+        m.visible = on && fall >= 1 && k < 0.98;
+        m.position.set(butter.position.x + ((i % 3) - 1) * 0.05, 0.3 - q * q * 0.21, z + s * (0.07 + Math.min(1, q * 2) * 0.075));
+      });
+      hot.visible = !b && k > 0.08 && k < 0.98;
+      hot.position.set(0, 0.078, z * 0.5);
+      hot.rotation.y = t;
+      hot.scale.set(1.5, 1 + sin(t * 21) * 0.6, 1.1);
+      const d = serve([iron, ear, butter, drops, hot], f, k, 0.82);
+      ear.scale.multiplyScalar(Math.max(0.01, 1 - d * 1.6));
+      ear.visible = d < 0.6;
+      if (d > 0.3) butter.visible = false;
+    },
+  });
   way('cocoa', 'froth', ['#8a5a3c', '#6b4228', '#fff3dc'], {
     make: () => ({
       can: shape((k) => {
@@ -285,6 +353,95 @@
       f.position.set(0.12, 0, 0.08);
       f.rotation.set(0, 0, 0);
       f.scale.setScalar(0.62 + 0.18 * Math.min(1, k));
+    },
+  });
+  way('taco', 'comal', ['#eda43e', '#ffe2a0', '#ff9d3e'], {
+    make: () => {
+      // a flat round of dough in two halves, hinged in the middle
+      const side = (s) =>
+        shape((k) => {
+          k.add(new THREE.CylinderGeometry(0.25, 0.25, 0.022, 20, 1, false, 0, Math.PI), '#ffd884', O, 1, [0, (-s * Math.PI) / 2, 0], 'lit', 0);
+          for (const [x, z, w] of [[-0.12, 0.1, 0.024], [0.05, 0.16, 0.03], [0.14, 0.07, 0.02], [-0.03, 0.07, 0.018]]) for (const y of [-0.0125, 0.0125]) k.e('#e0923a', [x, y, s * z], [w, 0.002, w * 0.8], O, 'lit', 0);
+        });
+      const front = side(1),
+        back = side(-1),
+        puff = shape((k) => {
+          k.add(new THREE.SphereGeometry(1, 18, 7, 0, TAU, 0, Math.PI / 2), '#ffe2a0', O, [0.235, 0.12, 0.235], O, 'lit', 0.1);
+          for (const [a, q] of [[0.4, 0.4], [1.8, 0.7], [2.9, 0.45], [4.1, 0.75], [5.2, 0.55]]) k.e('#e8a850', [cos(a) * q * 0.235, Math.sqrt(1 - q * q) * 0.12, sin(a) * q * 0.235], [0.03, 0.007, 0.026], [sin(a) * q, 0, -cos(a) * q], 'lit', 0);
+        }),
+        fill = many(11, (k, i) => {
+          if (i < 3) k.s('#eda43e', O, [0.085, 0.036, 0.042], O, G, 0.1), [-1, 0, 1].forEach((n) => k.e('#f8c264', [n * 0.04, 0.03, 0.01], [0.02, 0.011, 0.018], O, G, 0));
+          else if (i < 6) for (let n = 0; n < 3; n++) k.t(n % 2 ? '#c07ad8' : '#9a5cc0', [(n - 1) * 0.05, 0, 0], 0.036, 0.24, 4, [0.3, n, n * 1.3], G);
+          else if (i < 9) for (const n of [-1, 1]) k.x(['#ff7f6a', '#ff9d3e', '#ffc53e'][i % 3], [n * 0.032, 0, 0], 0.05, 0.046, 0.046, 0.014, [i, n, 0.4], G);
+          else for (const n of [-1, 0, 1]) k.e(n ? '#7cc25c' : '#98d672', [n * 0.055, 0, 0], [0.04, 0.014, 0.03], [0.3, n, 0.3 * n], G);
+        }),
+        taco = group(front, back, puff, fill);
+      taco.userData = { front, back, puff, fill };
+      return {
+        clay: shape((k) => {
+          k.lathe('#c96f4a', [[0, 0], [0.34, 0], [0.43, 0.05], [0.43, 0.075], [0.4, 0.075], [0.35, 0.04], [0, 0.035]], O, 1, G);
+          k.t('#e08a62', [0, 0.072, 0], 0.415, 0.035, TAU, FLAT, G);
+          for (const s of [-1, 1]) k.t('#a8553a', [s * 0.45, 0.055, 0], 0.075, 0.24, TAU, FLAT, G);
+        }),
+        taco,
+        lime: shape((k) => (k.add(new THREE.SphereGeometry(0.085, 14, 6, 0, TAU, 0, 1.57), '#7cc25c', O, 1, O, G, 0), low(k, '#e4f5b0', O, 0.078, 0.014, 1, 14))),
+        drops: many(5, (k) => ball(k, '#e4f5a0', O, [0.014, 0.022, 0.014])),
+        hot: spots(8, ['#fff0c0', '#ffdf90'], 0.016),
+      };
+    },
+    move({ clay, taco, lime, drops, hot }, { k, u, t, turned, burnt, f }) {
+      // the round of dough blows up like a cushion beside the frying fish; in the middle it somersaults and lands as a taco; then everybody jumps in, and a lime is squeezed over them
+      const { front, back, puff, fill } = taco.userData,
+        b = big(u),
+        fold = turned ? smooth(0.3, 0.9, u) * 1.31 + (u < 1 ? 0 : sin(t * 7) * 0.015) : 0,
+        air = turned ? 0 : smooth(0.12, 0.42, k) * (1 + sin(t * 6) * 0.1);
+      fresh([clay, taco, lime, drops, hot]);
+      clay.position.x = sin(t * 25) * 0.003;
+      const x = -0.1 * (1 - smooth(0, 1, turned ? u : 0));
+      taco.position.set(x, 0.056 + b * 0.75, 0);
+      front.rotation.x = -fold;
+      back.rotation.x = fold;
+      front.position.z = 0.012 * fold;
+      back.position.z = -0.012 * fold;
+      const roll = u < 1 ? -TAU * smooth(0, 0.9, u) : 0;
+      for (const m of [front, back]) m.rotation.x += roll;
+      puff.visible = air > 0.02;
+      puff.scale.set(1, Math.max(0.02, air), 1);
+      puff.position.y = 0.008;
+      fill.children.forEach((m, i) => {
+        // where it lies on the clay (the fish) or comes flying from, and its place in the taco
+        const s = i % 2 ? 1 : -1,
+          q = turned ? smooth(0.54 + i * 0.024, 0.62 + i * 0.024, k) : 0,
+          a = i > 8 ? (i === 9 ? 1.95 : 1.2) : i > 5 ? 0.75 + (i - 6) * 0.82 : 0.62 + (i % 3) * 0.95, // how far round the open edge
+          r = i < 3 ? 0.245 : i < 6 ? 0.265 : i < 9 ? 0.285 : 0.3,
+          px = cos(a) * r,
+          py = sin(a) * r,
+          fish = i < 3;
+        m.visible = fish ? true : q > 0 && !burnt;
+        const ax = fish ? 0.27 - taco.position.x : s * 0.55,
+          ay = fish ? 0.03 - b * 0.75 + (turned ? 0 : Math.abs(sin(t * 7 + i * 2)) * 0.012) : 0.35,
+          az = fish ? (i - 1) * 0.12 : -0.1;
+        m.position.set(lerp(ax, px, q), lerp(ay, py, q) + 4 * q * (1 - q) * 0.32, lerp(az, i > 2 && i < 6 ? -0.03 : i > 8 ? 0.045 : 0.012, q));
+        m.rotation.set(0, fish ? (1 - q) * 0.3 * (i - 1) : 0, q * (TAU * s + a - Math.PI / 2));
+      });
+      const go = turned && k > 0.84 && k < 0.98 && !burnt,
+        press = 0.5 + 0.5 * sin(t * 9);
+      lime.visible = go;
+      lime.position.set(sin(t * 2.4) * 0.08, 0.62, 0.03);
+      lime.scale.set(1 - press * 0.22, 1, 1 + press * 0.1);
+      lime.rotation.z = sin(t * 9) * 0.12;
+      drops.children.forEach((m, i) => {
+        const q = (t * 1.9 + i * 0.2) % 1;
+        m.visible = go;
+        m.position.set(lime.position.x + cos(i * 2.4) * 0.03, 0.6 - q * q * 0.25, 0.03 + sin(i * 2.4) * 0.03);
+      });
+      hot.visible = k > 0.06 && k < 0.6;
+      hot.position.set(turned ? 0.27 : 0.12, 0.045, 0);
+      hot.rotation.y = -t;
+      hot.scale.set(1.2, 1 + sin(t * 19) * 0.6, 1.4);
+      const d = serve([clay, taco, lime, drops, hot], f, k, 0.82);
+      taco.scale.multiplyScalar(Math.max(0.01, 1 - d * 1.6));
+      taco.visible = d < 0.6;
     },
   });
   way('shell', 'shelltin', ['#f5d9a0', '#fff3dc', '#e8c07a'], {

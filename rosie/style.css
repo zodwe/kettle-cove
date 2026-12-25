@@ -1027,6 +1027,14 @@ input {
 #sheet > div:has(main.site) {
   height: auto;
 }
+@media (max-height: 620px) and (orientation: portrait) {
+  /* a very small phone: a smaller picture, so that the name and the button are both in sight */
+  #sheet main.site canvas:not(.buy canvas) {
+    max-height: 180px;
+    width: auto !important;
+    object-fit: contain;
+  }
+}
 #sheet main.site {
   justify-items: center;
   text-align: center;
@@ -1073,6 +1081,7 @@ input {
 .bag {
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 0 2px;
   font:
@@ -1083,6 +1092,7 @@ input {
   display: flex;
   align-items: center;
   gap: 2px;
+  flex: none; /* never one over the other: with many coins and bigger text there are two rows */
 }
 #sheet main {
   flex: 1;
@@ -3949,6 +3959,10 @@ input[type='range'] {
 @media (max-width: 700px) {
   body:has(#catch:not([hidden])) #snap { visibility: hidden; }
 }
+@media (max-width: 699px) and (orientation: portrait) {
+  /* a pet's or friend's card needs this corner */
+  body:has(#care:not([hidden])) :is(#snap, #sweep, #deco) { visibility: hidden; }
+}
 body.shoot :is(#tags, #hud, #tag, #hint, #guide, #crave, #act, #nav, #sweep, #snap, #deco, #main, #bag, #memo, #catch, #toast) { visibility: hidden; }
 #lens { position: fixed; inset: 0; }
 #lens .pad { position: absolute; inset: 0; touch-action: none; cursor: grab; }
@@ -4420,5 +4434,61 @@ body:has(#care:not([hidden])) #catch {
     max-height: 120px;
     width: auto !important;
     object-fit: contain;
+  }
+}
+/* a phone on its side: the guesses stand in the corner beside the cafe, not over the counter and the guests */
+@media (max-height: 480px) and (orientation: landscape) {
+  #crave {
+    left: calc(8px + var(--sl));
+    bottom: calc(8px + var(--sb));
+    transform: none;
+    gap: 5px;
+    padding: 5px 8px 7px 4px;
+  }
+  #crave > :is(i, canvas) {
+    zoom: 0.72;
+  }
+  #crave button {
+    width: 54px;
+    height: 54px;
+  }
+  #crave button :is(i, canvas) {
+    zoom: 0.66;
+  }
+}
+/* close together, whatever needs you lies on top of what is still cooking */
+.dial:not(.raw) {
+  z-index: 4;
+}
+/* a phone on its side: the picture stands beside the words of a letter, so that all of it can be read */
+@media (max-height: 480px) and (orientation: landscape) {
+  #card:has(.post:not(.recipe)) {
+    width: min(calc(100% - 40px), 640px);
+    max-height: calc(100% - 20px);
+    gap: 8px;
+    padding: 12px 16px;
+  }
+  #card .post:not(.recipe) {
+    display: block;
+    position: relative;
+    min-height: 116px;
+    padding: 2px 4px 8px 136px;
+  }
+  #card .post:not(.recipe) > :is(canvas, img, i):first-child {
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    translate: 0 -50%;
+  }
+  #card .post:not(.recipe) > * + * {
+    margin-top: 5px;
+  }
+  #card .post:not(.recipe) p {
+    max-width: none;
+    font-size: 17px;
+  }
+  #card .post:not(.recipe) em,
+  #card .post:not(.recipe) small {
+    display: block;
   }
 }

@@ -850,8 +850,11 @@ const Pets = (() => {
       let y = null;
       if (care) {
         // care.js moves it while you play
-      } else if (bed) toBed(o, e.bed, dt);
-      else if (e.still) {
+      } else if (bed) {
+        // it came in with you: only then can it walk to its bed
+        if (o.fetch || far(o, e.you) > 14) (o.fetch = 0), beside(o, e.you);
+        toBed(o, e.bed, dt);
+      } else if (e.still) {
         // the cafe is open: a few of them lie about inside, your own one closest to the counter
         if (!o.inside) {
           o.inside = 1;

@@ -406,16 +406,13 @@ const Pics = {
     g.beginPath();
     g.roundRect(-17, -17, 34, 34, 6);
     g.clip();
-    for (let i = 0; i < 6; i++)
+    if (kind === 'wall') Papers.sample(g, c);
+    else if (Floors.has(c)) Floors.picture(g, c, 34);
+    else for (let i = 0; i < 6; i++)
       for (let j = 0; j < 6; j++) {
-        g.fillStyle = kind === 'wall' ? (i % 2 ? c.a : c.b) : c.kind === 'check' ? ((i + j) % 2 ? c.a : c.b) : '#' + mixc(c.a, c.b, ((i * 7 + ((j / 2) | 0) * 3) % 5) / 4).getHexString();
-        kind === 'floor' && c.kind === 'plank' ? g.fillRect(-18 + j * 6, -18 + i * 6, 6.2, 5.6) : g.fillRect(-18 + i * 6, -18 + j * 6, 6.2, 6.2);
-        if (c.m && (i + j) % 2) el(g, -15 + i * 6, -15 + j * 6, 1.5, 1.5, c.c);
+        g.fillStyle = c.kind === 'check' ? ((i + j) % 2 ? c.a : c.b) : '#' + mixc(c.a, c.b, ((i * 7 + ((j / 2) | 0) * 3) % 5) / 4).getHexString();
+        c.kind === 'plank' ? g.fillRect(-18 + j * 6, -18 + i * 6, 6.2, 5.6) : g.fillRect(-18 + i * 6, -18 + j * 6, 6.2, 6.2);
       }
-    if (kind === 'wall') {
-      g.fillStyle = c.wood;
-      g.fillRect(-18, 7, 36, 12);
-    }
     g.restore();
   },
   // little portraits of the 3D models, rendered once each and kept
@@ -454,7 +451,7 @@ const Pics = {
       look = kind === 'tail' ? [0.62, -0.1, 3.4] : kind === 'look' ? [1.3, 0.05, 2.2] : /long|braid/.test(id) ? [1.13, 0.2, 4.1] : [1.27, 0.25, 3.7];
     } else if (kind === 'food') {
       o = food3(id);
-      look = { trifle: [0.4, 1, 2.05], float: [0.38, 1, 1.95], crumble: [0.24, 1, 2], cake: [0.36, 1, 2.05], icecream: [0.4, 1, 2], noodles: [0.3, 1, 1.95], smoothie: [0.4, 1, 1.95], popcorn: [0.32, 1, 1.95], cupcake: [0.28, 1, 1.72], lemonade: [0.38, 1, 1.95] }[id] || [id === 'parfait' ? 0.42 : /blossom|cocoa|peach/.test(id) ? 0.3 : 0.17, 1.0, 1.72];
+      look = { chai: [0.31, 1, 1.95], moonmilk: [0.2, 1, 1.9], trifle: [0.4, 1, 2.05], float: [0.38, 1, 1.95], crumble: [0.24, 1, 2], swirl: [0.16, 1.35, 1.5], cake: [0.36, 1, 2.05], icecream: [0.4, 1, 2], noodles: [0.3, 1, 1.95], smoothie: [0.4, 1, 1.95], popcorn: [0.32, 1, 1.95], cupcake: [0.28, 1, 1.72], lemonade: [0.38, 1, 1.95] }[id] || [id === 'parfait' ? 0.42 : /blossom|cocoa|peach/.test(id) ? 0.3 : 0.17, 1.0, 1.72];
     } else if (kind === 'kit') {
       // something that stands on the counter, in its colour
       const [w, tint] = id.split('.'),
