@@ -37,7 +37,7 @@
     const L = this.children;
     for (let i = 0, n = L.length; i < n; i++) {
       const c = L[i];
-      if (c.matrixWorldAutoUpdate === true && (c.visible === true || c.isBone === true)) c.updateMatrixWorld(force);
+      if (c.matrixWorldAutoUpdate && (c.visible || c.isBone)) c.updateMatrixWorld(force);
       else if (force === true) c.matrixWorldNeedsUpdate = true; // nobody sees it: it catches up when it is shown
     }
   }

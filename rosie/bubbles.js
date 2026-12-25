@@ -150,7 +150,7 @@ function emote(body, kind, secs) {
   const [k, id] = kind.includes(':') ? kind.split(':') : ['icon', 'emo-' + kind],
     pic = kind.includes(':');
   if (k === 'icon' && !ICON[id]) return;
-  Bubbles.add('feel', body, secs || 1.8, pic ? 'thing' : 'feel', icon(k, id, pic ? 54 : 44));
+  Bubbles.add('feel', body, secs || 1.8, pic ? 'thing' : 'feel', icon(k, id, pic ? 46 : 38));
 }
 // asleep: three Zs that rise from the head, one after another, for as long as this is asked for again
 function doze(body, secs = 2.6) {

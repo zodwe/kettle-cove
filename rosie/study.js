@@ -1,9 +1,12 @@
 // Finding out how something new is made. It takes real time, one recipe after the other, and goes on while you are away.
 // On the bench behind the counter lie a book and a bowl that stirs itself; when it is done, a covered dish waits there for as long as you like.
-// What is going on is in the save: S.study = { id, at: when it began, ms: how long it takes, cut: what help has taken off, fed: how often it was helped }.
+// When the cafe is quiet you can stand at the book and read: every page takes a little off, until you have read them all.
+// What is going on is in the save: S.study = { id, at: when it began, ms: how long it takes, cut: what help has taken off, fed: how often it was helped, read: pages read }.
 const Study = (() => {
   const MINS = [2, 8, 20, 45, 90, 150, 210, 300], // the first is ready before you have closed up, the later ones overnight; with fifty recipes longer ones pile up
     FED = 5, // something from the bag helps this often
+    PAGES = 20, // so many pages in the book for each recipe
+    PAGE = 4, // seconds to read one
     G = 'gloss',
     O = [0, 0, 0],
     FLAT = [Math.PI / 2, 0, 0],
@@ -16,7 +19,15 @@ const Study = (() => {
     done = (s) => !!s && left(s) <= 0,
     part = (s) => (s ? 1 - left(s) / s.ms : 0),
     // the right ingredient from your bag takes off a twentieth
-    feed = (s) => (s.fed++, (s.cut += s.ms * 0.05));
+    feed = (s) => (s.fed++, (s.cut += s.ms * 0.05)),
+    readable = (s) => !!s && !done(s) && (s.read || 0) < PAGES,
+    // a page takes off a hundredth, two seconds at least; says how much
+    turn = (s) => {
+      const k = Math.max(s.ms * 0.01, 2000);
+      s.read = (s.read || 0) + 1;
+      s.cut += k;
+      return k;
+    };
   const words = (t) => {
     const s = Math.ceil(t / 1000),
       m = Math.ceil(s / 60),
@@ -82,10 +93,10 @@ const Study = (() => {
     plate.visible = lid.visible = ready;
     if (!ready) {
       const a = t * 4.6,
-        f = (t * 0.22) % 1; // now and then a page turns
+        f = api.eye === null ? (t * 0.22) % 1 : Math.max(0, (api.eye - PAGE + 0.6) / 0.6) * 0.16; // now and then a page turns; while you read, when you have got to the end of it
       book.position.set(-0.2, 0, 0.04);
       page.position.set(-0.2, 0.05, 0.04);
-      page.visible = f < 0.16;
+      page.visible = f < 0.16 && f > 0;
       page.rotation.z = smooth(0, 0.16, f) * Math.PI;
       bowl.position.set(0.24, 0, 0);
       bowl.rotation.z = Math.sin(t * 9.2) * 0.02;
@@ -112,6 +123,7 @@ const Study = (() => {
       food.rotation.y = (1 - q) * -1.6;
     }
   }
-  const api = { clock: () => Date.now(), MINS, FED, AT, ms, begin, left, done, part, feed, words, draw };
+  // eye: how many seconds you have been on this page, or null when nobody reads
+  const api = { clock: () => Date.now(), eye: null, MINS, FED, PAGES, PAGE, AT, ms, begin, left, done, part, feed, readable, turn, words, draw };
   return api;
 })();

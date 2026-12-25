@@ -2775,6 +2775,22 @@ const ACT = {
     M.sq += Math.sin(a * 2) * 0.012;
     M.joy = 1;
   },
+  // over a book: the eyes go along the lines, and at the end of the page a hand turns it (as long as Study.PAGE)
+  read(u) {
+    const k = ease(0, 0.3, u),
+      p = u % 4,
+      line = ((p * 1.1) % 1) * 2 - 1,
+      q = hump(p, 3.2, 4),
+      n = hump(p, 1.5, 2.1);
+    arm(0, k, -0.75, 0.05, -0.55);
+    arm(1, k, -0.75 - q * 0.55, 0.05 + q * 0.35, -0.55 + q * 0.7);
+    M.bx += k * 0.16;
+    M.hx += k * (0.05 + n * 0.12 - q * 0.05);
+    M.hy += k * line * 0.16 * (1 - q);
+    M.hz += k * Math.sin(u * 0.7) * 0.06;
+    M.sq += Math.sin(u * 2.2) * 0.008;
+    M.joy = 1;
+  },
   // for photographs: poses that hold
   frame(u) {
     // a picture frame made of fingers, moved about until it is right

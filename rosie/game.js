@@ -933,7 +933,7 @@
     const d = D[s.id],
       ok = Study.done(s),
       n = S.bag[d.uses];
-    return `<h3 class="sec">${ok ? 'It’s ready!' : 'You’re finding out'}</h3><div class="study ${ok ? 'ok' : ''}"><i data-i="${ok ? 'icon:tray' : 'food:' + d.id}:92"></i><span><h3>${ok ? 'What’s under the lid?' : d.name}</h3>${ok ? '' : `<div class="bar"><i data-part style="width:${Study.part(s) * 100}%"></i></div><b data-left>${Study.words(Study.left(s))}</b>`}</span>${ok ? '<button class="buy" data-lid="1">Lift the lid</button>' : s.fed < Study.FED ? `<button class="buy alt" data-help="1" ${n ? '' : 'disabled'} aria-label="Add one from your bag to make it quicker"><i data-i="icon:${itemPic(d.uses, S.season)}:28"></i>${n ? `Add one <small>${n}</small>` : 'None left'}</button>` : ''}</div>`;
+    return `<h3 class="sec">${ok ? 'It’s ready!' : 'You’re finding out'}</h3><div class="study ${ok ? 'ok' : ''}"><i data-i="${ok ? 'icon:tray' : 'food:' + d.id}:92"></i><span><h3>${ok ? 'What’s under the lid?' : d.name}</h3>${ok ? '' : `<div class="bar"><i data-part style="width:${Study.part(s) * 100}%"></i></div><b data-left>${Study.words(Study.left(s))}</b><small>${Study.readable(s) ? `Read up in the cafe when it’s quiet: ${s.read || 0} of ${Study.PAGES} pages` : 'Every page read'}</small>`}</span>${ok ? '<button class="buy" data-lid="1">Lift the lid</button>' : s.fed < Study.FED ? `<button class="buy alt" data-help="1" ${n ? '' : 'disabled'} aria-label="Add one from your bag to make it quicker"><i data-i="icon:${itemPic(d.uses, S.season)}:28"></i>${n ? `Add one <small>${n}</small>` : 'None left'}</button>` : ''}</div>`;
   }
   setInterval(() => {
     const e = sheetOn && page === 'menu' && S.study && $('sheet').querySelector('[data-left]');
@@ -2797,6 +2797,7 @@ let n = 0;
   // j: { k: what, o: with which guest, plate or dirt, i: which ring }
   function todo(j, first, at = jobs[0]?.on ? 1 : 0) {
     if (jobs.some((q) => q.k === j.k && q.o === j.o && q.i === j.i)) return;
+    jobs = jobs.filter((q) => q.k !== 'read'); // whatever else you do, you leave the book
     if (jobs[0]?.k === 'go') jobs.shift();
     if (jobs.length > 5) return refuse('jobs');
     if (first) jobs.splice(at, 0, j);
@@ -2815,9 +2816,35 @@ let n = 0;
     if (j.k === 'tuck') return Room.beside(j.o.tb);
     if (j.k === 'clean') return j.o.tb === undefined ? Room.collide(j.o.x - 0.45, j.o.z + 0.3) : Room.toTable(j.o.tb, y.x, y.z);
     if (j.k === 'lid') return [Room.OX + Study.AT[0] - 0.75, Room.CHEF]; // beside it, so that you can see it too
+    if (j.k === 'read') return [Room.OX + Study.AT[0] - 0.25, Room.CHEF];
     if (j.k === 'water') return Room.collide(Room.OX + j.o.x + (j.o.x > 0 ? -0.7 : 0.7), j.o.z + 0.35);
     return Room.collide(...j.at);
   };
+  // at the book, when it is quiet: a page every few seconds, each takes a little off. Any other tap and you leave it.
+  let paged = 0, // seconds on this page
+    asking = 0; // how many guests want something: you look up when it is one more
+  function reading(y, dt) {
+    const s = S.study,
+      n = folk.filter((c) => ['talk', 'order'].includes(c.st)).length;
+    y.ry = 0.12;
+    if (y.act !== 'read') gesture(y, 'read', 1e4), (asking = n), (paged = 0), Sound.play('paper');
+    if (n > asking) emote(y, 'bang', 1.2);
+    asking = n;
+    Study.eye = y.actT = paged += dt;
+    if (paged < Study.PAGE) return;
+    paged = 0.5; // on with the next: the arms stay where they are
+    const k = Study.turn(s) / 1000,
+      e = document.createElement('span');
+    e.innerHTML = `<i data-i="icon:book:24"></i><b>\u2212${k < 60 ? Math.round(k) + ' s' : Math.round(k / 60) + ' min'}</b>`;
+    icons(e);
+    Bubbles.add('paid', y, 1.7, 'paid page', e);
+    Sound.play('paper');
+    buzz(5);
+    if (Study.readable(s) || Study.done(s)) return;
+    emote(y, 'spark');
+    toast(`Every page read! Ready in ${Study.words(Study.left(s))}`, 'food:' + s.id);
+    save();
+  }
   const plantAt = (p) => [Room.OX + p.x, Room.onWall(p) ? 1.6 : 0.5, p.z];
   const WALKS = 5.2,
     ACT_BY = Object.fromEntries(Object.keys(KIT_NAMES).map((k) => [k, 'by-' + k])),
@@ -2826,6 +2853,8 @@ let n = 0;
     const y = Town.you,
       j = jobs[0];
     if (run.shut) return;
+    if (y.act === 'read' && j?.k !== 'read') y.act = null;
+    Study.eye = null;
     if (!j) {
       if (Town.go(y, dt, WALKS)) byPan(y);
       return;
@@ -2841,6 +2870,7 @@ let n = 0;
       (j.k === 'tuck' && !Naps.cold(j.o)) ||
       (j.k === 'water' && !dryness(j.o.id)) ||
       (j.k === 'lid' && !S.study) ||
+      (j.k === 'read' && !Study.readable(S.study)) ||
       (j.k === 'bin' && !S.bin && bagBy !== y)
     ) {
       jobs.shift();
@@ -2855,6 +2885,7 @@ let n = 0;
     if (y.path.length && y.act && CHORE.test(y.act)) y.act = null; // feet first
     if (j.k !== 'bin' && !Town.go(y, dt, WALKS)) return;
     if (j.k === 'bin') return void (takeOut(y, dt, WALKS) && jobs.shift());
+    if (j.k === 'read') return reading(y, dt);
     if (j.k === 'clean') {
       if (binFull()) return jobs.shift(), binStuck();
       j.on = 1;
@@ -3229,7 +3260,7 @@ let n = 0;
     if (run.last && !folk.length) {
       // the last crumbs, unless nobody feels like it
       run.tidy = (run.tidy || 0) + dt;
-      if ((!soil.length && !bagBy) || run.tidy > (S.total ? 14 : 30)) shutting(dt);
+      if ((!soil.length && !bagBy && !lastBag()) || run.tidy > (S.total ? 14 : 30)) shutting(dt);
     } else run.tidy = 0;
   }
   // Nothing may jam the kitchen for good: a plate nobody wants any more is cleared away when the room is needed,
@@ -3619,16 +3650,31 @@ let n = 0;
     const [x, z] = Room.toPass(0, b.x, 9);
     if (sendTo(b, 'home', ...waitAt(b, sk > 2 ? Room.collide(x - 0.85, z) : Room.HOME.run), dt, sp)) b.ry = 0;
   }
+  // the last guest has gone, and somebody who cleans is still on their feet
+  const closing = () => !!run.last && !folk.length,
+    lastBag = () => S.bin > 0 && Town.crew.some((b) => b.duty.role === 'clean' && !b.off);
   function cleaning(b, dt) {
     const my = b.duty,
       sk = S.staff[b.id],
       sp = 2.3 + sk * 0.6,
       busy = jobs[0]?.k === 'clean' ? jobs[0].o : null;
-    if (bagBy === b || (!b.off && binFull() && !bagBy && !jobs.some((j) => j.k === 'bin'))) {
-      if (b.act === 'scrub' && !b.tug) b.act = null;
-      takeOut(b, dt, sp);
+    // the bin: a full one at once, a fairly full one before the next stain, half a one when there is nothing else to do, and what is left at closing
+    const scrubbing = b.act === 'scrub' && !b.tug,
+      spareTime = !scrubbing && !soil.some((d) => d !== busy && spare(b, 'd', d));
+    my.bin =
+      bagBy === b ||
+      (!b.off &&
+        !bagBy &&
+        S.bin > 0 &&
+        !jobs.some((j) => j.k === 'bin') &&
+        !Town.crew.some((o) => o !== b && o.duty.bin) &&
+        (my.bin || binFull() || (!scrubbing && S.bin >= BIN_FULL * 0.7) || (spareTime && S.bin >= (closing() ? 1 : BIN_FULL / 2))));
+    if (my.bin) {
+      if (scrubbing) b.act = null;
+      if (takeOut(b, dt, sp)) my.bin = false;
       return;
     }
+    if (b.tug) (b.tug = 0), (b.act = null); // somebody else has it
     if (resting(b, dt, sp, true)) return;
     if (binFull()) {
       if (b.act === 'scrub') b.act = null; // you are taking it out
@@ -3670,7 +3716,7 @@ let n = 0;
       pans = Array(12).fill(null);
       for (const b of line) hands(b, []), (b.off = null);
       held = [];
-      for (const b of Town.crew) Object.assign(b.duty, { L: [], p: null, c: null, d: null, k: -1 });
+      for (const b of Town.crew) Object.assign(b.duty, { L: [], p: null, c: null, d: null, k: -1, bin: false }), (b.tug = 0);
       // far enough back that nobody's nose, ears or hat reaches the counter in the bow, the tall ones further than the small
       const wide = Room.SIZES[UPGRADES.filter((u) => u.room && S.own[u.id]).length][0] - 1.5,
         gap = Math.min(1.3, wide / Math.max(1, line.length - 1)),
@@ -4386,6 +4432,7 @@ let n = 0;
       { id: 'bin', text: 'The bin is full!', when: () => phase === 'open' && binFull() && !Town.has('clean') && !bagBy, at: () => World.project(Room.BIN()[0], 1, Room.BIN()[1]), done: () => S.scrubbed > BIN_FULL && S.bin < 2 },
       { id: 'scrub', text: 'Tap to scrub', when: () => phase === 'open' && soil.length && !Town.has('clean'), at: () => World.project(soil[0].x, soil[0].tb === undefined ? 0.1 : 0.9, soil[0].z), done: () => S.scrubbed > 0 },
       { id: 'guess', text: 'Guess what they fancy', mode: 'words', when: () => phase === 'open' && craver, at: () => { const r = $('crave').getBoundingClientRect(); return r.width ? [r.x + r.width / 2, r.y - 6] : null; }, done: () => !!run?.guessed },
+      { id: 'read', text: 'Quiet? Read your recipe', secs: 8, when: () => phase === 'open' && S.total > 0 && Study.readable(S.study) && !run.shut && !jobs.length && !held.length && !soil.length && !pans.some(Boolean) && !first(['order', 'cook', 'talk']), at: () => World.project(Room.OX + Study.AT[0], Study.AT[1] + 0.9, Study.AT[2]), done: () => S.study?.read > 0 },
       { id: 'chat', text: 'Say hi!', secs: 8, when: () => phase === 'open' && S.hints.gold && !first(['order', 'cook', 'talk']) && first(['eat'])?.t < Service.STAY - 1.5, at: () => around(first(['eat']).b, 1.1), done: () => S.hints.chat },
       { id: 'out', text: 'Somebody’s outside!', when: () => free() && phase === 'morning' && S.total > 0 && mover() === 'burl' && Nest.here(Town.you.x), at: () => (near?.word === 'Go out' ? $('act') : World.project(Nest.OX, 0.3, Nest.D - 0.2)), done: () => !!S.here.burl },
       { id: 'shop', text: 'Burl’s workshop', when: () => free() && S.here.burl && S.total > 0 && !S.own.table2 && canPay(UPGRADES[0].cost) && !inside(Town.you.x), at: () => (near?.word === 'Workshop' ? $('act') : around({ x: World.PLACES.work[0], z: World.PLACES.work[1] + 1.6, y: World.y(World.PLACES.work[0], World.PLACES.work[1] + 2) }, 1) || [innerWidth / 2, innerHeight + 300]) /* behind you */, secs: 40, done: () => !!S.own.table2 },
@@ -6052,7 +6099,7 @@ let n = 0;
       if (bench) Rest.tick(dt);
       if (!calm) Homeways.tick(dt, this.you, e.free && !sheetOn && !talkOn && !busy() && !held.length, (S.hat || '') + S.top + S.feet + S.back + S.face);
       if (Wish.busy) Wish.tick(dt, S);
-      if (Bond.on && !talkOn && !sheetOn && $('card').hidden) Bond.tick(dt); // a race waits while you read
+      if ((Bond.on || Bond.left) && !talkOn && !sheetOn && $('card').hidden) Bond.tick(dt); // a race waits while you read
       Pets.tick({ bed: Nest.here(this.you.x) && (S.care.bed || Nest.bunks) && (phase === 'evening' || phase === 'night' || (Pets.mate?.rest || 0) > 14) && !cared ? Nest.bunks?.[0] || Nest.PET : null, loft: (phase === 'evening' || phase === 'night') && !cared && Nest.here(this.you.x) ? Nest.bunks?.[1] : null, you: this.you, show: e.show && e.town && phase !== 'arrive' && phase !== 'decor', still: phase === 'open', night: e.night, pals: this.pals, folk, hungry: !!S.pet && !(fedNow() && sipNow()), quiet: talkOn || sheetOn || Nest.here(this.you.x) || !!Care.game.on || !!Bond.on || !!Fish.on || Stars.on || !!(cared && !cared.r) }, t, dt);
       if (this.host && !Shops.here(this.you.x)) this.host = void this.kill(this.host);
       this.whole(dt);
@@ -6600,7 +6647,7 @@ let n = 0;
       view.z = y.z;
       return World.aim(...Care.view(a), snap ? 1 : 1 - Math.exp(-4 * dt));
     }
-    if (Bond.on?.k === 'sit') {
+    if (Bond.close) {
       view.t = 0;
       return World.aim(...Bond.view(a), snap ? 1 : 1 - Math.exp(-2.6 * dt));
     }
@@ -7093,9 +7140,9 @@ let n = 0;
       // the recipe you are finding out, on the counter
       if (S.study) {
         const [a, b, c] = Study.AT,
-          [x, y] = World.project(Room.OX + a, b + 1.2, c),
+          [x, y] = World.project(Room.OX + a + (Study.eye === null ? 0 : 1.05), b + (Study.eye === null ? 1.2 : 0.75), c), // never before the face of whoever reads
           ok = Study.done(S.study);
-        tag('study', x, y, 'mop study' + (ok ? ' ok' : '') + (jobs.some((j) => j.k === 'lid') ? ' up' : ''), `<i data-i="${ok ? 'icon:tray' : 'food:' + S.study.id}:36"></i>`, hitStudy, (Study.part(S.study) * 100).toFixed(1) + '%');
+        tag('study', x, y, 'mop study' + (ok ? ' ok' : '') + (jobs.some((j) => j.k === 'lid' || j.k === 'read') ? ' up' : ''), `<i data-i="${ok ? 'icon:tray' : 'food:' + S.study.id}:36"></i>`, hitStudy, (Study.part(S.study) * 100).toFixed(1) + '%');
       }
       // thirsty plants ask for a drink
       for (const p of dryPlants()) {
@@ -7973,7 +8020,7 @@ let n = 0;
         gesture(b, 'cheer', 1);
         Sound.play('splash');
       },
-      fade: () => (dawn(), later(0, () => camera(true))),
+      people: () => [...Town.pals, ...Pets.all],
       show: songKeys,
       right: () => (gesture(b, 'cheer', 0.9), Sound.play('star')),
       wrong: () => (emote(b, 'question', 1.2), Sound.play('thud')),
@@ -8455,7 +8502,16 @@ let n = 0;
     todo({ k: 'ring', i }, true, n < 0 ? jobs.length : n);
   }
   const LID = {}, // one job, however often you tap
-    hitStudy = () => (Study.done(S.study) ? todo({ k: 'lid', o: LID }) : S.study && toast(`Ready in ${Study.words(Study.left(S.study))}`, 'food:' + S.study.id, 1));
+    BOOK = {},
+    hitStudy = () => {
+      const s = S.study;
+      if (!s) return;
+      if (Study.done(s)) return todo({ k: 'lid', o: LID });
+      toast(`Ready in ${Study.words(Study.left(s))}`, 'food:' + s.id, 1);
+      if (!Study.readable(s) || run.shut) return;
+      if (held.length) return refuse('p');
+      todo({ k: 'read', o: BOOK });
+    };
   const hitBin = () => (S.bin ? todo({ k: 'bin', o: BIN_JOB }) : toast('The bin is empty', 'icon:bin', 1)),
     BIN_JOB = {};
   function hitDirt(d) {
@@ -8578,7 +8634,7 @@ let n = 0;
     if (fn) return fn();
     // an empty bit of floor: just go there
     const q = World.pick(px, py);
-    if (q && Room.here(q[0]) && !jobs.length) todo({ k: 'go', at: Room.collide(q[0], q[1]) });
+    if (q && Room.here(q[0]) && (!jobs.length || jobs[0].k === 'read')) todo({ k: 'go', at: Room.collide(q[0], q[1]) });
   }
   cv.addEventListener('pointerdown', (e) => {
     Sound.start();
@@ -9324,6 +9380,7 @@ let n = 0;
         wish,
         plants: dryPlants,
         hitBin,
+        hitStudy,
         pour: (o) => todo({ k: 'water', o }),
         get dest() {
           return dest;
