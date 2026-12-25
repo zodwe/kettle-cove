@@ -487,6 +487,32 @@ const Sound = (() => {
       }
       return done(x, 0.02, 0.1);
     },
+    // a round, wooden throat: low for a big frog, played faster for a small one
+    croak() {
+      const x = blank(0.42);
+      let p = 0;
+      for (let i = 0; i < x.length; i++) {
+        const k = i / x.length;
+        p += (TAU * (hz(55) * (1 + 0.12 * k))) / SR;
+        const beat = 0.55 + 0.45 * Math.sin(TAU * 34 * (i / SR));
+        x[i] = (Math.sin(p) + 0.5 * Math.sin(2 * p) + 0.28 * Math.sin(3 * p)) * beat * Math.sin(Math.PI * k ** 0.6) ** 0.8;
+      }
+      return done(x, 0.02, 0.06);
+    },
+    // a soft reed that opens and closes: a duck, and slower a goose
+    quack() {
+      const x = blank(0.2);
+      let p = 0;
+      for (let i = 0; i < x.length; i++) {
+        const k = i / x.length,
+          f = 262 * (1.08 - 0.2 * k),
+          open = 900 + 500 * Math.sin(Math.PI * k);
+        p += (TAU * f) / SR;
+        for (let n = 1; n < 9; n++) x[i] += Math.sin(p * n) * n ** -0.35 * Math.exp(-(((f * n - open) / 520) ** 2));
+        x[i] *= Math.sin(Math.PI * Math.min(1, k * 1.05)) ** 0.6;
+      }
+      return done(filt(x, 1900, 0.6, 'low'), 0.012, 0.05);
+    },
     owl: () => done(whistle([[60, 60, 0.3], [62, 62, 0.13], [62, 60, 0.75]], 0.16, 0.22), 0.03, 0.1),
     cuckoo: () => done(whistle([[76, 76, 0.2], [72, 72, 0.36]], 0.17, 0.1), 0.02, 0.1),
     ...Object.fromEntries(BIRDS.map((b, i) => ['bird' + i, () => done(whistle(b, 0.045), 0.01, 0.05)])),
@@ -1246,6 +1272,17 @@ const Sound = (() => {
       dip(0.6, 0.6);
     },
     nibble: (t) => X('plop', t, 0.09, { rate: 1.7 * vary(0.05) }),
+    // small moments around town (sights.js)
+    quack: (t) => [0, 0.2].forEach((d) => X('quack', t + d, 0.075, { rate: 1.1 * vary(0.05) })),
+    cheep: (t) => [0, 0.13].forEach((d, i) => N('box', 91 + i * 3, t + d, 0.07, 0.07)),
+    honk: (t, i = 0) => [0, 0.26].forEach((d, j) => X('quack', t + d, 0.06, { rate: ([0.72, 0.64, 0.78][i] || 0.98) * (j ? 1.12 : 1) * vary(0.03) })),
+    croak: (t, i = 0) => X('croak', t, i === 4 ? 0.13 : 0.15, { rate: 2 ** ((year().key + ([0, 4, 7][i] ?? 19)) / 12) }),
+    count: (t, i = 0) => N('uke', five(4 + i * (i > 2 ? 2 : 1)), t, 0.3, 0.13),
+    dolphin: (t, i = 0) => run('box', [84 + i * 3, 91 + i * 3, 88 + i * 3], t, 0.07, 0.2, 0.06),
+    seeds: (t) => {
+      X('whoosh', t, 0.12, { rate: 0.5 });
+      run('box', [79, 84, 86, 91, 96], t + 0.3, 0.14, 1.4, 0.07);
+    },
     away: (t) => X('splash', t, 0.08, { rate: 0.8 }),
     splash: (t) => X('splash', t, 0.14, { rate: vary(0.1) }),
     reel: (t) => X('ratchet', t, 0.11, { rate: vary(0.08) }),

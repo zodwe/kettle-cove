@@ -5159,3 +5159,9 @@ body:has(#care:not([hidden])) #catch {
     gap: 5px;
   }
 }
+/* a short phone: once a present is open, it gets the room the stars and numbers had, so the button never lies over it */
+@media (max-width: 480px) and (max-height: 700px) {
+  #card:has(.win) > :is(.rate, .stats, .lvl) {
+    display: none;
+  }
+}
