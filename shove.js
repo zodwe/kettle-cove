@@ -1,4 +1,5 @@
-/* Bellies and tables. The big ones have no idea how big they are: they sit down as anybody would, thinking of something else, and the belly
+/* Bellies and tables. Everybody sits down clear of the table: with a round belly a little further back, and tucked in (fit). Only the
+   really big ones (BIG) do not fit however they sit, and for them the table gives way. They have no idea how big they are: they sit down as anybody would, thinking of something else, and the belly
    meets the table on its way. It is always the belly that does it, never the hands. Then something has moved, and nobody can say who did it.
    Up again they stop before the table for some innocent reason, and what is behind them knocks it back to where it was. The slim ones slide
    it back by hand. The table is part of the one big mesh of the room: only its own corners are moved (Room.tops).
@@ -14,6 +15,7 @@ const Shove = (() => {
     // the big ones, and how each of them sits down without noticing (SITS); then what they are doing when they knock it back (BUMPS)
     SHOW = { burl: 'plonk', bram: 'lower', marlo: 'waddle', thimble: 'clatter', rory: 'blind', penny: 'bounce', truffle: 'yawn', mabel: 'smooth', tumble: 'flop', curtis: 'flourish', iris: 'dither', olive: 'stargaze', belly: 'sigh', croak: 'puff', sneeze: 'sneeze' },
     BYE = { burl: 'bend', bram: 'stretch', marlo: 'sway', thimble: 'turn', rory: 'bend', penny: 'sway', truffle: 'stretch', mabel: 'bend', tumble: 'sway', curtis: 'turn', iris: 'stretch', olive: 'turn', belly: 'bend', croak: 'stretch', sneeze: 'bend' },
+    BIG = ['burl', 'marlo'],
     MORE = 0.14, // these may need a little more room than that while they settle
     ALL = ['marlo', 'thimble'], // an accordion and a pair of claws belong to the belly
     TAILS = { truffle: 0.3, iris: 0.22, thimble: 0.14 }, // these need more room behind them
@@ -48,7 +50,8 @@ const Shove = (() => {
       quiet: { len: 0.5, p: (u) => smooth(0, 0.5, u), hits: [] },
     },
     S = []; // by table: { at: how far it stands off, from, to, u, how, c, parts, v: how fast it slides, rocks: [[since, how hard, which way]] }
-  const key = (c) => [c.reg?.id, c.who].find((k) => BELLY[k]) || (BELLY[c.b.R.habit] ? c.b.R.habit : 'rub'),
+  const big = (c) => BIG.includes(key(c)),
+    key = (c) => [c.reg?.id, c.who].find((k) => BELLY[k]) || (BELLY[c.b.R.habit] ? c.b.R.habit : 'rub'),
     seat = (c) => Room.SEAT[c.tb];
 
   /* ---------- the table's own corners ---------- */
@@ -106,7 +109,7 @@ const Shove = (() => {
     const P = Furnish.PLAN(s.n),
       k = key(c),
       gap = Room.SEAT[c.tb].home - s.z - P.d;
-    return max(0, BELLY[k] - gap + 0.03) + (SHOW[k] ? MORE : 0);
+    return max(0, BELLY[k] - gap + 0.03) + (big(c) ? MORE : 0);
   }
   // Where the table has to be for this body as it is now: only what is between the lower and the upper side of the top counts.
   // side 1: what is before them, -1: what is behind them
@@ -148,21 +151,29 @@ const Shove = (() => {
     for (; d > 0.03; d -= 0.04) if (Room.fits({ ...p, z: p.z + d }, L.filter((q) => q !== p))) return d;
     return 0;
   }
+  // w: how much of the belly would be over the table. The chair has room for some of it, and they hold in the rest
+  function fit(c, w) {
+    const R = c.b.R;
+    R.scoot = min(0.24, w);
+    R.tuck = max(0, w - 0.24) / BELLY[key(c)];
+    return 0;
+  }
   function sit(c) {
     const s = seat(c);
     for (const q of Room.SEAT) q.home ??= q.tz;
+    if (!big(c)) return fit(c, wants(c));
     const q = of(s.t),
       w = wants(c),
       d = room(s.t, w);
     q.need.set(c, d);
     c.b.R.lean = 0;
     c.short = min(0.2, max(0, w - d)); // no room: they sit back as far as they can
-    const big = SHOW[key(c)] && !calm && !s.ry;
-    if (!big && d > q.to + 0.02) go(q, d, calm ? 'quiet' : 'plain', c);
+    const free = !calm && !s.ry;
+    if (!free && d > q.to + 0.02) go(q, d, calm ? 'quiet' : 'plain', c);
     q.max = max(q.at, d);
-    c.fuss = calm ? null : { how: SHOW[key(c)] || 'plain', u: 0, from: q.at, big };
-    if (big) q.need.set(c, q.at);
-    c.b.R.scoot = calm ? c.short : big ? 0.2 : min(0.2, c.short + max(0, d - q.at));
+    c.fuss = calm ? null : { how: SHOW[key(c)] || 'plain', u: 0, from: q.at, big: free };
+    if (free) q.need.set(c, q.at);
+    c.b.R.scoot = calm ? c.short : free ? 0.2 : min(0.2, c.short + max(0, d - q.at));
     if (calm || !SHOW[key(c)]) return 0;
     // instead of what others do when they sit down (visits.js)
     c.b.act = null;
@@ -174,7 +185,7 @@ const Shove = (() => {
   // what is left when this one is gone
   const rest = (q, c) => [...q.need].reduce((m, [o, d]) => (o === c ? m : max(m, d)), 0);
   function leave(c, way) {
-    c.b.R.scoot = 0;
+    c.b.R.scoot = c.b.R.tuck = 0;
     c.fuss = c.b.R.heave = null;
     const q = S[seat(c)?.t];
     if (!q || !q.need.has(c)) return way;

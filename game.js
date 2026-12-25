@@ -124,6 +124,7 @@
     gift: { n: 0, last: '' },
     arms: [], // wrapped presents you carry, three at most
     boxes: 0,
+    why: [[], []], // what each parcel still to be opened was for, oldest first: the plain ones, the golden ones; 'picture|words'
     gold: 0,
     pity: 0,
     paid: -1, // the last day a parcel came for working
@@ -305,6 +306,7 @@
       for (const k in o.bag) o.bag[k] += 4 * l;
       if (o.pot) o.boxes++;
     }
+    o.why = [0, 1].map((i) => (Array.isArray(o.why?.[i]) ? o.why[i].filter((w) => typeof w === 'string').slice(-60) : []));
     return o;
   };
   // a saved cafe from its text; null when it cannot be read or is from an earlier round
@@ -736,13 +738,25 @@
     addXp(n * XP.gather);
     return n;
   }
+  // a parcel for you, and what it is for: [picture, words]
+  function parcelFor(i, t, n = 1, gold = 0) {
+    gold ? (S.gold += n) : (S.boxes += n);
+    for (let k = 0; k < n; k++) S.why[gold].push(i + '|' + t);
+    if (S.why[gold].length > 60) S.why[gold].splice(0, S.why[gold].length - 60);
+  }
+  // what the next one is for; those from before anybody wrote it down come first
+  function whyNext() {
+    const g = S.gold > 0 ? 1 : 0,
+      L = S.why[g];
+    return L.length && L.length >= (g ? S.gold : S.boxes) ? L[L.length - (g ? S.gold : S.boxes)].split('|') : null;
+  }
   // one thing picked in town: { n: how many, rare: true if it was a shiny one, worth three and a parcel }. Better tools find more of them.
   const shinyOdds = (kind) => 0.015 * S.tool[toolFor(kind)];
   // Gather shows the shiny ones before they are picked, and says so here; left out, chance decides
   // times: a big fish is worth several
   function harvest(kind, rare = Math.random() < shinyOdds(kind), times = 1) {
     const n = gain(kind, haul(kind) * times * (rare ? 3 : 1));
-    if (rare) S.boxes++;
+    if (rare) parcelFor('icon:' + itemPic(kind, S.season), 'You found a shiny one');
     return { n, rare };
   }
   // a gift of ingredients: whatever the kitchen has least of
@@ -788,7 +802,7 @@
     S.xp += n * (1 + bonus('xp'));
     for (let l = was + 1; l <= coveLevel(); l++) {
       earn(avg() * 6);
-      l % 10 ? S.boxes++ : S.gold++;
+      parcelFor('icon:star', `You reached level ${l}`, 1, l % 10 ? 0 : 1);
       const u = UNLOCKS.filter((x) => x.lv === l && knows(x));
       toast(`Level ${l}!${u.length ? ` ${u[0].name}!` : ''}`, u.length ? picOf(u[0]) : 'icon:star');
       Sound.play('level');
@@ -806,7 +820,7 @@
     S.made[id] = (S.made[id] || 0) + 1;
     const now = stars(id);
     if (now === was) return;
-    S.boxes++;
+    parcelFor('food:' + id, `${D[id].name}: ${now} star${now > 1 ? 's' : ''}`);
     xpPart(XP_PART.star);
     toast(pips(now), 'food:' + id);
     Sound.play('star');
@@ -1167,7 +1181,7 @@
         $('hud').hidden = false;
         hudWas = '';
         xpPart(XP_PART.story);
-        S.gold++;
+        parcelFor('icon:shell', 'It came out of the bay', 1, 1);
         toast('A golden parcel on the sand!', 'icon:parcel');
         Sound.play('level');
         save();
@@ -1235,7 +1249,7 @@
           camera(1);
           for (const id of crowd) if (REG[id] && S.here[id]) S.pts[id] = (S.pts[id] || 0) + 1;
           xpPart(XP_PART.story);
-          if (S.gems['t-noon']) S.gold++, toast('A golden parcel, to remember today', 'icon:parcel');
+          if (S.gems['t-noon']) parcelFor('icon:eclipse', 'You watched the eclipse', 1, 1), toast('A golden parcel, to remember today', 'icon:parcel');
           else treasure('t-noon');
           save();
           nav();
@@ -1943,7 +1957,7 @@
     if (place === 0) {
       S.cups++;
       if (piece) S.clothes[piece] = 1;
-      else S.gold++;
+      else parcelFor('icon:fish', 'You won the fishing contest', 1, 1);
     }
     xpPart([0.2, 0.1, 0.06, 0.04][place]);
     save();
@@ -3588,7 +3602,7 @@ let n = 0;
     nav();
     if (!run.served) Joys.play(Town.you, 'close');
     else {
-      if (S.paid !== S.total) S.boxes++, (S.paid = S.total); // one parcel for every day at work
+      if (S.paid !== S.total) parcelFor('icon:tray', 'For a day’s work in the cafe'), (S.paid = S.total); // one parcel for every day at work
       shutCard();
       nav();
     }
@@ -3718,7 +3732,7 @@ let n = 0;
     card(`<div class="rate" aria-label="${good} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < good ? 'on' : ''}" style="--i:${i}"><i data-i="icon:star:${i === 1 ? 76 : 60}"></i></span>`).join('')}</div>
   <div class="stats"><div><i data-i="icon:coin:34"></i><b data-n="${run.coins}">${num(run.coins)}</b></div><div><i data-i="icon:tray:34"></i><b data-n="${run.served}">${run.served}</b></div><div><i data-i="icon:heart:34"></i><b data-n="${run.hearts}">${run.hearts}</b></div></div>
   <div class="lvl ${up ? 'up' : ''}"><b>${coveLevel()}</b>${`<div class="bar big"><i style="--from:${from * 100}%;width:${levelPart() * 100}%"></i></div>`}</div>
-  ${winCard(won)}${S.boxes + S.gold ? `<button class="box" id="box" aria-label="Open a parcel"><i data-i="icon:parcel:52:${S.gold ? 'gold' : ''}"></i><b>${S.boxes + S.gold}</b></button>` : ''}
+  ${winCard(won)}${S.boxes + S.gold ? boxBtn('id="box"') : ''}
   <button class="go" id="next">${clock < CLOSE * DAY_LEN ? 'Back to town' : 'Done'}</button>`);
     $('card').classList.toggle('still', !!won);
     if (!won && !calm) countUp($('card').querySelectorAll('[data-n]'));
@@ -3899,8 +3913,10 @@ let n = 0;
   };
   function parcel() {
     // odds are listed in data.js
-    const gold = S.gold > 0;
+    const gold = S.gold > 0,
+      why = whyNext();
     gold ? S.gold-- : S.boxes--;
+    if (why) S.why[+gold].shift();
     let r = Math.random() * 100,
       k = 'small';
     for (const x of PARCEL)
@@ -3930,6 +3946,7 @@ let n = 0;
           ? coins(8, 'A purse!', 'icon:coin:56')
           : coins(4, 'Pocket change', 'icon:coin:46');
     if (k === 'find' || k === 'stuff') out.from = sender(); // friends never send money
+    out.why = why;
     Sound.play(k === 'gold' ? 'bell' : k === 'small' ? 'serve' : 'find');
     burst(innerWidth / 2, innerHeight * 0.5, '#ffd24d', k === 'gold' ? 50 : 12);
     hud();
@@ -4103,7 +4120,6 @@ let n = 0;
       { id: 'table', text: 'Your second table', when: () => sheetOn && $('sheet').querySelector('[data-up=table2]:not(.no)'), at: () => $('sheet').querySelector('[data-up=table2]'), done: () => !!S.own.table2 },
       { id: 'again', text: 'Open your cafe', when: () => free() && S.total === 1 && phase === 'morning' && S.own.table2, at: () => $('main'), done: () => phase === 'open' && S.total > 0 },
       { id: 'bed', text: 'Time for bed', when: () => free() && phase === 'evening' && !S.total, at: () => $('main'), done: () => !!Night.on || S.total > 0 },
-      { id: 'box', over: 1, text: 'A parcel for you!', when: () => $('box'), at: () => $('box'), done: () => !!$('card').querySelector('.win') },
       { id: 'buy', text: () => (sheetOn ? '' : 'Something new!'), when: () => (free() || sheetOn) && phase !== 'open' && S.total > 0 && S.own.table2 && goalNow().done && (sheetOn || !$('toast').classList.contains('on')) && (!sheetOn || $('sheet').querySelector('main .buy:not(.no)')), at: () => (sheetOn ? $('sheet').querySelector('main .buy:not(.no)') : $('goal')), done: bought },
       { id: 'meet', text: 'Say hello', secs: 14, when: () => free() && S.total > 0 && pal(), at: () => around(pal(), 1.2), done: () => S.chatted.length > 0 },
       { id: 'tree', text: 'Tap to shake', secs: 8, when: () => free() && near?.word === 'Shake', at: () => $('act') },
@@ -4309,7 +4325,19 @@ let n = 0;
     dots = (n, of) => `<span class="dots" aria-label="${n} of ${of}">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`,
     useBtn = (attr, word) => `<button class="buy alt" ${attr}>${word}</button>`,
     onNow = (word) => `<span class="lock on">${word}</span>`,
-    winCard = (w) => (w ? `<div class="win"><i data-i="${w.i}"></i><b>${esc(w.t)}</b><small>${esc(w.s)}</small>${w.from ? `<em class="from"><i data-i="folk:${w.from}:34"></i>From ${REG[w.from].name}</em>` : ''}</div>` : '');
+    winCard = (w) => (w ? `<div class="win">${w.why ? `<u><i data-i="${w.why[0]}:24"></i>${esc(w.why[1])}</u>` : ''}<i data-i="${w.i}"></i><b>${esc(w.t)}</b><small>${esc(w.s)}</small>${w.from ? `<em class="from"><i data-i="folk:${w.from}:34"></i>From ${REG[w.from].name}</em>` : ''}</div>` : '');
+  // the parcel to open next: how many there are, and what this one is for
+  function boxBtn(is) {
+    const w = whyNext(),
+      n = S.boxes + S.gold;
+    return `<button class="box" ${is}><span><i data-i="icon:parcel:52:${S.gold ? 'gold' : ''}"></i>${n > 1 ? `<b>${n}</b>` : ''}</span><span><strong>Tap to open</strong>${w ? `<small>${esc(w[1])}</small>` : ''}</span></button>`;
+  }
+  // what all of them are for, the same ones on one line
+  function whyList() {
+    const N = {};
+    for (const w of [...S.why[1].slice(-S.gold || 99), ...S.why[0].slice(-S.boxes || 99)]) N[w] = (N[w] || 0) + 1;
+    return Object.entries(N).map(([w, n]) => (([i, t]) => `<li><i data-i="${i}:30"></i>${esc(t)}${n > 1 ? `<b>×${n}</b>` : ''}</li>`)(w.split('|'))).join('');
+  }
   let farNow = []; // the two on the page: what you tap is what comes, also when midnight has just passed
   // Pell's catalogue: two things from far away; they come on another real day
   function far() {
@@ -4731,7 +4759,7 @@ let n = 0;
         face = (g) => `icon:${g.k === 'coins' ? 'coin' : g.k === 'find' ? 'star' : 'parcel'}`;
       return [
         'Gifts',
-        `${winCard(won)}<div class="tiles">${tile('icon:parcel:92', 'Parcels', '', box ? `<button class="buy" data-box>Open ${box}</button>` : '<span class="lock">None left</span>', S.gold ? 'on' : '')}${tile(face(GIFTS[n]) + ':92', 'Tide gift', '', due ? '<button class="buy" data-gift>Collect</button>' : '<span class="lock">Tomorrow</span>')}</div>
+        `${winCard(won)}<div class="tiles">${tile('icon:parcel:92', 'Parcels', '', box ? `<button class="buy" data-box>Open ${box}</button>` : '<span class="lock">None left</span>', S.gold ? 'on' : '')}${tile(face(GIFTS[n]) + ':92', 'Tide gift', '', due ? '<button class="buy" data-gift>Collect</button>' : '<span class="lock">Tomorrow</span>')}</div>${box && whyList() ? `<h3 class="sec">What you earned them for</h3><ul class="why">${whyList()}</ul>` : ''}
         <div class="gift">${GIFTS.map((g, i) => `<div class="${i < n ? 'got' : i === n && due ? 'now' : ''}"><i data-i="${face(g)}:${i === 6 ? 32 : 26}"></i>${i + 1}</div>`).join('')}</div>${far()}`,
       ];
     },
@@ -5094,7 +5122,7 @@ let n = 0;
       if (n > 2 || !pay(p.stages[n])) return;
       S.town[p.id] = n + 1;
       if (p.id === 'lamps' && !n) S.lamps = { ...S.lamps, day: S.total, by: [], said: -1 };
-      S.boxes++;
+      parcelFor('icon:p-' + p.id, `${p.name}: ${n + 1} of 3 built`);
       Sound.play('build');
       xpPart(XP_PART.stage);
       const says = () => toast(n === 2 ? `${p.name}: finished!` : `${p.name}: ${n + 1} of 3`, 'icon:p-' + p.id);
@@ -5290,15 +5318,15 @@ let n = 0;
         earn(n);
         won = { i: 'icon:coin:56', t: g.t, s: num(n) + ' coins' };
       } else if (g.k === 'box') {
-        S.boxes += g.n;
+        parcelFor('icon:parcel', 'The tide brought it', g.n);
         won = { i: 'icon:parcel:56', t: g.t, s: 'Ready to open' };
       } else if (g.k === 'gold') {
-        S.gold++;
+        parcelFor('icon:parcel', 'Seven days of tide gifts', 1, 1);
         won = { i: 'icon:parcel:56', t: g.t, s: 'Treasure for certain' };
       } else {
         won = giveFind();
         if (!won) {
-          S.boxes += 2;
+          parcelFor('icon:parcel', 'The tide brought it', 2);
           won = { i: 'icon:parcel:56', t: 'Two parcels', s: 'This season’s keepsakes: all yours' };
         }
       }
@@ -5848,7 +5876,7 @@ let n = 0;
         later(1.6, () => toast(now < was || now === 0 ? ['First place!', 'Second place!', 'Third place!'][now] || `${cm} cm!` : `${cm} cm!`, 'icon:fish'));
       }
       if (S.finlo === 2) opened();
-      if (first) S.boxes++;
+      if (first) parcelFor('fish:' + f.id, `Your first ${f.name.toLowerCase()}`);
       if (first || f.rare) Sound.play('star');
       burst(x, y, first || f.rare ? '#ffd24d' : '#bff0f4', first ? 30 : 14);
       buzz(first ? [18, 40, 34] : 18);
@@ -7060,7 +7088,7 @@ let n = 0;
         Sound.play('coin');
       },
       parcel(k) {
-        S.boxes += k;
+        parcelFor('icon:coin', 'From the wishing well', k);
         const [px, py] = World.project(y.x, y.y + 2.2, y.z);
         burst(px, py, '#ffd24d', 26);
         emote(y, 'icon:parcel', 2);

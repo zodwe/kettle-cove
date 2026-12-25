@@ -3200,6 +3200,7 @@ function animate(R, t, o = NO) {
   b.in.rotation.set(S.rx, S.ry, S.rz);
   b.in.scale.set(z * (1 - sq * 0.55), z * (1 + sq), z * (1 - sq * 0.55));
   b.body.rotation.set(S.bx, S.by, S.bz);
+  if (R.tuck !== undefined) R.tight = (R.tight || 0) + (R.tuck - (R.tight || 0)) * k1; // a belly held in before a table (shove.js)
   b.head.rotation.set(S.hx, S.hy, S.hz);
   const hr = b.head.rest;
   b.head.position.set(hr[0], hr[1] + S.hu, hr[2] + S.hf);
@@ -3266,7 +3267,12 @@ function animate(R, t, o = NO) {
     b.tail.rotation.set(-S.tail, S.tailx, 0);
     if (b.tip) b.tip.rotation.set(-S.tail * 0.6, Math.sin(t * 1.7 - 0.9) * 0.3 + S.tailx * 0.7, 0);
   }
+  if (R.tight !== undefined) b.body.scale.set(1, 1, 1);
   OWN[R.habit]?.(b, S, t, ht, R);
+  if (R.tight !== undefined) {
+    b.body.scale.z *= 1 - R.tight;
+    b.head.scale.z = (1 + S.puff * 0.05) / (1 - R.tight); // only the belly
+  }
   R.mesh.geometry.userData.used.add(R.mesh.skeleton);
 }
 // Moving parts only one character has. S is the eased pose, u the time into the habit (or -1).
