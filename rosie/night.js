@@ -291,7 +291,7 @@ const Night = (() => {
         for (let i = 0; i < 10; i++) Life.puff('puff', y.x + Math.cos(i) * 0.5, y.y + 0.15, y.z - 0.4 + Math.sin(i) * 0.7, Math.cos(i) * 0.9, 0.5, Math.sin(i) * 0.9, 0.24, 0.8, '#efe2c8');
       }
       if (past(FALL + 0.1)) gesture(y, 'sleep', 9);
-      if (past(FALL + 0.9)) G.emote(y, 'sleep', 2.4);
+      if (on.t > FALL + 0.5) G.emote(y, 'sleep', 1);
       if (past(DARK)) iris(1);
       if (past(HOME)) {
         G.home();
@@ -312,12 +312,12 @@ const Night = (() => {
       if (past(HOP + 0.4)) Sound.play('thud');
       if (past(TUCK)) Sound.play('cloth');
       if (past(TUCK + 0.7)) gesture(y, 'sleep', 1e9);
-      if (past(TUCK + 0.8)) G.emote(y, 'sleep', 2.6);
+      if (on.t > TUCK + 0.8) G.emote(y, 'sleep', 1);
       if (on.t > PAY) (on.mode = 'pay'), (on.t = 0), begin();
       return;
     }
     if (on.mode === 'pay') {
-      if (on.all % 5 < dt) G.emote(y, 'sleep', 2.6);
+      G.emote(y, 'sleep', 1);
       return count(dt);
     }
     if (past(SIT)) gesture(y, G.calm ? 'stretch' : Homeways.wake(G.day()), DOWN - SIT), Sound.play('bird' + ((Math.random() * 4) | 0));

@@ -1115,7 +1115,7 @@ const Life = (() => {
       Sound.voice?.(b.look, f > 1 ? 'happy' : 'hello');
       return pause(b, 'pause', 1.7);
     }
-    if (s.act === 'sleep' && dice(0.22)) emote(b, 'sleep');
+    if (s.act === 'sleep' && d < 15 && L.t > 1) emote(b, 'sleep', 1);
     if (s.act !== 'sleep' && E.snow && COLD.includes(who) && L.t % 14 < 2.2) {
       if (b.act !== 'shiver') gesture(b, 'shiver', 2.2);
     } else if (!b.act && !L.happy) gesture(b, s.act, s.act === 'pick' ? 1.6 : 600);
