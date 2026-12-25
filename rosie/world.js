@@ -1452,7 +1452,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     W.hu ||= { ...U, map: { value: glowTex() }, a: { value: 0 }, px: { value: 500 } };
     W.halo = new THREE.Points(
       g,
-      new THREE.ShaderMaterial({
+      (W.haloM ||= new THREE.ShaderMaterial({
         uniforms: W.hu,
         transparent: true,
         depthWrite: false,
@@ -1460,7 +1460,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
         vertexShader:
           'attribute float s;uniform vec3 uFocus;uniform float uBend,px;void main(){vec4 w=modelMatrix*vec4(position,1.);vec2 d=w.xz-uFocus.xz;w.y-=dot(d,d)*uBend;vec4 m=viewMatrix*w;m.z+=.4;gl_Position=projectionMatrix*m;gl_PointSize=min(s*px/-m.z,400.);}',
         fragmentShader: 'uniform sampler2D map;uniform float a;void main(){gl_FragColor=texture2D(map,gl_PointCoord)*a;}',
-      }),
+      })),
     );
     W.halo.frustumCulled = false;
     W.halo.renderOrder = 3;

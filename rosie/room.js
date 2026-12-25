@@ -306,10 +306,10 @@ const Room = (() => {
   // puts back what fits and leaves the way open, piece by piece
   function fill(T, more, L = []) {
     for (const p of more) {
-      if (!Decor.BY[p.id] || L.some((q) => q.id === p.id) || !fits(p, [...T, ...L])) continue;
-      L.push({ ...p });
-      stand(T, L);
-      if (!onWall(p) && !onRug(p) && !open()) L.pop();
+      if (!Decor.BY[p.id] || L.some((q) => q.id === p.id)) continue;
+      const way = (q) => onWall(q) || onRug(q) || (stand(T, [...L, q]), open()),
+        q = fits(p, [...T, ...L]) && way(p) ? p : nearest(p, [...T, ...L], base, way); // or the closest place where nobody is shut out
+      if (q) L.push({ ...q });
     }
     stand(T, L);
     return L;
@@ -449,7 +449,12 @@ const Room = (() => {
         nz = Math.ceil((D + K) / s),
         w = W / nx,
         d = (D + K) / nz;
+      const was = k.made;
+      k.made = 2; // all tiles alike: by colour alone some of the greyish ones were drawn as rough stone
       for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) k.x(vary((i + j) % 2 ? f.a : f.b, r(), 0.16), [-W / 2 + w * (i + 0.5), -0.05, d * (j + 0.5) - K], w - 0.015, 0.1, d - 0.015, 0.02, [0, 0, 0], 'lit', 0);
+      // light joints: the brown board below showed between the tiles
+      k.lo(mixc(f.b, '#a59c94', 0.4), [0, -0.07, (D - K) / 2], W - 0.03, 0.1, D + K - 0.03, 0.01, [0, 0, 0], 'lit', 0);
+      k.made = was;
     } else {
       const w = 0.44,
         m = Math.round((D + K) / w),

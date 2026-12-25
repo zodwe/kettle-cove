@@ -490,7 +490,7 @@ const Pics = {
     this.C.lookAt(0, look[0], 0);
     this.R.render(this.S, this.C);
     this.S.remove(o);
-    o.traverse((q) => q.skeleton?.dispose());
+    o.traverse((q) => (q.skeleton ? q.skeleton.dispose() : q.geometry && !q.userData.keep && q.geometry.dispose())); // shared shapes are simply sent again
     U.uFocus.value.copy(f);
     U.uBend.value = b;
     U.uSnow.value = sn;
@@ -498,6 +498,9 @@ const Pics = {
     const c = document.createElement('canvas');
     c.width = c.height = N;
     c.getContext('2d').drawImage(this.R.domElement, 0, 0);
+    // the oldest ones make room (a tablet has little memory for canvases) and are drawn again when asked for
+    const old = Object.keys(this.c);
+    if (old.length >= 240) (this.c[old[0]].width = 0), delete this.c[old[0]];
     return (this.c[key] = c);
   },
 };

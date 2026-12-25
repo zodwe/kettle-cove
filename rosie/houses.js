@@ -1570,6 +1570,7 @@ const Houses = (() => {
     k.lo('#4aa3a8', [0.01, 0.97, d * 0.2 + 0.13], 0.34, 0.2, 0.04, 0.02, [0, 0, 0.05]);
   }
   /* ---------- putting them in the world ---------- */
+  let smokeM = null; // one for all the smoke: the drawing keeps every material of this kind for ever
   function smokeCloud(P, scene, W) {
     // Six puffs a chimney, all in one draw call
     const p = [],
@@ -1578,10 +1579,10 @@ const Houses = (() => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     g.setAttribute('s', new THREE.Float32BufferAttribute(s, 1));
-    const u = { uFocus: U.uFocus, uBend: U.uBend, uTime: still ? { value: 3 } : U.uTime, uWind: U.uWind, uRim: U.uRim, px: { value: 700 }, k: { value: 1 } },
+    const u = smokeM?.uniforms || { uFocus: U.uFocus, uBend: U.uBend, uTime: still ? { value: 3 } : U.uTime, uWind: U.uWind, uRim: U.uRim, px: { value: 700 }, k: { value: 1 } },
       m = new THREE.Points(
         g,
-        new THREE.ShaderMaterial({
+        (smokeM ||= new THREE.ShaderMaterial({
           uniforms: u,
           transparent: true,
           depthWrite: false,
@@ -1589,7 +1590,7 @@ const Houses = (() => {
             'attribute float s;uniform vec3 uFocus;uniform float uBend,uTime,uWind,px;varying float a;void main(){float q=fract(uTime*.13+s);vec3 p=position+vec3(q*q*1.3*uWind+sin(q*6.+s*20.)*.14,q*2.3,0.);a=smoothstep(0.,.12,q)*(1.-q)*.62;vec2 d=p.xz-uFocus.xz;p.y-=dot(d,d)*uBend;vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=(.34+q*.75)*px/-m.z;}',
           fragmentShader:
             'uniform vec3 uRim;uniform float k;varying float a;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(mix(vec3(1.),uRim,.4)*k,a*smoothstep(.5,.2,d));}',
-        }),
+        })),
       );
     m.frustumCulled = false;
     m.renderOrder = 3;

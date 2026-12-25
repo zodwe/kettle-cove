@@ -37,7 +37,7 @@ addEventListener(
   true,
 );
 setTimeout(() => {
-  if (!window.THREE && !Start.dead) document.getElementById('load').textContent = 'A slow tide today. Still trying…';
+  if (!Start.ready && !Start.dead) document.getElementById('load').textContent = 'A slow tide today. Still trying…';
 }, 9000);
 // the letters may come later: the page never waits for them
 {

@@ -634,7 +634,7 @@ const Shops = (() => {
         });
         for (const s of [-1, 1]) rod(k, '#e8b46a', [[1.72 + s * 0.22, 0, 0.75], [1.72 + s * 0.15, 2.3, 0.12]], 0.035, 6);
         for (let i = 0; i < 6; i++) rod(k, '#d99a4e', [[1.52, 0.35 + i * 0.33, 0.66 - i * 0.09], [1.92, 0.35 + i * 0.33, 0.66 - i * 0.09]], 0.026, 5);
-        for (let i = 0; i < 8; i++) k.add(GEO.cyl(1, 12, 1), C[i], [Math.cos((i / 8) * TAU) * 0.92, 0.014, 4.5 + Math.sin((i / 8) * TAU) * 0.72], [0.42, 0.02, 0.36]);
+        for (let i = 0; i < 8; i++) k.add(GEO.cyl(1, 12, 1), C[i], [Math.cos((i / 8) * TAU) * 0.92, 0.014 + (i % 2) * 0.004, 4.5 + Math.sin((i / 8) * TAU) * 0.72], [0.42, 0.02, 0.36]);
         k.add(GEO.cyl(1, 30), '#fffaf0', [0, 0.02, 4.5], [0.88, 0.024, 0.68]);
         for (let i = 0; i < 14; i++) low(k, C[(i * 3) % 8], [-2.4 + r() * 4.9, 0.005, 2.35 + r() * 3.9], 0.03 + r() * 0.05, 0.008, 1, 9);
         for (const [x, c] of [[-1.15, C[0]], [1.55, C[4]]]) lamp(k, x, 2.75, 1.75, c, 0.2);
@@ -741,7 +741,7 @@ const Shops = (() => {
         P.put(Decor.model('monstera', P.season, live), -4.2, 0.02, 6.4, 0, 0.85);
         P.put(Decor.model('mirror', P.season, live), 4.62, 2.0, 6.2, -HALF, 0.8);
         // a rug like a flower, and snippets the broom has missed
-        for (let i = 0; i < 9; i++) k.add(GEO.cyl(1, 16, 1), i % 2 ? '#ffc4d3' : PINK, [0.2 + Math.cos((i / 9) * TAU) * 0.9, 0.013, 4.6 + Math.sin((i / 9) * TAU) * 0.7], [0.42, 0.02, 0.36]);
+        for (let i = 0; i < 9; i++) k.add(GEO.cyl(1, 16, 1), i % 2 ? '#ffc4d3' : PINK, [0.2 + Math.cos((i / 9) * TAU) * 0.9, 0.013 + (i % 3) * 0.002, 4.6 + Math.sin((i / 9) * TAU) * 0.7], [0.42, 0.02, 0.36]);
         k.add(GEO.cyl(1, 30), '#fffaf2', [0.2, 0.02, 4.6], [0.86, 0.024, 0.66]);
         const r = rng(4);
         for (let i = 0; i < 16; i++) k.t(C[(i * 3) % C.length], [-3.2 + r() * 1.9, 0.012, 2.15 + r() * 0.75], 0.03 + r() * 0.035, 0.16, 3.6, [HALF, 0, i * 1.7]);
@@ -1123,6 +1123,7 @@ const Shops = (() => {
     if (!all) return;
     World.scene.remove(all);
     all.traverse((q) => q.geometry && !q.isSkinnedMesh && !q.userData.keep && q.geometry.dispose()); // shared shapes are simply sent again
+    all.traverse((q) => q.skeleton?.dispose()); // the pets of the pen
     all = null;
     key = '';
   }

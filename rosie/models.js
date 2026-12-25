@@ -175,9 +175,16 @@ function folk(key, paint) {
     D.geo = D.geometry();
     D.inv = Object.values(D.B).map((b) => new THREE.Matrix4().makeTranslation(-b.w[0], -b.w[1], -b.w[2]));
     D.parts = null;
-    if (_dolls.size > 40) _dolls.delete(_dolls.keys().next().value);
+    D.alive = 0; // how many of them there are now
   }
   _dolls.set(key, D);
+  D.alive++;
+  // the oldest ones that nobody wears any more go, also from the graphics card, which would keep them for ever
+  if (_dolls.size > 40)
+    for (const [k, d] of _dolls) {
+      if (_dolls.size <= 40) break;
+      if (!d.alive) _dolls.delete(k), d.geo.dispose();
+    }
   const g = new THREE.Group(),
     b = {},
     all = [];
@@ -191,7 +198,14 @@ function folk(key, paint) {
   const m = new THREE.SkinnedMesh(D.geo, MAT.skin);
   m.boundingSphere = D.geo.boundingSphere;
   m.castShadow = m.receiveShadow = true;
-  m.bind(new THREE.Skeleton(all, D.inv), new THREE.Matrix4());
+  const bones = new THREE.Skeleton(all, D.inv);
+  // thrown away: the shape, which is kept for the next one, must let go of it, or every guest there ever was stays in memory
+  bones.dispose = function () {
+    D.geo.userData.used.delete(this);
+    if (!this.gone) (this.gone = 1), D.alive--;
+    THREE.Skeleton.prototype.dispose.call(this);
+  };
+  m.bind(bones, new THREE.Matrix4());
   g.add(m);
   // g: place and turn this. inner, body, head, hands: hang things on these. tall: top of the head. lookAt: world angle to face, or null.
   return { ...D.o, g, b, mesh: m, inner: b.in, body: b.body, head: b.head, hands: [b.el0 || b.arm0, b.el1 || b.arm1], tall: D.o.tall, lookAt: null, t: Math.random() * 9 };

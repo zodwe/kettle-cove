@@ -55,7 +55,6 @@
     me: null, // how you look: see mirror.js
     saw: {}, // what you could pay for and have looked at: no more red dots for that
     mirror: 0, // 1 once you have said who you are
-    you: '', // your own name
     top: 'teal',
     feet: null,
     back: null,
@@ -1012,6 +1011,7 @@
     hint();
     const go = () => {
       S.here[who] = 1;
+      Town.showPals(false); // nobody else walks through the scene
       Movein.start({
         ...m, who, name: p.name, role: p.role, line1: m.line, done: m.done || 'Moved in!',
         then(b) {
@@ -3829,7 +3829,7 @@ let n = 0;
       { id: 'bin', text: 'The bin is full!', when: () => phase === 'open' && binFull() && !maid && !bagBy, at: () => World.project(Room.BIN()[0], 1, Room.BIN()[1]), done: () => S.scrubbed > BIN_FULL && S.bin < 2 },
       { id: 'scrub', text: 'Tap to scrub', when: () => phase === 'open' && soil.length && !maid, at: () => World.project(soil[0].x, soil[0].tb === undefined ? 0.1 : 0.9, soil[0].z), done: () => S.scrubbed > 0 },
       { id: 'guess', text: 'Guess what they fancy', mode: 'words', when: () => phase === 'open' && craver, at: () => { const r = $('crave').getBoundingClientRect(); return r.width ? [r.x + r.width / 2, r.y - 6] : null; }, done: () => !!run?.guessed },
-      { id: 'chat', text: 'Say hi!', secs: 8, when: () => phase === 'open' && S.hints.gold && !first(['order', 'cook', 'talk']) && first(['eat'])?.t < Service.STAY - 1.5, at: () => bub(first(['eat'])), done: () => S.hints.chat },
+      { id: 'chat', text: 'Say hi!', secs: 8, when: () => phase === 'open' && S.hints.gold && !first(['order', 'cook', 'talk']) && first(['eat'])?.t < Service.STAY - 1.5, at: () => around(first(['eat']).b, 1.1), done: () => S.hints.chat },
       { id: 'out', text: 'Somebody’s outside!', when: () => free() && phase === 'morning' && S.total > 0 && mover() === 'burl' && Nest.here(Town.you.x), at: () => (near?.word === 'Go out' ? $('act') : World.project(Nest.OX, 0.3, Nest.D - 0.2)), done: () => !!S.here.burl },
       { id: 'shop', text: 'Burl’s workshop', when: () => free() && S.here.burl && S.total > 0 && !S.own.table2 && canPay(UPGRADES[0].cost) && !inside(Town.you.x), at: () => (near?.word === 'Workshop' ? $('act') : around({ x: World.PLACES.work[0], z: World.PLACES.work[1] + 1.6, y: World.y(World.PLACES.work[0], World.PLACES.work[1] + 2) }, 1) || [innerWidth / 2, innerHeight + 300]) /* behind you */, secs: 40, done: () => !!S.own.table2 },
       { id: 'stand', text: 'Tap the tables', when: () => free() && !sheetOn && !S.own.table2 && canPay(UPGRADES[0].cost) && Shops.here(Town.you.x) && Shops.id === 'work', at: () => { const s = Shops.stands.find((s) => s.id === 'tables'); return World.project(Shops.OX + s.x, 0.8, s.z); }, done: () => sheetOn && page === 'shelf' },
@@ -3906,7 +3906,7 @@ let n = 0;
   let hudWas = '',
     goalWas = '';
   function hud() {
-    const k = [S.coins, S.till, S.xp | 0, S.season, S.dayIn, S.year, S.paintSeason, S.special, phase, ...Object.values(S.bag), S.task.cafe?.v, S.task.town?.v].join();
+    const k = [S.coins, S.till, S.xp | 0, S.season, S.dayIn, S.year, S.paintSeason, S.special, phase, ...Object.values(S.bag), S.task.cafe?.v, S.task.town?.v, S.study?.id, ...[S.own, S.dish, S.pets, S.staff, S.town, S.tool].map((o) => Object.values(o).join(''))].join();
     tellTime();
     if (k === hudWas) return;
     hudWas = k;
@@ -4557,8 +4557,10 @@ let n = 0;
     Sound.volume(k, e.target.value / 10);
     if (k === 'fx') Sound.play('tink', 3);
   };
+  let downT = 0; // when the last finger went down
+  addEventListener('pointerdown', () => (downT = performance.now()), true);
   $('sheet').onclick = (e) => {
-    if (e.detail && performance.now() - sheetAt < 350) return; // the tail of the tap that opened it
+    if (e.detail && (downT < sheetAt || performance.now() - sheetAt < 350)) return; // the tail of the tap that opened it
     // beside the paper: another stand opens, anything else puts the paper away
     const g = e.target === $('sheet') && page === 'shelf' && Shops.at(e.clientX, e.clientY)?.stand;
     if (g && standsNow().includes(g) && g.id !== shelfOn) return toSection(g.id);
@@ -5042,7 +5044,7 @@ let n = 0;
     );
     const asked = performance.now();
     $('talk').onclick = (e) => {
-      if (e.detail && performance.now() - asked < 900) return; // the button that asked may have been right here: never yes by a double tap
+      if (e.detail && (performance.now() - asked < 900 || pressed.gap < 600)) return; // the button that asked may have been right here: never yes by tapping on and on
       if (e.target.closest('[data-y]')) {
         endTalk();
         fn();
@@ -5801,7 +5803,7 @@ let n = 0;
         D = Math.max(9.4 - near * 2.2, Math.min(Nest.W + 1, 9.6 - near * 1.6) / (0.933 * a)) * (a < 1 ? 0.8 : 1),
         room = Math.max(0, (Nest.W + 0.8) / 2 - 0.466 * a * D),
         x = Nest.OX + clamp(y.x - Nest.OX, -room, room),
-        z = 2.4 + (y.z - 2.4) * 0.35;
+        z = Math.max(2.4 + (y.z - 2.4) * 0.35, y.z - 3.1); // in the grand house you would stand below the picture near the door
       view.t = 0;
       view.x = y.x;
       view.y = 0;
@@ -6191,7 +6193,7 @@ let n = 0;
         }
       }
       for (const b of Town.host ? [Town.host] : Town.pals)
-        if ((b.r || b.k) && Math.hypot(b.x - you.x, b.z - you.z) < 13) {
+        if ((b.r || b.k) && b.R.g.visible && Math.hypot(b.x - you.x, b.z - you.z) < 13) { // Life hides whoever is right before the camera: no heart over bare grass
           const E = S.errand && !S.errand.done && S.errand.who === b.r?.id;
           const F = b.r?.id === 'finlo' && S.finlo < 3,
             P = S.letter?.to === (b.r || b.k).id,
@@ -7648,18 +7650,20 @@ let n = 0;
   let pressed = {};
   const pressNow = (e) => {
     const b = e.target.closest?.('button');
-    return { b: b && b.id + b.className + JSON.stringify(b.dataset) + b.textContent, x: e.clientX, y: e.clientY, t: performance.now() };
+    return { b: b && b.id + b.className + JSON.stringify(b.dataset) + b.textContent, x: e.clientX, y: e.clientY, t: performance.now(), from: performance.now(), last: performance.now() };
   };
   addEventListener('click', (e) => {
     if (!e.detail) return;
     const n = pressNow(e);
-    if (n.b && n.b !== pressed.b && n.t - pressed.t < 450 && Math.hypot(n.x - pressed.x, n.y - pressed.y) < 30) {
+    n.gap = n.t - pressed.last;
+    // A finger that missed the button the first time is no double tap, and whoever keeps tapping gets through after a second.
+    if (n.b && pressed.b && n.b !== pressed.b && n.t - pressed.t < 450 && n.t - pressed.from < 900 && Math.hypot(n.x - pressed.x, n.y - pressed.y) < 30) {
       e.stopPropagation();
       e.preventDefault();
-      pressed.t = n.t;
+      pressed.t = pressed.last = n.t;
     } else pressed = n;
   }, true);
-  addEventListener('click', () => (pressed.t = performance.now())); // counted from when the work of the first press is done
+  addEventListener('click', () => (pressed.t = pressed.from = performance.now())); // counted from when the work of the first press is done
   // no page zoom, no long-press menu, no double-tap zoom while playing
   for (const t of ['gesturestart', 'dblclick', 'contextmenu'])
     document.addEventListener(t, (e) => {

@@ -15,6 +15,7 @@ const Pace = (() => {
     drawn = 0, // last picture
     refresh = 1000 / 60, // how often this screen really refreshes, ms
     slow = 0,
+    held = false, // the last wait was a very long one
     calm = 0, // seconds of smooth running
     wait = SOON,
     trial = null, // { from, was, up }: a step being tried
@@ -58,7 +59,7 @@ const Pace = (() => {
         wait = Math.min(300, wait * 2);
         return forget();
       }
-      if (++slow < 2 || settled > 0) return again();
+      if ((++slow < 2 && avg < 100) || settled > 0) return again();
       slow = 0;
       const last = P.level === SHARP.length - 1;
       if (trial && (trial.steps > 2 || last) && avg > trial.was * 0.93) {
@@ -116,11 +117,13 @@ const Pace = (() => {
   P.due = (ms) => {
     const gap = prev ? ms - prev : 0;
     prev = ms;
-    if (gap > 250 || !gap) forget();
-    else {
-      if (n >= 0) gaps[n] = gap;
+    // one long wait is a hiccup and does not count; several in a row are a tablet that cannot keep up
+    if (!gap) forget();
+    else if (gap <= 250 || held) {
+      if (n >= 0) gaps[n] = Math.min(gap, 250);
       if (++n >= N) judge();
     }
+    held = gap > 250;
     const every = P.half ? 1000 / 30 : 1000 / 60,
       skip = Math.max(1, Math.round(every / refresh)) * refresh;
     if (ms - drawn < skip - refresh * 0.5) return false;

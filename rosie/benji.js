@@ -578,6 +578,8 @@ const Benji = (() => {
   function go(d) {
     d.g.removeFromParent();
     d.ball?.removeFromParent();
+    d.ball?.geometry?.dispose();
+    d.g.traverse((q) => (q.skeleton ? q.skeleton.dispose() : q.geometry?.dispose()));
   }
   // what he does next: 'spin', ..., or { to: [x, z] }, { face: angle }, { fetch: [x, z] }
   const then = (d, ...L) => void d.todo.push(...L);
