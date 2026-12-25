@@ -1722,7 +1722,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       gusts: { value: 0 },
       op: { value: 1 },
     };
-    // kind 0 leaves and petals, 1 snow, 2 rain, 3 fireflies. Whatever drifts right past the lens fades out. On a windy day the first six are gusts: a drawn line with a curl, blown over the land.
+    // kind 0 leaves and petals, 1 snow, 2 rain, 3 fireflies. Whatever drifts right past the lens fades out. On a windy day the first sixteen are gusts: a drawn line with a curl. All of them belong to a place in the cove, never to the picture: walk on and they stay behind.
     parts = new THREE.Points(
       g,
       new THREE.ShaderMaterial({
@@ -1730,8 +1730,8 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
         transparent: true,
         depthWrite: false,
         vertexShader: `attribute float no;uniform vec3 uFocus,vel;uniform float uTime,size,px,kind,gusts;varying float a,f,g;void main(){g=0.;
-      if(no<gusts){float T=uTime*.24+no*.37,e=floor(T),k=T-e;vec3 h=fract(sin(vec3(e*12.9+no*7.1,e*39.3+no*3.7,e*73.1+no*5.3))*4375.85);vec4 m=viewMatrix*vec4(uFocus+vec3((h.x-.5)*13.+k*3.-1.5,1.5+h.y*3.4,-9.+h.z*9.),1.);g=1.+k;a=h.x*6.28;f=smoothstep(5.,8.,-m.z);gl_Position=projectionMatrix*m;gl_PointSize=(3.6+h.z*1.6)*px/-m.z;return;}
-      vec3 b=vec3(26.,13.,26.);vec3 q=position*b+vel*uTime*(.7+position.y*.6);q.x+=sin(uTime*.9+position.z*30.)*.7*step(kind,1.5);vec3 c=uFocus+vec3(0.,5.,-3.);vec3 w=c+mod(q-c,b)-b*.5;if(kind>2.5){w=c+(position-.5)*vec3(24.,3.,22.)+vec3(sin(uTime*.6+position.x*40.),sin(uTime*.9+position.y*50.)*.5-3.6,cos(uTime*.5+position.z*40.));}a=position.x*6.28+uTime*(position.y*2.+.6);f=kind>2.5?pow(.5+.5*sin(uTime*2.+position.x*60.),2.):1.;vec4 m=viewMatrix*vec4(w,1.);f*=smoothstep(3.5,7.,-m.z);gl_Position=projectionMatrix*m;gl_PointSize=size*(kind>.5&&kind<1.5?.55+pow(position.z,5.)*1.9:.7+position.z*.6)*px/-m.z;}`,
+      if(no<gusts){float T=uTime*.24+no*.37,e=floor(T),k=T-e;vec3 h=fract(sin(vec3(e*12.9+no*7.1,e*39.3+no*3.7,e*73.1+no*5.3))*4375.85);vec2 fc=uFocus.xz+vec2(0.,-5.),o=mod(h.xz*vec2(28.,22.)-fc,vec2(28.,22.))-vec2(14.,11.);vec4 m=viewMatrix*vec4(fc.x+o.x+k*3.-1.5,uFocus.y+1.5+h.y*3.4,fc.y+o.y,1.);g=1.+k;a=h.x*6.28;f=smoothstep(5.,8.,-m.z)*smoothstep(14.,11.,abs(o.x))*smoothstep(11.,9.,abs(o.y));gl_Position=projectionMatrix*m;gl_PointSize=(3.6+h.z*1.6)*px/-m.z;return;}
+      vec3 b=vec3(26.,13.,26.);vec3 q=position*b+vel*uTime*(.7+position.y*.6);q.x+=sin(uTime*.9+position.z*30.)*.7*step(kind,1.5);vec3 c=uFocus+vec3(0.,5.,-3.);vec3 w=c+mod(q-c,b)-b*.5;if(kind>2.5){vec3 e=vec3(24.,3.,22.),d=position*e;d.xz=mod(d.xz-c.xz,e.xz);w=c+d-e*.5+vec3(sin(uTime*.6+position.x*40.),sin(uTime*.9+position.y*50.)*.5-3.6,cos(uTime*.5+position.z*40.));}a=position.x*6.28+uTime*(position.y*2.+.6);f=kind>2.5?pow(.5+.5*sin(uTime*2.+position.x*60.),2.):1.;vec4 m=viewMatrix*vec4(w,1.);f*=smoothstep(3.5,7.,-m.z);gl_Position=projectionMatrix*m;gl_PointSize=size*(kind>.5&&kind<1.5?.55+pow(position.z,5.)*1.9:.7+position.z*.6)*px/-m.z;}`,
         fragmentShader: `uniform vec3 colr;uniform float kind,op;varying float a,f,g;void main(){vec2 p=gl_PointCoord-.5;float k;
       if(g>.5){float t=g-1.,hd=t*2.5,y=p.y+.05*sin(p.x*9.+a),s=(p.x+.46)/.6,l=0.,w=.007;
         l=smoothstep(w,w*.3,abs(y))*step(p.x,.14)*step(0.,s)*smoothstep(hd,hd-.05,s)*smoothstep(hd-1.25,hd-.5,s);
@@ -1979,7 +1979,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     const u = W.pu,
       kind = weather === 'rain' ? 2 : weather === 'snow' ? 1 : season === 3 ? 3 : season === 1 ? 1 : 0;
     u.kind.value = kind;
-    u.gusts.value = weather === 'wind' && !Plants.still ? 6 : 0;
+    u.gusts.value = weather === 'wind' && !Plants.still ? 16 : 0;
     u.colr.value
       .set(kind === 2 ? '#c9d8f2' : kind === 3 ? '#f2ff8a' : P.bit)
       .multiplyScalar(kind === 0 ? lerp(1, 0.6, night) : 1);

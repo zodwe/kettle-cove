@@ -463,6 +463,7 @@ const UPGRADES = [
   { id: 'coffee2', name: 'Copper machine', note: 'Foams faster', lv: 13, cost: { coins: 7400 }, kit: 'coffee', make: 2, quick: 0.85, gold: 0.5 },
   { id: 'coffee3', name: 'Robot barista', note: 'The fastest foam', lv: 26, cost: { coins: 44000 }, kit: 'coffee', make: 3, quick: 0.68, gold: 1.2 },
   { id: 'awning', name: 'Striped awning', note: 'Stripes help everything.', lv: 5, cost: { coins: 510 }, charm: 1 },
+  { id: 'hearth', name: 'Old iron stove', note: 'Everybody sits warm.', lv: 4, cost: { coins: 260 }, charm: 1 },
   { id: 'room2', name: 'Bigger cafe', note: '', lv: 7, cost: { coins: 1150 }, room: 1 },
   {
     id: 'lanterns',
@@ -751,6 +752,24 @@ const WALLS = [
   { id: 'harbour', name: 'Old harbour', a: '#f5ecd8', b: '#f0e5cd', wood: '#4a6c88', art: 'harbour', c: '#c8604d', pan: 'hull', lv: 31, cost: { coins: 128000 } },
   { id: 'stars', name: 'Moon and stars', a: '#3c4a7c', b: '#364373', wood: '#5a4a78', art: 'stars', c: '#f8dd8c', pan: 'arch', trim: '#e2bd6a', lv: 34, cost: { coins: 165000 } },
   { id: 'orrery', name: 'Observatory', a: '#35525c', b: '#314c56', wood: '#83553f', art: 'orrery', c: '#e0b468', pan: 'books', lv: 36, cost: { coins: 185000 } },
+];
+// What the counters are made of (counters.js). kind: the fronts, tk: the top, and the colours of both.
+const COUNTERS = [
+  { id: 'crates', name: 'Planks and crates', kind: 'crates', tk: 'planks', a: '#deb079', b: '#bd8a58', top: '#dba872', cost: 0 },
+  { id: 'cove', name: 'Cove kitchen', kind: 'cove', a: '#4f9aa0', b: '#1f5a66', body: '#f2d7a8', foot: '#2f6e78', top: '#e2b07c', lv: 2, cost: { coins: 120 } },
+  { id: 'pine', name: 'Farmhouse pine', kind: 'door', x: 1, tk: 'block', a: '#ecc894', b: '#8c6a4a', top: '#d9a066', vein: '#c08750', lv: 3, cost: { coins: 240 } },
+  { id: 'drift', name: 'Driftwood', kind: 'drift', tk: 'planks', a: '#d9cbb6', b: '#a89a8a', top: '#e0d3bf', lv: 4, cost: { coins: 380 } },
+  { id: 'sage', name: 'Sage cottage', kind: 'door', tk: 'block', a: '#a9c7a2', b: '#f0bd4e', top: '#e6bd88', vein: '#cf9a62', lv: 6, cost: { coins: 780 } },
+  { id: 'brick', name: 'Baker’s brick', kind: 'brick', a: '#c8694f', b: '#e09a78', c: '#f3e4d0', top: '#9a6548', lv: 8, cost: { coins: 1500 } },
+  { id: 'daisy', name: 'Daisy tiles', kind: 'tiles', a: '#fbfaf2', b: '#7fb0d6', c: '#e6eef0', top: '#fffaf0', lv: 10, cost: { coins: 2600 } },
+  { id: 'cane', name: 'Island cane', kind: 'canes', tk: 'planks', a: '#e6cf86', b: '#c2a358', c: '#8c5a44', top: '#e9d49c', lv: 12, cost: { coins: 4400 } },
+  { id: 'diner', name: 'Cherry diner', kind: 'diner', tk: 'metal', a: '#dc4f57', b: '#eef3f6', c: '#fff3dc', top: '#f4f0ea', vein: '#b9c4cc', lv: 14, cost: { coins: 7000 } },
+  { id: 'chips', name: 'Pink terrazzo', kind: 'chips', tk: 'chips', a: '#f6c9c4', b: '#e8705f', c: '#4f7f8c', top: '#fff6ee', vein: '#f0bd4e', lv: 17, cost: { coins: 13800 } },
+  { id: 'cobble', name: 'Beach stone', kind: 'stones', a: '#d8d2c8', b: '#9aa3a6', c: '#efe0c4', top: '#6f828c', lv: 19, cost: { coins: 20500 } },
+  { id: 'shell', name: 'Scallop shell', kind: 'scales', tk: 'marble', a: '#ffe9de', b: '#f9b8a8', top: '#fffaf4', vein: '#f3c7bb', lv: 22, cost: { coins: 34500 } },
+  { id: 'copper', name: 'Copper bar', kind: 'door', tk: 'metal', a: '#3f716b', b: '#f0bd4e', top: '#d58a5c', vein: '#8c4f34', lv: 25, cost: { coins: 57000 } },
+  { id: 'night', name: 'Starry night', kind: 'door', star: 1, tk: 'chips', a: '#3f4f86', b: '#ffdf87', c: '#8fa3e0', top: '#333f70', vein: '#ffffff', lv: 29, cost: { coins: 108000 } },
+  { id: 'marble', name: 'Grand marble', kind: 'flutes', tk: 'marble', a: '#33565e', b: '#eebb55', top: '#fbfaf6', vein: '#a9b3b8', lv: 33, cost: { coins: 152000 } },
 ];
 // kind: how it is laid (floors.js). joint: what shows between the pieces.
 const FLOORS = [
@@ -1359,6 +1378,6 @@ const PARCEL = [
       if (typeof x.cost === 'number') x.cost = x.cost && round(x.cost * SLOW(lv));
       else if (x.cost?.coins) x.cost = { ...x.cost, coins: lv < 3 ? x.cost.coins : round(x.cost.coins * SLOW(lv)) };
     };
-  for (const L of [DISHES, UPGRADES, STAFF, CLOTHES, TABLES, CHAIRS, SEATS, CLOTHS, WALLS, FLOORS, DECOR, PETS, ...Object.values(TOOL_STEPS)]) for (const x of L) dear(x);
+  for (const L of [DISHES, UPGRADES, STAFF, CLOTHES, TABLES, CHAIRS, SEATS, CLOTHS, WALLS, FLOORS, COUNTERS, DECOR, PETS, ...Object.values(TOOL_STEPS)]) for (const x of L) dear(x);
   for (const p of PROJECTS) p.stages = p.stages.map((c, i) => ({ ...c, coins: round(c.coins * SLOW(p.lv + i * 2)) }));
 }

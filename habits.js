@@ -300,21 +300,21 @@
       M.joy += env(u, 4.2, 4.3, 4.9, 5);
     }],
     burl: [5, (u) => {
-      // that spot on the back no paw can reach: up, down, up, down; oh, lovely
-      const k = env(u, 0.2, 0.6, 3.7, 4.1),
-        s = sin(u * 7.5);
-      M.bx -= k * 0.1;
-      M.sq += s * 0.055 * k;
-      M.bz += cos(u * 3.75) * 0.1 * k;
-      M.by += sin(u * 3.75) * 0.12 * k;
-      M.hx -= k * 0.22;
-      M.hz += sin(u * 3.75) * 0.08 * k;
-      both(k, 0.3, 0.55, -0.6);
-      M.shut += env(u, 0.7, 0.8, 3.7, 3.8);
-      M.open += env(u, 1.6, 1.8, 3.4, 3.6) * 0.55;
+      // a little tune on a big round belly: left, right, left, right, faster, and one last pat with both paws
+      const k = env(u, 0.15, 0.5, 4, 4.4),
+        q = u < 2.2 ? u * 7 : 15.4 + (u - 2.2) * 11,
+        on = 1 - smooth(3.3, 3.4, u),
+        l = max(0, sin(q)) * on,
+        r = max(0, -sin(q)) * on,
+        last = hump(u, 3.4, 3.75);
+      arm(0, k, -0.45 - (l + last) * 0.42, -0.2, -1.05);
+      arm(1, k, -0.45 - (r + last) * 0.42, -0.2, -1.05);
+      M.sq += (sin(q * 2) * 0.012 * on - hump(u, 3.72, 3.95) * 0.05) * k;
+      M.rz += (l - r) * 0.035 * k;
+      M.hz += sin(q / 2) * 0.09 * on * k;
+      M.hx += hump(u, 0.3, 1.1) * 0.14; // where is it? there it is
       M.smile += k * 0.3;
-      M.rz += hump(u, 4, 4.7) * sin(u * 30) * 0.03;
-      M.joy += env(u, 4, 4.1, 4.8, 5);
+      M.joy += env(u, 3.7, 3.8, 4.7, 4.9);
     }],
     curtis: [5, (u) => {
       // the hand mirror: this side, that side, a pat for the curlers; gorgeous
