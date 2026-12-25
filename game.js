@@ -3258,6 +3258,17 @@ let n = 0;
       last = f >= 1 || !!run.last || !!run.closing;
     run.next -= dt;
     run.rush -= dt;
+    // Let the normal sponge lesson go first. No reminders for an occupied cafe or a brief wait.
+    if (!S.dawn.tableHint && !last && f < 0.94 && !folk.length && Room.TB.length &&
+        soil.length >= Room.TB.length && Room.TB.every((_, i) => soil.some(d => d.tb === i))) {
+      run.blockedFor = (run.blockedFor || 0) + dt;
+      if (run.blockedFor >= 8 && !sheetOn && !talkOn && !$('toast').classList.contains('on') &&
+          !jobs.some(j => j.k === 'clean' || j.k === 'bin')) {
+        if (binFull()) toast('Empty the bin to clean a table.', 'icon:bin', 1);
+        else toast('Clean a table so guests can sit.', 'icon:sponge', 1);
+        S.dawn.tableHint = 1;
+      }
+    } else run.blockedFor = 0;
     // the last guest comes when the others have gone, or at closing time
     if (!run.last && !run.closing && f > 0.94 && (f >= 1 || !folk.length) && (spawn(1) || (f >= 1 && !folk.length))) run.last = 1; // with the only table still dirty nobody can come: the evening begins all the same
     if (run.closing) run.last = 1;
@@ -3314,6 +3325,12 @@ let n = 0;
         }
       } else if (['order', 'talk', 'cook'].includes(c.st)) {
         c.w += dt;
+        // Give the player first choice. A staffed cafe can take the order without a guessing bonus.
+        if (c.st === 'talk' && c.w >= 15 && (Town.has('run') || Town.has('cook'))) {
+          c.dish = SP[c.fav] && !S.batch[c.fav] ? onMenu()[0].id : c.fav;
+          c.st = 'order';
+          c.t = c.w = 0;
+        }
         if (!c.sad && !c.sorry && S.total > 0 && c.w > late() * 0.45) sulk(c);
         // a very long wait: they give up, kindly
         if (c.w > late() && (S.total > 0 || last) && (c.st !== 'cook' || (last && c.w > late() * 2)) && !Together.part(c, about())) { // after closing time nobody keeps you up for ever
@@ -6784,7 +6801,7 @@ let n = 0;
       if (y > t.y + 1 && y < t.y + 5.4 * s + 0.4 && Math.hypot(t.x - x, t.z - z) < 2 * s + 0.5) return true;
     }
     for (const b of World.blocks)
-      if (b.length > 3 && b[2] > 1 && b[3] > 0.8 && y < World.y(b[0], b[1]) + 5.6 && Math.hypot(b[0] - x, b[1] - z) < Math.max(b[2], b[3]) + 0.9)
+      if (b.length > 3 && b[2] > 1 && b[3] > 0.8 && Math.abs(b[0] - x) < Math.max(b[2], b[3]) + 0.9 && Math.hypot(b[0] - x, b[1] - z) < Math.max(b[2], b[3]) + 0.9 && y < World.y(b[0], b[1]) + 5.6)
         return true;
     return false;
   }

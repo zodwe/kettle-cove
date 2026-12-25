@@ -208,3 +208,6 @@
 }
 // the picture of something gathered, for icon() and data-i
 const itemPic = (kind, season) => ['item-' + kind + '-' + season, 'item-' + kind, kind].find((k) => ICON[k]) || 'parcel';
+
+// A special is hinted at by the ingredient gathered for its batch.
+for (const d of SPECIALS) ICON['c-' + d.id] = ICON[itemPic(d.takes, d.season ?? 0)];

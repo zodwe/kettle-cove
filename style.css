@@ -1936,6 +1936,22 @@ input {
 .bub.slow {
   box-shadow: 0 0 0 4px #ffb84d, 0 6px 0 #1f465738;
 }
+/* The rim also changes shape for players who cannot distinguish orange and red. */
+.bub.late::before {
+  content: '!';
+  position: absolute;
+  z-index: 1;
+  top: -4px;
+  right: 0;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #fffdf6;
+  border-radius: 50%;
+  background: #7e273a;
+  color: white;
+  font: bold 18px/22px sans-serif;
+  pointer-events: none;
+}
 .bub.late {
   box-shadow: 0 0 0 4px #f0604f, 0 6px 0 #1f465738;
 }
