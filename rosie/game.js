@@ -3889,10 +3889,12 @@ let n = 0;
     else {
       $('act').hidden = true;
       const s = c.scrollTop;
-      if (!c.firstChild) cardAt = performance.now();
+      const fresh = !c.firstChild;
+      if (fresh) cardAt = performance.now();
       c.innerHTML = h;
       icons(c);
       c.scrollTop = s;
+      if (fresh) cardAt = performance.now(); // the pictures may take a while on a slow device: nobody has seen it before now
     }
   }
   // a card that has just come up is not yet read: quick taps meant for what was there before do not close it
