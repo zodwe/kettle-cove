@@ -239,7 +239,7 @@ const Decorate = (() => {
   function add(id, at) {
     const p = { id, x: 0, z: 5, r: 0, ...at, g: new THREE.Group() };
     p.g.add(Decor.model(id, LOOK.season || 0, R.live));
-    if (!R.home && !R.onWall(p) && !R.onRug(p)) p.g.add(RoomLight.shade([RoomLight.foot(Decor.BY[id])]));
+    if (!R.onWall(p) && !R.onRug(p)) p.g.add(RoomLight.shade([RoomLight.foot(Decor.BY[id])]));
     G.met(id);
     R.group.add(p.g);
     R.parts.push(p);
@@ -787,6 +787,7 @@ const Decorate = (() => {
   }
   // the room was built again, with something new in it
   function fresh() {
+    if (held?.far && R.parts.includes(held.p)) drop(true); // the same room after all: what is in hand goes back, or it is saved where it cannot stand
     held = sel = slide = null;
     if (on) tray();
   }

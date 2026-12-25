@@ -340,10 +340,10 @@
       const r = rng(5),
         tuft = (x, z, s, h, c) => k.add(GEO.sph(9, 6), c, [x, 0.008, z], [s, h, s * (0.8 + r() * 0.25)], [0, r() * 3, 0], 'lit', 0.05);
       const L = pts(20, (a) => [Math.cos(a) * 0.72, Math.sin(a) * 0.48]);
-      mat(k, '#e9d8c0', L, 0, 1.04);
-      for (const [x, z] of L) tuft(x, z, 0.17, 0.034, '#f3e6d2');
-      for (const s of [-1, 1]) for (const q of [-1, 1]) for (let i = 0; i < 3; i++) tuft(s * (0.6 + i * 0.095), q * (0.42 + i * 0.06), 0.135 - i * 0.02, 0.036 - i * 0.004, i === 2 ? '#ecdcc4' : '#f6ebda');
-      tuft(-0.88, 0, 0.1, 0.04, '#ecdcc4');
+      mat(k, '#cfae8a', L, 0, 1.16);
+      for (const [x, z] of L) tuft(x, z, 0.17, 0.034, '#ecd8ba');
+      for (const s of [-1, 1]) for (const q of [-1, 1]) for (let i = 0; i < 3; i++) tuft(s * (0.6 + i * 0.095), q * (0.42 + i * 0.06), 0.135 - i * 0.02, 0.036 - i * 0.004, i === 2 ? '#dcc19c' : '#efddc2');
+      tuft(-0.88, 0, 0.1, 0.04, '#dcc19c');
       for (let q = 0; q < 3; q++) {
         const n = [15, 10, 4][q],
           R = [0.78, 0.5, 0.2][q];

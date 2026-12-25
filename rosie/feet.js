@@ -1,13 +1,11 @@
 // Where feet may go in one room: a grid of small squares, laid anew whenever something in there is moved.
 // OX: the middle of the room in the world, shut(x, z, r): is there something in the way, size(): [width, depth, where it begins at the back].
-// door(): where everybody comes in; nobody is sent to a pocket that cannot be reached from there.
-const Feet = (OX, shut, size, door) => {
+const Feet = (OX, shut, size) => {
   const CELL = 0.27;
   let W = 0,
     D = 0,
     Z = 0; // where the room begins at the back
   let grid = null,
-    ways = null, // the same, with every pocket that nobody can reach shut as well
     GW = 0,
     GH = 0;
   const cellX = (x) => Math.round((x - OX + W / 2) / CELL),
@@ -18,12 +16,11 @@ const Feet = (OX, shut, size, door) => {
     [W, D, Z = 0] = size();
     GW = Math.ceil(W / CELL) + 1;
     GH = Math.ceil((D + 5 - Z) / CELL) + 1;
-    ways = null;
     grid = new Uint8Array(GW * GH);
     for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) grid[j * GW + i] = shut(atX(i), atZ(j)) ? 1 : 0;
   }
   // the closest free cell to a spot
-  function freeCell(x, z, G = grid) {
+  function freeCell(x, z) {
     const a = clamp(cellX(x), 0, GW - 1),
       b = clamp(cellZ(z), 0, GH - 1);
     let best = -1,
@@ -31,7 +28,7 @@ const Feet = (OX, shut, size, door) => {
     for (let r = 0; r < 14 && best < 0; r++)
       for (let j = Math.max(0, b - r); j <= Math.min(GH - 1, b + r); j++)
         for (let i = Math.max(0, a - r); i <= Math.min(GW - 1, a + r); i++) {
-          if (Math.max(Math.abs(i - a), Math.abs(j - b)) !== r || G[j * GW + i]) continue;
+          if (Math.max(Math.abs(i - a), Math.abs(j - b)) !== r || grid[j * GW + i]) continue;
           const d = (atX(i) - x) ** 2 + (atZ(j) - z) ** 2;
           if (d < bd) (bd = d), (best = j * GW + i);
         }
@@ -47,8 +44,8 @@ const Feet = (OX, shut, size, door) => {
     line = [];
   function path(ax, az, bx, bz) {
     if (seen(ax, az, bx, bz) && !shut(bx, bz, 0.2)) return [[bx, bz]];
-    const s = freeCell(ax, az, open()),
-      e = freeCell(bx, bz, open());
+    const s = freeCell(ax, az),
+      e = freeCell(bx, bz);
     if (s < 0 || e < 0) return [[bx, bz]];
     // a wave from the goal; every cell remembers the next step
     from.length = 0;
@@ -70,7 +67,19 @@ const Feet = (OX, shut, size, door) => {
         line.push(q);
       }
     }
-    if (from[s] === undefined) return [[bx, bz]];
+    if (from[s] === undefined) {
+      // No way there: as near as feet can get, not straight through the furniture. (Somebody who is shut in themselves still gets out.)
+      const n = line.length,
+        been = wave(s);
+      if (line.length <= n) return [[bx, bz]];
+      let q = s,
+        qd = 1e9;
+      for (const c of line) {
+        const d = (atX(c % GW) - bx) ** 2 + (atZ((c / GW) | 0) - bz) ** 2;
+        if (been[c] && d < qd) (qd = d), (q = c);
+      }
+      return path(ax, az, atX(q % GW), atZ((q / GW) | 0));
+    }
     const P = [[ax, az]];
     for (let c = s; ; c = from[c]) {
       P.push([atX(c % GW), atZ((c / GW) | 0)]);
@@ -88,22 +97,25 @@ const Feet = (OX, shut, size, door) => {
     }
     return out;
   }
-  // is this spot on a way that leads somewhere?
-  const can = (x, z) => {
-    if (!door) return true;
-    const c = freeCell(x, z);
-    return c < 0 || !open()[c];
-  };
   const collide = (x, z) => {
-    if (!shut(x, z, 0.2) && can(x, z)) return [x, z];
-    const c = freeCell(x, z, open());
+    if (!shut(x, z, 0.2)) return [x, z];
+    const c = freeCell(x, z);
     return c < 0 ? [x, z] : [atX(c % GW), atZ((c / GW) | 0)];
   };
   // everything that can be walked to from (x, z); gives can(x, z, far): does somebody get this close?
-  function fill(sx, sz) {
-    const been = new Uint8Array(grid.length),
-      line = [freeCell(sx, sz)];
-    been[line[0]] = 1;
+  function flood(sx, sz) {
+    const been = wave(freeCell(sx, sz));
+    return (x, z, far = 0.45) => {
+      const c = freeCell(x, z);
+      return c >= 0 && !!been[c] && Math.hypot(atX(c % GW) - x, atZ((c / GW) | 0) - z) < far;
+    };
+  }
+  // every cell that hangs together with this one; they are left in `line`
+  function wave(c) {
+    const been = new Uint8Array(grid.length);
+    line.length = 0;
+    line.push(c);
+    been[c] = 1;
     for (let h = 0; h < line.length; h++) {
       const x = line[h] % GW,
         y = (line[h] / GW) | 0;
@@ -118,13 +130,5 @@ const Feet = (OX, shut, size, door) => {
     }
     return been;
   }
-  const open = () => (ways ||= door ? fill(...door()).map((v) => 1 - v) : grid);
-  function flood(sx, sz) {
-    const been = fill(sx, sz);
-    return (x, z, far = 0.45) => {
-      const c = freeCell(x, z);
-      return c >= 0 && !!been[c] && Math.hypot(atX(c % GW) - x, atZ((c / GW) | 0) - z) < far;
-    };
-  }
-  return { lay, path, collide, flood, can };
+  return { lay, path, collide, flood };
 };

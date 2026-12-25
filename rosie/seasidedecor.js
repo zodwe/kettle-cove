@@ -50,7 +50,7 @@
     for (let i = 0; i < 5; i++) k.add(GEO.sph(6, 3), c, [x + Math.cos(i * 1.257 + 0.3) * r, y + Math.sin(i * 1.257 + 0.3) * r, z], [r * 0.74, r * 0.74, r * 0.4], [tilt, 0, 0], 'lit', 0.1);
     k.add(GEO.sph(6, 3), '#ffd24d', [x, y, z + r * 0.25], r * 0.55, [0, 0, 0], 'lit', 0);
   };
-  const band = (k, c, p, r, t) => k.add(GEO.tor(t, TAU, 14), c, p, r, [Math.PI / 2, 0, 0], 'lit', 0);
+  const band = (k, c, p, r, t) => k.add(GEO.cyl(1, 14), c, p, [r * (1 + t), r * t * 2, r * (1 + t)], [0, 0, 0], 'lit', 0);
   const cake = (k, i) => {
     const C = [['#f6dca6', '#ff9fbd', '#e2475a'], ['#8a5a44', '#fff3dc', '#e2475a'], ['#fff3dc', '#ffe08a', '#ff9a3f'], ['#d9a8d8', '#ffffff', '#8a6bc0'], ['#ffc9a0', '#a9e0c4', '#fff3dc'], ['#f6dca6', '#9fd0f0', '#ffffff']][i];
     low(k, '#ffffff', [0, 0, 0], 0.135, 0.02, 1.08, 16);
@@ -100,13 +100,13 @@
     },
     lemons(k) {
       low(k, '#8fc0b8', [0, 0.045, 0], 0.27, 0.09, 0.86, 20);
-      rod(k, '#ffffff', [[0, 0.05, 0], [0, 1.96, 0]], 0.028, 8);
-      low(k, '#ffffff', [0, 0.72, 0], 0.46, 0.05, 1, 26);
+      rod(k, '#8fc0b8', [[0, 0.05, 0], [0, 1.96, 0]], 0.028, 8);
+      low(k, '#ffe08a', [0, 0.72, 0], 0.46, 0.05, 1, 26);
       // the cloth hangs in folds
-      for (let i = 0; i < 16; i++) k.add(GEO.sph(8, 6), i % 2 ? '#fff6d8' : '#ffe89a', [Math.cos(i * 0.3927) * 0.42, 0.64, Math.sin(i * 0.3927) * 0.42], [0.05, 0.13, 0.095], [0, -i * 0.3927, 0], 'lit', 0.12);
-      low(k, '#fffaf0', [0, 0.752, 0], 0.43, 0.02, 1, 26);
+      for (let i = 0; i < 16; i++) k.add(GEO.sph(8, 6), i % 2 ? '#fff0c4' : '#ffd76e', [Math.cos(i * 0.3927) * 0.42, 0.64, Math.sin(i * 0.3927) * 0.42], [0.05, 0.13, 0.095], [0, -i * 0.3927, 0], 'lit', 0.12);
+      low(k, '#fff3cf', [0, 0.752, 0], 0.43, 0.02, 1, 26);
       k.push(0, 1.98, 0);
-      roof(k, [LEMON, '#ffffff'], 10, 0.66, 0.34);
+      roof(k, [LEMON, '#fff6dc'], 10, 0.66, 0.34);
       k.pop();
       dot(k, GOLD, [0, 1.99, 0], 0.04);
       // a bowl of lemons, a jug, two glasses

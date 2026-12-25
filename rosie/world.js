@@ -192,7 +192,7 @@ const World = (() => {
     post: [14, 1.5, -0.3],
     bram: [18.4, -14, -0.25],
     cot1: [-20.4, -21.8, 0.15],
-    cot2: [-27, -14.3, 0.3],
+    cot2: [-27, -14.8, 0.3],
     light: [30, -30, -0.2],
     board: [6, 2.3, -0.2],
     bait: [20.9, -21.8, 0.25],
@@ -222,6 +222,7 @@ const World = (() => {
     // west lane over the bridge, past the workshop, up the first stairs
     [
       [-4, 5],
+      [-5, 4.95],
       [-6.8, 4.8],
       [-9.4, 4.6],
       [-12.2, 4.8],
@@ -234,9 +235,10 @@ const World = (() => {
     // tailor, then down beside the stream to the small bridge
     [
       [-20.6, -5.2],
-      [-18, -4.5],
+      [-18, -4.25],
       [-14.8, -5],
-      [-13.4, -8.6],
+      [-13.35, -9],
+      [-14.65, -11.6],
       [-14.9, -13.1],
     ],
     [
@@ -246,18 +248,19 @@ const World = (() => {
       [-22.2, -12.2],
       [-23, -14.8],
       [-23, -17.4],
-      [-23.2, -19.4],
+      [-23.1, -19.1],
     ],
     // the upper cottage and round to the quiet hill
     [
       [-22.2, -12.2],
-      [-26, -11.35],
-      [-30.2, -12.6],
-      [-31.5, -17.2],
+      [-26, -11.6],
+      [-30.2, -12.7],
+      [-31.4, -15.8],
+      [-31.5, -18.8],
       [-28.8, -20.6],
       [-26, -20.4],
-      [-23.2, -19.4],
-      [-19.4, -18.9],
+      [-23.1, -19.1],
+      [-19.4, -18.8],
       [-16.2, -17.2],
       [-14.9, -13.1],
     ],
@@ -267,9 +270,11 @@ const World = (() => {
       [-9.9, -13.45],
       [-7.4, -12],
     ],
-    // beside the deck to the beach
+    // between the old bridge's corner post and the big lamp, then beside the deck to the beach
     [
-      [-6.8, 4.8],
+      [-5, 4.95],
+      [-5.85, 3.25],
+      [-6.6, 2],
       [-7.1, 0],
       [-7.1, -6],
       [-7.4, -12],
@@ -312,6 +317,7 @@ const World = (() => {
       [8.8, 5.2],
       [13.6, 4.8],
       [18.6, 4],
+      [20.9, 2.55],
       [22.8, 0.6],
       [24.4, -4.4],
       [24.6, -9.4],
@@ -444,8 +450,8 @@ const World = (() => {
       [-6.1, shoreAt(-6.1, 2.3), 0.3],
       [5.4, shoreAt(5.4, 2.6), -0.3],
       [11.4, shoreAt(11.4, 2.2), 0.8],
-      [28.6, -11.6, 0.5],
-      [-24.6, 6.8, -0.5],
+      [30, -8.9, 0.5],
+      [-24.1, 7.3, 0.75],
       [6.2, 11.4, 0.2],
     ],
     // and how far out the float lands, how wide the water is there, how far round the camera stands
@@ -459,7 +465,7 @@ const World = (() => {
       [-16.8, 11.8],
       [-25.2, 0.8],
       [-30, 4.8],
-      [-22.9, -8.9],
+      [-23.8, -8.2],
       [-30, -8],
       [-26.6, -23.4],
       [-17.6, -11.9],
@@ -553,7 +559,12 @@ const World = (() => {
       uSand: { value: col('#f6e3bd') },
       uPath: { value: col('#e6c79a') },
       uWet: { value: 0 },
-      uShine: { value: col('#cfd8ee') },
+      uDrop: { value: 0 }, // is it raining this minute? Puddles stay a while longer
+      uGust: { value: 0 },
+      uShine: { value: col('#cfd8ee') }, // the sky in a puddle: at the horizon, higher up
+      uShineM: { value: col('#9ab8dc') },
+      uGlint: { value: col('#fff') },
+      uPaint: U.uPaint,
       uNear: U.uNear,
       ...Paint.groundU,
     };
@@ -561,7 +572,7 @@ const World = (() => {
       o(s);
       Object.assign(s.uniforms, W.gu);
       s.fragmentShader =
-        'uniform sampler2D uNear;uniform vec3 uShine;' +
+        'uniform sampler2D uNear,uPaint;uniform vec3 uShine,uShineM,uGlint;uniform float uDrop,uGust;' +
         Paint.groundHead +
         GLSL_SHORE +
         Sea.groundHead +
@@ -571,9 +582,18 @@ const World = (() => {
           `
 vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       { float ft=texture2D(uNear,(p-vec2(-50.,-62.))/vec2(140.625,100.)).r; diffuseColor.rgb*=mix(vec3(1.),vec3(.5,.5,.64),ft);
-      if(uWet>.01){ float pud=smoothstep(.76,.9,.5+.5*sin(p.x*1.3+sin(p.y*.9)*1.4)*sin(p.y*1.7+sin(p.x*.7)*1.7)+dt.r*.05)*pt; float ring=0.;
-        for(int i=0;i<2;i++){ vec2 q=p*(1.5+float(i)*.45)+float(i)*3.7,ic=floor(q); vec2 h=fract(sin(vec2(dot(ic,vec2(12.9,78.2)),dot(ic,vec2(39.3,11.1))))*43758.5); float a=fract(uTime*(.7+h.x*.5)+h.y),rr=length(fract(q)-.5-(h-.5)*.35); ring+=smoothstep(.035,.0,abs(rr-a*.32))*(1.-a)*step(h.x,.75); }
-        diffuseColor.rgb=mix(diffuseColor.rgb*(1.-pt*uWet*.12),uShine,uWet*pud*.34*(1.-ft)); diffuseColor.rgb*=1.+vPool*uWet*(pt*.35+pud); diffuseColor.rgb+=uShine*ring*uWet*near*(.1+pt*.55); } }`,
+      if(uGust>.01){ float cs=sin(p.x*.085-uTime*.3+sin(p.y*.11+1.)*1.2)+sin(p.y*.12-p.x*.03-uTime*.13+sin(p.x*.07)*1.4)+far.r*.7; diffuseColor.rgb*=mix(vec3(1.),vec3(.68,.74,.87),smoothstep(-.1,.75,cs)*uGust); } // clouds pull their shadows over the land
+      if(uSnow>.5){ vec2 q=p*7.,ic=floor(q); float h=fract(sin(dot(ic,vec2(12.9,78.2)))*43758.5),tw=.5+.5*sin(h*900.+uTime*1.3+(cameraPosition.x+cameraPosition.z)*3.); tw*=tw; tw*=tw; diffuseColor.rgb+=step(.9,h)*tw*tw*smoothstep(.2,.05,length(fract(q)-.5))*near*eg*(1.-ft)*uGlint; } // frost glitters
+      if(uWet>.01){
+        // rain gathers in the hollows of the lanes: dark damp earth round it, the sky and its clouds in it, rings where a drop falls
+        float fl=.5+.5*sin(p.x*1.05+sin(p.y*.9)*1.4)*sin(p.y*1.5+sin(p.x*.7)*1.7)+far.r*.5+dt.g*.09,lv=1.02-uWet*.27,flat_=smoothstep(.93,.985,normalize(vWN).y)*pt;
+        float damp=smoothstep(lv-.2,lv,fl)*flat_,pud=smoothstep(lv,lv+.035,fl)*flat_*(1.-smoothstep(.45,.9,ft)); float ring=0.,hit=0.;
+        if(uDrop>.01)for(int i=0;i<2;i++){ vec2 q=p*(1.5+float(i)*.45)+float(i)*3.7,ic=floor(q); vec2 h=fract(sin(vec2(dot(ic,vec2(12.9,78.2)),dot(ic,vec2(39.3,11.1))))*43758.5); float a=fract(uTime*(.7+h.x*.5)+h.y),rr=length(fract(q)-.5-(h-.5)*.35),on=step(h.x,.8); ring+=smoothstep(.035,.0,abs(rr-a*.32))*(1.-a)*on; hit+=smoothstep(.06,.02,rr)*smoothstep(.16,.02,a)*on; }
+        vec3 ve=normalize(cameraPosition-vWP); vec2 mv=p*.05-ve.xz*.22+ring*.05; float cl=texture2D(uPaint,mv+uTime*.003).r;
+        vec3 sk=mix(uShineM,uShine*1.1,smoothstep(.44,.6,cl)*.75);
+        diffuseColor.rgb*=1.-damp*.22*uWet; diffuseColor.rgb=mix(diffuseColor.rgb,sk,pud*(.66+.26*pow(1.-max(ve.y,0.),1.5)));
+        diffuseColor.rgb+=uShine*.1*pud*smoothstep(lv+.075,lv+.035,fl); // the bright rim of the water
+        diffuseColor.rgb*=1.+vPool*uWet*(pt*.35+pud*1.3); diffuseColor.rgb+=uShine*(ring*(.07+pt*.3+pud*.5)+hit*(.1+pt*.5))*uDrop*near*(1.-uNight*.5); } }`,
         );
     };
     m.customProgramCacheKey = () => 'ground';
@@ -719,6 +739,8 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       stars: { value: 0 },
       ecl: { value: new THREE.Vector4() }, // an eclipse: the moon beside the sun in sun widths, how large they are drawn, how much corona
       gem: { value: 0 },
+      air: { value: new THREE.Vector4(0, 0, 1, 1) }, // rainbow, rain cloud, how much of the moon is lit, which side of it
+      star: { value: 0 }, // falling stars
       uTime: U.uTime,
       uPaint: U.uPaint,
     });
@@ -730,17 +752,27 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
         uniforms: u,
         vertexShader:
           'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.99999;}',
-        fragmentShader: `uniform sampler2D uPaint;uniform vec3 a,m,b,sunC,sunD;uniform float disc,stars,uTime,gem;uniform vec4 ecl;varying vec3 v;
+        fragmentShader: `uniform sampler2D uPaint;uniform vec3 a,m,b,sunC,sunD;uniform float disc,stars,uTime,gem,star;uniform vec4 ecl,air;varying vec3 v;
     float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
     void main(){vec3 n=normalize(v);vec2 q=n.xy/(abs(n.z)+.25);
     float br=texture2D(uPaint,q*vec2(.45,1.5)).r-.5,b2=texture2D(uPaint,q*vec2(1.3,.6)+.37).r-.5;
     float t=n.y+br*.05+b2*.02;vec3 c=mix(b,m,smoothstep(-.24,-.06,t));c=mix(c,a,smoothstep(-.09,.26,t));c*=1.+br*.07;
-    float d=max(dot(n,sunD),0.),ang=length(n-sunD);c+=sunC*(pow(d,60.)*.3+pow(d,7.)*.14)*(1.-stars*.55)+sunC*pow(d,900.)*.4*stars*disc;
+    float d=max(dot(n,sunD),0.),ang=length(n-sunD);c+=sunC*(pow(d,60.)*.3+pow(d,7.)*.14)*(1.-stars*.55)+sunC*pow(d,900.)*.4*stars*disc*air.z;
+    if(air.y>.01){ // a low ceiling of rain cloud, and grey curtains of rain far out at sea
+      float w=texture2D(uPaint,n.xy*vec2(1.1,3.2)/(1.25+n.y)+vec2(uTime*.0035,0.)).r+br*.6,lo=smoothstep(-.2,-.02,n.y);
+      c=mix(c,mix(m,a,.55)*vec3(.8,.82,.86),smoothstep(.36,.56,w)*lo*.55*air.y);c+=(b-c)*smoothstep(.56,.72,w)*lo*.4*air.y;
+      float cu=texture2D(uPaint,vec2(n.x*2.6+n.y*.8,n.y*.12+uTime*.002)).r;c=mix(c,m*.8,smoothstep(.5,.68,cu)*smoothstep(.12,-.06,n.y)*.5*air.y);}
+    if(air.x>.01){float r=length(n.xy-vec2(.12,-.4)),k=(r-.375)/.044,o=smoothstep(-.02,.16,k)*smoothstep(1.02,.8,k);
+      vec3 w=clamp(vec3(1.5-abs(k-.86)*3.4+smoothstep(.2,.0,k)*.45,1.35-abs(k-.52)*3.3,1.45-abs(k-.2)*3.2),0.,1.);
+      c=mix(c,c*.45+w*.62,o*air.x*(.8+br*.7)*smoothstep(-.3,-.08,n.y));c+=air.x*.06*smoothstep(.375,.24,r);} // brighter inside the bow, as in the real sky
     if(stars>.01){float up=smoothstep(-.2,-.05,n.y);
       float w=q.x*.55+q.y*.8+.12+br*.12,band=exp(-w*w*22.);c+=vec3(.16,.17,.32)*band*(.55+br*1.6+b2*1.4)*stars*up; // the milky way
       for(int i=0;i<2;i++){float z=i==0?46.:95.;vec2 g=q*z,k=floor(g);float s=h(k+float(i)*9.);vec2 o=fract(g)-.5-(vec2(h(k+3.),h(k+7.))-.5)*.6;float on=step((i==0?.955:.93)-band*.05,s);
-      c+=mix(vec3(.8,.88,1.),vec3(1.,.9,.72),h(k+5.))*on*smoothstep(i==0?.13:.16,.02,length(o))*stars*up*(.7+.3*sin(uTime*1.4+s*400.));}}
+      c+=mix(vec3(.8,.88,1.),vec3(1.,.9,.72),h(k+5.))*on*smoothstep(i==0?.13:.16,.02,length(o))*stars*up*(.7+.3*sin(uTime*1.4+s*400.));}
+      if(star>.5){float e=floor(uTime/19.),T=fract(uTime/19.)*19.;if(T<1.1){vec2 s=n.xy-vec2(h(vec2(e,2.))*.44-.22+T*.2,.1+h(vec2(e,5.))*.1-T*.07);vec2 g=normalize(vec2(.2,-.07));float u=-dot(s,g),w=dot(s,vec2(-g.y,g.x));
+        c+=vec3(1.,.95,.82)*smoothstep(.0022,.0004,abs(w))*step(0.,u)*exp(-u*26.)*sin(T*2.85)*stars;}}}
     c+=sunC*vec3(1.,.8,.55)*pow(d,500.)*.45*disc*(1.-stars);float R=mix(mix(.036,.027,stars),.062,ecl.z);vec3 body=mix(mix(sunC,vec3(1.,.96,.78),.85),mix(vec3(1.,.96,.84),vec3(.8,.82,.86),smoothstep(.5,.62,texture2D(uPaint,(n.xy-sunD.xy)*7.+.3).r)*.75),stars*(1.-ecl.z));
+    if(stars>.01&&air.z<.98){vec2 g=mat2(.94,.34,-.34,.94)*(n.xy-sunD.xy)/R;float lim=(1.-2.*air.z)*sqrt(max(0.,1.-g.y*g.y));body=mix(c+vec3(.03,.037,.058),body,mix(1.,smoothstep(-.07,.07,g.x*air.w-lim),stars));} // the moon grows and shrinks
     float hid=0.;
     if(ecl.z>.01){vec3 X=normalize(cross(sunD,vec3(0.,1.,0.)));vec2 e=vec2(dot(n,X),dot(n,cross(X,sunD))),o=e-ecl.xy*R;float r=length(e)/R,w=atan(e.y,e.x),ray=.5+.28*sin(w*3.+1.)+.2*sin(w*7.+uTime*.12)+.12*sin(w*13.-uTime*.2);
       hid=smoothstep(R*1.03,R*1.03-.003,length(o));
@@ -1001,10 +1033,6 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       [-12, 1.6],
       [-12.1, -0.8],
     ]);
-    fence([
-      [-29.8, -10.9],
-      [-25, -10.4],
-    ]);
     for (const [x, z, s] of [
       [-15.4, -22.6, 0.9], // rock pool where the stream meets the sea
       [-17.9, -23.2, 1.1],
@@ -1081,7 +1109,8 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
         const z = zAt(g) - dir * (-1.15 + i * 0.4);
         k.lo(stone(), [g, height(g, z) - 0.04, z], 2.6, 0.26, 0.46, 0.05);
       }
-      for (const s of [-1, 1]) pillar(g + s * 1.62, zAt(g + s * 1.62) - dir * 0.25);
+      // the one by the small bridge stands at the foot of the steps, out of the way of who comes over the bridge
+      for (const s of [-1, 1]) pillar(g + s * 1.62, zAt(g + s * 1.62) - (g + s * 1.62 < -8.9 && dir < 0 ? 0.65 : dir * 0.25));
     };
     for (const l of LIPS) {
       for (let x = -36.4; x < l.end - 0.9; x += 0.78) {
@@ -1341,8 +1370,9 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
   const lampMap = () => {
     coveMap ||= U.uNear.value;
     covePlace ||= U.uPlace.value;
-    U.uNear.value = indoors ? RoomLight.map : coveMap;
-    U.uPlace.value = indoors ? RoomLight.place : covePlace;
+    const m = indoors && RoomLight.at(W.focus.x);
+    U.uNear.value = m ? m.map : coveMap;
+    U.uPlace.value = m ? m.place : covePlace;
   };
   // the room has its own light rules, and nothing of the open air is drawn behind it
   W.inside = (on) => {
@@ -1675,11 +1705,12 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     scene.add(W.shafts);
   }
   function buildParticles() {
-    const N = 520,
+    const N = 620,
       P = [],
       r = rng(31);
     for (let i = 0; i < N; i++) P.push(r(), r(), r());
     const g = new THREE.BufferGeometry();
+    g.setAttribute('no', new THREE.Float32BufferAttribute(Array.from({ length: N }, (_, i) => i), 1));
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     W.pu = {
       ...U,
@@ -1688,17 +1719,27 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       size: { value: 0.2 },
       px: { value: 500 },
       kind: { value: 0 },
+      gusts: { value: 0 },
       op: { value: 1 },
     };
-    // kind 0 leaves and petals, 1 snow, 2 rain, 3 fireflies. Whatever drifts right past the lens fades out.
+    // kind 0 leaves and petals, 1 snow, 2 rain, 3 fireflies. Whatever drifts right past the lens fades out. On a windy day the first six are gusts: a drawn line with a curl, blown over the land.
     parts = new THREE.Points(
       g,
       new THREE.ShaderMaterial({
         uniforms: W.pu,
         transparent: true,
         depthWrite: false,
-        vertexShader: `uniform vec3 uFocus,vel;uniform float uTime,size,px,kind;varying float a,f;void main(){vec3 b=vec3(26.,13.,26.);vec3 q=position*b+vel*uTime*(.7+position.y*.6);q.x+=sin(uTime*.9+position.z*30.)*.7*step(kind,1.5);vec3 c=uFocus+vec3(0.,5.,-3.);vec3 w=c+mod(q-c,b)-b*.5;if(kind>2.5){w=c+(position-.5)*vec3(24.,3.,22.)+vec3(sin(uTime*.6+position.x*40.),sin(uTime*.9+position.y*50.)*.5-3.6,cos(uTime*.5+position.z*40.));}a=position.x*6.28+uTime*(position.y*2.+.6);f=kind>2.5?pow(.5+.5*sin(uTime*2.+position.x*60.),2.):1.;vec4 m=viewMatrix*vec4(w,1.);f*=smoothstep(3.5,7.,-m.z);gl_Position=projectionMatrix*m;gl_PointSize=size*(.7+position.z*.6)*px/-m.z;}`,
-        fragmentShader: `uniform vec3 colr;uniform float kind,op;varying float a,f;void main(){vec2 p=gl_PointCoord-.5;float k;vec3 c=colr*(.9+.1*sin(a));if(kind<.5){float o=cos(a),s=sin(a);p=mat2(o,-s,s,o)*p;p.y*=1.9+.6*sin(a*1.7);k=smoothstep(.46,.42,length(p));}else if(kind<1.5)k=smoothstep(.45,.15,length(p));else if(kind<2.5)k=smoothstep(.022,.004,abs(p.x-p.y*.06))*smoothstep(-.5,.45,-p.y)*smoothstep(.5,.4,abs(p.y));else{float l=length(p);k=pow(max(0.,1.-l*2.),2.6)+smoothstep(.09,.04,l);c=mix(c,vec3(1.),smoothstep(.09,.03,l)*.6);}gl_FragColor=vec4(c,k*f*op);
+        vertexShader: `attribute float no;uniform vec3 uFocus,vel;uniform float uTime,size,px,kind,gusts;varying float a,f,g;void main(){g=0.;
+      if(no<gusts){float T=uTime*.24+no*.37,e=floor(T),k=T-e;vec3 h=fract(sin(vec3(e*12.9+no*7.1,e*39.3+no*3.7,e*73.1+no*5.3))*4375.85);vec4 m=viewMatrix*vec4(uFocus+vec3((h.x-.5)*13.+k*3.-1.5,1.5+h.y*3.4,-9.+h.z*9.),1.);g=1.+k;a=h.x*6.28;f=smoothstep(5.,8.,-m.z);gl_Position=projectionMatrix*m;gl_PointSize=(3.6+h.z*1.6)*px/-m.z;return;}
+      vec3 b=vec3(26.,13.,26.);vec3 q=position*b+vel*uTime*(.7+position.y*.6);q.x+=sin(uTime*.9+position.z*30.)*.7*step(kind,1.5);vec3 c=uFocus+vec3(0.,5.,-3.);vec3 w=c+mod(q-c,b)-b*.5;if(kind>2.5){w=c+(position-.5)*vec3(24.,3.,22.)+vec3(sin(uTime*.6+position.x*40.),sin(uTime*.9+position.y*50.)*.5-3.6,cos(uTime*.5+position.z*40.));}a=position.x*6.28+uTime*(position.y*2.+.6);f=kind>2.5?pow(.5+.5*sin(uTime*2.+position.x*60.),2.):1.;vec4 m=viewMatrix*vec4(w,1.);f*=smoothstep(3.5,7.,-m.z);gl_Position=projectionMatrix*m;gl_PointSize=size*(kind>.5&&kind<1.5?.55+pow(position.z,5.)*1.9:.7+position.z*.6)*px/-m.z;}`,
+        fragmentShader: `uniform vec3 colr;uniform float kind,op;varying float a,f,g;void main(){vec2 p=gl_PointCoord-.5;float k;
+      if(g>.5){float t=g-1.,hd=t*2.5,y=p.y+.05*sin(p.x*9.+a),s=(p.x+.46)/.6,l=0.,w=.007;
+        l=smoothstep(w,w*.3,abs(y))*step(p.x,.14)*step(0.,s)*smoothstep(hd,hd-.05,s)*smoothstep(hd-1.25,hd-.5,s);
+        vec2 q=vec2(p.x-.14,y+.085);float an=atan(q.x,q.y)/6.2832;an=an<0.?an+1.:an;float R=.085-.035*an,z=1.+an*.55; // the curl, wound inwards
+        l=max(l,smoothstep(w,w*.3,abs(length(q)-R))*smoothstep(hd,hd-.05,z)*smoothstep(hd-1.25,hd-.5,z)*step(an,.86));
+        float y2=p.y+.075+.04*sin(p.x*8.+a+.6),s2=(p.x+.3)/.5+.25;l=max(l,.6*smoothstep(w*.8,w*.2,abs(y2))*step(-.3,p.x)*step(p.x,.0)*smoothstep(hd,hd-.1,s2)*smoothstep(hd-.9,hd-.3,s2));
+        gl_FragColor=vec4(vec3(1.),l*f*.62);return;}
+      vec3 c=colr*(.9+.1*sin(a));if(kind<.5){float o=cos(a),s=sin(a);p=mat2(o,-s,s,o)*p;p.y*=1.9+.6*sin(a*1.7);k=smoothstep(.46,.42,length(p));}else if(kind<1.5)k=smoothstep(.45,.15,length(p));else if(kind<2.5)k=smoothstep(.022,.004,abs(p.x-p.y*.06))*smoothstep(-.5,.45,-p.y)*smoothstep(.5,.4,abs(p.y));else{float l=length(p);k=pow(max(0.,1.-l*2.),2.6)+smoothstep(.09,.04,l);c=mix(c,vec3(1.),smoothstep(.09,.03,l)*.6);}gl_FragColor=vec4(c,k*f*op);
     #include <colorspace_fragment>
     }`,
       }),
@@ -1753,9 +1794,9 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     ],
     // soft rain and falling snow lay their own colours over the season's
     WET = read([
-      '7c90bc a4b4d4 dcd6dc e8e6f0 b4bcd8 8494bc f4e4d4 aebce8 a89c98 1.3 1.9',
-      '7490c0 a0b8d8 d8dce4 ecf0f6 b4c2de 8098c4 f4ecdc b0c0ec aca898 1.4 1.95',
-      '6c7cb4 b09cbc ecc4ac f0d4c4 b89cb8 7c7cac ffcca0 a8a8e0 b08c84 1.7 1.75',
+      '7c90bc a4b4d4 dcd6dc bfc4d6 97a3c2 7383aa f4e4d4 b4c2ea a89c98 0.85 2.2',
+      '7490c0 a0b8d8 d8dce4 c2cbdb 95a6c8 6c83ae f4ecdc b6c6ee aca898 0.9 2.25',
+      '6c7cb4 b09cbc ecc4ac d6b8b4 9c86aa 6a6c9a ffcca0 b0aee2 b08c84 1.2 2.0',
       '38468a 7868a8 c08ca0 cca0b0 8470a8 50589c e8a49c 8488e0 746488 1.0 1.8',
       '101a48 24387c 4c68a8 7c94cc 465c9c 26387a 94b0f4 5a74d8 3a3e78 0.95 1.6',
     ]),
@@ -1827,7 +1868,8 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
   const skyC = new THREE.Color(); // what the sky gives at this hour; indoors the lamps warm it
   let last = '';
   W.ecl = null; // eclipse.js: the moon before the sun
-  W.setEnv = ({ season, weather, t }) => {
+  // was: the weather of yesterday. day: of the season, for the moon: full on the last night, thin in the middle
+  W.setEnv = ({ season, weather, t, was, day }) => {
     const E = W.ecl,
       dim = E ? E.k * 0.94 : 0,
       L = W.lightAt(t),
@@ -1837,7 +1879,9 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     const { gold, night } = L;
     W.night = night;
     W.gold = gold;
-    const key = season + weather;
+    const key = season + weather,
+      after = was === 'rain' && !dim && weather !== 'rain' && weather !== 'snow' ? 1 : 0, // the morning after rain
+      moonA = ((((day ?? DAYS_PER_SEASON - 1) + 1) % DAYS_PER_SEASON) / DAYS_PER_SEASON) * TAU;
     const c3 = (a, g, n, d = '#a9b8c4') =>
       col(a)
         .lerp(col(d), dull * 0.55)
@@ -1868,6 +1912,8 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     const moon = !E && night > 0.6;
     W.ku.disc.value = (E ? 1 : moon ? smooth(0.6, 0.85, night) : 1 - smooth(0.4, 0.6, night)) * (wet > 0.4 ? 0 : 1);
     W.ku.stars.value = night * (1 - wet * 0.8);
+    W.ku.star.value = wet < 0.2 && !E && !Plants.still ? 1 : 0;
+    W.ku.air.value.set(after * (1 - smooth(0.26, 0.4, t)), weather === 'rain' ? 1 : weather === 'snow' ? 0.4 : 0, E ? 1 : Math.max(0.13, 0.5 + 0.5 * Math.cos(moonA)), moonA < Math.PI ? -1 : 1);
     if (moon) W.ku.sunD.value.set(0.065, lerp(-0.16, -0.055, smooth(0.6, 1, night)), -1).normalize();
     else W.ku.sunD.value.set(lerp(-0.5, 0.15, smooth(0.13, 0.46, t)), t < 0.46 ? lerp(0.5, -0.07, smooth(0.2, 0.46, t)) : lerp(-0.07, -0.26, smooth(0.46, 0.6, t)), -1).normalize();
     if (E?.on) W.ku.sunD.value.set(0.39, 0.45, -1).normalize();
@@ -1897,7 +1943,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     U.uSat.value = lerp(1.06, 1.1, Math.max(night, wet));
     U.uRim.value.copy(sunC).lerp(above, 0.25 + night * 0.4);
     const early = (1 - smooth(0.16, 0.3, t)) * (weather === 'wind' ? 0.3 : 1);
-    W.mu.a.value = Math.max(early * 0.62, wet * 0.3 * (1 - night * 0.5), smooth(0.5, 0.75, night) * 0.16);
+    W.mu.a.value = Math.max(early * 0.62, wet * 0.3 * (1 - night * 0.5), smooth(0.5, 0.75, night) * 0.16) + after * early * 0.14;
     W.mu.tint.value.copy(hz).lerp(cTop, 0.5);
     air.visible = W.mu.a.value > 0.01;
     W.shu.a.value = Math.max(early * 0.9, gold * 0.95) * (1 - wet) ** 2;
@@ -1905,10 +1951,16 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     W.shu.lean.value = clamp(W.sunDir.x / W.sunDir.y, -0.6, 0.6);
     W.shafts.visible = W.shu.a.value > 0.01;
     U.uSnow.value += (season === 1 ? 1 : 0) - U.uSnow.value;
+    season === 0 ? U.uStrew.value.set(0.72, 0.27, 0.05, 0.4) : season === 2 ? U.uStrew.value.set(1, 0.55, 0.68, 0.22) : U.uStrew.value.set(0, 0, 0, 0);
     U.uWind.value = (weather === 'wind' ? 2.1 : 1) * (Plants.still ? 0.35 : 1);
     green.night(night);
-    W.gu.uWet.value = weather === 'rain' ? 1 : 0;
-    W.gu.uShine.value.copy(W.ku.b.value).multiplyScalar(lerp(0.8, 0.45, night));
+    W.gu.uDrop.value = weather === 'rain' ? 1 : 0;
+    W.gu.uWet.value = weather === 'rain' ? 1 : after * (1 - smooth(0.24, 0.46, t)) * 0.85; // puddles dry until noon
+    W.gu.uGust.value = weather === 'wind' ? (1 - night) * 0.8 : 0;
+    W.gu.uShine.value.copy(W.ku.b.value).multiplyScalar(lerp(0.8, 1.15, night));
+    W.gu.uShineM.value.copy(W.ku.m.value).multiplyScalar(lerp(0.78, 1.7, night));
+    W.gu.uGlint.value.copy(sunC).multiplyScalar(lerp(0.9, 0.5, night) * (weather === 'snow' ? 0.4 : 1));
+    U.uFresh.value = season !== 1 ? 0 : weather === 'snow' ? 0.3 + 0.7 * smooth(0.13, 0.5, t) : was === 'snow' ? 0.7 - 0.45 * smooth(0.2, 0.5, t) : 0;
     MAT.win.color.copy(col('#8cc6d6').lerp(col('#ffc868'), Math.max(smooth(0.4, 0.58, t), weather === 'rain' ? 0.85 : 0))).multiplyScalar(1 + 0.16 * night);
     const lit = Math.max(night, gold * 0.3, weather === 'rain' ? 0.45 : 0);
     W.hu.a.value = lit * 0.8;
@@ -1927,6 +1979,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     const u = W.pu,
       kind = weather === 'rain' ? 2 : weather === 'snow' ? 1 : season === 3 ? 3 : season === 1 ? 1 : 0;
     u.kind.value = kind;
+    u.gusts.value = weather === 'wind' && !Plants.still ? 6 : 0;
     u.colr.value
       .set(kind === 2 ? '#c9d8f2' : kind === 3 ? '#f2ff8a' : P.bit)
       .multiplyScalar(kind === 0 ? lerp(1, 0.6, night) : 1);
@@ -1937,7 +1990,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     u.op.value = kind === 3 ? night : kind === 2 ? 0.55 : 1;
     parts.geometry.setDrawRange(
       0,
-      weather === 'rain' ? 520 : weather === 'snow' ? 300 : kind === 3 ? 70 : weather === 'wind' ? 110 : 46,
+      weather === 'rain' ? 620 : weather === 'snow' ? 380 : kind === 3 ? 70 : weather === 'wind' ? 110 : 46,
     );
   };
   /* ---------- set up and draw ---------- */
@@ -1977,6 +2030,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     W.near = points[2];
     yield 0.02;
     yield* buildGround();
+    Slim.hook(R, sun, ground); // slim.js
     yield 0.25;
     yield* Sea.build(W, { height, shoreZ, shoreAt, beachW, GLSL: GLSL_SHORE }); // sea.js
     yield 0.38;
@@ -2220,11 +2274,12 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     U.uFocus.value.copy(W.focus);
     U.uBend.value = indoors ? 0 : 0.0019;
     U.uMoon.value.w = indoors ? 0 : 0.62 * W.night; // only out of doors
-    const cafe = indoors && Room.here(W.focus.x); // it has lamps of its own, so the garden may stay dark
-    hemi.intensity = W.kSky * (indoors ? 1 + (cafe ? 0.2 : 0.55) * W.night : 1);
+    hemi.intensity = W.kSky * (indoors ? 1 + 0.2 * W.night : 1); // every room has lamps of its own, so the garden may stay dark
     if (indoors) {
-      hemi.color.copy(skyC).lerp(tmpC.set('#ffd0a0'), (cafe ? 0.12 : 0.4) * W.night);
-      W.near.intensity = (cafe ? 14 : 60) * Math.max(W.night, W.gold * 0.3);
+      lampMap(); // you may go straight from one room to another
+      const shop = Shops.here(W.focus.x); // pale floors, and few lamps
+      hemi.color.copy(skyC).lerp(tmpC.set('#ffd0a0'), (shop ? 0.3 : 0.12) * W.night);
+      W.near.intensity = (shop ? 20 : 14) * Math.max(W.night, W.gold * 0.3);
       RoomLight.env(W);
     }
     cam.position.copy(cp);
@@ -2269,7 +2324,11 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     W.beepT = t;
     green.see(cam, W.focus, q, low);
     R.shadowMap.autoUpdate = false;
-    if ((R.shadowMap.needsUpdate = n++ % (low ? 4 : 2) === 0) && !indoors) green.cast();
+    if (Slim.look(cam, W.focus, W.sunDir, U.uBend.value)) n = 0;
+    if ((R.shadowMap.needsUpdate = n++ % (low ? 4 : 2) === 0)) {
+      Slim.made();
+      if (!indoors) green.cast();
+    }
     R.render(scene, cam);
     seenBy.setFromProjectionMatrix(seenM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   };

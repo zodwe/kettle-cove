@@ -301,6 +301,16 @@ const Service = (() => {
   }
 
   /* ---------- guests at the table ---------- */
+  // just sat down: everybody makes themselves comfortable first
+  function sat(c) {
+    c.fid = Visits.play(c.b, 'sit') + 0.3;
+    c.b.gaze = 0;
+  }
+  // over which shoulder the kitchen is: the shorter way round to the middle of the room
+  function shoulder(b) {
+    const s = Math.sin(b.ry);
+    b.R.peek = Math.abs(s) > 0.5 ? Math.sign(s) : b.x < Room.OX ? 1 : -1;
+  }
   // called for every guest every frame, before they are posed
   function guest(c, dt) {
     const b = c.b;
@@ -323,14 +333,20 @@ const Service = (() => {
       return;
     }
     if (c.fid > 0) return;
-    // looking about, drumming, and the small habit that is all their own
+    // looking about, a peep at the kitchen when something is cooking for them, and the small habits that are all their own
     const r = Math.random();
     c.fid = 1.3 + Math.random() * 1.8;
-    if (r < 0.42) b.gaze = (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.7);
+    if (r < (c.st === 'cook' ? 0.34 : 0.1) && Visits.has(b, 'peek')) {
+      b.gaze = null;
+      shoulder(b);
+      c.fid = Visits.play(b, 'peek') + 0.5 + Math.random();
+    } else if (r < 0.46) b.gaze = (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.7);
     else if (r < 0.55) b.gaze = null;
-    else if (r < 0.68 && !c.reg) {
-      gesture(b, 'drum', 1.5);
-      c.fid = 2.2;
+    else if (r < 0.76 && !c.reg) {
+      b.gaze = 0;
+      const s = Visits.play(b, 'wait');
+      if (!s) gesture(b, 'drum', 1.5);
+      c.fid = (s || 1.5) + 0.7;
     } else {
       b.gaze = 0;
       const s = Moves.habitLen(b.R);
@@ -560,5 +576,5 @@ const Service = (() => {
   // plates on the move steam as well
   const trail = (x, y, z, dish) => HOT[dish] && !calm && steam(x, y, z, 0.8);
   const empty = () => (fill = 0);
-  return { init, tick, plate, guest, place, pay, pop, shower, steam, land, trail, empty, chime, tink, JAR, CUPS, calm, STAY };
+  return { init, tick, plate, sat, guest, place, pay, pop, shower, steam, land, trail, empty, chime, tink, JAR, CUPS, calm, STAY };
 })();

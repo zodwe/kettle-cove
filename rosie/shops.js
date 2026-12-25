@@ -67,7 +67,9 @@ const Shops = (() => {
     low(k, WOOD, [x, y + 0.275 * s, z], 0.075 * s, 0.045 * s, 1, 12);
   };
   // hanging lamps over the counter
+  let lit = []; // where they hang, for roomlight.js
   function lamp(k, x, y, z, c, r = 0.24) {
+    lit.push([x, y, z, 3.2, 0.8, 1.1, 0]);
     rod(k, DARK, [[x, 3.4, z], [x, y + 0.2, z]], 0.012, 4);
     low(k, c, [x, y + 0.1, z], r, 0.22, 0.35, 16);
     k.add(GEO.sph(10, 7), '#ffe9b0', [x, y - 0.02, z], r * 0.42, undefined, 'glow', 0);
@@ -604,8 +606,7 @@ const Shops = (() => {
           const f = FLOORS[i + 1];
           k.push(-0.56 + i * 0.56, 0.78, 0.2, 0, 1, -0.22);
           k.lo(WOOD, [0, 0, -0.03], 0.54, 0.78, 0.05, 0.02);
-          if (Floors.has(f)) k.push(0, 0, 0.022, 0, 0.5, Math.PI / 2), Floors.lay(k, f, [-0.48, -0.7, 0.48, 0.7]), k.pop();
-          else for (let a = 0; a < 4; a++) for (let b = 0; b < 5; b++) f.kind === 'check' ? k.x((a + b) % 2 ? f.a : f.b, [-0.18 + a * 0.12, -0.28 + b * 0.14, 0.005], 0.115, 0.135, 0.03, 0.005) : a || k.x(mixc(f.a, f.b, r()), [0, -0.28 + b * 0.14, 0.005], 0.48, 0.13, 0.03, 0.01);
+          k.push(0, 0, 0.022, 0, 0.5, Math.PI / 2), Floors.lay(k, f, [-0.48, -0.7, 0.48, 0.7]), k.pop();
           k.pop();
         }
         k.pop();
@@ -1077,6 +1078,7 @@ const Shops = (() => {
         // two lanterns
         for (const x of [-0.75, 0.95]) {
           rod(k, DARK, [[x, 3.4, 1.7], [x, 2.75, 1.7]], 0.012, 4);
+          lit.push([x, 2.58, 1.7, 3.2, 0.8, 1.1, 0]);
           low(k, '#4a5560', [x, 2.72, 1.7], 0.12, 0.07, 0.5, 12);
           low(k, '#ffdf8a', [x, 2.58, 1.7], 0.09, 0.2, 1, 12, undefined, 'glow', 0);
           low(k, '#4a5560', [x, 2.46, 1.7], 0.12, 0.05, 1, 12);
@@ -1100,8 +1102,11 @@ const Shops = (() => {
     stands = T.stands;
     P.pig = o.pig;
     P.g.add(Room.shell(P.k, 'shop', { w: W, d: D, season: o.season, wall: T.wall, floor: T.floor, live }));
+    lit = [...(T.lit || [])];
     T.build(P);
+    RoomLight.corners(P.k, W, D);
     P.g.add(P.k.mesh('dry'));
+    RoomLight.room(P.g, 'shop', OX, W, D, lit);
     pets = [];
     if (id === 'cot1')
       o.pets.slice(0, 4).forEach((pet, i) => {

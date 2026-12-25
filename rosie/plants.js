@@ -717,7 +717,7 @@ const Plants = (() => {
       transformed+=off*mat3(instanceMatrix)/dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz);`),
             );
         // snow lies on the round top of the whole crown; the leaves only fray its edge
-        s.fragmentShader = s.fragmentShader.replace(/diffuseColor\.rgb=mix\(diffuseColor\.rgb,vec3\(\.93,\.96,1\.\),uSnow\*smoothstep\(\.45,\.72,normalize\(vWN\)\.y\)\);/, 'float lf=sampledDiffuseColor.g-.72; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.96,1.)*(1.+lf*.22),uSnow*smoothstep(.12,.5,normalize(vWN).y+lf*.8));');
+        s.fragmentShader = s.fragmentShader.replace(/diffuseColor\.rgb=mix\(diffuseColor\.rgb,vec3\(\.93,\.96,1\.\),uSnow\*smoothstep\(\.45,\.72,normalize\(vWN\)\.y\+uFresh\*\.16\)\);/, 'float lf=sampledDiffuseColor.g-.72; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.96,1.)*(1.+lf*.22),uSnow*smoothstep(.12,.5,normalize(vWN).y+uFresh*.2+lf*.8));');
         // far away the small gaps between leaves close instead of the leaves thinning out
         s.fragmentShader = LOD + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.a*=1.+lod(vMapUv)*.3;');
       },
@@ -836,7 +836,7 @@ const Plants = (() => {
           if (C) for (let j = 0; j < 3; j++) C[n * 3 + j] = tint[i * 3 + j];
           n++;
         }
-        if (S && d2 < (sr + R * 2) ** 2) {
+        if (S && d2 < (sr + R * 2) ** 2 && Slim.casts(x, at[i * 4 + 2], z, R + 1.5)) {
           for (let j = 0; j < 16; j++) S[k * 16 + j] = all[f + j];
           k++;
         }

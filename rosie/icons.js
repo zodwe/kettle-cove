@@ -408,12 +408,7 @@ const Pics = {
     g.roundRect(-17, -17, 34, 34, 6);
     g.clip();
     if (kind === 'wall') Papers.sample(g, c);
-    else if (Floors.has(c)) Floors.picture(g, c, 34);
-    else for (let i = 0; i < 6; i++)
-      for (let j = 0; j < 6; j++) {
-        g.fillStyle = c.kind === 'check' ? ((i + j) % 2 ? c.a : c.b) : '#' + mixc(c.a, c.b, ((i * 7 + ((j / 2) | 0) * 3) % 5) / 4).getHexString();
-        c.kind === 'plank' ? g.fillRect(-18 + j * 6, -18 + i * 6, 6.2, 5.6) : g.fillRect(-18 + i * 6, -18 + j * 6, 6.2, 6.2);
-      }
+    else Floors.picture(g, c, 34);
     g.restore();
   },
   // little portraits of the 3D models, rendered once each and kept
@@ -497,8 +492,24 @@ const Pics = {
       if (kind === 'tail') o.rotation.y = 2.35;
       look = kind === 'tail' ? [0.62, -0.1, 3.4] : kind === 'look' ? [1.3, 0.05, 2.2] : /long|braid/.test(id) ? [1.13, 0.2, 4.1] : [1.27, 0.25, 3.7];
     } else if (kind === 'food') {
+      // every dish seen from the same side and as big as the picture allows: the four edges of its shape, seen from 30 degrees above
       o = food3(id);
-      look = { sundae: [0.34, 1, 2.1], lolly: [0.28, 1, 1.95], toastie: [0.2, 1, 1.85], crumpet: [0.21, 1, 1.75], mocha: [0.33, 1, 2.12], iceberg: [0.34, 1, 1.98], tart: [0.14, 1.35, 1.6], souffle: [0.29, 1, 1.85], curry: [0.24, 1, 1.98], paella: [0.2, 1.1, 2.08], macaron: [0.24, 1, 1.85], shake: [0.4, 1, 2.02], coconut: [0.33, 1, 2.1], chai: [0.31, 1, 1.95], moonmilk: [0.2, 1, 1.9], trifle: [0.4, 1, 2.05], float: [0.38, 1, 1.95], crumble: [0.24, 1, 2], swirl: [0.16, 1.35, 1.5], cake: [0.36, 1, 2.05], icecream: [0.4, 1, 2], noodles: [0.3, 1, 1.95], smoothie: [0.4, 1, 1.95], popcorn: [0.32, 1, 1.95], cupcake: [0.28, 1, 1.72], lemonade: [0.38, 1, 1.95] }[id] || [id === 'parfait' ? 0.42 : /blossom|cocoa|peach/.test(id) ? 0.3 : 0.17, 1.0, 1.72];
+      const T = 0.2, // half the picture at a distance of 1, with a little air
+        [up, off] = [0.5, 0.866];
+      let l = -9, r = -9, t = -9, d = -9;
+      o.traverse((q) => {
+        const P = q.geometry?.attributes.position.array;
+        for (let i = 0; P && i < P.length; i += 3) {
+          const x = P[i],
+            y = P[i + 1] * off - P[i + 2] * up,
+            near = (P[i + 1] * up + P[i + 2] * off) * T;
+          (l = Math.max(l, near - x)), (r = Math.max(r, near + x)), (t = Math.max(t, near + y)), (d = Math.max(d, near - y));
+        }
+      });
+      const far = Math.max(l + r, t + d) / 2 / T,
+        mid = (t - d) / 2;
+      o.position.set((l - r) / 2, -mid * off, mid * up);
+      look = [0, far * up, far * off];
     } else if (kind === 'kit') {
       // something that stands on the counter, in its colour
       const [w, tint] = id.split('.'),
@@ -534,10 +545,11 @@ const Pics = {
       f = U.uFocus.value.clone(),
       b = U.uBend.value,
       sn = U.uSnow.value,
+      st = U.uStrew.value.w,
       cz = U.uCut.value.z,
       mo = U.uMoon.value.w;
     U.uFocus.value.set(0, 0, 0);
-    U.uBend.value = U.uSnow.value = U.uCut.value.z = U.uMoon.value.w = 0; // pictures drawn at night look as by day
+    U.uBend.value = U.uSnow.value = U.uStrew.value.w = U.uCut.value.z = U.uMoon.value.w = 0; // pictures drawn at night look as by day
     this.S.add(o);
     this.C.position.set(0, look[0] + look[1], look[2]);
     this.C.lookAt(0, look[0], 0);
@@ -547,6 +559,7 @@ const Pics = {
     U.uFocus.value.copy(f);
     U.uBend.value = b;
     U.uSnow.value = sn;
+    U.uStrew.value.w = st;
     U.uCut.value.z = cz;
     U.uMoon.value.w = mo;
     const c = document.createElement('canvas');

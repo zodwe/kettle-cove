@@ -141,6 +141,25 @@ const Life = (() => {
       n = Math.sin(ry);
     put(name, i, x + ox * c + oz * n, y + oy, z - ox * n + oz * c, ry + dry, s, rx, rz);
   }
+  // things made of parts: `frame` says where the whole stands, `limb` puts one part in it, `link` adds the next piece of a chain (a tail) to the one before
+  const f4 = new THREE.Matrix4(),
+    c4 = new THREE.Matrix4();
+  function frame(x, y, z, ry, s = 1, rx = 0, rz = 0) {
+    f4.compose(p3.set(x, y, z), q4.setFromEuler(e3.set(rx, ry, rz)), s3.set(s, s, s));
+  }
+  function limb(name, i, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
+    i += PIECES[name].at;
+    seen[i] = now;
+    m4.compose(p3.set(x, y, z), q4.setFromEuler(e3.set(rx, ry, rz)), s3.set(sx, sy, sz)).premultiply(f4).toArray(bones, i * 16);
+  }
+  function link(name, i, x, y, z, rx, ry) {
+    m4.compose(p3.set(x, y, z), q4.setFromEuler(e3.set(rx, ry, 0)), s3.set(1, 1, 1));
+    if (i) c4.multiply(m4);
+    else c4.multiplyMatrices(f4, m4);
+    i += PIECES[name].at;
+    seen[i] = now;
+    c4.toArray(bones, i * 16);
+  }
   const GULLS = 5,
     CRABS = 4,
     FLIES = 6,
@@ -179,7 +198,7 @@ const Life = (() => {
     piece('shell', 9, (k, j) => {
       const c = ['#ffc4ce', '#ffe3b8', '#c9e6f2'][j % 3];
       k.b8(c, [0, 0.07, 0], [0.17, 0.09, 0.15]);
-      for (let i = -1; i < 2; i++) k.b8(mixc(c, '#ffffff', 0.45), [i * 0.085, 0.12, -0.02], [0.03, 0.055, 0.12], [0, i * 0.35, 0]);
+      for (let i = -1; i < 2; i++) k.add(GEO.sph(5, 3), mixc(c, '#ffffff', 0.45), [i * 0.085, 0.12, -0.02], [0.03, 0.055, 0.12], [0, i * 0.35, 0]);
     });
     piece('bucket', 1, (k) => {
       k.rod('#5fa8c8', [0, 0.17, 0], 0.17, 0.34, 0, 1.25);
@@ -231,17 +250,17 @@ const Life = (() => {
       k.rod('#8a5a3c', [0, 0.55, 0], 0.024, 1.5);
       const dome = G3('dome', () => new THREE.SphereGeometry(1, 10, 4, 0, TAU, 0, 1.32));
       k.add(dome, c, [0, 0.98, 0], [0.8, 0.42, 0.8]);
-      k.add(dome, mixc(c, '#ffffff', 0.55), [0, 1.17, 0], [0.42, 0.25, 0.42]);
+      k.add(G3('dome2', () => new THREE.SphereGeometry(1, 10, 2, 0, TAU, 0, 1.32)), mixc(c, '#ffffff', 0.55), [0, 1.17, 0], [0.42, 0.25, 0.42]);
       k.b8('#8a5a3c', [0, 1.45, 0], [0.04, 0.07, 0.04]);
     });
     piece('bloom', 12, (k, j) => {
       const c = ['#ff9fbd', '#ffe27a', '#b99af0', '#ff8b6f'][j % 4];
-      k.rod('#5da552', [0, 0.24, 0], 0.024, 0.48);
-      k.b8('#6fb85c', [0.09, 0.14, 0], [0.12, 0.035, 0.06], [0, 0, 0.5]);
-      k.b8('#6fb85c', [-0.09, 0.2, 0], [0.11, 0.035, 0.06], [0, 0, -0.5]);
+      k.add(GEO.cyl(1, 4), '#5da552', [0, 0.24, 0], [0.024, 0.48, 0.024]);
+      k.add(GEO.sph(4, 3), '#6fb85c', [0.09, 0.14, 0], [0.12, 0.035, 0.06], [0, 0, 0.5]);
+      k.add(GEO.sph(4, 3), '#6fb85c', [-0.09, 0.2, 0], [0.11, 0.035, 0.06], [0, 0, -0.5]);
       k.push(0, 0.5, 0, 0, 1, 0.55);
-      for (let i = 0; i < 6; i++) k.add(GEO.sph(6, 4), c, [Math.cos(i * 1.047) * 0.11, 0, Math.sin(i * 1.047) * 0.11], [0.085, 0.03, 0.065], [0, -i * 1.047, 0]);
-      k.b8('#ffd24d', [0, 0.025, 0], [0.065, 0.045, 0.065]);
+      for (let i = 0; i < 6; i++) k.add(GEO.sph(5, 3), c, [Math.cos(i * 1.047) * 0.11, 0, Math.sin(i * 1.047) * 0.11], [0.085, 0.03, 0.065], [0, -i * 1.047, 0]);
+      k.add(GEO.sph(5, 3), '#ffd24d', [0, 0.025, 0], [0.065, 0.045, 0.065]);
       k.pop();
     });
     piece('drift', 1, (k) => {
@@ -259,14 +278,18 @@ const Life = (() => {
     /* small creatures */
     piece('gull', GULLS, (k) => {
       k.b8('#ffffff', [0, 0.27, 0], [0.14, 0.14, 0.26], [-0.14, 0, 0]);
-      k.b8('#ffffff', [0, 0.44, 0.17], [0.11, 0.115, 0.12]);
       k.b8('#8fa6b8', [0, 0.29, -0.24], [0.08, 0.05, 0.18], [0.1, 0, 0]);
-      k.add(GEO.cone(6), '#ffae3c', [0, 0.42, 0.32], [0.04, 0.14, 0.04], [Math.PI / 2, 0, 0]);
       for (const s of [-1, 1]) {
-        k.eye(s * 0.075, 0.47, 0.245);
         k.rod('#ff9f45', [s * 0.055, 0.08, 0.01], 0.016, 0.17);
         k.b8('#ff9f45', [s * 0.055, 0.01, 0.04], [0.045, 0.014, 0.06]);
       }
+    });
+    piece('gullhead', GULLS, (k) => {
+      // turns at the neck
+      k.b8('#ffffff', [0, 0, 0], [0.085, 0.1, 0.085]);
+      k.b8('#ffffff', [0, 0.08, 0.05], [0.11, 0.115, 0.12]);
+      k.add(GEO.cone(6), '#ffae3c', [0, 0.06, 0.2], [0.04, 0.14, 0.04], [Math.PI / 2, 0, 0]);
+      for (const s of [-1, 1]) k.eye(s * 0.075, 0.11, 0.125);
     });
     piece('wing', GULLS * 2, (k, j) => {
       const s = j % 2 ? 1 : -1; // grows out sideways from the shoulder
@@ -281,11 +304,18 @@ const Life = (() => {
         k.rod(c, [s * 0.07, 0.26, 0.07], 0.014, 0.1);
         k.b8('#ffffff', [s * 0.07, 0.32, 0.075], 0.04);
         k.eye(s * 0.07, 0.325, 0.108, 0.022);
-        k.b8(c, [s * 0.24, 0.17, 0.13], [0.085, 0.07, 0.075]);
-        k.b8(c, [s * 0.26, 0.24, 0.17], [0.03, 0.06, 0.04], [0.3, 0, s * -0.3]);
         for (let i = 0; i < 3; i++) k.rod(c, [s * 0.2, 0.07, -0.08 + i * 0.075], 0.018, 0.18, [0, 0, s * 0.9]);
       }
     });
+    piece('claw', CRABS * 2, (k, j) => {
+      const c = ['#f0705a', '#ff9a6b'][(j >> 1) % 2],
+        s = j % 2 ? 1 : -1; // from the shoulder outwards
+      k.rod(c, [s * 0.03, 0.01, 0.02], 0.025, 0.1, [0.4, 0, s * -1]);
+      k.b8(c, [s * 0.08, 0.03, 0.05], [0.085, 0.07, 0.075]);
+      k.b8(c, [s * 0.05, 0.1, 0.08], [0.027, 0.06, 0.035], [0.3, 0, s * 0.25]);
+      k.b8(c, [s * 0.115, 0.1, 0.08], [0.027, 0.06, 0.035], [0.3, 0, s * -0.35]);
+    });
+    Wild.pieces(piece);
     piece('fly', FLIES * 2, (k, j) => {
       const s = j % 2 ? 1 : -1,
         c = ['#ff9f45', '#7fb8f0', '#fff3b0'][((j / 2) | 0) % 3];
@@ -345,6 +375,7 @@ const Life = (() => {
     solid.bind(skel, new THREE.Matrix4());
     skel.computeBoneTexture();
     bones = skel.boneMatrices;
+    solid.userData.herd = bones; // slim.js draws only those in view
     bones.fill(0);
     skel.update = () => {
       skel.boneTexture.needsUpdate = true; // `put` has already written the matrices
@@ -355,7 +386,7 @@ const Life = (() => {
   }
 
   /* ---------- soft small things: bubbles, notes, snowflakes, rings on water, fireflies. One instanced draw. ---------- */
-  const TILE = { glow: 0, bubble: 1, note: 2, flake: 3, ring: 4, drop: 5, spark: 6, puff: 7 },
+  const TILE = { glow: 0, bubble: 1, note: 2, flake: 3, ring: 4, drop: 5, spark: 6, puff: 7, heart: 8 }, // four in a row, 16 and up is the same thing glowing
     MAX = 200,
     aP = new Float32Array(MAX * 4),
     aQ = new Float32Array(MAX * 4),
@@ -367,7 +398,7 @@ const Life = (() => {
     n = 0,
     turnOf = 0;
   function buildSparks() {
-    const tex = canvasTex(256, 128, (g) => {
+    const tex = canvasTex(256, 256, (g) => {
       const cell = (i, f) => {
         g.save();
         g.translate(32 + (i % 4) * 64, 32 + (i >> 2) * 64);
@@ -434,6 +465,14 @@ const Life = (() => {
         g.fill();
       });
       cell(7, () => round([[0, 0.85], [0.5, 0.6], [1, 0]]));
+      cell(8, () => {
+        g.fillStyle = '#fff';
+        g.beginPath();
+        g.moveTo(0, 24);
+        g.bezierCurveTo(-40, -2, -22, -34, 0, -13);
+        g.bezierCurveTo(22, -34, 40, -2, 0, 24);
+        g.fill();
+      });
     }, false);
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
@@ -445,8 +484,8 @@ const Life = (() => {
       void main(){ vec3 p=aP.xyz; vec2 d=p.xz-uFocus.xz; p.y-=dot(d,d)*uBend;
         float s=sin(aQ.y),c=cos(aQ.y); vec2 q=mat2(c,s,-s,c)*(position.xy*vec2(1.,aQ.w))*aP.w; vec4 v;
         if(aQ.z>.5) v=viewMatrix*vec4(p+vec3(q.x,0.,-q.y),1.); else { v=viewMatrix*vec4(p,1.); v.xy+=q; }
-        gl_Position=projectionMatrix*v; vG=step(7.5,aQ.x); float t=aQ.x-8.*vG;
-        vU=vec2((mod(t,4.)+.5+position.x*.47)/4.,1.-(floor(t/4.)+.5-position.y*.47)/2.); vC=aC; }`,
+        gl_Position=projectionMatrix*v; vG=step(15.5,aQ.x); float t=aQ.x-16.*vG;
+        vU=vec2((mod(t,4.)+.5+position.x*.47)/4.,1.-(floor(t/4.)+.5-position.y*.47)/4.); vC=aC; }`,
       fragmentShader: `uniform sampler2D uTex;uniform float uDay;varying vec2 vU;varying vec4 vC;varying float vG;
       void main(){ float a=texture2D(uTex,vU).a*vC.a; if(a<.004)discard; gl_FragColor=vec4(vC.rgb*mix(uDay,1.4,vG)*a,a*(1.-vG));
       #include <colorspace_fragment>
@@ -471,7 +510,7 @@ const Life = (() => {
     aP[i + 1] = y;
     aP[i + 2] = z;
     aP[i + 3] = size;
-    aQ[i] = TILE[kind] + 8 * glow;
+    aQ[i] = TILE[kind] + 16 * glow;
     aQ[i + 1] = rot;
     aQ[i + 2] = flat;
     aQ[i + 3] = long;
@@ -811,7 +850,6 @@ const Life = (() => {
   const id = (b) => b.r?.id || b.k?.id || '',
     friend = (b) => (b.r ? (E.S.told[b.r.id] || 0) + ((E.S.pts[b.r.id] || 0) >= 4 ? 1 : 0) : 0), // 0 stranger .. 5 dear friend
     FEEL = { rory: 'note', iris: 'spark', rusty: 'star', poppy: 'heart', tumble: 'sleep', basil: 'spark', olive: 'star', pell: 'bang', bram: 'note', thimble: 'spark', nim: 'heart', juniper: 'star', marlo: 'note', quill: 'spark', hush: 'heart', finlo: 'star', burl: 'star', mabel: 'heart', nutmeg: 'heart', swatch: 'spark', curtis: 'spark', penny: 'star', truffle: 'heart' },
-    HELLO = { rory: 'strum', iris: 'frame', rusty: 'wave', poppy: 'cheer', tumble: 'bow', basil: 'wave', olive: 'wave', pell: 'wave', bram: 'wave', thimble: 'wave', nim: 'wave', juniper: 'cheer', marlo: 'bow', quill: 'bow', hush: 'wave', finlo: 'cheer', burl: 'wave', mabel: 'bow', nutmeg: 'cheer', swatch: 'bow', curtis: 'cheer', penny: 'bow', truffle: 'cheer' },
     COLD = ['juniper', 'mabel', 'thimble', ''], // who minds the snow
     DRY = ['juniper', 'mabel', 'bram', 'curtis', 'penny', '']; // who minds the rain; clouds, seals and penguins do not
   const WALKS = [
@@ -997,7 +1035,7 @@ const Life = (() => {
       if (L.t > L.len || d > 7) {
         b.run = 0;
         b.ry = turn(b, u);
-        gesture(b, 'wave', 1.5);
+        Greet.play(b, 'bye', 'wave', 1.5);
         Sound.voice?.(b.look, 'bye');
         pause(b, 'pause', 1.6);
       }
@@ -1072,7 +1110,7 @@ const Life = (() => {
       L.keep = L.t;
       L.other = u;
       const f = friend(b);
-      gesture(b, f > 1 ? 'cheer' : HELLO[who], f > 1 ? 1.44 : 1.6);
+      Greet.play(b, 'hi');
       if (f) emote(b, f > 2 ? 'heart' : FEEL[who]);
       Sound.voice?.(b.look, f > 1 ? 'happy' : 'hello');
       return pause(b, 'pause', 1.7);
@@ -1249,7 +1287,7 @@ const Life = (() => {
           p.L.other = q;
           pause(p, 'pause', 3);
           p.act = null;
-          gesture(p, k ? 'bow' : 'wave', 1.5);
+          Greet.play(p, 'hi', k ? 'bow' : 'wave', 1.5);
           later2(k * 0.7 + 0.2, p, FEEL[id(p)] || pick(['note', 'spark', 'star']));
         }
       }
@@ -1319,7 +1357,7 @@ const Life = (() => {
     A = {
       perch,
       gulls: Array.from({ length: GULLS }, (_, i) => ({ x: perch[i][0], z: perch[i][1], y: 0, at: i, f: -1, ry: i * 1.3, t: i * 2 })),
-      crabs: [-7.8, 2.6, -17.8, 8.6].map((x, i) => ({ x, z: shore(x, 1.5), hx: x, ry: 0, t: i, v: 0, hide: 0 })),
+      crabs: [-7.8, -3, -14, 6.6].map((x, i) => ({ x, z: shore(x, 1.5), hx: x, ry: 0, t: i, v: 0, hide: 0 })),
       flies: [[9.5, 12.4], [11.5, 11.2], [-17, 12.6], [6.8, 7.6], [16.4, -2.2], [-26.6, -22]].map(([x, z], i) => ({ x, z, i })),
       darts: [0, 1].map((i) => ({ i })),
       frogs: [0.5, 1.35, 5.4].map((a, i) => ({ home: rim(a), a, f: -1, away: 0, t: i * 1.7 })),
@@ -1349,11 +1387,7 @@ const Life = (() => {
         g.at = to;
         if (d < 5) Sound.voice?.('gull', 'eek');
       }
-      const y = World.y(g.x, g.z),
-        peck = g.t % 6 > 4.6 ? Math.max(0, Math.sin((g.t % 6) * 9)) : 0;
-      if (g.t % 6 < 0.1) g.ry += Math.random() * 1.2 - 0.6;
-      put('gull', i, g.x, y, g.z, g.ry, 1.15, peck * 0.7);
-      for (const s of [0, 1]) hang('wing', i * 2 + s, g.x, y, g.z, g.ry, (s ? 1 : -1) * 0.13, 0.36, 0.02, 1, 0.2, (s ? -1 : 1) * 1.35, (s ? 1 : -1) * 1.2);
+      Wild.gull(g, i, World.y(g.x, g.z), dt);
       return;
     }
     g.f += dt / GLIDE;
@@ -1367,17 +1401,22 @@ const Life = (() => {
       oz = g.z;
     g.x = lerp(sx, p[0], e);
     g.z = lerp(sz, p[1], e) - side;
-    g.y = Math.max(0, lerp(World.y(sx, sz), World.y(p[0], p[1]), k)) + Math.sin(Math.min(1, k * 1.2) * Math.PI) * 3.4 + (k > 0.83 ? 0 : 0);
+    g.y = Math.max(0, lerp(World.y(sx, sz), World.y(p[0], p[1]), k)) + Math.sin(k * Math.PI) * 3.4; // down from above, not through the rock pools
     if (dt) g.ry = Math.atan2(g.x - ox, g.z - oz);
     const flap = k < 0.35 || k > 0.8 ? Math.sin(g.t * 24) * 0.75 : Math.sin(g.t * 5) * 0.14 + 0.12;
     if (near(g.x, g.z + 6, 34)) {
-      put('gull', i, g.x, g.y, g.z, g.ry, 1.15, k < 0.2 ? -0.3 : 0.1);
-      for (const s of [0, 1]) hang('wing', i * 2 + s, g.x, g.y, g.z, g.ry, (s ? 1 : -1) * 0.1, 0.38, 0.04, 1.35, 0, (s ? 1 : -1) * flap);
+      const brake = smooth(0.86, 0.95, k); // leans back on spread wings before the feet touch the sand
+      frame(g.x, g.y, g.z, g.ry, 1.15, (k < 0.2 ? -0.3 : 0.1) - brake * 0.55);
+      limb('gull', i, 0, 0, 0);
+      limb('gullhead', i, 0, 0.36, 0.12, brake * 0.5);
+      for (const s of [0, 1]) limb('wing', i * 2 + s, (s ? 1 : -1) * 0.09, 0.33, 0.035, 0, 0, (s ? 1 : -1) * (flap + brake * 0.35), 1.17);
     }
     if (k >= 1) {
       g.f = -1;
       g.x = p[0];
       g.z = p[1];
+      g.is = '';
+      g.u = 0;
     }
   }
   function crab(c, i) {
@@ -1387,10 +1426,14 @@ const Life = (() => {
     c.t += dt;
     if (d < 2.7 && !c.hide && u.mv) {
       c.v = (c.x > u.x ? 1 : -1) * 3.2;
-      if (Math.abs(c.x - c.hx) > 3.4) c.hide = 5; // far enough: into the sand
+      if (Math.abs(c.x - c.hx) > 3.4) {
+        c.hide = 5; // far enough: into the sand
+        for (let j = 0; j < 4; j++) puff('bubble', c.x + (j - 1.5) * 0.09, World.y(c.x, c.z) + 0.2, c.z + 0.1, (j - 1.5) * 0.08, 0.35 + j * 0.07, 0, 0.05 + (j % 2) * 0.03, 1.2 + j * 0.2, '#ffffff');
+      }
     } else if (c.t > 2.4) {
       c.t = 0;
-      c.v = Math.random() < 0.5 ? 0 : (c.x > c.hx ? -1 : 1) * (0.5 + Math.random() * 0.5);
+      c.wave = Math.random() < 0.5 ? 1 : 0; // a big slow wave with one claw, to whom it may concern
+      c.v = c.fun > 0.5 || Math.random() < 0.5 ? 0 : (c.x > c.hx ? -1 : 1) * (0.5 + Math.random() * 0.5);
     }
     if (c.hide > 0) {
       c.v = 0;
@@ -1399,13 +1442,26 @@ const Life = (() => {
     }
     c.dug = (c.dug || 0) + ((c.hide ? 1 : 0) - (c.dug || 0)) * Math.min(1, dt * 7);
     c.v *= Math.abs(c.v) > 1.2 ? Math.exp(-dt * 0.8) : 1;
+    if (c.v && !World.stands(c.x + Math.sign(c.v) * 0.35, c.z, 0.12)) c.v = Math.abs(c.v) > 1.2 ? ((c.hide = 4), 0) : 0; // a rock or a boat in the way: stop, or dig in when it is chased
     c.x = clamp(c.x + c.v * dt, -20, 12);
     if (c.v) {
       const s = World.shoreD(c.x, c.z); // keep to the wet sand
       c.z += clamp(1.5 - s, -1, 1) * dt * 2.4;
     }
     const w = c.v ? Math.sin(c.t * 34) : 0;
-    put('crab', i, c.x, World.y(c.x, c.z) - c.dug * 0.27 + Math.abs(w) * 0.025, c.z, Math.sin(i) * 0.3, 1.25, 0, w * 0.12);
+    // stand still beside it and it dances for you: two steps this way, two steps that way, claws in the air
+    c.fun = (c.fun || 0) + ((d < 4.6 && !u.mv && !c.hide && Math.abs(c.v) < 1.2 ? 1 : 0) - (c.fun || 0)) * Math.min(1, dt * 2.5);
+    const beat = t * 5.2 + i,
+      sway = Math.sin(beat * 0.5) * c.fun,
+      scared = Math.abs(c.v) > 1.4 ? 1 : 0,
+      hi = c.wave && !c.v ? Math.sin(Math.min(1, c.t / 2.3) * Math.PI) * (1 - c.fun) : 0;
+    frame(c.x + sway * 0.16, World.y(c.x, c.z) - c.dug * 0.27 + Math.abs(w) * 0.025 + Math.abs(Math.sin(beat)) * 0.05 * c.fun, c.z, Math.sin(i) * 0.3, 1.25, 0, w * 0.12 + sway * 0.16);
+    limb('crab', i, 0, 0, 0);
+    for (const q of [0, 1]) {
+      const s = q ? 1 : -1,
+        lift = scared * 0.9 + (0.55 + 0.45 * Math.sin(beat + q * Math.PI)) * 1.15 * c.fun + (q === i % 2 ? hi * (1.1 + 0.35 * Math.sin(c.t * 7)) : 0) + 0.06 * Math.sin(t * 2 + i + q);
+      limb('claw', i * 2 + q, s * 0.17, 0.15, 0.08, -lift * 0.35, 0, s * lift * 0.75);
+    }
   }
   function frog(f, i) {
     const [hx, hz] = f.home;
@@ -1425,19 +1481,22 @@ const Life = (() => {
       f.f += dt * 1.9;
       const k = Math.min(1, back ? f.f - 2 : f.f),
         a = back ? 1 - k : k;
-      put('frog', i, lerp(hx, ex, a), lerp(World.y(hx, hz), 0.1, a) + Math.sin(k * Math.PI) * 0.9, lerp(hz, ez, a), back ? face + Math.PI : face, 1.3, Math.cos(k * Math.PI) * -0.6);
+      put('frog', i, lerp(hx, ex, a), lerp(World.y(hx, hz), World.y(ex, ez) - 0.25, a) + Math.sin(k * Math.PI) * 0.9, lerp(hz, ez, a), back ? face + Math.PI : face, 1.3, Math.cos(k * Math.PI) * -0.6);
       if (k >= 1) {
         f.f = -1;
         if (!back) {
           f.away = 7 + Math.random() * 5;
-          splash(ex, 0.34, ez, 0.9);
+          splash(ex, World.y(ex, ez) + 0.06, ez, 0.9);
           Sound.voice?.('frog', 'plop');
         }
       }
       return;
     }
     const c = Math.max(0, Math.sin(f.t * 1.4 + i)) ** 6;
-    put('frog', i, hx, World.y(hx, hz), hz, face + Math.PI + 0.4 * (i - 1), 1.3, 0, 0, 1.3 * (1 + c * 0.12));
+    // on warm evenings they sing in turn, and each croak lifts a note over the reeds
+    if (E.night > 0.35 && !E.snow && c > 0.95 && !f.sung && Math.sin(t * 0.3) > -0.2) puff('note', hx, World.y(hx, hz) + 0.55, hz, 0.1 * (i - 1), 0.42, 0, 0.15, 1.8, i % 2 ? '#d8f0a0' : '#fff3b0', 0, 1);
+    f.sung = c > 0.5;
+    put('frog', i, hx, World.y(hx, hz), hz, face + Math.PI + 0.4 * (i - 1), 1.3, 0, 0, 1.3 * (1 + c * (E.night > 0.35 ? 0.2 : 0.12)));
   }
   function insects() {
     if (E.season !== 1 && E.night < 0.35 && !E.rain)
@@ -1447,10 +1506,8 @@ const Life = (() => {
           x = f.x + Math.sin(a) * 1.7 + Math.sin(a * 2.7) * 0.5,
           z = f.z + Math.cos(a * 1.3) * 1.2,
           y = World.y(x, z) + 0.95 + Math.sin(a * 3.1) * 0.35,
-          ry = Math.atan2(Math.cos(a) * 1.7, -Math.sin(a * 1.3) * 1.56),
-          w = 0.25 + Math.abs(Math.sin(t * 13 + f.i)) * 1.05;
-        put('fly', f.i * 2, x, y, z, ry, 1.35, 0.1, -w);
-        put('fly', f.i * 2 + 1, x, y, z, ry, 1.35, 0.1, w);
+          ry = Math.atan2(Math.cos(a) * 1.7, -Math.sin(a * 1.3) * 1.56);
+        Wild.fly(f, x, y, z, ry);
       }
     if (E.season !== 1 && E.night < 0.35 && near(...World.POND))
       for (const f of A.darts) {
@@ -1624,6 +1681,7 @@ const Life = (() => {
       A.gulls.forEach(gull);
       A.crabs.forEach(crab);
       A.frogs.forEach(frog);
+      Wild.tick(E, t, dt);
       insects();
       hog(A.hog);
     }
@@ -1665,6 +1723,10 @@ const Life = (() => {
       return gift?.b || null;
     },
     put,
+    frame,
+    limb,
+    link,
+    near,
     spark,
     puff,
     splash,
