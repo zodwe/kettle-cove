@@ -36,7 +36,7 @@ const FISH = [
 // What else hangs on a hook. Nobody wants it.
 const JUNK = [
   { id: 'j-boot', name: 'Old boot', say: 'Somebody has one cold foot.' },
-  { id: 'j-can', name: 'Tin can', say: 'Vintage. Very vintage.' },
+  { id: 'j-can', name: 'Tin can', say: 'It’s older than the pier.' },
   { id: 'j-brolly', name: 'Umbrella', say: 'It got wet anyway.' },
   { id: 'j-sock', name: 'Stripy sock', say: 'So that’s where they go.' },
   { id: 'j-clock', name: 'Alarm clock', say: 'Still ringing.' },

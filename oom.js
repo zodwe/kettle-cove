@@ -4,11 +4,11 @@ const Oom = (() => {
   const WAKE = [
       { lv: 4, seen: 0, p: 0, eyes: [0, 0], say: ['The bay is very still this morning.', 'Did that rock just blink?'] },
       { lv: 9, seen: 1, p: 0.3, eyes: [0, 0], say: ['The islet gives a long, slow yawn.', 'It sits a little higher now.'] },
-      { lv: 13, seen: 2, p: 0.8, eyes: [0, 0], say: ['The whole islet rises up...', 'There is that face! Fast asleep, and smiling.'] },
+      { lv: 13, seen: 2, p: 0.8, eyes: [0, 0], say: ['The whole islet rises up...', 'There’s a face! Fast asleep, and smiling.'] },
       { lv: 17, seen: 3, p: 0.8, eyes: [0.62, 0], say: ['One sleepy eye peeps at your cafe.', 'Bram lifts his cap. “Good morning, Oom.”'] },
       { lv: 22, seen: 3, p: 0.9, eyes: [1, 1], say: ['Both eyes open, as big as doors!', 'Oom looks at the whole town, and smiles.'] },
       { lv: 28, seen: 4, p: 1.05, eyes: [1, 1], wave: 1, say: ['A fin comes up out of the water.', 'Oom is waving at you!'] },
-      { lv: 35, seen: 4, p: 1.25, eyes: [1, 1], wave: 1, say: ['Oom hums, and every window hums along.', 'Nobody in the cove feels alone today.'] },
+      { lv: 35, seen: 4, p: 1.25, eyes: [1, 1], wave: 1, say: ['Oom hums, and every window hums along.', 'You can feel it all the way up through your feet.'] },
     ],
     BEAT = 5.2,
     SHORE = [-6.2, -17.2], // where you stand to say hello

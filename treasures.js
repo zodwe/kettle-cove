@@ -46,7 +46,7 @@ const TREASURES = [
   { id: 't-poppy', s: 'pal', of: 'poppy', name: 'Singing sprout' },
   { id: 't-rory', s: 'pal', of: 'rory', name: 'Golden plectrum' },
   { id: 't-iris', s: 'pal', of: 'iris', name: 'Dented lens' },
-  { id: 't-rusty', s: 'pal', of: 'rusty', name: 'Grandad’s bell' },
+  { id: 't-rusty', s: 'pal', of: 'rusty', name: 'Grandfather’s bell' },
   { id: 't-tumble', s: 'pal', of: 'tumble', name: 'Medal for effort' },
   { id: 't-basil', s: 'pal', of: 'basil', name: 'Tiny seascape' },
   { id: 't-olive', s: 'pal', of: 'olive', name: 'Pocket planet' },

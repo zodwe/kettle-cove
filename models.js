@@ -418,7 +418,7 @@ function faceOn(D, H, o) {
 function joints(D, o) {
   const [hx, hipY] = o.hip || [0.14, 0.32];
   D.bone('body', 'in', 0, hipY, 0).bone('head', 'body', 0, o.hy - hipY, o.hz || 0);
-  D.o = { hip: hipY, size: o.size || 1, armZ: o.armZ ?? 0.3, gait: o.gait || 'trot', habit: o.habit || 'glance', blink: 3.4 + (o.hy % 0.37) * 5, tall: (o.tall || o.hy + 0.5) * (o.size || 1), seat: o.seat, perch: o.perch, back: o.back || 0, skirt: o.skirt || false, hipX: hx, knee: o.leg ? o.leg.len / 2 : 0, foot: o.leg ? o.leg.fs || [0.115, 0.08, 0.165] : null };
+  D.o = { hip: hipY, size: o.size || 1, armZ: o.armZ ?? 0.3, gait: o.gait || 'trot', habit: o.habit || 'glance', blink: 3.4 + (o.hy % 0.37) * 5, tall: (o.tall || o.hy + 0.5) * (o.size || 1), seat: o.seat, perch: o.perch, back: o.back || 0, skirt: o.skirt || false, toes: o.toes || 0, hipX: hx, knee: o.leg ? o.leg.len / 2 : 0, foot: o.leg ? o.leg.fs || [0.115, 0.08, 0.165] : null };
   D.o.pic = o.pic || [(o.hy - 0.17) * D.o.size, 0.42, 4.7 * D.o.size]; // for portraits: look at, camera height above that, distance
   if (o.arm?.hand && !col(o.arm.hand).equals(col(o.arm.c))) D.hand = col(o.arm.hand);
   for (const i of [0, 1]) {
@@ -1698,7 +1698,7 @@ const FOLK3 = {
         l = '#ecd2b0',
         d = '#7a5540',
         H = { s: [0.47, 0.43, 0.43], chub: 0.12 },
-        b = joints(D, { hy: 1.42, size: 1.2, hip: [0.2, 0.32], gait: 'stomp', habit: 'burl', back: 0.17, armZ: 0.36, arm: { x: 0.42, y: 1.02, len: 0.42, r: 0.135, c: '#e07a4f', hand: c, cuff: '#f3a57a' }, leg: { len: 0.2, r: 0.14, c: '#4f6b8f', foot: '#6a4632', sole: '#e3c08c', fs: [0.17, 0.11, 0.21] } });
+        b = joints(D, { hy: 1.42, size: 1.2, hip: [0.2, 0.32], gait: 'stomp', habit: 'burl', back: 0.17, toes: 0.34, armZ: 0.36, arm: { x: 0.42, y: 1.02, len: 0.42, r: 0.135, c: '#e07a4f', hand: c, cuff: '#f3a57a' }, leg: { len: 0.2, r: 0.14, c: '#4f6b8f', foot: '#6a4632', sole: '#e3c08c', fs: [0.17, 0.11, 0.21] } });
       pear(b, '#e07a4f', 0.52, 0.98, 0.2, { low: 0.32, mid: 0.9, top: 0.58, deep: 0.92 });
       // a checked work shirt
       for (const y of [0.5, 0.64, 0.78, 0.92, 1.04]) ring(b, '#c4573a', y, 0.02, -0.006);
@@ -3109,7 +3109,7 @@ function animate(R, t, o = NO) {
     if (R.seat !== undefined) M.y = M.y - (0.62 - R.hip * R.size) + R.seat;
     M.g0 = M.g1 = -1.45;
     M.k0 = M.k1 = R.skirt ? 0.2 : 0.55;
-    M.lap = R.skirt ? 0.15 : 0; // out in front of a long hem, not through it
+    M.lap = R.skirt ? 0.15 : R.toes || 0; // out in front of a long hem or a big belly, not through it
     M.k0 += Math.sin(t * 2.3) * 0.12;
     M.k1 -= Math.sin(t * 2.3) * 0.12;
     M.z -= (R.back || 0) + (R.scoot || 0); // a wide lap needs room before the table
@@ -3233,7 +3233,7 @@ function animate(R, t, o = NO) {
     const y = b.leg0.rest[1];
     b.leg0.position.y = y + S.u0;
     b.leg1.position.y = y + S.u1;
-    if (R.skirt) b.leg0.position.z = b.leg1.position.z = b.leg0.rest[2] + S.lap;
+    if (R.skirt || R.toes) b.leg0.position.z = b.leg1.position.z = b.leg0.rest[2] + S.lap;
     if (b.kn0) {
       b.leg0.rotation.x = S.g0;
       b.leg1.rotation.x = S.g1;

@@ -4,7 +4,7 @@
 const SCRAP = [
   { id: 'cap', name: 'Bottle top', say: 'Number four hundred and six.' },
   { id: 'fork', name: 'Bent fork', say: 'Somebody was very hungry.' },
-  { id: 'spring', name: 'Springy spring', say: 'Boing. Not worth a bean.' },
+  { id: 'spring', name: 'Springy spring', say: 'Boing. That’s all it does.' },
   { id: 'tap', name: 'Garden tap', say: 'It still drips. How?' },
   { id: 'lock', name: 'Locked padlock', say: 'It’s guarding nothing at all.' },
   { id: 'horn', name: 'Squashed horn', say: 'Parp. Oh dear.' },

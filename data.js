@@ -545,17 +545,17 @@ const UPGRADES = [
 ];
 // What helpers say when they go out for a break, and when they come back in. How many breaks a day: by stars, see game.js
 const BREAKS = {
-  pip: ['My little paws need a rest!', 'I am back, and only slightly late!'],
-  dot: ['The packet says to rest for five minutes.', 'Rested as instructed. What burns next?'],
-  otto: ['Even I need two hands for my tea.', 'Right then, pile the plates on me.'],
-  saffron: ['I step out now. Touch nothing on my stove.', 'The sea air has given me an idea.'],
-  august: ['A short pause keeps a waiter graceful.', 'Thank you for minding my tables.'],
+  pip: ['I put my tray somewhere safe. Back in five minutes!', 'Found my tray! It was under the sign that says “tray”.'],
+  dot: ['The packet says to let it rest. So I am.', 'Rested as instructed. What burns next?'],
+  otto: ['Tea break. For once, I need both hands.', 'I’m back. Pile the plates on, I have room.'],
+  saffron: ['Two minutes of sea air. Leave that lid on.', 'Fresh air helps. Now I know what was missing.'],
+  august: ['Would you excuse me? Five minutes, no more.', 'Thank you for watching my tables.'],
   mop: ['I think I saw a crumb outside!', 'It was a pebble. Back to the floor!'],
-  suds: ['My bubbles are all used up for now.', 'Fresh water, fresh bubbles, here I go!'],
-  basil: ['A soup is best left alone a while.', 'Did the soup ask about me?'],
-  tilly: ['I have found a patch of sun. Excuse me.', 'The sun moved, so I came back.'],
-  bristle: ['My prickles are full of lather.', 'Combed out and ready to roll!'],
-  marjoram: ['Seventy years, and I still sit for my tea.', 'Now then, who has been stirring too fast?'],
+  suds: ['My bubbles have gone flat. So have I.', 'Fresh water, a little lemon. Now the fun part.'],
+  basil: ['I’m leaving the soup alone. It needs to think.', 'Did the soup ask about me?'],
+  tilly: ['There’s a warm spot by the wall. Excuse me.', 'The warm spot moved, so I came back.'],
+  bristle: ['I have soap in my prickles. I can’t reach it.', 'Got the soap out. Now, where’s that floor?'],
+  marjoram: ['Seventy years of cooking, and I still sit down for tea.', 'Who has been stirring this? Slowly, please.'],
 };
 // Staff: hiring is free; `wage` is paid every day they work, at bedtime. lesson: what training costs is reckoned from this. Skill runs from 1 to 5 stars. role: run = carries orders out, cook = starts orders, keep = minds the cafe while you are away.
 const ROLES = {
@@ -1052,10 +1052,10 @@ const REGULARS = [
     role: 'Postmistress',
     fav: 'shell',
     lv: 1,
-    hi: ['Something quick, please! I’ve got nine letters left.', 'I’ve smelled your baking on my round all morning!', 'I have eleven minutes for lunch.'],
+    hi: ['Something quick, please! I still have nine letters left.', 'I’ve smelled your baking all along my route!', 'I have eleven minutes for lunch.'],
     ch: [
       { act: 'look', pic: 'letter', say: 'I found this lost letter in my mailbag.', memo: 'Pell found an old letter with no address.' },
-      { act: 'shake', pic: 'damp', say: 'My mum couldn’t deliver it either. Forty years ago!', memo: 'Pell’s mum was the postie before. She never found who it was for.' },
+      { act: 'shake', pic: 'damp', say: 'My mother couldn’t deliver it either. That was forty years ago!', memo: 'Pell’s mother never found out who the lost letter was for.' },
       { act: 'look', pic: 'map', say: 'It must be for that island! It looks asleep.', memo: 'Pell thinks the little island in the bay is alive.' },
       { act: 'cheer', pic: 'daisy', say: 'The island wrote back! It sent me a daisy!', memo: 'Pell delivered the letter at last, and got a flower back.' },
     ],
@@ -1066,9 +1066,9 @@ const REGULARS = [
     role: 'Retired captain',
     fav: 'tea',
     lv: 2,
-    hi: ['A strong tea, please. Lovely place you’ve got.', 'I’ll take the chair with the sea view.', 'Good morning. My usual, please.'],
+    hi: ['A table for one, please. You keep a tidy place.', 'I’ll take the chair with the sea view.', 'Good morning. I’m Bram. I used to have a ferry.'],
     ch: [
-      { act: 'look', pic: 'clock', say: 'Ten past four. That’s when the ferry bell rang.', memo: 'Bram still stops at ten past four every day.' },
+      { act: 'look', pic: 'clock', say: 'Ten past four. That’s when I used to ring the ferry bell.', memo: 'Bram still stops at ten past four every day.' },
       { act: 'shake', pic: 'fogboat', say: 'We were lost in fog. Then something lifted our boat.', memo: 'Something big in the bay saved Bram’s ferry.' },
       { act: 'bow', pic: 'lantern', say: 'It was the heron who held the light for us.', memo: 'Quill’s lantern guided Bram home all those years.' },
       { act: 'cheer', pic: 'bell', say: 'Ring my old bell. Something out there answers.', memo: 'Bram gave you the bell from his ferry.' },
@@ -1080,7 +1080,7 @@ const REGULARS = [
     role: 'Fisherman',
     fav: 'shell',
     lv: 3,
-    hi: ['It smells even better in here than on my boat!', 'I’ve just arrived in town, and I’m starving!', 'Have you got room for a wet otter?'],
+    hi: ['It smells even better in here than on my boat!', 'I’ve just arrived in town, and I’m starving!', 'Do you have room for a wet otter?'],
     ch: [
       { act: 'wave', pic: 'boot', say: 'My first catch was a boot. I kept it.', memo: 'Finlo keeps that boot by his bed.' },
       { act: 'look', pic: 'fogboat', say: 'I followed a humming sound here, through the fog.', memo: 'Finlo found the cove by following a hum in the fog.' },
@@ -1096,10 +1096,10 @@ const REGULARS = [
     lv: 3,
     hi: ['Yes, I live in a teapot. No, there’s no tea in it.', 'It took me all morning to walk here.', 'Careful with my spout, please.'],
     ch: [
-      { act: 'wave', pic: 'teapot', say: 'My old shell was so dull. Then I found this teapot!', memo: 'Thimble still talks about the day he found his teapot.' },
+      { act: 'wave', pic: 'teapot', say: 'My old shell had no windows. Then I found this teapot!', memo: 'Thimble still talks about the day he found his teapot.' },
       { act: 'shake', pic: 'chip', say: 'My teapot is getting too small for me.', memo: 'Thimble has outgrown the teapot he lives in.' },
       { act: 'look', pic: 'boot', say: 'I tried living in a boot. Somebody was already home.', memo: 'Thimble is looking for a bigger home.' },
-      { act: 'dance', pic: 'potdaisy', say: 'I’ve got a bigger teapot now! Keep my old one!', memo: 'Thimble’s old teapot lives on your shelf now.' },
+      { act: 'dance', pic: 'potdaisy', say: 'I found a bigger teapot! You can have my old one.', memo: 'Thimble’s old teapot lives on your shelf now.' },
     ],
   },
   {
@@ -1122,12 +1122,12 @@ const REGULARS = [
     role: 'Singer with a guitar',
     fav: 'toast',
     lv: 12,
-    hi: ['Hello, hat! Or are you a lamp? I can’t see.', 'I wrote a song about your door. It opens slowly.', 'Have you got a word that rhymes with porridge?'],
+    hi: ['Hello, hat! Or are you a lamp? I can’t see.', 'I wrote a song about your door. It opens slowly.', 'Do you know a word that rhymes with porridge?'],
     ch: [
-      { act: 'strum', pic: 'guitar', say: 'This guitar was my grandad’s. He used it as a boat.', memo: 'Rory’s guitar has been to sea. It still smells of salt.' },
+      { act: 'strum', pic: 'guitar', say: 'This guitar was my grandfather’s. He used it as a boat.', memo: 'Rory’s guitar has been to sea. It still smells of salt.' },
       { act: 'look', pic: 'cows', say: 'I’ve only ever sung to sheep. They never clap.', memo: 'Rory used to sing to sheep. One of them hummed.' },
       { act: 'cheer', pic: 'clap', say: 'Somebody clapped! I couldn’t see who. Was it you?', memo: 'You were the first person who ever clapped for Rory.' },
-      { act: 'shy', pic: 'fringe', say: 'I pinned my fringe up. So that’s what you look like!', memo: 'Rory pinned up his fringe, just once, to see his friend.' },
+      { act: 'shy', pic: 'fringe', say: 'I pinned my hair up. So that’s what you look like!', memo: 'Rory pinned up his hair, just once, to see his friend.' },
     ],
   },
   {
@@ -1150,7 +1150,7 @@ const REGULARS = [
     role: 'Seal, concertina',
     fav: 'toast',
     lv: 15,
-    hi: ['Good day! I’m Marlo, the famous musician.', 'I’ll pay you in coins, and one song.', 'Any requests? I know ninety-nine songs!'],
+    hi: ['Good day! I’m Marlo. Yes, the musician. Please, stay seated.', 'I’ll pay you in coins, and one song.', 'Any requests? I know ninety-nine songs!'],
     ch: [
       { act: 'bow', pic: 'concertina', say: 'I’ve played at weddings, on boats, and now here!', memo: 'Marlo has played his concertina all over the coast.' },
       { act: 'look', pic: 'moontune', say: 'The bay hums a tune at night. I learned it there.', memo: 'Marlo’s best tune came from the sea at night.' },
@@ -1193,9 +1193,9 @@ const REGULARS = [
     role: 'Gardener',
     fav: 'pie',
     lv: 5,
-    hi: ['Sorry about my muddy boots!', 'I’ve been planting since sunrise. I’m famished!', 'I hugged a tree and got stuck again.'],
+    hi: ['Sorry about my muddy boots!', 'I’ve been planting since sunrise. I could eat a wheelbarrow!', 'I hugged a tree and got stuck again.'],
     ch: [
-      { act: 'wave', pic: 'daisy', say: 'I planted a hundred seeds. I forgot what they are!', memo: 'Poppy never labels her seeds. It’s always a surprise.' },
+      { act: 'wave', pic: 'daisy', say: 'I planted a hundred seeds. I have no idea what they are!', memo: 'Poppy never labels her seeds. It’s always a surprise.' },
       { act: 'shake', pic: 'umbrella', say: 'Nobody ever hugs a hedgehog, you know.', memo: 'So you gave Poppy a careful hug.' },
       { act: 'look', pic: 'potdaisy', say: 'This flower only grows when Marlo plays.', memo: 'Poppy grew a rare flower that loves music.' },
       { act: 'cheer', pic: 'rainbow', say: 'The whole field is in bloom! Come and look!', memo: 'All of Poppy’s seeds bloomed on the same morning.' },
@@ -1211,8 +1211,8 @@ const REGULARS = [
     ch: [
       { act: 'look', pic: 'boot', say: 'Nine boots this week, and not one pair.', memo: 'Rusty keeps every boot he digs up, just in case.' },
       { act: 'shake', pic: 'map', say: 'You’ve got good eyes. You should try this.', memo: 'Rusty lent you his first detector. Then he said keep it.' },
-      { act: 'look', pic: 'bell', say: 'I’m looking for my grandad’s bicycle bell.', memo: 'Rusty’s grandad lost his bell here on his honeymoon.' },
-      { act: 'cheer', pic: 'rainbow', say: 'I found the bell! It still rings! Listen!', memo: 'Ding! Rusty’s grandad heard it over the telephone.' },
+      { act: 'look', pic: 'bell', say: 'I’m looking for my grandfather’s bicycle bell.', memo: 'Rusty’s grandfather lost his bell here on his honeymoon.' },
+      { act: 'cheer', pic: 'rainbow', say: 'I found the bell! It’s bent, but listen! It still rings!', memo: 'Ding! Rusty’s grandfather heard it over the telephone.' },
     ],
   },
   {
@@ -1221,9 +1221,9 @@ const REGULARS = [
     role: 'Photographer',
     fav: 'chowder',
     lv: 10,
-    hi: ['Oh! You spotted me. I was being a chair.', 'Pretend I’m not here. People smile better.', 'What a pretty room! Nobody move. Click!'],
+    hi: ['I’ll sit here. You won’t notice me. Nobody does.', 'Pretend I’m not here. People smile better.', 'What a pretty room! Nobody move. Click!'],
     ch: [
-      { act: 'look', pic: 'wall', say: 'Don’t mind me. I was being a wall.', memo: 'Iris can blend in with anything, except a queue.' },
+      { act: 'look', pic: 'wall', say: 'Don’t mind me. I was being a wall.', memo: 'Iris can blend in with anything. Nobody is sure about the sofa.' },
       { act: 'frame', pic: 'camera', say: 'You notice things. You ought to have a camera.', memo: 'Iris gave you a camera with a dent in it.' },
       { act: 'shake', pic: 'curtain', say: 'Can you find me in our family photo? Nobody can.', memo: 'Iris is in every family photo. She’s the curtains.' },
       { act: 'cheer', pic: 'smile', say: 'Look! I forgot to hide, and it’s my best one!', memo: 'At last there is a photo with Iris in it. She’s bright pink!' },
@@ -1235,9 +1235,9 @@ const REGULARS = [
     role: 'Retired courier',
     fav: 'tea',
     lv: 8,
-    hi: ['I set off for lunch on Tuesday. Here I am!', 'No rush with the food. I’m never in a rush.', 'I’ll have something warm, please.'],
+    hi: ['I set off for lunch on Tuesday. Here I am!', 'No rush with the food. I brought a long book.', 'I’ll have something warm, please.'],
     ch: [
-      { act: 'look', pic: 'clock', say: 'I once won a medal. It was for trying hard.', memo: 'Tumble was the slowest courier, and the most careful.' },
+      { act: 'look', pic: 'clock', say: 'I won a medal once. It says “Good try”.', memo: 'Tumble was the slowest courier, and the most careful.' },
       { act: 'shake', pic: 'map', say: 'I have one parcel left. I never found the address.', memo: 'Tumble has kept one undelivered parcel for forty years.' },
       { act: 'bow', pic: 'letter', say: 'The label says: “To whoever is asleep.”', memo: 'It’s the same address as on Pell’s lost letter.' },
       { act: 'cheer', pic: 'rest', say: 'I delivered it to the island. Forty years late!', memo: 'Tumble finally delivered his last parcel.' },
@@ -1249,7 +1249,7 @@ const REGULARS = [
     role: 'Painter',
     fav: 'pancake',
     lv: 17,
-    hi: ['Your food is too pretty to eat! I’ll manage.', 'Is this sauce or paint on my sleeve?', 'I’m starving. I forgot lunch while painting.'],
+    hi: ['Your food is too pretty to eat! I’ll manage somehow.', 'Is this sauce or paint on my sleeve?', 'I’m starving. I forgot lunch while painting.'],
     ch: [
       { act: 'look', pic: 'colours', say: 'I’ve painted that wave sixty times. It keeps moving!', memo: 'Basil has sixty paintings of the same wave.' },
       { act: 'shake', pic: 'notebook', say: 'I only paint people from behind. Faces scare me.', memo: 'Basil was too shy to ask anyone to look at him.' },

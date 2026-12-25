@@ -499,7 +499,7 @@ const Sights = (() => {
     },
     {
       id: 'crabs', lv: 16, se: [0, 2, 3], hour: 'day', at: [49.3, -17.4], r: 2.6, mid: [47.4, 0.35, -18.5], off: [-0.1, 2.9, 2.7], turn: [0, -0.35, 0.35, -0.7], secs: 15.5,
-      say: ['The crabs are queueing, biggest first.', 'Three, two, one... everybody move house!'], pic: 'icon:shell', why: 'You kept the crabs’ place in the queue',
+      say: ['The crabs are lining up, biggest first.', 'Three, two, one... everybody move house!'], pic: 'icon:shell', why: 'You kept the crabs’ place in line',
       make: () => ({ C: [0, 1, 2, 3, 4].map((i) => crab(1.35 - i * 0.2)), H: [0, 1, 2, 3, 4, 5].map((i) => house(i, 1.55 - i * 0.21)) }),
       tick(P, t) {
         // house 0 is the big empty one. Crab i lives in house i + 1, and moves into house i, all at the same moment

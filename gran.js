@@ -8,37 +8,37 @@ const Gran = (() => {
       dish: 'crumble',
       at: [21.6, -3.6],
       where: 'Behind your house',
-      card: ['I hid my best recipe where we picked our apples.', 'Look by the old tree behind your house!'],
-      lines: ['You were five, and we picked apples right here.', 'I filled the basket, and you emptied it again.', 'Six apples were left, so I made a crumble.'],
+      card: ['Remember where we picked our apples?', 'Look by the old tree behind your house. There’s a tin.'],
+      lines: ['You were five, and we were picking apples right here.', 'I’d put one in the basket. You’d take two out.', 'Six apples survived. That was just enough for a crumble.'],
       note: 'Eat it warm, with somebody you like.',
     },
     {
       dish: 'buns',
       at: [-6.8, -6],
       where: 'Beside the cafe',
-      card: ['It is snowing here too. Remember when snow blocked every door?', 'Look on the west side of the cafe, dear.'],
-      lines: ['One winter, snow blocked every single door in the cove.', 'So everybody came to us, and I baked all night.', 'You carried the buns round, one by one.'],
+      card: ['Do you remember the winter when snow blocked every door?', 'Look on the west side of the cafe. Wear a scarf.'],
+      lines: ['One winter, snow blocked every door in the cove.', 'We dug our way out, and I baked all night.', 'You carried the buns to everybody, one at a time.'],
       note: 'Always bake two more than you need.',
     },
     {
       dish: 'trifle',
       at: [32, -7.4],
       where: 'Below the lighthouse',
-      card: ['Do you remember your first day as a waiter?', 'Look on the lawn below the lighthouse, and mind your feet!'],
-      lines: ['It was your very first day of carrying cakes.', 'You tripped, and the best one flew right over my head.', 'I scooped it into bowls and called it Oops trifle.'],
+      card: ['Do you remember your first day as a waiter?', 'Look on the lawn below the lighthouse. Watch your feet!'],
+      lines: ['It was your first day of carrying cakes.', 'You tripped, and the best one flew right over my head.', '“Quick, get the bowls,” I said. “We’re having Oops trifle.”'],
       note: 'Mistakes taste lovely with enough cream.',
     },
     {
       dish: 'float',
       at: [-6.4, -16],
       where: 'Behind the cafe',
-      card: ['The nights are warm, and I can hear the sea.', 'Look behind the cafe, where we used to watch the waves.'],
-      lines: ['On hot nights we sat here and watched the sea.', 'You asked me why the little island was snoring.', 'Even islands need their sleep, I said, and made us floats.'],
+      card: ['It’s a warm night here, and I can hear the sea.', 'Look behind the cafe, where we used to watch the waves.'],
+      lines: ['On hot nights we sat here and watched the sea.', 'You asked me why the little island was snoring.', '“Even islands need their sleep,” I said, and made us floats.'],
       note: 'Serve it under the stars if you can.',
     },
   ];
-  const HELLO = ['The cafe is yours now! I am off to sail the world.', 'I hid my four best recipes around the cove.', 'I will write and tell you where.'],
-    HOME = ['I saw the lights of our cafe from my boat!', 'It is even lovelier than it was in my day.', 'And everybody says your crumble tastes like mine.', 'I am so proud of you, my dear.'];
+  const HELLO = ['The cafe is yours now! I’m finally sailing around the world.', 'I hid my four best recipes around the cove.', 'I’ll write and tell you where to look.'],
+    HOME = ['I saw the cafe lights from my boat. I forgot to steer!', 'Look at this place. You moved everything, and you were right.', 'And I can smell crumble. Did you save me some?', 'I’m so proud of you, my dear.'];
   // teeth chattering, arms round yourself
   Moves.ACTS.shiver = (u) => {
     const s = Math.sin(u * 42) * 0.03;

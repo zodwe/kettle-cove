@@ -7,7 +7,7 @@
      back(c)         they stand there: secs it takes, or 0      tick   every frame, before anybody is posed */
 const Shove = (() => {
   const { ACTS, NOW: M, arm, env, hump } = Moves,
-    { sin, cos, abs, max, min, PI } = Math,
+    { sin, cos, abs, max, min, hypot, PI } = Math,
     calm = matchMedia('(prefers-reduced-motion:reduce)').matches,
     // how far everybody reaches forward at the height of a table, measured from the middle of the chair (tools/belly.js)
     BELLY = { pell: 0.39, bram: 0.5, finlo: 0.39, thimble: 0.55, nim: 0.32, juniper: 0.32, marlo: 0.66, quill: 0.25, hush: 0.3, poppy: 0.33, tumble: 0.34, rusty: 0.39, iris: 0.53, rory: 0.47, basil: 0.36, olive: 0.43, burl: 0.52, mabel: 0.44, nutmeg: 0.36, swatch: 0.41, curtis: 0.44, truffle: 0.45, penny: 0.46,
@@ -19,6 +19,8 @@ const Shove = (() => {
     MORE = 0.14, // these may need a little more room than that while they settle
     ALL = ['marlo', 'thimble'], // an accordion and a pair of claws belong to the belly
     TAILS = { truffle: 0.3, iris: 0.22, thimble: 0.14 }, // these need more room behind them
+    REAR = { burl: 0.66, marlo: 0.34 }, // how far they reach behind them when they stand: they stop this far from the table, and a bit
+    CLEAR = 0.3, // that bit: you must see that nothing touches it yet
     SKID = 0.45, // how fast a table can fly off a belly
     // len: seconds until they sit for good. down: when they come down on the seat. s: how far they have come forward on it, 0 to 1. The table is only
     // moved by what touches it (touch): the belly on the way down, whatever is behind them on the way out (p: how far they have backed into it).
@@ -194,7 +196,7 @@ const Shove = (() => {
     const s = seat(c),
       P = Furnish.PLAN(s.n),
       x = s.n > 1 ? Room.TB[c.tb][0] : s.tx,
-      at = [x, s.tz + P.d + 0.34 + (TAILS[key(c)] || 0)];
+      at = [x, s.tz + P.d + (REAR[key(c)] || 0.34) + CLEAR + (TAILS[key(c)] || 0)];
     if (way.length < 2 || Room.shut(...at, 0.18)) return q.need.delete(c), way;
     const on = way.length > 2 || c.P ? way.at(c.P ? -1 : -2) : way.at(-1),
       more = [...Room.path(...at, ...on), ...(c.P ? [] : [way.at(-1)])];
@@ -565,6 +567,117 @@ const Shove = (() => {
     // nowhere to go: then they sit back
     if (z > q.max + 0.005) c.short = min(0.2, c.short + (z - q.max) * 0.5);
   }
+  /* ---------- the chair ---------- */
+  // It goes back with whoever sits on it, and spreads until its back is behind them and its arms beside them, or it would stick right through them.
+  const C = new Map(), // by seat: { s, k: how far it has spread, 0 to 1, v, L: its own corners, fit }
+    // by guest: [half as wide as they are, how far they reach behind their middle, how often that was looked at], on the chair. A teapot is no body, and some only spread when they are comfortable
+    FIT = { thimble: [0.5, 0.55, 9], burl: [0.68, 1.16, 9] };
+  function corners(s) {
+    const L = [],
+      x = s.x - Room.OX,
+      c = cos(s.ry || 0),
+      e = sin(s.ry || 0);
+    for (const { mesh, n, end } of Room.legs?.[s.t] || []) {
+      const at = mesh.geometry.attributes.position,
+        own = [];
+      for (let i = n; i < end; i++) {
+        const a = at.getX(i) - x,
+          b = at.getZ(i) - s.z;
+        if (s.n === 1 || hypot(a, b) < 0.48) own.push(i, a * c - b * e, a * e + b * c); // as if it looked towards +z
+      }
+      if (own.length) L.push({ at, own });
+    }
+    return L;
+  }
+  function measure(c) {
+    const { R } = c.b,
+      m = R.mesh,
+      s = seat(c),
+      A = m.geometry.attributes,
+      N = m.skeleton.bones,
+      own = [R.b.in, R.b.body].map((o) => N.indexOf(o)),
+      cs = cos(s.ry || 0),
+      sn = sin(s.ry || 0);
+    let wide = 0,
+      deep = 0;
+    R.g.updateMatrixWorld(true);
+    for (let i = 0; i < A.position.count; i++) {
+      let k = 0;
+      for (let j = 0; j < 4; j++) if (own.includes(A.skinIndex.getComponent(i, j))) k += A.skinWeight.getComponent(i, j);
+      if (k < 0.5) continue;
+      at0.fromBufferAttribute(A.position, i);
+      m.applyBoneTransform(i, at0);
+      at0.applyMatrix4(m.matrixWorld);
+      if (at0.y < 0.45 || at0.y > 1.05) continue;
+      const a = at0.x - c.b.x,
+        b = at0.z - c.b.z;
+      wide = max(wide, abs(a * cs - b * sn));
+      deep = max(deep, -(a * sn + b * cs));
+    }
+    return [min(0.68, wide), max(0, deep - (R.scoot || 0))];
+  }
+  function spread(dt, folk) {
+    for (const c of folk) {
+      const s = c.b.sit && seat(c);
+      if (s && Room.legs?.[s.t] && !C.has(s)) C.set(s, { s, k: 0, v: 0, L: corners(s), legs: Room.legs });
+    }
+    for (const [s, q] of C) {
+      if (q.legs !== Room.legs) {
+        C.delete(s); // the room was built anew, and its chairs with it
+        continue;
+      }
+      if (Together.MOVED[s.t]) continue; // pushed aside, chair and all
+      const c = folk.find((c) => c.b.sit && seat(c) === s),
+        f = c?.fuss;
+      q.t = c ? (q.t || 0) + dt : 0;
+      const on = c && (!f || (f.how === 'rise' ? f.u < 0.66 : f.u > SHOWS[f.how].down)) && (f || calm || q.t > 0.4);
+      if (on) {
+        const F = (FIT[key(c)] ||= [0, 0, 0]);
+        // looked at a few times while they settle: some lean back
+        if (F[2] < 6 && !((q.n = (q.n ?? -1) + 1) % 12)) {
+          const m = measure(c);
+          F[0] = max(F[0], m[0]);
+          F[1] = max(F[1], m[1]);
+          F[2]++;
+        }
+        const [w, d] = F,
+          kx = max(1, min(s.n > 1 ? 1.35 : 2.2, w / 0.29)),
+          kz = (1 + kx) / 2,
+          z = c.b.R.scoot || 0;
+        q.fit = [kx, kz, z + max(0, d + 0.05 - 0.26 * kz)];
+      }
+      if (!q.fit) continue;
+      const to = on ? 1 : 0;
+      // a spring: it gives a little more than it has to, and comes back
+      if (calm) q.k = to;
+      else for (let n = max(1, Math.ceil(min(dt, 0.1) / 0.012)), i = 0, h = min(dt, 0.1) / n; i < n; i++) (q.v += ((to - q.k) * 900 - q.v * 40) * h), (q.k += q.v * h);
+      if (abs(to - q.k) < 0.002 && abs(q.v) < 0.05) (q.k = to), (q.v = 0);
+      const [kx, kz, back] = q.fit,
+        now = q.k + back * q.k * 10;
+      if (now === q.shown) {
+        if (!to && !q.k) C.delete(s);
+        continue;
+      }
+      q.shown = now;
+      const x = s.x - Room.OX,
+        cs = cos(s.ry || 0),
+        sn = sin(s.ry || 0),
+        X = 1 + (kx - 1) * q.k,
+        Z = 1 + (kz - 1) * q.k;
+      for (const { at, own } of q.L) {
+        const P = at.array;
+        for (let i = 0; i < own.length; i += 3) {
+          const j = own[i] * 3,
+            a = own[i + 1] * X,
+            b = own[i + 2] * Z - back * q.k;
+          P[j] = x + a * cs + b * sn;
+          P[j + 2] = s.z - a * sn + b * cs;
+        }
+        at.addUpdateRange?.(own[0] * 3, (own.at(-3) - own[0] + 1) * 3);
+        at.needsUpdate = true;
+      }
+    }
+  }
   let T = 0;
   const BUMPS = ['bend', 'stretch', 'sway', 'turn'];
   const rock = (q, k, way) => {
@@ -586,6 +699,7 @@ const Shove = (() => {
         if (f.how === 'rise') c.b.sit = 0;
       }
     }
+    spread(dt, folk);
     T += dt;
     for (const q of S) {
       if (!q) continue;
@@ -618,7 +732,7 @@ const Shove = (() => {
         // they back into it without looking, until it is where it was
         const b = q.c.b,
           z = touch(q.c, -1) - 0.008;
-        if (at > q.to + 0.002) b.z = q.z0 - W.p(q.u) * (q.from - q.to + 0.34 + (TAILS[key(q.c)] || 0));
+        if (at > q.to + 0.002) b.z = q.z0 - W.p(q.u) * (q.from - q.to + CLEAR + (TAILS[key(q.c)] || 0));
         else if (z < q.to) b.z += q.to - z; // and there it stops, whoever leans on it
         if (z < at - 0.002 && at > q.to) {
           if (q.u - q.hit > 0.2 || !q.hit) rock(q, 1, -1);
