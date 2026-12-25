@@ -3,8 +3,9 @@
    Once you have seen one it may happen again on a later day, without words and without holding you up. */
 const Sights = (() => {
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches,
-    BEAT = 3.8, // seconds a line stands
-    TALK = BEAT * 2 + 0.7, // then you are free again, while the animals finish what they are doing
+    LEAD = 0.9, // the first words stand a moment before anything happens
+    BEAT = 4.7, // seconds a line stands
+    TALK = 11, // then you are free again, while the animals finish what they are doing
     ease = (u) => smooth(0, 1, u),
     hump = (u) => (u > 0 && u < 1 ? Math.sin(u * Math.PI) : 0),
     ground = (x, z) => Math.max(World.y(x, z), World.pondD(x, z) < 0 ? 0.72 : -0.05);
@@ -53,7 +54,7 @@ const Sights = (() => {
     if (!calm) for (let i = 0; i < n; i++) Life.puff(kind, x, y, z, Math.cos(i * 2.4) * 0.7, up * (kind === 'drop' ? 1.7 : 0.8) + (i % 3) * 0.3, Math.sin(i * 2.4) * 0.7, size * (kind === 'drop' ? 0.5 : 1) * (0.7 + (i % 3) * 0.2), kind === 'drop' ? 0.75 : 0.6, c, kind === 'drop' ? 5 : 1.5);
   };
   const once = (P, id, when, fn) => {
-    if (P.t < when || P.did[id]) return;
+    if (P.t - now.lead < when || P.did[id]) return;
     P.did[id] = 1;
     fn();
   };
@@ -555,7 +556,7 @@ const Sights = (() => {
     const s = ALL.find((q) => q.id === id);
     root = new THREE.Group();
     World.scene.add(root);
-    now = { s, show, then, beat: 0, P: { ...s.make(), t: 0, did: {} } };
+    now = { s, show, then, lead: show ? LEAD : 0, beat: 0, P: { ...s.make(), t: 0, did: {} } };
     s.tick(now.P, 0);
     if (!show) return;
     const y = G.you(),
@@ -583,14 +584,14 @@ const Sights = (() => {
     const { s, P } = now;
     if (now.hurry > P.t) dt = Math.max(dt, Math.min(0.12, now.hurry - P.t));
     P.t += dt;
-    s.tick(P, P.t);
+    s.tick(P, Math.max(0, P.t - now.lead));
     if (now.show && !now.beat && P.t >= BEAT) {
       now.beat = 1;
       line(1);
       gesture(G.you(), { ducks: 'wave', geese: 'wave', dolphins: 'cheer', turtles: 'wave', seeds: 'gaze' }[s.id] || 'gasp', 2);
     }
     if (now.show && P.t >= TALK) free();
-    if (P.t > s.secs) clear();
+    if (P.t > s.secs + now.lead) clear();
   }
   // from which side to look: straight, unless your own head, a tree or a house is in the way
   function side() {

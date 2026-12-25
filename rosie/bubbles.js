@@ -125,7 +125,7 @@ function say(body, text, secs) {
   if (!body || !text) return;
   const s = document.createElement('span');
   s.textContent = text;
-  Bubbles.add('say', body, secs || 1.7 + text.length * 0.055, 'words ' + (typeof body.look === 'string' ? 'v-' + body.look : ''), s);
+  Bubbles.add('say', body, Math.max(secs || 0, READ(text)), 'words ' + (typeof body.look === 'string' ? 'v-' + body.look : ''), s);
   Sound.voice?.(body.look, text);
 }
 // a feeling: heart, note, sleep, spark, sweat, question, bang, star. Or any picture, such as 'food:pie' or 'icon:coin'

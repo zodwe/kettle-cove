@@ -25,7 +25,7 @@ const Movein = (() => {
   const free = (a, b) => Walk.near(...at(a, b));
   function start(o) {
     const home = World.homes[o.house];
-    on = { ...o, home, t: 0, hit: 0, up: !!o.stands, line: 0 };
+    on = { ...o, home, slow: Math.max(0, READ(o.line1) - 3.6), t: 0, hit: 0, up: !!o.stands, line: 0 };
     const d = o.small ? 2.1 : 3;
     on.spot = free(0.9, d);
     // the way in: a short walk that really leads there
@@ -70,7 +70,7 @@ const Movein = (() => {
     const { b, spot } = on;
     if (b.path.length) (b.path = []), ([b.x, b.z] = spot), (b.y = World.y(b.x, b.z)); // whoever was still on the way is there
     if (!on.up) raise();
-    on.t = Math.max(on.t, END - (on.glad ? 0.5 : 1.6)); // time enough to see who it was
+    on.t = Math.max(on.t, END + on.slow - (on.glad ? 0.5 : 1.6)); // time enough to see who it was
   };
   function dust(n, r, up) {
     const { x, y, z } = on.home;
@@ -152,7 +152,7 @@ const Movein = (() => {
       s.textContent = o.done;
       document.getElementById('movein').className = 'in done';
     }
-    if (o.t > END) finish();
+    if (o.t > END + (on.slow || 0)) finish();
   }
   function finish() {
     const o = on;

@@ -10,7 +10,7 @@ const Oom = (() => {
       { lv: 28, seen: 4, p: 1.05, eyes: [1, 1], wave: 1, say: ['A fin comes up out of the water.', 'Oom is waving at you!'] },
       { lv: 35, seen: 4, p: 1.25, eyes: [1, 1], wave: 1, say: ['Oom hums, and every window hums along.', 'Nobody in the cove feels alone today.'] },
     ],
-    BEAT = 3.6,
+    BEAT = 5.2,
     SHORE = [-6.2, -17.2], // where you stand to say hello
     HOLD = [-4.6, -14.8]; // and where you stand while it wakes
   let G = null,
@@ -67,7 +67,7 @@ const Oom = (() => {
       gesture(y, ['gasp', 'gasp', 'gasp', 'wave', 'cheer', 'wave', 'cheer'][on.i], 2);
       splash(on.i ? 26 : 8);
     }
-    if (on.t > BEAT * 2 + 0.6 && !on.over) {
+    if (on.t > BEAT * 2 + 1.2 && !on.over) {
       on.over = 1;
       const { then } = on;
       G.veil(() => {

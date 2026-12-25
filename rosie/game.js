@@ -875,7 +875,7 @@
     e.className = 'new';
     e.hidden = false;
     clearTimeout(gemT);
-    gemT = setTimeout(() => (e.hidden = true), 4200);
+    gemT = setTimeout(() => (e.hidden = true), 5800);
     gemWait = 4.8;
   }
   // and anywhere else: the covered dish on a card
@@ -1530,7 +1530,7 @@
   let gemWait = 0;
   function nextGem(dt) {
     gemWait -= dt;
-    if (!gemQ.length || gemWait > 0 || news.length || performance.now() - toastAt < 1700 || !stageFree()) return;
+    if (!gemQ.length || gemWait > 0 || news.length || performance.now() - toastAt < toastFor || !stageFree()) return;
     const { t, id, first, n, grew } = gemQ.shift(),
       u = Town.you,
       [x, y] = World.project(u.x, u.y + 2.4, u.z),
@@ -1545,7 +1545,7 @@
     e.className = 'new';
     e.hidden = false;
     clearTimeout(gemT);
-    gemT = setTimeout(() => (e.hidden = true), 4200);
+    gemT = setTimeout(() => (e.hidden = true), 5800);
     gemWait = 4.8;
     if (n === of) later(2.4, () => toast('You found the whole set! +5% coins', 'icon:star'));
     else if (grew) later(2.4, () => toast('Your treasure shelf got bigger!', 'icon:gem'));
@@ -1964,10 +1964,11 @@
       pic: 'star',
       fn: () => sheet('wear'),
     },
-    gems: { word: 'Treasures', pic: 'star', fn: () => sheet('home') },
+    gems: { word: 'Treasures', pic: 'star', fn: () => ($('toast').classList.remove('on'), sheet('home')) },
     pet: { word: 'Pets', pic: 'star', fn: () => sheet('pets') },
     out: { word: 'Go out', pic: 'door', fn: () => doorway(0) },
   };
+  const KEEP = 'This is where you keep your treasures';
   // a tap inside your house
   function tapHome(px, py) {
     const g = Nest.at(px, py);
@@ -1977,10 +1978,13 @@
       Sound.play('tap');
       Nest.show(g.gem);
       reach(Nest.OX + g.gem.at[0], g.gem.at[1], 0.2);
-      return toast(t.name, `gem:${id}`);
+      toast(t.name, `gem:${id}`);
+      if (!S.hints.shelf) (S.hints.shelf = 1), toast(KEEP, 'icon:gem'); // the first time also what the shelf is for
+      return;
     }
-    if ((!g || ['out', 'pet'].includes(g.spot?.id)) && tapPet(px, py)) return; // a pet at the door or in its bed is still a pet
+    if ((!g || ['out', 'pet', 'gems'].includes(g.spot?.id)) && tapPet(px, py)) return; // a pet at the door or in its bed is still a pet
     if (g?.spot.id === 'out') return goOut();
+    if (g?.spot.id === 'gems') Sound.play('tap'), toast(KEEP, 'icon:gem', 1);
     if (g) return reach(Nest.OX + g.spot.at[0], g.spot.at[1], 0.25, homely[g.spot.id].fn, null, [Nest.OX + g.spot.x, g.spot.z]);
     const q = World.pick(px, py);
     if (outFront(q, Nest)) return goOut();
@@ -2326,6 +2330,7 @@ let n = 0;
         `<button data-sp="${d.id}" aria-pressed="${d.id === S.special}" aria-label="${d.name}${popular(d) ? ', popular today' : ''}"><i data-i="food:${d.id}:62"></i>${popular(d) ? `<em><i data-i="icon:${why(d)}:26"></i></em>` : ''}<span><i data-i="icon:coin:18"></i>${num(price(d.id, false) * (popular(d) ? 1.5 : 1))}</span></button>`,
     )
     .join('')}</div>
+  ${S.total ? `<div class="desk">${[['menu', 'Recipes', 'icon:book'], ['staff', 'Staff', 'staff:pip']].map(([k, n, i]) => (k === 'staff' && !staffUp() ? '' : `<button data-page="${k}"${navDot[k] ? ' class="dot"' : ''}><i data-i="${i}:34"></i>${n}</button>`)).join('')}</div>` : ''}
   <div class="two"><button class="side" id="stroll" aria-label="Not yet"><i data-i="icon:close:34"></i></button><button class="go" id="open">Open</button>${S.total ? '<button class="side" id="decorate" aria-label="Decorate"><i data-i="icon:sofa:40"></i></button>' : ''}</div>`);
     $('card').onclick = (e) => {
       const b = e.target.closest('[data-sp]');
@@ -2335,6 +2340,8 @@ let n = 0;
         morningCard();
         $('card').classList.add('still');
       }
+      const p = e.target.closest('[data-page]');
+      if (p) return Sound.play('tap'), sheet(p.dataset.page);
       if (e.target.closest('#open')) openCafe();
       if (e.target.closest('#stroll')) stroll();
       if (e.target.closest('#decorate')) Sound.play('tap'), decorate();
@@ -3604,9 +3611,9 @@ let n = 0;
         repaint();
       }
       xpPart(XP_PART.story);
-      if (r.id === 'iris' && k === 1) later(6.2, cameraGift);
-      if (r.id === 'rusty' && k === 1) later(6.2, detectorGift);
-      if (k === 3) later(10.4, prizes);
+      if (r.id === 'iris' && k === 1) later(8.6, cameraGift);
+      if (r.id === 'rusty' && k === 1) later(8.6, detectorGift);
+      if (k === 3) later(12.6, prizes);
       save();
       nav();
     });
@@ -3618,7 +3625,7 @@ let n = 0;
     icons(e);
     e.hidden = false;
     const id = ++memoT;
-    later(4, () => {
+    later(Math.max(5, READ(m.memo) + 1.2), () => {
       if (id === memoT) e.hidden = true;
     });
   }
@@ -4180,6 +4187,7 @@ let n = 0;
   let toastT;
   // One thing at a time: news waits until the last news has been read, and until a treasure has had its moment. An answer to a tap (now, or without a picture) never waits.
   let toastAt = -1e4,
+    toastFor = 0, // ms this one needs to be read
     news = [],
     newsT = 0,
     atOnce = location.hash === '#test'; // tests look at a message right away
@@ -4187,14 +4195,14 @@ let n = 0;
     clearTimeout(newsT);
     if (!news.length) return;
     if (phase === 'me') return void (newsT = setTimeout(nextNews, 500)); // not over your face in the mirror
-    const wait = Math.max(1750 - (performance.now() - toastAt), $('memo').hidden && ($('catch').hidden || $('catch').className !== 'new') ? 0 : 500); // a friend's note is read first, too
+    const wait = Math.max(toastFor - (performance.now() - toastAt), $('memo').hidden && ($('catch').hidden || $('catch').className !== 'new') ? 0 : 500); // a friend's note is read first, too
     if (wait > 0) return void (newsT = setTimeout(nextNews, wait));
     toast(...news.shift());
     nextNews();
   }
   function toast(s, i, now) {
     const e = $('toast');
-    if (i && !now && !atOnce && (performance.now() - toastAt < 1700 || !$('memo').hidden || (!$('catch').hidden && $('catch').className === 'new'))) {
+    if (i && !now && !atOnce && (performance.now() - toastAt < toastFor || !$('memo').hidden || (!$('catch').hidden && $('catch').className === 'new'))) {
       if (!news.some((n) => n[0] === s)) news.push([s, i]);
       if (news.length > 3) news.shift();
       return nextNews();
@@ -4204,7 +4212,8 @@ let n = 0;
     icons(e);
     e.classList.add('on');
     clearTimeout(toastT);
-    toastT = setTimeout(() => e.classList.remove('on'), 2600);
+    toastFor = Math.max(2600, READ(s) * 850);
+    toastT = setTimeout(() => e.classList.remove('on'), toastFor + 700);
   }
   $('coins').append(icon('icon', 'coin', 26), document.createElement('span'));
   $('till').append(icon('icon', 'moon', 20), document.createElement('span'));
@@ -4278,22 +4287,30 @@ let n = 0;
     e.innerHTML = `<i data-i="icon:flame:28"></i>${[1, 2, 3, 4, 5].map((i) => `<b class="${i <= n ? 'on' : ''}${i === n ? ' new' : ''}"></b>`).join('')}`;
     icons(e);
   }
-  // the bag: six pages and nothing else, each from the day it is of use
-  const BAG = [['map', 'Map', 'icon:map'], ['town', 'Projects', 'icon:t-axe'], ['menu', 'Recipes', 'icon:cup'], ['staff', 'Staff', 'staff:pip'], ['pals', 'Friends', 'icon:emo-heart'], ['set', 'Calendar', 'icon:cal']],
+  // the bag: four pages and nothing else, each from the day it is of use. Recipes and staff belong to the Cafe button.
+  const BAG = [['map', 'Map', 'icon:map'], ['town', 'Projects', 'icon:t-axe'], ['pals', 'Friends', 'icon:emo-heart'], ['set', 'Calendar', 'icon:cal']],
     // everything else is where it belongs: at your cafe's door, and in your house
-    inBagNow = () => BAG.filter(([k]) => S.vet || k === 'map' || k === 'menu' || (k === 'town' ? coveLevel() > 3 : k === 'staff' ? coveLevel() > 4 || Object.keys(S.staff).length : S.total > 0)),
-    ROOMS = [{ cafe: 'Look', decor: 'Decor' }, { home: 'Home', pets: 'Pets', petshop: 'Pet things', finds: 'Finds' }];
+    inBagNow = () => BAG.filter(([k]) => S.vet || k === 'map' || (k === 'town' ? coveLevel() > 3 : S.total > 0)),
+    staffUp = () => !!S.vet || coveLevel() > 4 || Object.keys(S.staff).length > 0,
+    ROOMS = [{ menu: 'Recipes', staff: 'Staff' }, { cafe: 'Look', decor: 'Decor' }, { home: 'Home', pets: 'Pets', petshop: 'Pet things', finds: 'Finds' }];
   // a shop's page is there once its keeper lives in town; stopUp: does this place stand yet?
   const SHOP = { cafe: 'burl', wear: 'mabel', decor: 'swatch', petshop: 'nutmeg', pets: 'nutmeg', salon: 'curtis', bank: 'penny', gifts: 'truffle' },
     shown2 = (page) => (page === 'bait' ? S.finlo > 2 : !SHOP[page] || !!S.here[SHOP[page]] || !!S.vet),
     stopUp = (s) => shown2(s.page) && (!World.homes[s.id] || !!World.homes[s.id].on);
-  let lastPage = 'map';
+  let lastPage = 'map',
+    lastCafe = 'menu';
   $('nav').innerHTML = '<button id="menuBtn" aria-label="Menu"><i data-i="icon:bag:44"></i></button>';
   icons($('nav'));
   $('menuBtn').onclick = () => {
     Sound.start();
     Sound.play('tap');
     sheet(lastPage);
+  };
+  // in the evening the big button is for bed; the pages of the cafe stay one tap away beside it
+  $('cafeBtn').onclick = () => {
+    Sound.play('tap');
+    if (bench) stand();
+    sheet(lastCafe);
   };
   const giftDue = () => S.gift.last !== today();
   let navDot = {},
@@ -4320,9 +4337,14 @@ let n = 0;
     for (const k in dot) if (!shown2(k)) dot[k] = false;
     navDot = dot;
     $('nav').hidden = !walk || phase === 'decor' || !!bench || !!Care.game.on || !!Bond.on || Stars.on || phase === 'me' || phase === 'arrive' || (Fish.on && Fish.state !== 'ready' && Fish.state !== 'show') || phase === 'title' || phase === 'fest' || !$('card').hidden;
-    $('menuBtn').classList.toggle('dot', OWN.some((k) => dot[k]) || !!dot.today);
+    $('menuBtn').classList.toggle('dot', !!dot.town || !!dot.today);
     const m = $('main'),
-      word = phase === 'evening' ? 'Bed' : phase === 'open' ? 'Close' : 'Open';
+      word = phase === 'evening' ? 'Bed' : phase === 'open' ? 'Close' : 'Cafe',
+      news = !!dot.menu || (!!dot.staff && staffUp());
+    m.classList.toggle('dot', word === 'Cafe' && S.total > 0 && news);
+    $('cafeBtn').hidden = word === 'Cafe';
+    $('cafeBtn').classList.toggle('corner', word === 'Close');
+    $('cafeBtn').classList.toggle('dot', news);
     m.hidden = Eclipse.on ? true : phase === 'open' ? !!run.closing : $('nav').hidden;
     $('deco').hidden = $('nav').hidden || phase === 'open' || !Town.you || !Nest.here(Town.you.x);
     $('deco').classList.toggle('dot', !S.saw.deco);
@@ -4334,7 +4356,8 @@ let n = 0;
     if (m.dataset.w !== word) {
       m.dataset.w = word;
       m.innerHTML = `<i data-i="icon:${word === 'Bed' ? 'moon' : 'cup'}:32"></i>${word}`;
-      m.setAttribute('aria-label', { Bed: 'Go to bed', Open: 'Open the cafe', Close: 'Close the cafe' }[word]);
+      m.classList.toggle('bed', word === 'Bed');
+      m.setAttribute('aria-label', { Bed: 'Go to bed', Cafe: 'Cafe', Close: 'Close the cafe' }[word]);
       icons(m);
     }
   }
@@ -4711,7 +4734,7 @@ let n = 0;
     // your own house: what is on the shelves, walls and floors (whatever you own for the cafe is yours here too)
     home: () => [
       'Your home',
-      `${Nest.here(Town.you?.x) ? '' : '<button class="go" data-go="home">Go home</button>'}<h3 class="sec"><i data-i="icon:gem:26"></i>Treasures <em>${Object.keys(S.gems).length}</em></h3>${Object.keys(S.gems).length ? box(Object.keys(S.gems).filter((id) => Treasure.BY[id]).reverse().map((id) => tile(`gem:${id}:84`, Treasure.BY[id].name, '')), 'three') : '<p class="none">Nothing yet. They turn up where you least expect them.</p>'}<h3 class="sec">Places to look</h3>${TREASURE_SETS.map((s) => `<div class="aim set"><i data-i="${s.pic}:40"></i><span><h3>${s.how}</h3></span>${haveOf(s.id) === gemsOf(s.id).length ? '<b>All found!</b>' : ''}</div>`).join('')}${roomBtn}`,
+      `${Nest.here(Town.you?.x) ? '' : '<button class="go" data-go="home">Go home</button>'}<h3 class="sec"><i data-i="icon:gem:26"></i>Treasures <em>${Object.keys(S.gems).length}</em></h3>${Nest.here(Town.you?.x) ? `<p class="none">${KEEP}.</p>` : ''}${Object.keys(S.gems).length ? box(Object.keys(S.gems).filter((id) => Treasure.BY[id]).reverse().map((id) => tile(`gem:${id}:84`, Treasure.BY[id].name, '')), 'three') : '<p class="none">Nothing yet. They turn up where you least expect them.</p>'}<h3 class="sec">Places to look</h3>${TREASURE_SETS.map((s) => `<div class="aim set"><i data-i="${s.pic}:40"></i><span><h3>${s.how}</h3></span>${haveOf(s.id) === gemsOf(s.id).length ? '<b>All found!</b>' : ''}</div>`).join('')}${roomBtn}`,
     ],
     // decorating at home: what can still be had, and what the walls and the floor may look like
     house: () => ['For your house', `<div class="row">${toShop('work.house', 'Furniture', 'decor:hbed')}${toShop('cot2', 'Decor shop', 'decor:armchair')}</div>` + groups(SORTS.all, [...HOMEWARE.filter((x) => !x.lv || S.things[x.id]), ...DECOR.filter((x) => S.things[x.id])], (x) => tile(`decor:${x.id}:84`, x.name, S.decor.some((p) => p.id === x.id) ? '<small>In the cafe</small>' : ''), 'three')],
@@ -4851,6 +4874,7 @@ let n = 0;
     $('guide').hidden = true;
     if (OWN.includes(id)) nav(), seen(payable[id] || []);
     if (inBag) lastPage = id;
+    if (ROOMS[0][id]) lastCafe = id;
     if (id === 'opt') Code.make();
     const [t, h] = PAGES[id](arg);
     if (!trying()) tryNone();
@@ -4877,10 +4901,10 @@ let n = 0;
       m = e.querySelector('main');
     top.innerHTML =
       '<u></u>' +
-      (group && !(id === 'pals' && REG[arg])
+      (group && !(id === 'pals' && REG[arg]) && !(id === 'menu' && !staffUp())
         ? `<div class="tabs">${Object.entries(group)
-            .filter(([k]) => shown2(k))
-            .map(([k, n]) => `<button data-page="${k}" aria-pressed="${k === id}">${n}</button>`)
+            .filter(([k]) => shown2(k) && (k !== 'staff' || staffUp()))
+            .map(([k, n]) => `<button data-page="${k}" aria-pressed="${k === id}"${k !== id && OWN.includes(k) && navDot[k] ? ' class="dot"' : ''}>${n}</button>`)
             .join('')}</div>`
         : REG[arg] ? '<div class="tabs"><button data-page="pals"><b aria-hidden="true">‹</b> Friends</button></div>' 
         : `<h2>${t}</h2>`) +
@@ -5947,7 +5971,7 @@ let n = 0;
       e.className = 'junk';
       e.hidden = false;
       clearTimeout(gemT);
-      if (!Fish.on) gemT = setTimeout(() => (e.hidden = true), 3800); // the next cast takes the others away
+      if (!Fish.on) gemT = setTimeout(() => (e.hidden = true), 5000); // the next cast takes the others away
       later(0.5, () => emote(u, 'question', 1.6));
       saveSoon = 0.6;
     },
@@ -6556,7 +6580,7 @@ let n = 0;
   function above(x, y, half) {
     if (T > fixedT || T < fixedT - 1) {
       fixedT = T + 0.2;
-      fixed = ['deco', 'main', 'act', 'menuBtn', 'snap', 'sweep'].map((i) => $(i)?.offsetWidth && $(i).getBoundingClientRect()).filter(Boolean);
+      fixed = ['deco', 'main', 'cafeBtn', 'act', 'menuBtn', 'snap', 'sweep'].map((i) => $(i)?.offsetWidth && $(i).getBoundingClientRect()).filter(Boolean);
       const c = $('care'); // where the tray will rest, also while it still slides up
       if (c.offsetWidth) fixed.push({ left: (World.w - c.offsetWidth) / 2, right: (World.w + c.offsetWidth) / 2, top: c.offsetTop, bottom: c.offsetTop + c.offsetHeight });
     }
@@ -7212,7 +7236,7 @@ let n = 0;
     if (act.hidden === !!near) fixedT = 0; // the labels step aside for it at once
     act.hidden = !near;
     fishBar();
-    for (const id of ['main', 'nav']) $(id).classList.toggle('dim', !!joy?.on); // out of the way of a steering thumb
+    for (const id of ['main', 'cafeBtn', 'nav']) $(id).classList.toggle('dim', !!joy?.on); // out of the way of a steering thumb
     if (near) {
       const pic = near.pic || (/fish|cast/i.test(near.word) ? 'rod' : /chop|cut|wood/i.test(near.word) ? 'axe' : /talk/i.test(near.word) ? 'talk' : 'star'),
         k = pic + near.word;
@@ -7902,7 +7926,7 @@ let n = 0;
         e.hidden = false;
         Sound.play('level');
         clearTimeout(gemT);
-        gemT = setTimeout(() => (e.hidden = true), 3800);
+        gemT = setTimeout(() => (e.hidden = true), 5000);
       });
     };
     wait ? later(wait, show) : show();
@@ -7996,7 +8020,7 @@ let n = 0;
           e.className = 'new';
           e.hidden = false;
           clearTimeout(gemT);
-          gemT = setTimeout(() => (e.hidden = true), 3600);
+          gemT = setTimeout(() => (e.hidden = true), 5000);
         } else toast(`${r.hits} of 5!`, 'care:' + r.toy);
         save();
         nav();
@@ -8282,6 +8306,7 @@ let n = 0;
   icons($('deco'));
   $('deco').onclick = () => (Sound.play('tap'), decorate());
   icons($('snap'));
+  icons($('cafeBtn'));
   $('snap').onclick = camera_;
   icons($('sweep'));
   $('sweep').onclick = () => {
@@ -8611,7 +8636,7 @@ let n = 0;
   }
   let lastT = 0;
   // what lies behind a paper is out of reach of the Tab key too
-  const BEHIND = ['hud', 'nav', 'main', 'act', 'tags', 'snap', 'sweep', 'deco'];
+  const BEHIND = ['hud', 'nav', 'main', 'cafeBtn', 'act', 'tags', 'snap', 'sweep', 'deco'];
   let behind = false;
   function tick(dt) {
     if (behind !== (sheetOn || talkOn)) {
