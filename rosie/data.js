@@ -70,9 +70,7 @@ const WEATHER_BY_SEASON = [
   return Array.from({ length: DAYS_PER_SEASON }, (_, i) => (i < first.length ? first[i] : i === DAYS_PER_SEASON - 1 ? (s === 1 ? 'snow' : 'sun') : i === 17 && s % 2 === 0 ? 'sun' : /* a clear sky for the eclipse */ mix[(q = (q * 31 + 17 + i) % 101) % mix.length]));
 });
 
-// `uses`: what goes into it. A plate takes up to FRESH_MAX of it from the bag, and for each one the guest pays FRESH more.
-const FRESH = 0.1,
-  FRESH_MAX = 3;
+// `uses`: what helps you find the recipe out sooner (study.js). Cooking an everyday dish never takes anything out of the bag.
 // The four recipes Uncle Zak hid around the cove (gran.js), one for each season. They are never sold.
 const GRANS = [
   { id: 'crumble', name: 'Uncle Zak’s crumble', uses: 'fruit', base: 62, cook: 3.4, lv: 1, kind: 'baked', season: 0, gran: 0 },
@@ -424,6 +422,30 @@ const DISHES = [
   },
 ];
 
+// Seasonal specials: you choose one when you open, and it takes what you gathered. `takes` what of it, `n` how many, `plates` so many are cooked
+// from that; season: only then (none: all year, as long as you have what it takes). A plate is worth SPECIAL everyday ones. What is left keeps.
+const SPECIAL = 1.5,
+  SPECIALS = [
+    { id: 'honeylatte', name: 'Honey latte', takes: 'honey', n: 1, plates: 5, cook: 2.6, kind: 'warm' },
+    { id: 'woodsoup', name: 'Woodland soup', takes: 'ground', n: 4, plates: 6, cook: 3.2, kind: 'warm', season: 0 },
+    { id: 'caramelpie', name: 'Caramel apple pie', takes: 'fruit', n: 5, plates: 6, cook: 3.4, kind: 'baked', season: 0 },
+    { id: 'pinenut', name: 'Pine nut cookies', takes: 'fruit', n: 4, plates: 6, cook: 2.8, kind: 'baked', season: 1 },
+    { id: 'cherrycakes', name: 'Cherry pancakes', takes: 'fruit', n: 5, plates: 6, cook: 3.2, kind: 'warm', season: 2 },
+    { id: 'shortcake', name: 'Strawberry shortcake', takes: 'ground', n: 4, plates: 6, cook: 3.4, kind: 'baked', season: 2 },
+    { id: 'berryfizz', name: 'Blackberry fizz', takes: 'ground', n: 4, plates: 6, cook: 2.8, kind: 'cold', season: 3 },
+    { id: 'cobbler', name: 'Peach cobbler', takes: 'fruit', n: 5, plates: 6, cook: 3.4, kind: 'baked', season: 3 },
+    { id: 'catch', name: 'Fresh fish and chips', takes: 'fish', n: 3, plates: 6, cook: 3.4, kind: 'warm' },
+  ],
+  // what the things in the bag are called, one and many, by season where they change
+  FIND_NAMES = {
+    fruit: [['apple', 'apples'], ['pine cone', 'pine cones'], ['cherry', 'cherries'], ['peach', 'peaches']],
+    ground: [['mushroom', 'mushrooms'], ['snowdrop', 'snowdrops'], ['strawberry', 'strawberries'], ['blackberry', 'blackberries']],
+    shell: [['shell', 'shells']],
+    wood: [['log', 'logs']],
+    fish: [['fish', 'fish']],
+    honey: [['honeycomb', 'honeycombs']],
+  };
+
 // What makes which dish; everything else is cooked on a stove. And what you call it
 const KIT_OF = {
     coffee: 'kettle', tea: 'kettle', chai: 'kettle', moonmilk: 'kettle', biscuit: 'jar', shell: 'jar', shortbread: 'jar', macaron: 'jar', toast: 'toaster', waffle: 'toaster', toastie: 'toaster', crumpet: 'toaster',
@@ -431,6 +453,7 @@ const KIT_OF = {
     lemonade: 'blender', smoothie: 'blender', blossom: 'blender', shake: 'blender', coconut: 'blender',
     icecream: 'icer', peach: 'icer', parfait: 'icer', star: 'icer', trifle: 'icer', float: 'icer', cocoa: 'coffee', latte: 'coffee', mocha: 'coffee', iceberg: 'coffee',
     sundae: 'icer', lolly: 'icer',
+    honeylatte: 'kettle', caramelpie: 'oven', shortcake: 'oven', cobbler: 'oven', pinenut: 'jar', berryfizz: 'blender',
   },
   KIT_NAMES = { kettle: 'kettle', jar: 'biscuit jar', toaster: 'toaster', stove: 'stove', oven: 'oven', blender: 'blender', icer: 'ice cream machine', coffee: 'coffee machine' },
   kitOf = (dish) => KIT_OF[dish] || 'stove';
@@ -908,21 +931,22 @@ const FITTINGS = [
     ['ocactus', 'Tiny cactus', 2, 30, 0.28, 0.26],
     ['oduck', 'Rubber duck', 3, 50, 0.36, 0.24],
     ['obooks', 'Mouse on books', 3, 65, 0.36, 0.24],
-    ['ojar', 'Jar of shells', 3, 80, 0.26, 0.26],
+    ['ojar', 'Jar of shells', 3, 20, 0.26, 0.26, { shell: 8 }],
+    ['shelllamp', 'Shell lamp', 5, 60, 0.32, 0.26, { shell: 14 }],
     ['ovase', 'Sweet peas', 4, 120, 0.3, 0.2],
     ['ocup', 'Three cups', 4, 160, 0.3, 0.3],
     ['ocat', 'Waving china cat', 5, 240, 0.28, 0.24],
     ['oboat', 'Little sailing boat', 6, 340, 0.4, 0.2],
     ['oclock', 'Alarm clock', 7, 460, 0.28, 0.2],
     ['obear', 'Tiny teddy', 8, 650, 0.26, 0.26],
-    ['ogull', 'Wooden gull', 9, 900, 0.38, 0.18],
+    ['ogull', 'Wooden gull', 9, 450, 0.38, 0.18, { wood: 12 }],
     ['olight', 'Tiny lighthouse', 11, 1700, 0.26, 0.22],
     ['oglobe', 'Oom in a globe', 12, 2300, 0.26, 0.26],
     ['olamp', 'Mushroom lamp', 13, 2900, 0.3, 0.3],
     ['oradio', 'Old radio', 15, 4300, 0.38, 0.2],
     ['ofish', 'Goldfish bowl', 17, 6500, 0.28, 0.28],
     ['opearl', 'Pearl in a shell', 21, 13000, 0.28, 0.26],
-  ].map(([id, name, lv, coins, w, d]) => ({ id, name, lv, cost: { coins }, charm: 0, on: 'shelf', w, d })),
+  ].map(([id, name, lv, coins, w, d, more]) => ({ id, name, lv, cost: { coins, ...more }, charm: 0, on: 'shelf', w, d })), // some are made of what you gathered
   ...[
     ['mheart', 'Heart doormat', 2, 40],
     ['mpaw', 'Paw doormat', 3, 75],
@@ -966,8 +990,11 @@ const DECOR = [
   { id: 'statue', name: 'Lucky cat', lv: 32, cost: { coins: 72000 }, charm: 0.02, on: 'floor', w: 0.7, d: 0.6 },
   { id: 'fountain', name: 'Little fountain', lv: 34, cost: { coins: 90000 }, charm: 0.01, on: 'floor', w: 1.05, d: 1.05 },
   { id: 'glasswin', name: 'Moonlit window', lv: 36, cost: { coins: 98000 }, charm: 0.01, on: 'wall', w: 0.95, d: 0.2, low: 0.47, top: 0.47 },
+  // specials.js: made of shells
+  { id: 'shellwreath', name: 'Shell wreath', lv: 4, cost: { coins: 30, shell: 12 }, charm: 0.01, on: 'wall', w: 0.95, d: 0.2, low: 0.5, top: 0.45 },
+  { id: 'shellchime', name: 'Shell wind chime', lv: 6, cost: { coins: 90, shell: 18 }, charm: 0.01, on: 'wall', w: 0.85, d: 0.2, low: 0.45, top: 0.52 },
   // walldecor.js. For the look alone: charm 0, the coins a day brings stay as they are
-  { id: 'pressed', name: 'Pressed flowers', lv: 5, cost: { coins: 180 }, charm: 0, on: 'wall', w: 1.24, d: 0.2, low: 0.36, top: 0.36 },
+  { id: 'pressed', name: 'Pressed flowers', lv: 5, cost: { coins: 60, ground: 10 }, charm: 0, on: 'wall', w: 1.24, d: 0.2, low: 0.36, top: 0.36 },
   { id: 'platerow', name: 'Plate rack', lv: 6, cost: { coins: 300 }, charm: 0, on: 'wall', w: 1.62, d: 0.2, low: 0.42, top: 0.24 },
   { id: 'herbs', name: 'Dried herbs', lv: 7, cost: { coins: 430 }, charm: 0, on: 'wall', w: 1.5, d: 0.2, low: 0.41, top: 0.16 },
   { id: 'kites', name: 'Paper kites', lv: 8, cost: { coins: 640 }, charm: 0, on: 'wall', w: 1.55, d: 0.2, low: 0.57, top: 0.4 },
@@ -982,7 +1009,7 @@ const DECOR = [
   { id: 'rugsun', name: 'Sun rug', lv: 15, cost: { coins: 4700 }, charm: 0, on: 'rug', w: 2.1, d: 2.1 },
   { id: 'rugcup', name: 'Tea cup rug', lv: 19, cost: { coins: 9000 }, charm: 0, on: 'rug', w: 2, d: 1.7 },
   { id: 'scope', name: 'Brass telescope', lv: 38, cost: { coins: 118000 }, charm: 0.01, on: 'floor', w: 0.95, d: 0.95 },
-  { id: 'barrels', name: 'Old barrels', lv: 4, cost: { coins: 130 }, charm: 0.01, on: 'floor', w: 1.3, d: 0.85 },
+  { id: 'barrels', name: 'Old barrels', lv: 4, cost: { coins: 60, wood: 10 }, charm: 0.01, on: 'floor', w: 1.3, d: 0.85 },
   { id: 'sofa', name: 'Squashy sofa', lv: 5, cost: { coins: 260 }, charm: 0.01, on: 'floor', w: 2, d: 0.95 },
   { id: 'palm', name: 'Tall palm', lv: 6, cost: { coins: 380 }, charm: 0.01, on: 'floor', w: 1.15, d: 1.15 },
   { id: 'cactus', name: 'Cactus garden', lv: 7, cost: { coins: 520 }, charm: 0.01, on: 'floor', w: 1.4, d: 0.7 },
@@ -1010,7 +1037,7 @@ const DECOR = [
   // seasidedecor.js: only for the look too; back: its picture is taken from further away
   { id: 'flowercart', name: 'Flower cart', lv: 3, cost: { coins: 95 }, charm: 0, on: 'floor', w: 1.5, d: 0.85 },
   { id: 'lemons', name: 'Lemon parasol', lv: 5, cost: { coins: 240 }, charm: 0, on: 'floor', w: 1.4, d: 1.4 },
-  { id: 'tidepool', name: 'Tide pool', lv: 7, cost: { coins: 540 }, charm: 0, on: 'floor', w: 1.4, d: 1 },
+  { id: 'tidepool', name: 'Tide pool', lv: 7, cost: { coins: 260, shell: 16 }, charm: 0, on: 'floor', w: 1.4, d: 1 },
   { id: 'whalebench', name: 'Whale bench', lv: 10, cost: { coins: 1500 }, charm: 0, on: 'floor', w: 2.1, d: 1.1 },
   { id: 'carousel', name: 'Cake carousel', lv: 14, cost: { coins: 3900 }, charm: 0, on: 'floor', w: 1.1, d: 1.1 },
   { id: 'nook', name: 'Reading tent', lv: 17, cost: { coins: 7400 }, charm: 0, on: 'floor', w: 1.6, d: 1.25, back: 1.14 },

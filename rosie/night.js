@@ -1,4 +1,4 @@
-// Bedtime. You climb into bed (or nod off wherever you are and somebody carries you home), the day's takings hop out of the jar
+// Bedtime. You climb into bed (or nod off wherever you are and somebody carries you home), the day's takings hop into the jar
 // into your purse, your friends are counted, and you wake up beside your bed.
 // Night.start({ out, sum, dark, over }): game.js says how the day went (sum) and turns the calendar in between; Night.view() is the camera.
 const Night = (() => {
@@ -109,8 +109,8 @@ const Night = (() => {
     const { sum } = on,
       e = $('night');
     e.innerHTML = `<div class="pay"><h2>${G.esc(sum.title)}</h2>
-      <div class="till"><div class="jar">${jar}<b>${G.num(sum.till)}</b></div><i class="to" aria-hidden="true"></i><div class="purse">${purse}<b>${G.num(sum.had)}</b></div></div>
-      <div class="line">${sum.served ? `<span><i data-i="icon:tray:28"></i>${sum.served} served</span>` : '<span><i data-i="icon:moon:28"></i>A quiet day</span>'}${sum.best ? '<span class="best"><i data-i="icon:star:28"></i>Best day yet!</span>' : ''}${sum.mess ? `<span><i data-i="icon:broom:28"></i>Mess cost you ${G.num(sum.mess)}</span>` : ''}${sum.tips ? `<span><i data-i="icon:heart:28"></i>Tips ${G.num(sum.tips.all)}${sum.tips.you < sum.tips.all ? `, yours ${G.num(sum.tips.you)}` : ''}</span>` : ''}${sum.crew.map((c) => `<span class="wage" data-n="${c.n}"><i data-i="staff:${c.id}:40"></i>${c.name ? c.name + ' ' : ''}−${G.num(c.n)}${c.tip ? `<small>+${G.num(c.tip)} tips</small>` : ''}</span>`).join('')}${sum.got.map(([pic, n]) => `<span><i data-i="${pic}:28"></i>+${n}</span>`).join('')}</div>
+      <div class="till"><div class="jar">${jar}<b>0</b><small>Earned today</small></div><div class="purse">${purse}<b>${G.num(sum.had)}</b><small>Your purse</small></div></div>
+      ${sum.owe ? `<p class="owe">Tomorrow’s first ${G.num(sum.owe)} coins go to your helpers.</p>` : ''}<div class="line">${sum.served ? `<span><i data-i="icon:tray:28"></i>${sum.served} served</span>` : '<span><i data-i="icon:moon:28"></i>A quiet day</span>'}${sum.best ? '<span class="best"><i data-i="icon:star:28"></i>Best day yet!</span>' : ''}${sum.mess ? `<span><i data-i="icon:broom:28"></i>Mess cost you ${G.num(sum.mess)}</span>` : ''}${sum.tips ? `<span><i data-i="icon:heart:28"></i>Tips ${G.num(sum.tips.all)}${sum.tips.you < sum.tips.all ? `, yours ${G.num(sum.tips.you)}` : ''}</span>` : ''}${sum.crew.map((c) => `<span class="wage" data-n="${c.n}"><i data-i="staff:${c.id}:40"></i>${c.name ? c.name + ' ' : ''}−${G.num(c.n)}${c.tip ? `<small>+${G.num(c.tip)} tips</small>` : ''}</span>`).join('')}${sum.got.map(([pic, n]) => `<span><i data-i="${pic}:28"></i>+${n}</span>`).join('')}</div>
       ${sum.pals.length ? `<div class="pals">${sum.pals.map((p) => `<div class="${p.n < 0 ? 'sad' : ''}"><i data-i="folk:${p.id}:52"></i><b>${G.esc(p.name)}</b>${heart(p.from)}<em>${p.n > 0 ? '+' : '−'}${Math.abs(p.n)} ♥</em></div>`).join('')}${sum.more ? `<p>and ${sum.more} more</p>` : ''}</div>` : ''}
       ${sum.story ? '' : soon(sum.soon)}<button class="go">${sum.story ? 'A bedtime story' : 'Good morning'}</button>${G.code() ? '<button class="plain" data-code>Copy my save code</button>' : ''}</div>`;
     G.icons(e);
@@ -158,19 +158,19 @@ const Night = (() => {
   }
   function fill() {
     const { sum, n } = on,
-      left = n ? 1 - on.out / n : 0,
       home = n ? on.back / n : 1;
-    on.heap.style.transform = `translateY(${(1 - left * clamp(0.3 + n / 30, 0, 1)) * 74}px)`;
-    on.jar.querySelector('b').textContent = G.num(Math.round(sum.till * left));
-    on.purse.querySelector('b').textContent = G.num(Math.round(sum.had + sum.till * home) - on.wages);
+    // the day once more: its coins rain into the jar. They were yours all along, so the purse only pays the wages
+    on.heap.style.transform = `translateY(${(1 - (n ? home : 0) * clamp(0.3 + n / 30, 0, 1)) * 74}px)`;
+    on.jar.querySelector('b').textContent = G.num(Math.round(sum.till * home));
+    on.purse.querySelector('b').textContent = G.num(Math.max(0, sum.had - on.wages));
   }
   const mid = (e, up) => {
     const r = e.querySelector('svg').getBoundingClientRect();
     return [r.x + r.width / 2, r.y + r.height * up];
   };
   function fly() {
-    const [x, y] = mid(on.jar, 0.2),
-      [x2, y2] = mid(on.purse, 0.32),
+    const [x2, y2] = mid(on.jar, 0.25),
+      [x, y] = [x2 + (on.out % 2 ? -1 : 1) * (30 + Math.random() * 30), y2 - 60],
       e = document.createElement('i');
     e.className = 'coin';
     $('night').append(e);
@@ -220,9 +220,9 @@ const Night = (() => {
       on.back++;
       fill();
       Sound.play('tink', on.back);
-      on.purse.classList.remove('hop');
-      void on.purse.offsetWidth;
-      on.purse.classList.add('hop');
+      on.jar.classList.remove('hop');
+      void on.jar.offsetWidth;
+      on.jar.classList.add('hop');
     }
     coins = coins.filter((c) => c.t < 1);
     if (on.paid || t < on.go) return;

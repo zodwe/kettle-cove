@@ -8,7 +8,8 @@
     // always rounded down: 99,960 must not look like 100k when that is the price
     return n < 1e4 ? n.toLocaleString('en') : n < 1e5 ? (Math.floor(n / 100) / 10).toFixed(1) + 'k' : n < 1e6 ? Math.floor(n / 1e3) + 'k' : (Math.floor(n / 1e4) / 100).toFixed(2) + 'm';
   };
-  const D = Object.fromEntries([...DISHES, ...GRANS].map((d) => [d.id, d])),
+  const SP = Object.fromEntries(SPECIALS.map((d) => [d.id, d])),
+    D = Object.fromEntries([...DISHES, ...GRANS, ...SPECIALS].map((d) => [d.id, d])),
     PROJECT = Object.fromEntries(PROJECTS.map((p) => [p.id, p])),
     REG = Object.fromEntries(FRIENDS.map((r) => [r.id, r])),
     STF = Object.fromEntries(STAFF.map((s) => [s.id, s])),
@@ -81,7 +82,8 @@
     decor: [...Fittings.windows(0), Fittings.step(0)], // and where it stands: { id, x, z, r: quarter turns, or which wall }, on a shelf also s: which, i: which place
     winAt: 0, // the size of the cafe when its first windows were put there
     now: 0, // how much of today has gone
-    till: 0, // what the cafe took today: yours at bedtime
+    till: 0, // what the cafe took today, for the look back at bedtime; the coins themselves are in your purse
+    owe: 0, // wages the purse could not pay last night: the next coins go there first
     mid: 0, // saved while the cafe was open: whoever closes the game then left guests sitting
     lent: [-1, 0], // Finlo's rod: which day, and how many casts it had
     dawn: { pts: {}, got: {}, served: 0, crew: {}, shone: 0, n: 0, glad: 0, just: 0 }, // how things stood this morning, what you gathered since, and who worked; shone: a clean cafe has been paid for today; guests seen off today, how happy all together, and how many perfect plates
@@ -141,7 +143,8 @@
     special: 'coffee',
     study: null, // the recipe being found out, in real time (study.js)
     studied: 0, // and how many there have been
-    bag: { fruit: 0, ground: 0, shell: 0, wood: 0, fish: 0 },
+    bag: { fruit: 0, ground: 0, shell: 0, wood: 0, fish: 0, honey: 0 },
+    batch: {}, // seasonal specials that are cooked: { which: how many plates are left }
     taken: [],
     part: {}, // trees and logs left half done today: { which: what is still on it }
     chatted: [],
@@ -218,6 +221,7 @@
   };
   const merge = (o) => {
     const f = fresh();
+    if (o.owe === undefined && o.till > 0) o.coins = (o.coins || 0) + o.till; // a day's takings used to wait for bedtime
     if (o.extra === undefined && o.seats) o.owed = Object.values(o.seats).filter((n) => n > 1).length;
     // a day or a date that was lost is worked out from what is left of the calendar: a cafe never begins again by itself
     const is = (k) => Number.isFinite(o[k]),
@@ -287,7 +291,8 @@
     if (!CLOTHS.some((c) => c.id === o.cloth)) o.cloth = f.cloth;
     if (!COUNTERS.some((c) => c.id === o.bench)) o.bench = f.bench;
     if (!PETS.some((p) => p.id === o.pet)) o.pet = null;
-    if (!D[o.study?.id]) o.study = null;
+    if (!D[o.study?.id] || SP[o.study.id]) o.study = null;
+    for (const id in o.batch) if (!SP[id] || !(o.batch[id] > 0)) delete o.batch[id];
     o.arms = o.arms.filter((g) => PRESENT[g]).slice(0, 3);
     for (const id in o.bond) BONDS[id] ? (o.bond[id] = { did: -1, gave: -1, ...o.bond[id], knows: { ...o.bond[id]?.knows } }) : delete o.bond[id];
     if (!PET_TOYS.some((x) => x.id === o.care.toy)) o.care.toy = null;
@@ -386,7 +391,7 @@
       cloudT = setTimeout(push, now ? 0 : 4000);
     }
   }
-  // Copies to go back to: the first save of each of the last three days, and one you keep yourself
+  // Copies to go back to: the first save of each of the last three days, and those kept on purpose: the last two, and the cafe that had come furthest
   const Copies = {
     KEY: KEY + '-copies',
     list() {
@@ -412,17 +417,21 @@
       const day = today();
       let L = this.list();
       if (!S.started || (!own && !S.total) || (!own && L.some((c) => !c.own && c.real === day))) return false;
-      L = L.filter((c) => !(own && c.own));
       L.unshift({ name: S.name, day: S.total + 1, at: Date.now(), real: day, own: own ? 1 : 0, save: JSON.stringify(S) });
-      const mine = L.filter((c) => c.own),
+      const all = L.filter((c) => c.own),
+        far = all.slice(2).sort((a, b) => b.day - a.day)[0],
+        mine = [...all.slice(0, 2), ...(far ? [far] : [])],
         auto = L.filter((c) => !c.own).slice(0, 3);
-      try {
-        localStorage.setItem(this.KEY, JSON.stringify([...mine, ...auto]));
-        return true;
-      } catch {
-        return false;
-      }
+      // no room for all of them: the ones the game made by itself go first
+      for (const M of own ? [[...mine, ...auto], mine] : [[...mine, ...auto]])
+        try {
+          localStorage.setItem(this.KEY, JSON.stringify(M));
+          return true;
+        } catch {}
+      return false;
     },
+    // before this cafe makes way for another one
+    before: () => S.started && S.total > 0 && Copies.put(1),
   };
   // A whole game as text, to paste in another browser or on another phone.
   // Safari forgets what a page inside a page saves as soon as it is closed, and the built-in browsers of other apps do too.
@@ -556,9 +565,11 @@
             `${x.name}, day ${x.total + 1}.`,
             'Use that one',
             () => {
+              Copies.before();
               S = x;
               delete S.paintSeason;
               cloudReady = true;
+              asSaved();
               closeAll();
               morning();
             },
@@ -641,7 +652,7 @@
   const popular = (d) => d.season === S.season || WEATHER[weather()].likes === d.kind;
   const price = (id, full = true) => {
     const d = D[id];
-    let p = d.base * (1 + STAR_PRICE * stars(id)) * charm() * setBonus() * (S.year ? 1.25 : 1);
+    let p = SP[id] ? avg() * SPECIAL * (1 + STAR_PRICE * stars(id)) : d.base * (1 + STAR_PRICE * stars(id)) * charm() * setBonus() * (S.year ? 1.25 : 1);
     if (full) {
       if (popular(d)) p *= 1.5;
       if (S.special === id) p *= 1.4;
@@ -654,6 +665,9 @@
       const o = S.menu.filter((id) => S.dish[id]).map((id) => D[id]);
       return o.length ? o : owned().slice(0, 1);
     },
+    // the seasonal special that is on today, while there are plates of it
+    plated = () => (SP[S.special] && S.batch[S.special] > 0 ? SP[S.special] : null),
+    onToday = () => (plated() ? [...onMenu(), plated()] : onMenu()),
     learnt = (id) => {
       S.dish[id] = 1;
       const on = S.menu.length < MENU_MAX && !S.menu.includes(id);
@@ -662,8 +676,8 @@
       return on;
     },
     avg = () => {
-      const o = onMenu();
-      return o.reduce((a, d) => a + price(d.id, false), 0) / o.length;
+      const o = onMenu().filter((d) => !SP[d.id]);
+      return !o.length ? 5 : o.reduce((a, d) => a + price(d.id, false), 0) / o.length;
     };
   const tables = () => Math.min(1 + UPGRADES.filter((u) => u.table && !u.out && S.own[u.id]).length, Room.SIZES[UPGRADES.filter((u) => u.room && S.own[u.id]).length][2]) + UPGRADES.filter((u) => u.out && S.own[u.id]).length + S.extra,
     seatsNow = () => Array.from({ length: tables() }, (_, i) => S.seats[i] || 1).reduce((a, b) => a + b, 0),
@@ -675,7 +689,7 @@
     // whatever is on the menu, what it needs comes out of the cupboard by itself
     setBar = () => {
       for (const id in S.dish) if (!hasKit(id)) S.own[kitOf(id) + 1] = 1; // a recipe from a friend comes with what it needs
-      S.bar = fill(S.bar, S, pans);
+      S.bar = fill(S.bar, plated() ? { ...S, menu: [...S.menu, S.special] } : S, pans);
       if (phase === 'open') for (const c of folk) if (['walk', 'look', 'order'].includes(c.st) && c.dish && !kitsFor(c.dish).length) c.dish = pickDish(); // they fancy something else after all
     };
   // the bank: a tenth grows on every real day, three days at most until somebody looks in; only what the pig holds counts
@@ -702,13 +716,19 @@
       if (L.length) S.shift[role] = L;
       else delete S.shift[role];
     };
-  const jarRate = () => avg() * 10 * (1 + onShift('keep').reduce((n, id) => n + 1.2 * S.staff[id], 0)); // coins an hour while away
+  // what guests leave while you are away: most of it in the first hours, a whole night about as much as a good day at the cafe,
+  // and with night keepers up to three times that (measured with tools/econ.js)
+  const AWAY = 24, // plates in eight hours
+    awayPay = (h) => Math.round((avg() * AWAY * (1 - Math.exp(-h / 2.5)) * Math.min(3, 1 + 0.35 * onShift('keep').reduce((n, id) => n + S.staff[id], 0))) / (1 - Math.exp(-8 / 2.5)));
   function earn(n) {
     n = Math.round(n);
-    if (phase === 'open') (run.coins += n), (S.till += n); // in the jar until you go to bed
-    else S.coins += n;
+    if (phase === 'open') (run.coins += n), (S.till += n); // what the cafe took today, looked back on at bedtime
+    // yours at once; only what the helpers still get from last night goes to them first
+    const back = Math.min(S.owe, Math.max(0, n));
+    S.owe -= back;
+    S.coins += n - back;
     hud();
-    const c = $(phase === 'open' ? 'till' : 'coins');
+    const c = $('coins');
     c.classList.remove('pop');
     void c.offsetWidth;
     c.classList.add('pop');
@@ -746,7 +766,7 @@
     Sound.play('buy');
     return true;
   }
-  const matName = (k) => ({ fruit: 'fruit', ground: 'wild finds', shell: 'shells', wood: 'wood', fish: 'fish' })[k];
+  const matName = (k) => ({ fruit: 'fruit', ground: 'wild finds', shell: 'shells', wood: 'wood', fish: 'fish', honey: 'honeycombs' })[k];
   const costHtml = (cost) =>
     `<span class="cost${dealNow() && parts(cost).some(([k]) => k === 'coins') ? ' deal' : ''}">${parts(cost)
       .map(([k, n]) => `<b class="${have(k) < n ? 'short' : ''}"><i data-i="icon:${k === 'coins' ? 'coin' : k}:20"></i>${num(n)}</b>`)
@@ -783,7 +803,7 @@
   // Gather shows the shiny ones before they are picked, and says so here; left out, chance decides
   // times: a big fish is worth several
   function harvest(kind, rare = Math.random() < shinyOdds(kind), times = 1) {
-    const n = gain(kind, haul(kind) * times * (rare ? 3 : 1));
+    const n = gain(kind, kind === 'honey' ? 1 : haul(kind) * times * (rare ? 3 : 1));
     if (rare) parcelFor('icon:' + itemPic(kind, S.season), 'You found a shiny one');
     return { n, rare };
   }
@@ -1064,7 +1084,7 @@
     }
     if (weather() === 'rain') S.seenRain = true;
     fishNews();
-    if (!onMenu().some((d) => d.id === S.special)) S.special = onMenu()[0].id;
+    if (!onToday().some((d) => d.id === S.special)) S.special = onMenu()[0].id;
     Town.newDay();
     digSpot();
     granShow();
@@ -1809,7 +1829,7 @@
       S.dug.dry = lucky ? 0 : S.dug.dry + 1;
       Dig.show(null);
       if (lucky) return treasure(rnd(L).id);
-      const n = Math.round(avg() * 8); // there is something every day, so a little less than when some days had nothing
+      const n = Math.round(avg() * 5); // there is something every day, so less than a morning at the cafe
       earn(n);
       Sound.play('find');
       burst(x, py, '#ffd24d', 20);
@@ -2217,6 +2237,11 @@
       });
     later(2.3, up);
   }
+  // another cafe was put in place of this one: you look and dress as you did there
+  function asSaved() {
+    wearNow(S);
+    Town.dress();
+  }
   function looks() {
     LOOK.me = mine();
     Town.dress();
@@ -2416,6 +2441,34 @@ let n = 0;
     if (best || passing) say(c.b, passing ? hint[told] : 'Best plate on this coast!', 5.2);
     return best || passing;
   }
+  // what is in the bag, by its name: 'mushrooms'
+  const findName = (k, n = 2) => FIND_NAMES[k][FIND_NAMES[k].length > 1 ? S.season : 0][n === 1 ? 0 : 1];
+  // the seasonal specials you could make now: only with something to make them on, and once there has been time to gather
+  const specialsNow = () => (S.total < 2 ? [] : SPECIALS.filter((d) => (d.season === undefined || d.season === S.season || S.batch[d.id] > 0) && hasKit(d.id) && (d.takes !== 'fish' || S.tool.rod) && (d.takes !== 'honey' || S.bag.honey || S.batch[d.id] || S.made[d.id])));
+  function seasonal() {
+    const L = specialsNow();
+    if (!L.length) return '';
+    return `<h3 class="sec">Or a seasonal special</h3><div class="extra">${L.map((d) => {
+      const left = S.batch[d.id] || 0,
+        got = have(d.takes),
+        ok = left > 0 || got >= d.n,
+        pic = `<i data-i="icon:${itemPic(d.takes, S.season)}:24"></i>`;
+      return `<button data-sp="${d.id}" aria-pressed="${d.id === S.special}" ${ok ? '' : 'disabled'} aria-label="${d.name}"><i data-i="food:${d.id}:58"></i><span><b>${d.name}</b><small>${left ? `${left} ${left > 1 ? 'plates' : 'plate'} left` : `${pic}${d.n} ${d.n > 1 ? 'make' : 'makes'} ${d.plates} plates`}</small></span><em>${ok ? `<i data-i="icon:coin:20"></i>${num(price(d.id, false) * (popular(d) ? 1.5 : 1))}` : `${pic}${got}/${d.n}`}</em></button>`;
+    }).join('')}</div>`;
+  }
+  // what the chosen special takes comes out of the bag when the door opens
+  function cookSpecial() {
+    const d = SP[S.special];
+    if (!d) return;
+    if (!(S.batch[d.id] > 0)) {
+      if (have(d.takes) < d.n) return void (S.special = onMenu()[0].id);
+      S.bag[d.takes] -= d.n;
+      S.batch[d.id] = d.plates;
+      later(1.2, () => toast(`${d.name}: ${d.plates} plates are ready to order`, 'food:' + d.id));
+    }
+    setBar();
+    Room.kits(S.bar, S.tint);
+  }
   // before opening: pick the special by its picture, and go
   function morningCard() {
     const why = (d) => (d.season === S.season ? 's-' + S.season : 'w-' + weather());
@@ -2426,7 +2479,7 @@ let n = 0;
       (d) =>
         `<button data-sp="${d.id}" aria-pressed="${d.id === S.special}" aria-label="${d.name}${popular(d) ? ', popular today' : ''}"><i data-i="food:${d.id}:62"></i>${popular(d) ? `<em><i data-i="icon:${why(d)}:26"></i></em>` : ''}<span><i data-i="icon:coin:18"></i>${num(price(d.id, false) * (popular(d) ? 1.5 : 1))}</span></button>`,
     )
-    .join('')}</div>
+    .join('')}</div>${seasonal()}
   ${S.total ? `<div class="desk">${[['menu', 'Recipes', 'icon:book'], ['staff', 'Staff', 'staff:pip']].map(([k, n, i]) => (k === 'staff' && !staffUp() ? '' : `<button data-page="${k}"${navDot[k] ? ' class="dot"' : ''}><i data-i="${i}:34"></i>${n}</button>`)).join('')}<button id="decorate"><i data-i="icon:sofa:34"></i>Decorate</button></div>` : ''}
   <div class="two"><button class="side" id="stroll" aria-label="Not yet"><i data-i="icon:close:34"></i></button><button class="go" id="open">Open</button></div>`);
     $('card').onclick = (e) => {
@@ -2451,6 +2504,7 @@ let n = 0;
     // standing at your own front door you walk in through it
     if (walk && swings() && !Doors.busy && !inside(Town.you.x) && Doors.play('cafe', 'in', Town.you, () => (Doors.finish(), openCafe()))) return void ((dest = onArrive = null), (view.close = T + 1.6));
     Doors.finish();
+    cookSpecial();
     phase = 'open';
     walk = false;
     bench = null;
@@ -2628,7 +2682,9 @@ let n = 0;
   }
   const pickDish = () => {
     // most of them fancy something that can be made right away
-    const all = onMenu(),
+    // no more of the seasonal special than there are plates of it
+    const sold = plated() && folk.filter((c) => c.dish === S.special && ['walk', 'look', 'talk', 'order', 'cook'].includes(c.st)).length >= S.batch[S.special],
+      all = sold ? onMenu() : onToday(),
       idle = all.filter((d) => folk.filter((c) => ['walk', 'look', 'order', 'cook'].includes(c.st) && kitOf(c.dish) === kitOf(d.id)).length < kitsFor(d.id).length),
       o = idle.length && Math.random() < 0.7 ? idle : all;
     const w = o.map((d, i) => (1 + i * 0.5) * (d.id === S.special ? 3 : 1) * (d.season === S.season ? 1.5 : 1));
@@ -2767,6 +2823,14 @@ let n = 0;
     icons(e);
     Bubbles.add('paid', b, 3.6, 'paid' + (lucky ? ' lucky' : ''), e);
   }
+  // one plate of a seasonal special less; after the last one the best of the menu is the special again
+  function lastPlate(id) {
+    S.batch[id] = (S.batch[id] || 0) - 1;
+    if (S.batch[id] > 0) return;
+    delete S.batch[id];
+    toast(`${D[id].name}: sold out!`, 'food:' + id);
+    if (S.special === id) (S.special = onMenu()[0].id), board();
+  }
   function serve(c, L, staff) {
     const i = L.findIndex((p) => p.dish === c.dish);
     if (i < 0) return false;
@@ -2780,11 +2844,7 @@ let n = 0;
     const perfect = plate.q === 2,
       quick = c.w < 17 ? 1 : c.w < 34 ? 0.6 : 0.15;
     if (!staff) flow = perfect ? Math.min(15, flow + 1) : flow >> 1;
-    // something fresh from the bag goes in, and the guest pays for it
-    const uses = D[c.dish].uses,
-      good = Math.min(FRESH_MAX, S.bag[uses]);
-    S.bag[uses] -= good;
-    let p = price(c.dish) * (1 + FRESH * good) * [1, 1.35, 1.9][plate.q] * plate.m * FAIR * (1 + 0.03 * flow) * (c.lucky ? 5 : 1);
+    let p = price(c.dish) * [1, 1.35, 1.9][plate.q] * plate.m * FAIR * (1 + 0.03 * flow) * (c.lucky ? 5 : 1);
     p = Math.max(1, Math.round(p));
     c.st = 'eat';
     c.t = 0;
@@ -2802,10 +2862,10 @@ let n = 0;
     addXp(XP.serve + (perfect ? XP.perfect : 0));
     bump('serve');
     if (c.dish === S.special) bump('special');
+    if (SP[c.dish]) lastPlate(c.dish);
     const [x, y] = spot(c);
     c.gold = perfect;
     c.staff = staff;
-    if (good) later(0.5, () => emote(c.b, 'icon:' + itemPic(uses, S.season), 1.1));
     Town.plate(c, staff);
     if (perfect) {
       run.perfect++;
@@ -3118,7 +3178,7 @@ let n = 0;
     buzz(12);
   }
   // Tips: for a good visit, and for how much they like you. Shared equally between you and whoever works with you.
-  const FAIR = 1.09, // speed and a clean floor are thanked with the tip, not on the bill
+  const FAIR = 1.35, // a guest served is worth more than a coin found; speed and a clean floor are thanked with the tip, not on the bill
     likes = (c) => clamp(c.reg ? 0.3 + (S.told[c.reg.id] || 0) * 0.175 : c.who ? 0.2 + (S.guest.visits[c.who] || 0) * 0.1 : 0.2 + coveLevel() * 0.01, 0, 1),
     tipOf = (c) => (c.visit < 0.3 ? 0 : Math.round(c.pay * 0.34 * c.visit * (0.4 + 0.6 * likes(c) + (c.chat ? 0.15 : 0)) + 0.3)),
     tipsToday = () => (S.dawn.tips ||= { all: 0, you: 0, by: {} });
@@ -4090,7 +4150,7 @@ let n = 0;
         ? 'Serve a guest to earn stars'
         : good > 2
           ? 'A perfect day!'
-          : ['Next time: serve a little sooner', 'Next time: wait for the gold ring', 'Next time: wipe before you close'][won3.indexOf(false)],
+          : ['Next time: serve a little sooner', 'Next time: gold on every tap', 'Next time: wipe before you close'][won3.indexOf(false)],
       up = coveLevel() > (run.lv || 1),
       from = up ? 0 : clamp((run.xp - XP_TO[coveLevel()]) / LEVEL_XP(coveLevel()), 0, 1);
     card(`<div class="rate" aria-label="${good} of 3 stars">${['Happy guests', 'Good cooking', 'Clean cafe'].map((t, i) => `<div class="${won3[i] ? 'on' : ''}"><span class="${won3[i] ? 'on' : ''}" style="--i:${i}"><i data-i="icon:star:62"></i></span><b>${t}</b>${i === 1 && fed ? `<small>Just right: ${D1.just} of ${fed}</small>` : ''}</div>`).join('')}</div><p class="justs">${next}</p>
@@ -4179,7 +4239,7 @@ let n = 0;
     if (away || Nest.here(Town.you.x)) return go();
     doorway(1, 'home', go);
   }
-  // the jar goes into your purse, and the day is looked back on
+  // the day is looked back on; what it brought is in your purse already
   function takings() {
     const { pts, got, served, crew = {} } = S.dawn,
       till = S.till,
@@ -4191,22 +4251,27 @@ let n = 0;
       sum = {
         title: `${SEASONS[S.season].name} ${S.dayIn + 1}`,
         till,
-        had: S.coins,
+        had: S.coins, // the takings are in there
         served: S.served - served,
         best: till > S.best && S.best > 0,
         got: Object.entries(got).filter(([, n]) => n > 0).map(([k, n]) => ['icon:' + itemPic(k, S.season), n]),
         pals: L.sort((a, b) => Math.abs(b.n) - Math.abs(a.n)).slice(0, 3).map(({ r, n }) => ({ id: r.id, name: r.name, n, from: part(r.id, pts[r.id] || 0), to: part(r.id, S.pts[r.id] || 0) })),
         more: Math.max(0, L.length - 3),
       };
-    // wages come out of the jar, then out of the purse, and never leave you owing anything
+    // wages come out of the purse. What it cannot pay comes first out of what you earn next, so spending early saves nothing,
+    // but never more than one evening's wages: nobody starts the day deep in debt
     for (const id of onShift('keep')) crew[id] = 1;
-    let left = till + S.coins;
+    let left = S.coins,
+      due = 0;
     sum.crew = Object.keys(crew).filter((id) => S.staff[id]).map((id) => {
-      const n = Math.min(left, Math.round(wageOf(STF[id]) * Math.min(1, crew[id] || 0)));
+      const n = Math.round(wageOf(STF[id]) * Math.min(1, crew[id] || 0));
+      due += n;
       left -= n;
       return { id, n };
     }).filter((x) => x.n);
-    S.coins = left;
+    S.owe = Math.min(due, S.owe + Math.max(0, -left));
+    S.coins = Math.max(0, left);
+    sum.owe = S.owe;
     sum.mess = S.dawn.mess || 0;
     Object.assign(sum, bedtime());
     S.best = Math.max(S.best, till);
@@ -4241,7 +4306,8 @@ let n = 0;
     return `${((h + 11) % 12) + 1} ${h < 12 ? 'in the morning' : h < 18 ? 'in the afternoon' : 'in the evening'}`;
   };
   const whoIs = (id) => (REG[id] || KEEPERS.find((k) => k.id === id)).name;
-  const wageOf = (s) => Math.round((s.wage * 1.25 ** Math.max(0, (S.staff[s.id] || s.skill) - s.skill)) / 5) * 5;
+  const PAY = 0.5, // half of what data.js says: at full pay a cafe with helpers earned a quarter less than one without
+    wageOf = (s) => Math.round((PAY * s.wage * 1.25 ** Math.max(0, (S.staff[s.id] || s.skill) - s.skill)) / 5) * 5;
   const newDayToast = () => toast(S.dayIn === DAYS_PER_SEASON - 1 ? `${SEASONS[S.season].fest} tonight!` : `${SEASONS[S.season].name} ${S.dayIn + 1}`, 'icon:' + (S.dayIn ? 'w-' + weather() : 's-' + S.season));
   // the same without the pictures, for tests
   function nextDay() {
@@ -4315,10 +4381,10 @@ let n = 0;
     }
     out ||=
       k === 'gold'
-        ? coins(30, 'Treasure!', 'icon:coin:64')
+        ? coins(24, 'Treasure!', 'icon:coin:64')
         : k === 'mid'
-          ? coins(8, 'A purse!', 'icon:coin:56')
-          : coins(4, 'Pocket change', 'icon:coin:46');
+          ? coins(6, 'A purse!', 'icon:coin:56')
+          : coins(3, 'Pocket change', 'icon:coin:46');
     if (k === 'find' || k === 'stuff') out.from = sender(); // friends never send money
     out.why = why;
     Sound.play(k === 'gold' ? 'bell' : k === 'small' ? 'serve' : 'find');
@@ -4554,7 +4620,7 @@ let n = 0;
     toastT = setTimeout(() => e.classList.remove('on'), toastFor + 700);
   }
   $('coins').append(icon('icon', 'coin', 26), document.createElement('span'));
-  $('till').append(icon('icon', 'moon', 20), document.createElement('span'));
+  $('till').append(icon('icon', 'tray', 20), document.createElement('span'));
   // the clock: a wheel with the sun on one side and the moon on the other turns behind a little window. The day starts at 7 in the morning; the cafe closes at 9.
   const CLOCK = `<i class="sky"><u></u><s><svg viewBox="-50 -50 100 100"><g class="sun"><path d="M0-45l4 8h-8zM11-41l0 8-7-4zM-11-41l7 4-7 4z"/><circle cy="-31" r="9"/><path class="f" d="M-3.5-32v1.6M3.5-32v1.6M-2.6-28.2q2.6 2.4 5.2 0"/></g><g class="moon" transform="rotate(180)"><path d="M4-40a10 10 0 1 0 5 13 8 8 0 0 1-5-13z"/><path class="f" d="M-3-31q1.4 1.2 2.6 0M-2.4-26.6q1.6 1.2 3.2 0"/></g></svg></s><svg class="sea" viewBox="0 0 84 14" preserveAspectRatio="none"><path d="M0 6q7-5 14 0t14 0 14 0 14 0 14 0 14 0V14H0z"/></svg></i><b><span></span></b>`,
     DUSK = [[0, '#ffd9a8'], [0.08, '#a9e0ee'], [0.42, '#8fd3ee'], [0.54, '#ffc48a'], [0.62, '#c98bb0'], [0.7, '#4c5599'], [1, '#2a3270']];
@@ -4578,16 +4644,16 @@ let n = 0;
   }
   let goalWas = '';
   function hud() {
-    const k = [S.coins, S.till, S.xp | 0, S.season, S.dayIn, S.year, S.paintSeason, S.special, phase, ...Object.values(S.bag), S.task.cafe?.v, S.task.town?.v, S.finlo, S.letter?.to, S.study?.id, ...[S.own, S.dish, S.pets, S.staff, S.town, S.tool].map((o) => Object.values(o).join('')), Gran.at, Study.done(S.study), S.contest?.mine, S.pet, fedNow(), sipNow(), gigOn(), eclDay() && clock < NOON * DAY_LEN].join(); // and all that can put a goal on the strip
+    const k = [S.coins, S.owe, S.xp | 0, S.season, S.dayIn, S.year, S.paintSeason, S.special, phase, ...Object.values(S.bag), S.task.cafe?.v, S.task.town?.v, S.finlo, S.letter?.to, S.study?.id, ...[S.own, S.dish, S.pets, S.staff, S.town, S.tool].map((o) => Object.values(o).join('')), Gran.at, Study.done(S.study), S.contest?.mine, S.pet, fedNow(), sipNow(), gigOn(), eclDay() && clock < NOON * DAY_LEN].join(); // and all that can put a goal on the strip
     tellTime();
     if (k === hudWas) return;
     hudWas = k;
     $('coins').lastChild.textContent = num(S.coins);
-    $('till').hidden = !S.till;
-    $('till').lastChild.textContent = '+' + num(S.till);
+    $('till').hidden = !S.owe;
+    $('till').lastChild.textContent = '−' + num(S.owe);
     $('level').textContent = coveLevel();
     $('level').style.setProperty('--p', levelPart() * 100 + '%');
-    $('purse').setAttribute('aria-label', `Cove level ${coveLevel()}, ${num(S.coins)} coins${S.till ? `, and ${num(S.till)} more at bedtime` : ''}`);
+    $('purse').setAttribute('aria-label', `Cove level ${coveLevel()}, ${num(S.coins)} coins${S.owe ? `, and ${num(S.owe)} still to pay in wages` : ''}`);
     const se = S.paintSeason ?? S.season,
       d = $('dayBtn');
     if (d.dataset.s !== '' + se) {
@@ -4721,7 +4787,6 @@ let n = 0;
     x.pic ? x.pic : x.on ? 'decor:' + x.id : WALLS.includes(WALLS.find((w) => w.name === x.name)) ? 'wall:' + x.id : FLOORS.some((w) => w.name === x.name) ? 'floor:' + x.id : COUNTERS.includes(x) || COUNTERS.some((w) => w.name === x.name) ? 'bench:' + x.id : TOOLS[x.id] ? 'icon:t-' + x.id : x.perk ? 'pet:' + x.id : x.slot ? 'wear:' + x.id : CLOTHS.includes(CLOTHS.find((c) => c.id === x.id && c.name === x.name)) ? 'cloth:' + x.id : D[x.id]?.name === x.name ? 'food:' + x.id : STF[x.id] ? 'staff:' + x.id : PROJECTS.some((p) => p.id === x.id) ? 'icon:p-' + x.id : 'icon:u-' + x.id;
   // one picture card: a picture, a name, one number, one button
   // the ingredient of a dish, and what a plate earns more with it
-  const freshRow = (d) => `<span class="uses ${S.bag[d.uses] > 0 ? 'on' : ''}"><i data-i="icon:${d.uses}:24"></i>${S.bag[d.uses] > 0 ? '+' + Math.round(FRESH * 100 * Math.min(FRESH_MAX, S.bag[d.uses])) + '% extra' : 'Optional: +10%'}</span>`;
   const tile = (i, name, mid, btn, cls = '') => `<div class="tile ${cls}"><i data-i="${i}"></i><h3>${name}</h3>${mid || ''}${btn || ''}</div>`,
     starRow = (n, say = 'stars') => `<span class="star" aria-label="${n} of 5 ${say}">${pips(n)}</span>`,
     barOf = (v, cls = '') => `<div class="bar ${cls}"><i style="width:${clamp(v, 0, 1) * 100}%"></i></div>`,
@@ -5017,6 +5082,20 @@ let n = 0;
   const recipeTiles = (t, L, f) => (L.length ? `<h3 class="sec">${t}</h3><div class="tiles">${L.map(f).join('')}</div>` : '');
   // a recipe that nothing of yours could make: where to find what does
   const kitFirst = (d) => `<small>Made with ${/^[aeio]/.test(kitWord(d.id)) ? 'an' : 'a'} ${kitWord(d.id)}</small>` + (shown2('cafe') ? useBtn('data-shop="work.stoves"', 'See the shop') : '<span class="lock">Soon in the shop</span>');
+  // on the recipe page: this season's specials with what they take, then everything you have gathered and what it is good for
+  function specialTiles() {
+    if (S.total < 2) return '';
+    const L = SPECIALS.filter((d) => (d.season === undefined || d.season === S.season) && (d.takes !== 'fish' || S.tool.rod)),
+      USE = { shell: 'For shell lamps, wreaths and wind chimes', wood: 'For barrels and the wooden gull' }, // sold among the furniture
+      use = (k) => {
+        const d = L.find((x) => x.takes === k);
+        return d ? `For ${d.name.toLowerCase()}` : USE[k] || (k === 'ground' ? 'For a frame of pressed flowers' : 'Friends like them as a present');
+      };
+    return `<h3 class="sec">Seasonal specials</h3><p class="note">Pick one when you open the cafe.</p><div class="tiles">${L.map((d) => {
+      const ok = hasKit(d.id);
+      return tile(`food:${d.id}:100`, d.name, `<span class="uses ${have(d.takes) >= d.n ? 'on' : ''}"><i data-i="icon:${itemPic(d.takes, S.season)}:24"></i>${Math.min(have(d.takes), d.n)}/${d.n} for ${d.plates} plates</span>`, ok ? `<span class="worth"><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>` : `<span class="lock">Needs ${/^[aeiou]/.test(kitWord(d.id)) ? 'an' : 'a'} ${kitWord(d.id)}</span>`, ok ? '' : 'locked');
+    }).join('')}</div><h3 class="sec">Your finds</h3><div class="finds">${Object.keys(FIND_NAMES).filter((k) => S.bag[k] > 0).map((k) => `<div><i data-i="icon:${itemPic(k, S.season)}:34"></i><b>${num(S.bag[k])}</b><span>${findName(k, S.bag[k])}<small>${use(k)}</small></span></div>`).join('') || '<p class="note">Nothing yet. Have a look round town!</p>'}</div>`;
+  }
   const menuBtn = (id) => (S.menu.includes(id) ? onNow('On the menu') : useBtn(`data-serve="${id}"`, 'Put on menu'));
   // where the letter you carry has to go: to somebody out in town, or to a shop
   const postTo = () => {
@@ -5117,9 +5196,9 @@ let n = 0;
         (d) => {
           const n = stars(d.id),
             from = STAR_AT[n - 1] || 0;
-          return tile(`food:${d.id}:100`, d.name, freshRow(d) + starRow(n) + (n < 5 ? barOf(((S.made[d.id] || 0) - from) / (STAR_AT[n] - from)) : ''), `<span class="worth"><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${menuBtn(d.id)}`, S.menu.includes(d.id) ? 'on' : '');
+          return tile(`food:${d.id}:100`, d.name, starRow(n) + (n < 5 ? barOf(((S.made[d.id] || 0) - from) / (STAR_AT[n] - from)) : ''), `<span class="worth"><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${menuBtn(d.id)}`, S.menu.includes(d.id) ? 'on' : '');
         },
-      )}${S.gran.clue < 0 ? '' : `<h3 class="sec">Uncle Zak’s recipes</h3><div class="tiles">${GRANS.map((d, i) => (S.gran.found[i] ? tile(`food:${d.id}:100`, d.name, `<small>${Gran.PAGES[i].note}</small>${starRow(stars(d.id))}`, `<span class="worth"><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${menuBtn(d.id)}`, S.menu.includes(d.id) ? 'on' : '') : tile(`icon:s-${d.season}:84`, 'Still hidden', i === S.gran.clue ? `<small>${Gran.PAGES[i].where}</small>` : '', '', 'locked'))).join('')}</div>`}`,
+      )}${specialTiles()}${S.gran.clue < 0 ? '' : `<h3 class="sec">Uncle Zak’s recipes</h3><div class="tiles">${GRANS.map((d, i) => (S.gran.found[i] ? tile(`food:${d.id}:100`, d.name, `<small>${Gran.PAGES[i].note}</small>${starRow(stars(d.id))}`, `<span class="worth"><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${menuBtn(d.id)}`, S.menu.includes(d.id) ? 'on' : '') : tile(`icon:s-${d.season}:84`, 'Still hidden', i === S.gran.clue ? `<small>${Gran.PAGES[i].where}</small>` : '', '', 'locked'))).join('')}</div>`}`,
     ],
     // one stand of a shop, beside the room
     shelf: (id) => {
@@ -5575,7 +5654,7 @@ let n = 0;
       else if (M.length < 2) return toast('Keep one dish on!', 'icon:cup');
       else M.splice(at, 1);
       swapIn = null;
-      if (!onMenu().some((x) => x.id === S.special)) S.special = onMenu()[0].id;
+      if (!onToday().some((x) => x.id === S.special)) S.special = onMenu()[0].id;
       setBar();
       Sound.play('tink', 3);
       save();
@@ -5807,7 +5886,7 @@ let n = 0;
       S.gift.last = today();
       Sound.play('bell');
       if (g.k === 'coins') {
-        const n = Math.round(avg() * 15 * g.n);
+        const n = Math.round(avg() * 8 * g.n);
         earn(n);
         won = { i: 'icon:coin:56', t: g.t, s: num(n) + ' coins' };
       } else if (g.k === 'box') {
@@ -5840,11 +5919,13 @@ let n = 0;
     } else if ('back' in d) {
       const c = Copies.list()[d.back];
       if (!c) return;
-      return ask('Go back?', `${c.name}, day ${c.day}. What you did since then will be gone.`, 'Go back', () => {
+      return ask('Go back?', `${c.name}, day ${c.day}. A copy of the cafe you have now is kept.`, 'Go back', () => {
         const x = readSave(c.save);
         if (!x) return toast('That copy cannot be read.');
+        Copies.before();
         S = x;
         S.last = Date.now();
+        asSaved();
         gemQ.length = news.length = 0; // cards for what this copy may not have
         closeAll();
         clearFolk();
@@ -5855,13 +5936,15 @@ let n = 0;
     } else if ('reset' in d) {
       return ask(
         'Start over?',
-        'Your cafe will be gone for good.',
+        S.total > 0 ? 'A copy of this cafe is kept in the settings.' : 'Your cafe will be gone for good.',
         'Start over',
         () => {
           const n = S.name;
+          Copies.before();
           S = fresh();
           S.name = n;
           S.started = true;
+          asSaved();
           owed = gemQ.length = news.length = 0; // what still waited to be handed over belonged to the old cafe
           waits = false;
           closeAll();
@@ -5933,9 +6016,11 @@ let n = 0;
         const x = await Code.read($('code').value);
         if (!x) return look(1);
         const use = () => {
+          Copies.before();
           S = x;
           delete S.paintSeason;
           S.last = Date.now();
+          asSaved();
           endTalk();
           if (phase === 'title') {
             lastSeen = S.last;
@@ -5950,7 +6035,7 @@ let n = 0;
           if (phase !== 'title') toast('Here you are again!', 'icon:star', 1);
         };
         if (phase === 'title' && !S.started) return use();
-        ask('Use this one?', `${x.name}, day ${x.total + 1}. The cafe you have here will be gone.`, 'Use it', use, 'Stay here');
+        ask('Use this one?', `${x.name}, day ${x.total + 1}. A copy of the cafe you have here is kept.`, 'Use it', use, 'Stay here');
       };
     };
     look();
@@ -6330,12 +6415,15 @@ let n = 0;
     },
     // something reached the player's arms: into the bag, with a note that climbs while the picking goes on
     award(kind, shiny) {
-      const { n } = harvest(kind, shiny),
-        u = this.you;
+      const had = have(kind),
+        { n } = harvest(kind, shiny),
+        u = this.you,
+        dish = specialsNow().find((d) => d.takes === kind && had < d.n && have(kind) >= d.n);
+      if (dish) later(0.8, () => toast(`Enough for ${dish.name.toLowerCase()}!`, 'food:' + dish.id)); // what it is good for, the moment it is
       streak = T - streakT < 7 ? streak + 1 : 1;
       streakT = T;
       const five = streak % 5 === 0;
-      if (five) gain(kind, 1);
+      if (five && kind !== 'honey') gain(kind, 1);
       Sound.play('pick', streak, five);
       const [x, y] = World.project(u.x, u.y + 1.5, u.z);
       if (shiny) {
@@ -6345,7 +6433,7 @@ let n = 0;
         emote(u, 'icon:parcel');
       }
       buzz(shiny ? [18, 40, 34] : five ? 22 : 10);
-      float(x + (streak % 2 ? 22 : -22), y - 6, '+' + (n + (five ? 1 : 0)), five || shiny ? '#ffe27a' : '#fff', five || shiny ? 28 : 22);
+      float(x + (streak % 2 ? 22 : -22), y - 6, '+' + (n + (five && kind !== 'honey' ? 1 : 0)), five || shiny ? '#ffe27a' : '#fff', five || shiny ? 28 : 22);
       wings.push({ kind, x, y, t: 0, five, c: (wingPic[kind + S.season] ||= icon('icon', itemPic(kind, S.season), 40)) });
       saveSoon = 1.2;
     },
@@ -6939,7 +7027,7 @@ let n = 0;
     if (dirty || grown !== World.grown) {
       dirty = false;
       World.grown = grown;
-      S.bar = fill(S.bar, S, pans); // a bigger room has a longer counter
+      S.bar = fill(S.bar, plated() ? { ...S, menu: [...S.menu, S.special] } : S, pans); // a bigger room has a longer counter
       World.setTown?.(S.town, (id) => S.town[id] > 0 || (PROJECT[id].lv <= coveLevel() + 2 && knows(PROJECT[id])));
       const rooms = UPGRADES.filter((u) => u.room && S.own[u.id]).length;
       if (S.winAt !== rooms) (S.decor = Fittings.moved(S.decor, S.winAt, rooms)), (S.winAt = rooms);
@@ -6968,13 +7056,14 @@ let n = 0;
       painted = '';
     }
     Room.kits(S.bar, S.tint);
-    Room.menu(onMenu().map((d) => ({ id: d.id, name: d.name, price: num(price(d.id, false)), stars: Math.min(5, stars(d.id)), best: d.id === S.special && onMenu().length > 1 })));
+    board();
     yield;
     if (key !== painted) {
       painted = key;
       World.setEnv({ season: s, weather: wt, t, day: S.dayIn, was: wt === weather() ? WEATHER_BY_SEASON[S.season][S.dayIn - 1] : '' });
     }
   }
+  const board = () => Room.menu([...(plated() ? [plated()] : []), ...onMenu()].slice(0, 4).map((d) => ({ id: d.id, name: d.name, price: num(price(d.id, false)), stars: Math.min(5, stars(d.id)), best: d.id === S.special && onMenu().length > 1 }))); // the slate on the wall
   const tags = new Map();
   // one press of a bubble counts once, whichever event brought the news that the finger is gone
   function press(e) {
@@ -9078,7 +9167,7 @@ let n = 0;
     const N = S.next,
       day = N.day && N.day !== today(),
       h = Math.min(8, gone + owed),
-      n = h < 0.08 ? 0 : Math.round(jarRate() * h),
+      n = h < 0.08 ? 0 : awayPay(h),
       L = [],
       row = (pic, t, s) => L.push(`<div class="back"><i data-i="${pic}:64"></i><span><b>${t}</b>${s}</span></div>`);
     owed = 0;
@@ -9112,7 +9201,7 @@ let n = 0;
     }
     if (h >= 0.08 && Study.done(S.study)) (rang = S.study.id), row('icon:tray', 'Your new recipe is ready!', 'It’s waiting under its lid.');
     if (n < 1 && !L.length) return;
-    if (n > 0) (S.last = Date.now()), phase === 'open' ? ((run.coins += n), (S.till += n)) : (S.coins += n); // yours at once, seen after the tap
+    if (n > 0) (S.last = Date.now()), (S.coins += n); // yours at once, seen after the tap
     save();
     talk(
       `${L.join('')}${n > 0 ? `<p class="jar"><i data-i="icon:coin:34"></i>${num(n)} that guests left while you were away</p>` : ''}<button class="go">${end ? 'Read the letter' : 'Lovely'}</button>`,
@@ -9595,6 +9684,7 @@ let n = 0;
         get jobs() { return jobs; },
         set soil(v) { soil = v; },
         openCafe,
+        morningCard,
         evening,
         sleep, num, sitOn,
         // to bed from wherever you are (tests)
@@ -9645,6 +9735,10 @@ let n = 0;
         closeSheet,
         stars,
         avg,
+        awayPay,
+        earn,
+        hud,
+        wageOf,
         goals,
         gain,
         harvest,
