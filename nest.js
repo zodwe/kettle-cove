@@ -338,6 +338,20 @@ const Nest = (() => {
     }
   }
   // what is under the finger: a treasure, a thing to use, or a bit of floor
+  // the shelf itself, empty or not: anywhere between its ends and its boards
+  function onShelf(px, py) {
+    const p = kind('gems');
+    if (!p) return false;
+    const w = wide() / 2 + 0.1,
+      C = [];
+    for (const u of [-w, w]) for (const v of [0, 0.44]) for (const y of big ? [0, boardY(GROW[big][1]) + 0.2] : [0.95, 1.95]) {
+      const [x, z] = off(p, u, v);
+      C.push(World.project(OX + x, y, z));
+    }
+    const X = C.map((c) => c[0]),
+      Y = C.map((c) => c[1]);
+    return px > Math.min(...X) && px < Math.max(...X) && py > Math.min(...Y) && py < Math.max(...Y);
+  }
   function at(px, py) {
     let best = null,
       bd = 1;
@@ -348,6 +362,7 @@ const Nest = (() => {
     };
     const step = Math.abs(World.project(OX + 0.32, 1.5, 0.3)[0] - World.project(OX, 1.5, 0.3)[0]);
     for (const q of items) see(q.x, q.y + 0.24, q.z, Math.max(20, step), { gem: q });
+    if (!best && onShelf(px, py)) return { spot: SPOTS.find((s) => s.id === 'gems') };
     for (const s of SPOTS) if (s.on && s.r) see(s.x, s.y, s.z, s.r, { spot: s });
     return best;
   }

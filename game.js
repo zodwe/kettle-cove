@@ -1965,10 +1965,11 @@
       pic: 'star',
       fn: () => sheet('wear'),
     },
-    gems: { word: 'Treasures', pic: 'star', fn: () => sheet('home') },
+    gems: { word: 'Treasures', pic: 'star', fn: () => ($('toast').classList.remove('on'), sheet('home')) },
     pet: { word: 'Pets', pic: 'star', fn: () => sheet('pets') },
     out: { word: 'Go out', pic: 'door', fn: () => doorway(0) },
   };
+  const KEEP = 'This is where you keep your treasures';
   // a tap inside your house
   function tapHome(px, py) {
     const g = Nest.at(px, py);
@@ -1978,10 +1979,13 @@
       Sound.play('tap');
       Nest.show(g.gem);
       reach(Nest.OX + g.gem.at[0], g.gem.at[1], 0.2);
-      return toast(t.name, `gem:${id}`);
+      toast(t.name, `gem:${id}`);
+      if (!S.hints.shelf) (S.hints.shelf = 1), toast(KEEP, 'icon:gem'); // the first time also what the shelf is for
+      return;
     }
-    if ((!g || ['out', 'pet'].includes(g.spot?.id)) && tapPet(px, py)) return; // a pet at the door or in its bed is still a pet
+    if ((!g || ['out', 'pet', 'gems'].includes(g.spot?.id)) && tapPet(px, py)) return; // a pet at the door or in its bed is still a pet
     if (g?.spot.id === 'out') return goOut();
+    if (g?.spot.id === 'gems') Sound.play('tap'), toast(KEEP, 'icon:gem', 1);
     if (g) return reach(Nest.OX + g.spot.at[0], g.spot.at[1], 0.25, homely[g.spot.id].fn, null, [Nest.OX + g.spot.x, g.spot.z]);
     const q = World.pick(px, py);
     if (outFront(q, Nest)) return goOut();
@@ -4712,7 +4716,7 @@ let n = 0;
     // your own house: what is on the shelves, walls and floors (whatever you own for the cafe is yours here too)
     home: () => [
       'Your home',
-      `${Nest.here(Town.you?.x) ? '' : '<button class="go" data-go="home">Go home</button>'}<h3 class="sec"><i data-i="icon:gem:26"></i>Treasures <em>${Object.keys(S.gems).length}</em></h3>${Object.keys(S.gems).length ? box(Object.keys(S.gems).filter((id) => Treasure.BY[id]).reverse().map((id) => tile(`gem:${id}:84`, Treasure.BY[id].name, '')), 'three') : '<p class="none">Nothing yet. They turn up where you least expect them.</p>'}<h3 class="sec">Places to look</h3>${TREASURE_SETS.map((s) => `<div class="aim set"><i data-i="${s.pic}:40"></i><span><h3>${s.how}</h3></span>${haveOf(s.id) === gemsOf(s.id).length ? '<b>All found!</b>' : ''}</div>`).join('')}${roomBtn}`,
+      `${Nest.here(Town.you?.x) ? '' : '<button class="go" data-go="home">Go home</button>'}<h3 class="sec"><i data-i="icon:gem:26"></i>Treasures <em>${Object.keys(S.gems).length}</em></h3>${Nest.here(Town.you?.x) ? `<p class="none">${KEEP}.</p>` : ''}${Object.keys(S.gems).length ? box(Object.keys(S.gems).filter((id) => Treasure.BY[id]).reverse().map((id) => tile(`gem:${id}:84`, Treasure.BY[id].name, '')), 'three') : '<p class="none">Nothing yet. They turn up where you least expect them.</p>'}<h3 class="sec">Places to look</h3>${TREASURE_SETS.map((s) => `<div class="aim set"><i data-i="${s.pic}:40"></i><span><h3>${s.how}</h3></span>${haveOf(s.id) === gemsOf(s.id).length ? '<b>All found!</b>' : ''}</div>`).join('')}${roomBtn}`,
     ],
     // decorating at home: what can still be had, and what the walls and the floor may look like
     house: () => ['For your house', `<div class="row">${toShop('work.house', 'Furniture', 'decor:hbed')}${toShop('cot2', 'Decor shop', 'decor:armchair')}</div>` + groups(SORTS.all, [...HOMEWARE.filter((x) => !x.lv || S.things[x.id]), ...DECOR.filter((x) => S.things[x.id])], (x) => tile(`decor:${x.id}:84`, x.name, S.decor.some((p) => p.id === x.id) ? '<small>In the cafe</small>' : ''), 'three')],
