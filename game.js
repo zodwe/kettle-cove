@@ -6781,10 +6781,13 @@ let n = 0;
     const cut = U.uCut.value;
     U.uCutY.value = you.y + 0.3;
     U.uCutZ.value = 999;
+    U.uCutN.value = walk && !inside(you.x) ? 5.2 : 8.6;
+    Peek.houses(World.cam.position, dt, walk && !bench && !Photo.on && !inside(you.x));
     if (walk && !bench && !Photo.on && $('card').hidden && !inside(you.x)) {
       const q = World.project(you.x, you.y + 1, you.z),
         pr = World.R.getPixelRatio();
-      cut.set(q[0] * pr, (World.h - q[1]) * pr, 150 * pr, World.cam.position.distanceTo(you.R.g.position) - 1.3);
+      const k = Peek.look(you.x, you.y, you.z, World.cam.position, dt);
+      cut.set(q[0] * pr, (World.h - q[1]) * pr, Math.max(1.5, 150 * pr * k), k ? World.cam.position.distanceTo(you.R.g.position) - 1.3 : 0);
       if (Math.abs(you.x) > 8 || you.z < -9 || you.z > 2) U.uCutZ.value = you.z + 1; // on the cafe deck there is nothing below to look through
     } else {
       cut.set(-9, -9, 1.5, 0);

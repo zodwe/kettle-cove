@@ -1356,7 +1356,9 @@ gl_FragColor=vec4(vC*(.9+.12*s)*dim*(1.-.22*smoothstep(.05,.02,abs(p.y))*(1.-max
       }
       return g;
     };
-    return { season, see, lone, group, cast, tree: tree1, still, night: (n) => (du.dim.value = lerp(1, 0.5, n)), counts: () => banks.map((b) => [b.m.count, b.L.length]) };
+    // the crowns of all trees as balls, for Peek: [x, y, z, radius]
+    const crowns = () => leafy.flatMap((b) => b.L.flatMap((o) => { const c = Math.cos(o.r), s = Math.sin(o.r); return b.k.blobs.map(([x, y, z, r]) => [o.x + (x * c + z * s) * o.s, o.y + y * o.s * (o.h || 1), o.z + (z * c - x * s) * o.s, r * o.s]); }));
+    return { crowns, season, see, lone, group, cast, tree: tree1, still, night: (n) => (du.dim.value = lerp(1, 0.5, n)), counts: () => banks.map((b) => [b.m.count, b.L.length]) };
   }
   return { build, still };
 })();

@@ -795,7 +795,10 @@ const Room = (() => {
     g.add(RoomLight.rays(R));
     // what burns: candles, lanterns, the lamps over the tables and the bench, the iron stove
     const hot = -W / 2 + 0.98;
-    if (own.hearth) g.add(RoomLight.pools([[hot + 0.05, 1.75 - K, 1.25, 1.1, 0.22, 0.85, 0.12]]));
+    // a round of warm light about every table, and before the stove
+    const warm = (loose ? [] : now.T).map((p) => [p.x, p.z + 0.15, 1.75, 1.5, 0.16, 0.62, 0.02]);
+    if (own.hearth) warm.push([hot + 0.05, 1.75 - K, 1.25, 1.1, 0.22, 0.85, 0.12]);
+    if (warm.length) g.add(RoomLight.pools(warm));
     g.add(RoomLight.halos([...(own.hearth ? [[hot, 0.52, 1.24 - K, 1.3, 0.35]] : []), ...lamps.filter((p) => p[1] < 2.6).map(([x, y, z]) => [x, y, z, y < 1 ? 0.62 : 0.8])]));
     const over = [];
     for (let i = 0, m = size + 2; i < m; i++) over.push([BENCH.from + ((i + 0.5) * (BENCH.to - BENCH.from)) / m, 2.2, 0.75 - K, 2.6, 1.1]);

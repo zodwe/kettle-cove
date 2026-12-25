@@ -333,8 +333,8 @@ const RoomLight = (() => {
     });
   // before every picture in here: what the light is like outside
   function env(W) {
-    fire.night.value = Math.max(W.night, W.gold * 0.35);
-    sun.tint.value.copy(W.ku.sunC.value).multiplyScalar(W.clear * lerp(lerp(0.75, 0.95, W.gold), 0.24, W.night));
+    fire.night.value = Math.max(W.night, W.gold * 0.35, 0.32); // a little by day too
+    sun.tint.value.copy(W.ku.sunC.value).multiplyScalar(W.clear * lerp(lerp(1.05, 1.2, W.gold), 0.24, W.night));
     if (halos.px) halos.px.value = W.hu.px.value;
   }
   return { shade, foot, rays, pools, halos, lamps, env, at, corners, room, shining };
