@@ -4227,7 +4227,8 @@ let n = 0;
     return `${((h + 11) % 12) + 1} ${h < 12 ? 'in the morning' : h < 18 ? 'in the afternoon' : 'in the evening'}`;
   };
   const whoIs = (id) => (REG[id] || KEEPERS.find((k) => k.id === id)).name;
-  const wageOf = (s) => Math.round((s.wage * 1.25 ** Math.max(0, (S.staff[s.id] || s.skill) - s.skill)) / 5) * 5;
+  const PAY = 0.5, // half of what data.js says: at full pay a cafe with helpers earned a quarter less than one without
+    wageOf = (s) => Math.round((PAY * s.wage * 1.25 ** Math.max(0, (S.staff[s.id] || s.skill) - s.skill)) / 5) * 5;
   const newDayToast = () => toast(S.dayIn === DAYS_PER_SEASON - 1 ? `${SEASONS[S.season].fest} tonight!` : `${SEASONS[S.season].name} ${S.dayIn + 1}`, 'icon:' + (S.dayIn ? 'w-' + weather() : 's-' + S.season));
   // the same without the pictures, for tests
   function nextDay() {
