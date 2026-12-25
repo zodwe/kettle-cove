@@ -320,7 +320,7 @@ const Night = (() => {
       if (on.all % 5 < dt) G.emote(y, 'sleep', 2.6);
       return count(dt);
     }
-    if (past(SIT)) gesture(y, 'stretch', 2.3), Sound.play('bird' + ((Math.random() * 4) | 0));
+    if (past(SIT)) gesture(y, G.calm ? 'stretch' : Homeways.wake(G.day()), DOWN - SIT), Sound.play('bird' + ((Math.random() * 4) | 0));
     if (past(DOWN)) (y.act = null), Sound.play('tap');
     if (past(DOWN + 0.2)) undress(false), (y = G.you());
     if (past(MAKE)) Sound.play('cloth');

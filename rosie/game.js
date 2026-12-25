@@ -685,6 +685,13 @@
     have = (k) => (k === 'coins' ? S.coins : S.bag[k] || 0),
     canPay = (cost) => parts(cost).every(([k, n]) => have(k) >= n),
     paid = (cost) => parts(cost).reduce((a, [k, n], i, l) => a + Math.min(1, have(k) / n) / l.length, 0); // 0..1, for bars
+  // glad of what you bought: once the paper is down, for it hides you
+  let glee = false;
+  function hug() {
+    const y = Town.you;
+    if (glee && y && !y.act && !held.length && !armful(y) && Joys.play(y, 'bought') && Shops.here(y.x)) y.ry = 0; // with your face to us
+    glee = false;
+  }
   let paidAt = -1e4;
   function pay(cost) {
     const short = parts(cost).find(([k, n]) => have(k) < n);
@@ -696,6 +703,8 @@
     for (const [k, n] of parts(cost)) k === 'coins' ? (S.coins -= n) : (S.bag[k] -= n);
     paidAt = performance.now();
     if (page === 'shelf') sold(cost === UPGRADES[0].cost && 'table2');
+    glee = true;
+    if (!sheetOn) hug();
     Sound.play('buy');
     return true;
   }
@@ -776,7 +785,9 @@
       toast(`Level ${l}!${u.length ? ` ${u[0].name}!` : ''}`, u.length ? picOf(u[0]) : 'icon:star');
       Sound.play('level');
       burst(innerWidth / 2, 90, '#ffd24d', 26);
-      if (Town.you) Town.you.cheer = T + 1.6;
+      const y = Town.you;
+      // never with a rod, a tool or plates in the hands
+      if (y && (held.length || armful(y) || (y.act && y.act !== 'cheer' && !Joys.is(y.act)) || !Joys.play(y, 'level'))) y.cheer = T + 1.6;
       nav();
     }
     hud();
@@ -823,7 +834,7 @@
       e = $('catch'),
       [x, h, z] = Study.AT;
     y.ry = 0.5;
-    gesture(y, 'cheer', 1.4);
+    Joys.play(y, 'found') || gesture(y, 'cheer', 1.4);
     lifted = { id: r.id, t: 0 };
     Sound.play('whoosh');
     later(0.35, () => (Sound.play('level'), Service.pop(Room.OX + x, h + 0.4, z, ['#ffe27a', '#fffaf0', '#ff9fbd'], 12)));
@@ -1558,7 +1569,7 @@
     digging = at;
     y.ry = Math.atan2(at[0] - y.x, at[1] - y.z);
     const [x, py] = World.project(at[0], World.y(...at) + 0.3, at[1]);
-    for (let j = 0; j < 3; j++) later(j * 0.42, () => (gesture(y, 'pick', 0.4), Sound.play('thud'), burst(x, py, '#9a6b4a', 9), buzz(10)));
+    for (let j = 0; j < 3; j++) later(j * 0.42, () => (j || gesture(y, 'dig', 1.36), Sound.play('thud'), burst(x, py, '#9a6b4a', 9), buzz(10)));
     later(1.3, () => {
       // only now is it dug up: whoever closes the page halfway finds it still there
       M.done.push(i);
@@ -1673,7 +1684,7 @@
     digging = at;
     y.ry = Math.atan2(at[0] - y.x, at[1] - y.z);
     const [x, py] = World.project(at[0], World.y(...at) + 0.3, at[1]);
-    for (let i = 0; i < 3; i++) later(i * 0.42, () => (gesture(y, 'pick', 0.4), Sound.play('thud'), burst(x, py, '#9a6b4a', 9), buzz(10)));
+    for (let i = 0; i < 3; i++) later(i * 0.42, () => (i || gesture(y, 'dig', 1.36), Sound.play('thud'), burst(x, py, '#9a6b4a', 9), buzz(10)));
     later(1.3, () => {
       S.dug.day = S.total;
       const L = gemsOf('dig').filter((t) => !t.metal && !S.gems[t.id]),
@@ -2279,6 +2290,7 @@ let n = 0;
     if (S.decor.some((p) => Decor.THIRSTY.includes(p.id))) dirty = true; // they may have dried out overnight
     world(); // whatever was bought since stands there now
     Town.toCounter();
+    Joys.play(Town.you, 'open');
     // friends come more often the closer you are
     const can = REGULARS.filter((r) => (r.id === 'finlo' ? S.finlo > 0 : S.met[r.id] || open(r)) && !run.seen[r.id]).sort((a, b) => (S.finlo === 1) * ((b.id === 'finlo') - (a.id === 'finlo'))), // the new neighbour is hungry
       // whoever thinks of moving here comes to eat first, some of them more than once: one new face a day
@@ -2386,7 +2398,7 @@ let n = 0;
         else (S.places = places), (S.decor = decor);
         save();
       },
-      cheer: () => home || gesture(Town.you, 'cheer', 0.6),
+      cheer: () => home || Joys.play(Town.you, 'placed') || gesture(Town.you, 'cheer', 0.6),
       done: (leaveDecor = () => {
         closeAll();
         Decorate.close();
@@ -3163,10 +3175,30 @@ let n = 0;
       }
     hush = 1;
   }
+  // is this spot taken by somebody who stands there, you or another helper?
+  const NEAR = 0.52,
+    ASIDE = [[0.6, 0], [-0.6, 0], [1.1, 0], [-1.1, 0], [0, 0.6]],
+    taken = (b, x, z) => {
+      for (let i = -1; i < Town.crew.length; i++) {
+        const o = i < 0 ? Town.you : Town.crew[i];
+        if (o !== b && !o.path.length && Math.hypot(o.x - x, o.z - z) < NEAR) return true;
+      }
+      return false;
+    };
   // walks a helper somewhere; true once they are there
   function sendTo(b, key, x, z, dt, sp) {
+    // somebody came to stand where this one waits with nothing to do: make room
+    if (b.goal === key && !b.path.length && (key === 'home' || key[0] === 'w') && taken(b, b.x, b.z)) b.goal = '';
     if (b.goal !== key) {
       b.goal = key;
+      if (taken(b, x, z))
+        for (const [s, d] of ASIDE) {
+          const [X, Z] = Room.collide(x + s, z + d);
+          if (Math.hypot(X - x - s, Z - z - d) > 0.2 || taken(b, X, Z)) continue;
+          x = X; // beside them
+          z = Z;
+          break;
+        }
       b.path = Math.hypot(x - b.x, z - b.z) < 0.2 ? [] : Room.path(b.x, b.z, x, z);
     }
     return Town.go(b, dt, sp);
@@ -3220,8 +3252,9 @@ let n = 0;
       return;
     }
     if (resting(b, dt, sp, !pans.some((p) => p?.chef))) return;
-    // what is most pressing: a dish that is done, one to turn, then the next order
-    let i = pans.findIndex((p) => p?.chef && (panState(p) === 'burnt' || (p.t > p.len + p.off && ready.length < 4)));
+    // What is on the stove goes first, then the next order. Three stars and more take whatever is close by; a beginner runs along the bench.
+    const plan = sk > 2;
+    let i = plan ? pressing(b, sp) : pans.findIndex((p) => p?.chef && (panState(p) === 'burnt' || (p.t > p.len + p.off && ready.length < 4)));
     if (i < 0) i = pans.findIndex((p) => p?.chef && !p.turned && p.t > p.len * p.turn && p.t < p.len);
     if (i >= 0) {
       if (!sendTo(b, 'r' + i, ...Room.toRing(i), dt, sp)) return;
@@ -3238,15 +3271,48 @@ let n = 0;
       }
       return;
     }
-    const c = folk.filter((c) => c.st === 'order' && c.t > 2.6 - sk * 0.4 && !allBusy(c.dish) && !jobs.some((j) => j.o === c)).sort((a, b) => a.id - b.id)[0], // whoever came first, also when their first plate was burnt
+    const L = folk.filter((c) => c.st === 'order' && c.t > 2.6 - sk * 0.4 && !allBusy(c.dish) && !jobs.some((j) => j.o === c)).sort((a, b) => a.id - b.id); // whoever came first, also when their first plate was burnt
+    let c = L[0],
       free = c ? freeRing(c.dish) : -1;
+    if (plan) {
+      // of the first few orders the one that is quickest begun, but nobody is passed over for long
+      let best = 1e9;
+      for (let m = 0; m < L.length && m < 4; m++) {
+        const o = L[m];
+        for (const k of kitsFor(o.dish)) {
+          const n = pans[k] ? 1e9 : farTo(b, k, sp) + (makes(k).quick || 1) - Math.max(0, o.w - 12) * 0.12 - (b.goal === 'n' + k ? 0.4 : 0);
+          if (n < best) (best = n), (c = o), (free = k);
+        }
+      }
+    }
     if (c && free >= 0) {
       if (!sendTo(b, 'n' + free, ...Room.toRing(free), dt, sp)) return;
       b.ry = Math.PI;
       b.hold = 0.9 - sk * 0.12;
       gesture(b, 'pick', 0.45);
       startPan(c, free, id);
-    } else if (sendTo(b, 'home', ...Room.HOME.cook, dt, sp)) b.ry = 0;
+      return;
+    }
+    // nothing to do yet: wait beside what will be ready next
+    let soon = -1;
+    if (plan) for (let k = 0; k < pans.length; k++) if (pans[k]?.chef && (soon < 0 || pans[k].len - pans[k].t < pans[soon].len - pans[soon].t)) soon = k;
+    if (soon >= 0) sendTo(b, 'w' + soon, ...Room.toRing(soon), dt, sp) && (b.ry = Math.PI);
+    else if (sendTo(b, 'home', ...Room.HOME.cook, dt, sp)) b.ry = 0;
+  }
+  const farTo = (b, i, sp) => Math.abs(Room.toRing(i)[0] - b.x) / sp; // seconds to walk there
+  // the pan that needs the cook first, or -1: the closest, sooner still when it will not wait
+  function pressing(b, sp) {
+    let at = -1,
+      least = 1e9;
+    for (let i = 0; i < pans.length; i++) {
+      const p = pans[i];
+      if (!p?.chef) continue;
+      const done = panState(p) === 'burnt' || (p.t > p.len + p.off && ready.length < 4);
+      if (!done && !(!p.turned && p.t > p.len * p.turn && p.t < p.len)) continue;
+      const n = farTo(b, i, sp) + (done ? 0.3 - Math.max(0, p.t - p.len) * 0.5 : 0.2) - (b.goal === 'r' + i ? 0.4 : 0);
+      if (n < least) (least = n), (at = i);
+    }
+    return at;
   }
   function servers(dt) {
     if (!runner || run.shut) return;
@@ -3257,6 +3323,12 @@ let n = 0;
       wants = (p) => folk.find((c) => c === p.c && fits(c, [p])) || folk.find((c) => fits(c, [p]));
     if (resting(b, dt, sp, !runner.L.length)) return;
     if (runner.L.length && (runner.L.length >= cap || !ready.length || runner.full)) {
+      if (!runner.full && runner.L.length > 1) {
+        // two plates: the nearer table first
+        const [p, q] = runner.L.map((p) => wants(p)),
+          way = (c) => Math.hypot(Room.TB[c.tb][0] - b.x, Room.TB[c.tb][1] - b.z);
+        if (p && q && way(q) < way(p)) runner.L.reverse(), hands(b, runner.L);
+      }
       runner.full = 1;
       const c = wants(runner.L[0]);
       if (!c) {
@@ -3275,7 +3347,7 @@ let n = 0;
       runner.L.push(ready.shift());
       b.goal = '';
       hands(b, runner.L);
-    } else if (sendTo(b, 'home', ...Room.HOME.run, dt, sp)) b.ry = 0;
+    } else if (sendTo(b, 'home', ...(sk > 2 ? Room.collide(Room.toPass(0, b.x, 9)[0] - 0.85, Room.toPass(0, b.x, 9)[1]) : Room.HOME.run), dt, sp)) b.ry = 0; // beside the slate, where the next plate will be
   }
   function cleaners(dt) {
     if (!maid || run.shut) return;
@@ -3491,7 +3563,8 @@ let n = 0;
     camera(1);
     dawn();
     nav();
-    if (run.served) {
+    if (!run.served) Joys.play(Town.you, 'close');
+    else {
       if (S.paid !== S.total) S.boxes++, (S.paid = S.total); // one parcel for every day at work
       shutCard();
       nav();
@@ -3628,7 +3701,7 @@ let n = 0;
     if (!won && !calm) countUp($('card').querySelectorAll('[data-n]'));
     $('card').onclick = (e) => {
       if (e.target.closest('#box')) return shutCard(parcel());
-      if (e.target.closest('#next')) stroll();
+      if (e.target.closest('#next')) stroll(), Joys.play(Town.you, 'close'); // now that the card is out of the way
     };
   }
   function countUp(L) {
@@ -4744,6 +4817,7 @@ let n = 0;
     page = swapIn = null;
     tryNone();
     $('sheet').hidden = true;
+    if (glee) hug();
     nav();
     if (phase === 'morning' && $('card').querySelector('[data-sp]')) morningCard(); // only the special: a postcard or the day's numbers stay as they are
   }
@@ -5440,7 +5514,7 @@ let n = 0;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       b.R.g.rotation.y += d * Math.min(1, dt * 11);
       b.wk = (b.wk || 0) + ((b.mv ? 1 : 0) - (b.wk || 0)) * Math.min(1, dt * 12);
-      if (b.act && (b.actT += dt) > b.actLen) b.act = null;
+      if (b.act && ((b.actT += dt) > b.actLen || (b.mv && Joys.is(b.act)))) b.act = null; // off you go: a small joy never holds you up
       if (o.away) return; // outside the picture: no need to move arms and legs
       const u = this.you; // people nearby turn to look at you, or at your camera
       if (u && b !== u && !calm) b.R.lookAt = Math.hypot(u.x - b.x, u.z - b.z) < 4 && !b.mv ? Math.atan2(u.x - b.x, u.z - b.z) : null;
@@ -5587,6 +5661,7 @@ let n = 0;
       Sound.scene(e, phase);
       if (!sheetOn && !talkOn) Care.tick(dt); // the throw waits while you read
       if (bench) Rest.tick(dt);
+      if (!calm) Homeways.tick(dt, this.you, e.free && !sheetOn && !talkOn && !busy() && !held.length, (S.hat || '') + S.top + S.feet + S.back + S.face);
       if (Wish.busy) Wish.tick(dt, S);
       if (Bond.on && !talkOn && !sheetOn && $('card').hidden) Bond.tick(dt); // a race waits while you read
       Pets.tick({ bed: Nest.here(this.you.x) && (S.care.bed || Nest.bunks) && (phase === 'evening' || phase === 'night' || (Pets.mate?.rest || 0) > 14) && !cared ? Nest.bunks?.[0] || Nest.PET : null, loft: (phase === 'evening' || phase === 'night') && !cared && Nest.here(this.you.x) ? Nest.bunks?.[1] : null, you: this.you, show: e.show && e.town && phase !== 'arrive' && phase !== 'decor', still: phase === 'open', night: e.night, pals: this.pals, folk, hungry: !!S.pet && !(fedNow() && sipNow()), quiet: talkOn || sheetOn || Nest.here(this.you.x) || !!Care.game.on || !!Bond.on || !!Fish.on || Stars.on || !!(cared && !cared.r) }, t, dt);
@@ -5909,7 +5984,7 @@ let n = 0;
       if (!l.on) return;
       y.ry = Math.atan2(l.x - y.x, l.z - y.z);
       if (l.r > 1) return Gather.work(l);
-      gesture(y, 'pick', 0.8);
+      Outdoors.pick(y, l.kind);
       Gather.take(l);
     },
     // What the big button offers. With a point p: what a tap on that spot of ground means.
@@ -6437,10 +6512,12 @@ let n = 0;
     passTick(dt);
     giveWay(dt);
     if (you.sweep) Detect.hold(you, you.sweep);
+    Outdoors.tools(you);
     Night.pose();
     for (const b of Town.crew) {
       b.mv = b.path.length && !(b.hold > 0) ? 1 : 0;
-      Town.pose(b, t, dt, { carry: runner?.b === b && runner.L.length > 0 });
+      Town.pose(b, t, dt, Crew.look(b, dt, bagBy === b, maid?.b === b && maid.d?.tb === undefined));
+      Crew.hold(b);
     }
     if (phase === 'open') {
       Study.draw(S.study, t, lifted?.t, lifted?.id);
@@ -7197,6 +7274,7 @@ let n = 0;
       y.vz *= 0.4 + 0.6 * q;
     }
     y.mv = 1;
+    Outdoors.go(y);
     y.ry = Math.atan2(L ? dx : y.vx, L ? dz : y.vz);
     y.dust = (y.dust || 0) + dt;
     if (y.dust > 0.29 - 0.08 * y.run) {
@@ -7207,7 +7285,7 @@ let n = 0;
     // things lying on the ground come along by themselves
     for (const l of Town.loot)
       if (l.on && l.r === 1 && Math.abs(l.x - y.x) < 1.1 && Math.abs(l.z - y.z) < 1.1) {
-        if (!y.act) gesture(y, 'pick', 0.6); // a quick dip without stopping
+        if (!y.act) Outdoors.pick(y, l.kind, 1); // a quick dip without stopping
         Gather.take(l);
       }
     y.far = (y.far || 0) + went;
@@ -8659,6 +8737,7 @@ let n = 0;
       calm, buzz, emote, icons, esc, num,
       you: () => Town.you,
       home: nestNow,
+      day: () => ({ n: S.total, season: S.season, weather: weather(), bed: Nest.now.decor.find((p) => HOMEWARE.some((h) => h.id === p.id && h.kind === 'bed'))?.id }), // how to wake (homeways.js)
       dress: () => (wearNow(S), Town.dress()),
       snap: () => camera(1),
     });

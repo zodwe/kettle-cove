@@ -880,7 +880,7 @@ const WEARS = {
 };
 const critter = (L) => {
   const R = folk(L.sp + L.col + L.acc + L.ac + (L.bare ? 1 : 0), (D) => paintCritter(D, L));
-  if (L.walk) R.walk = L.walk; // who works in the cafe has a walk of their own
+  if (L.walk) (R.walk = L.walk), HABIT[L.walk] && (R.habit = L.walk); // who works in the cafe has a walk and habits of their own (crew.js)
   return R;
 };
 function paintCritter(D, L) {

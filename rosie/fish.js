@@ -342,6 +342,8 @@ const Fish = (() => {
     v = new THREE.Vector3(),
     q = new THREE.Quaternion(),
     UP = new THREE.Vector3(0, 1, 0);
+  const box = new THREE.Box3(), // how high and how deep the catch is
+    lap = new THREE.Vector3(); // where it is held
   let rod, line, bob, shadow, rings, drops, prize, prizeId, gear, built = false;
 
   /* ---------- things to look at ---------- */
@@ -596,6 +598,11 @@ const Fish = (() => {
       for (const m of prize.children) if (m.material === MAT.dry) m.material = MAT.folk; // the other kind is cut away in front of the camera, and a treasure stayed unseen
     }
     prize.scale.setScalar(LONG[fish.size] * lerp(0.9, 1.12, (cm - fish.cm[0]) / (fish.cm[1] - fish.cm[0])));
+    box.makeEmpty();
+    for (const m of prize.children) {
+      m.geometry.computeBoundingBox();
+      box.union(m.geometry.boundingBox);
+    }
   }
   function leave() {
     if (!on) return;
@@ -809,6 +816,30 @@ const Fish = (() => {
   }
 
   /* ---------- drawing, after the player has been posed ---------- */
+  const kind = () => (fish?.junk ? 'silly' : !fish || fish.gem || fish.size === 2 ? 'fine' : fish.size > 2 ? 'big' : 'small'); // how it is held, see outdoors.js
+  // the place of the catch: in two cupped hands, dangling from one, or overhead, where it goes along with every stagger
+  function holding(y, R) {
+    const w = kind(),
+      s = prize.scale.x,
+      a = R.g.rotation.y;
+    if (w === 'small' || w === 'silly') {
+      lap.set(0, -0.3, 0.02).applyMatrix4(R.hands[0].matrixWorld);
+      if (w === 'silly') {
+        lap.y += 0.04 - box.max.y * s;
+        return;
+      }
+      v.set(0, -0.3, 0.02).applyMatrix4(R.hands[1].matrixWorld);
+      lap.lerp(v, 0.5);
+      lap.x += Math.sin(a) * 0.08;
+      lap.z += Math.cos(a) * 0.08;
+      lap.y -= box.min.y * s + 0.04;
+      return;
+    }
+    const N = R.now,
+      side = w === 'big' ? N.x - N.rz * R.tall : 0;
+    lap.set(y.x + Math.cos(a) * side, y.y + R.tall * (0.97 + (w === 'big' ? N.sq : 0)) + 0.3 * s + 0.1 + (w === 'big' ? N.y : 0), y.z - Math.sin(a) * side);
+  }
+  let aside = 0;
   const setBend = (b) => {
     // the top gives way towards the water; the rod's own -z is where the line goes
     if (Math.abs(b - rod.bent) < 0.004) return;
@@ -875,8 +906,10 @@ const Fish = (() => {
       f = api.calm ? 1 : 0.35;
     rod.lean = rod.lean === undefined || st === 'wind' || st === 'fly' ? lean : rod.lean + (lean - rod.lean) * f;
     rod.position.copy(hand);
-    rod.position.x += Math.sin(a) * 0.12;
-    rod.position.z += Math.cos(a) * 0.12;
+    // upright it goes past the ear, not through the face
+    aside += ((st === 'land' ? 0.42 : st === 'tug' ? 0.26 : 0) - aside) * (api.calm ? 1 : 0.3);
+    rod.position.x += Math.sin(a) * 0.12 + Math.cos(a) * aside;
+    rod.position.z += Math.cos(a) * 0.12 - Math.sin(a) * aside;
     rod.rotation.set(rod.lean, a, 0, 'YXZ');
     rod.updateMatrixWorld();
     const h = 1;
@@ -899,12 +932,16 @@ const Fish = (() => {
       prize.visible = t > 0.02;
       if (st === 'land') {
         const u = Math.min(1, t / 0.72);
-        prize.position.set(lerp(float.x, y.x, u), lerp(on.Y - 0.2, y.y + R.tall + 0.35, u) + Math.sin(u * Math.PI) * 1.3, lerp(float.z, y.z, u));
+        holding(y, R);
+        prize.position.set(lerp(float.x, lap.x, u), lerp(on.Y - 0.2, lap.y, u) + Math.sin(u * Math.PI) * 1.3, lerp(float.z, lap.z, u));
         prize.rotation.set(0, a * 0 + u * 6.2, Math.sin(u * 14) * 0.5);
       } else {
-        const bounce = api.calm ? 0 : Math.abs(Math.sin(t * 4.2)) * 0.09 * (1 - smooth(1.2, 2.6, t));
-        prize.position.set(y.x, y.y + R.tall * 0.97 + 0.3 * prize.scale.x + 0.1 + bounce, y.z);
-        prize.rotation.set(0, a + Math.sin(t * 1.5) * 0.22, api.calm ? 0 : Math.sin(t * 13) * 0.13 * Math.exp(-t * 0.9) + 0.06);
+        const w = kind(),
+          slip = w === 'small' && !api.calm ? smooth(0.3, 0.5, t) * (1 - smooth(1.5, 1.8, t)) : 0, // it wriggles from hand to hand
+          bounce = api.calm || w === 'silly' ? 0 : w === 'small' ? Math.abs(Math.sin(t * 9)) * 0.16 * slip : Math.abs(Math.sin(t * 4.2)) * 0.09 * (1 - smooth(1.2, 2.6, t));
+        holding(y, R);
+        prize.position.set(lap.x + Math.cos(a) * Math.sin(t * 9) * 0.09 * slip, lap.y + bounce, lap.z - Math.sin(a) * Math.sin(t * 9) * 0.09 * slip);
+        prize.rotation.set(0, a + (w === 'small' ? 0.1 : Math.sin(t * 1.5) * 0.22), api.calm ? 0 : Math.sin(t * 13) * 0.13 * Math.exp(-t * 0.9) + (w === 'big' ? R.now.rz : 0.06) + Math.sin(t * 18) * 0.2 * slip);
       }
       float.x += (prize.position.x - float.x) * (st === 'land' ? 0 : 1);
     } else prize.visible = false;
@@ -994,6 +1031,25 @@ const Fish = (() => {
     },
     get held() {
       return held;
+    },
+    // for the poses in outdoors.js
+    get kind() {
+      return kind();
+    },
+    get secs() {
+      return t; // in this state
+    },
+    get near() {
+      return fish ? swim : 0; // seconds since a shadow turned up
+    },
+    get dipped() {
+      return dipT;
+    },
+    get beat() {
+      return beat;
+    },
+    get pull() {
+      return wild; // 0..1
     },
     get spots() {
       return spots || lay();
