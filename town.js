@@ -143,7 +143,7 @@ const EVENING = {
   swatch: 'Every colour looks a little bit blue at night.',
   truffle: 'I wrap best at night. Nobody peeks!',
   curtis: 'I sleep in forty curlers, darling. It’s an art.',
-  penny: 'The bank’s shut, and all the coins are snoring.',
+  penny: 'Shh! All the coins are in bed. Listen, they’re snoring.',
 };
 // some words only fit a part of the day: from when to when, the whole day being 1 (0.25 is noon, NIGHT_AT is sunset)
 const HOURS = [
@@ -153,12 +153,14 @@ const HOURS = [
   [0.12, 0.35, ['I’ve smelled your baking on my round all morning!']],
   [0.2, 0.4, ['I have eleven minutes for lunch.', 'I’m starving. I forgot lunch while painting.']],
   [0.25, 1, ['It took me all morning to walk here.', 'I had fish for breakfast. And for lunch.']],
+  [0, 0.6, ['I can smell fresh grass. Lunch!']],
   [0.5, 1, ['...good evening. A quiet table, please.']],
   [0, NIGHT_AT, [
     'The wind’s from the west. It’ll be a fine day.', 'Not a breath of wind. Good day to sit.', '...the water is very clear today.', 'There’s no need to hurry on a day like this.',
     'Stand there a second. The light is wonderful!', 'The sea is so blue today. I must paint it!', 'The sun’s too bright at noon. Wait for evening.', 'It gets hot in a teapot. I’m in the shade today.',
     'It’s the best kite weather of the whole year!', 'There are so many bees by the flowers today!', 'The light here is perfect for sketching.', 'I want to see the whole coast before supper.',
     'I found a warm stone to sit on all day.', 'Your cafe looks tiny from up at the lighthouse!', 'Paint dries in no time in this sun!',
+    'Good day! Your coins have been very well behaved.', 'Good day, {you}. You look like a million coins!', 'Squirrels are the finest savers of all. Watch them now!', 'Come and see the stars with me some night.',
   ]],
 ];
 // and some only fit a kind of weather, or not every season (0 is autumn)
@@ -168,6 +170,7 @@ const DRY = ['sun', 'hot', 'wind'],
       'The wind’s from the west. It’ll be a fine day.', 'Stand there a second. The light is wonderful!', 'It’s the best kite weather of the whole year!', 'This dry wind is perfect for my wood.',
       'It’s so dry. I’ve shrunk a little.', 'The sea is so blue today. I must paint it!', 'The light here is perfect for sketching.', 'The sunrise was all pink. You should see it!', 'I just had the best nap on that bench.',
       'The stars are out, and I’m wide awake at last!', 'The moon is my spotlight. Isn’t it flattering?', 'The sky has gone the colour of ripe plums.', 'I’m trying not to float in front of the moon.',
+      'I like to look at the moon through my spout.',
     ]],
     [['sun', 'hot'], [0, 1, 2, 3], [
       'Not a breath of wind. Good day to sit.', 'It’s too hot to run. I’ll run anyway.', 'It gets hot in a teapot. I’m in the shade today.', 'My headphones get ever so sweaty in this heat.', 'The sun’s too bright at noon. Wait for evening.',

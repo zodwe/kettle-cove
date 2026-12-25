@@ -313,9 +313,11 @@ const Outlook = (() => {
       flower(k, x + Math.cos(a) * u * q, y + q * (0.9 - u * 0.35), z + 0.2 * q + Math.sin(a) * u * q * 0.7, BLOOMS[s][j % 3], 0.05 + r() * 0.03);
     }
   }
+  // the upper half of GEO.sph(5, 4): nobody sees a petal from below, and a garden has two thousand
+  const PETAL = () => G3('petal', () => new THREE.SphereGeometry(1, 5, 2, 0, TAU, 0, Math.PI / 2));
   function flower(k, x, y, z, c, s) {
-    for (let i = 0; i < 5; i++) k.add(GEO.sph(5, 4), c, [x + Math.cos(i * 1.257) * s, y, z + Math.sin(i * 1.257) * s], [s * 0.72, s * 0.45, s * 0.72], [0, 0, 0], 'lit', 0);
-    k.add(GEO.sph(5, 4), '#fff0b8', [x, y + s * 0.3, z], s * 0.5, [0, 0, 0], 'lit', 0);
+    for (let i = 0; i < 5; i++) k.add(PETAL(), c, [x + Math.cos(i * 1.257) * s, y, z + Math.sin(i * 1.257) * s], [s * 0.72, s * 0.45, s * 0.72], [0, 0, 0], 'lit', 0);
+    k.add(PETAL(), '#fff0b8', [x, y + s * 0.3, z], s * 0.5, [0, 0, 0], 'lit', 0);
   }
   function tuft(k, x, z, s, r, y = -0.1) {
     for (let i = 0; i < 6; i++) {

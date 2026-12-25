@@ -201,7 +201,8 @@ const RoomLight = (() => {
         Q[i * 3 + 1] = v.y;
         Q[i * 3 + 2] = ((v.z - z0) / d) * BD;
       }
-      for (let i = 0; i < I.length; i += 3) {
+      for (let i = 0, n = Math.min(I.length, o.geometry.drawRange.count); i < n; i += 3) {
+        // behind that stands the coarse list of slim.js
         const a = I[i] * 3,
           b = I[i + 1] * 3,
           c = I[i + 2] * 3,

@@ -456,10 +456,10 @@
       gone = R.pace === undefined ? pace * dt : R.gone,
       v = max(pace, 0.02) / R.size,
       u = smooth(2, 4.8, pace),
-      free = !o.carry && !o.hold && !o.sweep,
+      free = !o.carry && !o.load && !o.hold && !o.sweep,
       snow = R.sky === 2 && !g.cold,
       rain = R.sky === 1 && !g.wet,
-      k = w * (o.carry ? 0.55 : 1) * (still ? 0.35 : 1),
+      k = w * (o.carry || o.load ? 0.55 : 1) * (still ? 0.35 : 1),
       foot = R.foot,
       hip = foot ? R.hip - foot[1] * 0.85 : 0, // from the hip down to the middle of the shoe
       leg = foot ? hip * sin(min(1.2, lerp(g.a, g.A || g.a, u) * (R.skirt ? 0.7 : 1) * (snow ? 0.8 : rain ? 0.85 : 1))) : g.side || 0,
@@ -480,7 +480,7 @@
       const z = plant(p - 0.5, d);
       s = lift ? lift : -cos((PI * (p - 0.5)) / d);
       c = lift ? -z : 0;
-      if (!g.slug) M.y += lift * g.h * w * (still ? 0.5 : 1) * (o.carry ? 0.6 : 1);
+      if (!g.slug) M.y += lift * g.h * w * (still ? 0.5 : 1) * (o.carry || o.load ? 0.6 : 1);
       else M.y += lift * g.h * k;
       M.sq += (lift ? lift * 0.5 : s) * (g.q || 0) * k;
       M.z += (z * reach * K * R.size * w) / (leg + K);

@@ -359,7 +359,8 @@ const Slim = (() => {
     known.set(g, null);
     if (!g.index || o.isInstancedMesh || g.isInstancedBufferGeometry || g.index.count < 1500 || g.drawRange.count !== Infinity || g.groups.length || g.morphAttributes.position) return;
     const r = (g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere)).radius,
-      wide = !o.isSkinnedMesh && r > 15 && r < 200 && o.frustumCulled && !o.material.transparent && (o.material === MAT.lit || o === S.ground);
+      m = o.material,
+      wide = !o.isSkinnedMesh && r > 15 && r < 200 && o.frustumCulled && !m.transparent && (m === MAT.lit || m === MAT.dry || o === S.ground); // dry: the garden round a room
     if (o.castShadow || wide) queue.push({ g, it: make(g, o.castShadow, wide, o.userData.herd) });
   };
 

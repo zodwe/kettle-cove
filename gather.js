@@ -8,10 +8,13 @@ const Gather = (() => {
     O = new THREE.Object3D(),
     C = new THREE.Color(),
     TIP = new THREE.Vector3(),
+    PALM = new THREE.Vector3(),
     LEN = 0.72, // one length of a log
     PULL = 0.34; // seconds from the ground into the arms
   let api = null, // { you(), award(kind, shiny, x, y, z), keep(), season(), shiny(kind), hit(what) }
     job = null, // what the player is shaking or chopping: { it, t, hits, x, z }
+    held = null, // what was just picked, for as long as it is looked at: the same as in `flying`
+    inHand = null, // a mesh of its own: the others are cut away in front of you
     shownOn = false,
     seasonIs = -1,
     clock = 0,
@@ -253,6 +256,9 @@ const Gather = (() => {
     for (let i = 0; i < BITS; i++) meshes.bit.setColorAt(i, C.set('#fff'));
     for (const id of ['shell', 'whelk', 'stick', 'log', 'stump', 'keep']) dress(id, MODEL[id]);
     axe = new THREE.Mesh(geo(MODEL.axe), MAT.folk);
+    inHand = new THREE.Mesh(axe.geometry, MAT.folk);
+    inHand.visible = false;
+    World.scene.add(inHand);
   }
 
   /* ---------- where things can be ---------- */
@@ -393,6 +399,8 @@ const Gather = (() => {
   }
   function clear() {
     stop();
+    held = null;
+    if (inHand) inHand.visible = false;
     pocket();
     for (const o of items) {
       o.on = false;
@@ -499,6 +507,15 @@ const Gather = (() => {
     if (o.left) api.part()[items.indexOf(o)] = o.left;
     else empty(o);
   }
+  // where the thing is held: in one hand, or between the two. The bones are where the last picture left them
+  const TWO = { wood: 1, ground: 1, keep: 1 };
+  function palm(u, kind) {
+    const H = u.R.hands;
+    if (!H?.[0]) return false;
+    PALM.set(0, -0.3, 0.06).applyMatrix4(H[0].matrixWorld);
+    if (TWO[kind]) PALM.lerp(TIP.set(0, -0.3, 0.06).applyMatrix4(H[1].matrixWorld), 0.5);
+    return true;
+  }
   function land(f) {
     f.kind === 'keep' ? api.keep(f.x, f.y, f.z) : api.award(f.kind, f.shiny, f.x, f.y, f.z);
   }
@@ -537,7 +554,10 @@ const Gather = (() => {
           f.tip = 0;
           if (f.wait++ === 1) api.thud();
         }
-        if (f.t > 0.95) f.wait = 0;
+        if (f.t > 0.95) {
+          f.wait = 0;
+          if (!u.act && !u.mv) gesture(u, 'catch-' + f.kind, 0.62); // the last one: your hands are free
+        }
         continue;
       }
       if (f.suck < 0) {
@@ -547,13 +567,16 @@ const Gather = (() => {
         f.z0 = f.z;
       }
       f.suck += dt / PULL;
-      const e = Math.min(1, f.suck * f.suck);
-      f.x = lerp(f.x0, u.x, e);
-      f.z = lerp(f.z0, u.z, e);
-      f.y = lerp(f.y0, u.y + 0.9, e) + Math.sin(Math.min(1, f.suck) * Math.PI) * 0.7;
-      f.ry += dt * 9;
+      const e = Math.min(1, f.suck * f.suck),
+        got = u.act?.startsWith('get-') && palm(u, f.kind); // straight into the hand that reaches for it
+      f.x = lerp(f.x0, got ? PALM.x : u.x, e);
+      f.z = lerp(f.z0, got ? PALM.z : u.z, e);
+      f.y = lerp(f.y0, got ? PALM.y : u.y + 0.9, e) + (got ? 0 : Math.sin(Math.min(1, f.suck) * Math.PI) * 0.7);
+      f.got = got;
+      if (!got) f.ry += dt * 9;
       if (f.suck >= 1) {
         flying.splice(i, 1);
+        if (got) held = f;
         land(f);
       }
     }
@@ -689,8 +712,21 @@ const Gather = (() => {
         put(o.m, o.x, y + lift, z, o.ry * 0.3 - 0.3 + (still ? 0 : Math.sin(t * 0.8 + o.n) * 0.35), s * 1.1, au);
         gleam(o, o.x, y + 0.4, z, 0.36, t);
       }
+      if (held) {
+        const left = u.act?.startsWith('get-') ? u.actLen - u.actT : 0;
+        if (left <= 0) held = null, (inHand.visible = false);
+        else {
+          palm(u, held.kind);
+          const s = SIZE[held.m] || 0.6;
+          inHand.geometry = meshes[held.m].geometry;
+          inHand.position.set(PALM.x, PALM.y - 0.16 * s, PALM.z);
+          inHand.rotation.y = u.R.g.rotation.y;
+          inHand.scale.setScalar(s * Math.min(1, left * 6));
+          inHand.visible = !quiet;
+        }
+      }
       for (const f of flying) {
-        const s = f.suck > 0 ? 1 - 0.6 * Math.min(1, f.suck) ** 3 : 1;
+        const s = f.suck > 0 ? 1 - (f.got ? 1 - (SIZE[f.m] || 0.6) / 1.1 : 0.6) * Math.min(1, f.suck) ** 3 : 1;
         put(f.m, f.x, f.y, f.z, f.ry, s * (f.m === 'log' ? 0.6 : 1.1), f.shiny ? 1 : 0, 0, f.tip);
         if (f.wait > 1) ring(f.x, World.y(f.x, f.z), f.z, 0.9, f.shiny);
       }
@@ -713,7 +749,8 @@ const Gather = (() => {
       if (k === 'ring') m.instanceColor.needsUpdate = true;
     }
   }
-  const calm = () => api.calm;
+  const calm = () => api.calm,
+    SIZE = { shell: 0.7, whelk: 0.7, stick: 0.95, fruit: 0.7, ground: 0.7, keep: 0.9 }; // in the hand
   let quiet = false; // nothing lies about while a memory plays
   return {
     hush: (on) => (quiet = on),
