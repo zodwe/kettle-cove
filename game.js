@@ -8,7 +8,8 @@
     // always rounded down: 99,960 must not look like 100k when that is the price
     return n < 1e4 ? n.toLocaleString('en') : n < 1e5 ? (Math.floor(n / 100) / 10).toFixed(1) + 'k' : n < 1e6 ? Math.floor(n / 1e3) + 'k' : (Math.floor(n / 1e4) / 100).toFixed(2) + 'm';
   };
-  const D = Object.fromEntries([...DISHES, ...GRANS].map((d) => [d.id, d])),
+  const SP = Object.fromEntries(SPECIALS.map((d) => [d.id, d])),
+    D = Object.fromEntries([...DISHES, ...GRANS, ...SPECIALS].map((d) => [d.id, d])),
     PROJECT = Object.fromEntries(PROJECTS.map((p) => [p.id, p])),
     REG = Object.fromEntries(FRIENDS.map((r) => [r.id, r])),
     STF = Object.fromEntries(STAFF.map((s) => [s.id, s])),
@@ -139,7 +140,8 @@
     special: 'coffee',
     study: null, // the recipe being found out, in real time (study.js)
     studied: 0, // and how many there have been
-    bag: { fruit: 0, ground: 0, shell: 0, wood: 0, fish: 0 },
+    bag: { fruit: 0, ground: 0, shell: 0, wood: 0, fish: 0, honey: 0 },
+    batch: {}, // seasonal specials that are cooked: { which: how many plates are left }
     taken: [],
     part: {}, // trees and logs left half done today: { which: what is still on it }
     chatted: [],
@@ -284,7 +286,8 @@
     if (!CLOTHS.some((c) => c.id === o.cloth)) o.cloth = f.cloth;
     if (!COUNTERS.some((c) => c.id === o.bench)) o.bench = f.bench;
     if (!PETS.some((p) => p.id === o.pet)) o.pet = null;
-    if (!D[o.study?.id]) o.study = null;
+    if (!D[o.study?.id] || SP[o.study.id]) o.study = null;
+    for (const id in o.batch) if (!SP[id] || !(o.batch[id] > 0)) delete o.batch[id];
     o.arms = o.arms.filter((g) => PRESENT[g]).slice(0, 3);
     for (const id in o.bond) BONDS[id] ? (o.bond[id] = { did: -1, gave: -1, ...o.bond[id], knows: { ...o.bond[id]?.knows } }) : delete o.bond[id];
     if (!PET_TOYS.some((x) => x.id === o.care.toy)) o.care.toy = null;
@@ -637,7 +640,7 @@
   const popular = (d) => d.season === S.season || WEATHER[weather()].likes === d.kind;
   const price = (id, full = true) => {
     const d = D[id];
-    let p = d.base * (1 + STAR_PRICE * stars(id)) * charm() * setBonus() * (S.year ? 1.25 : 1);
+    let p = SP[id] ? avg() * SPECIAL * (1 + STAR_PRICE * stars(id)) : d.base * (1 + STAR_PRICE * stars(id)) * charm() * setBonus() * (S.year ? 1.25 : 1);
     if (full) {
       if (popular(d)) p *= 1.5;
       if (S.special === id) p *= 1.4;
@@ -650,6 +653,9 @@
       const o = S.menu.filter((id) => S.dish[id]).map((id) => D[id]);
       return o.length ? o : owned().slice(0, 1);
     },
+    // the seasonal special that is on today, while there are plates of it
+    plated = () => (SP[S.special] && S.batch[S.special] > 0 ? SP[S.special] : null),
+    onToday = () => (plated() ? [...onMenu(), plated()] : onMenu()),
     learnt = (id) => {
       S.dish[id] = 1;
       const on = S.menu.length < MENU_MAX && !S.menu.includes(id);
@@ -658,8 +664,8 @@
       return on;
     },
     avg = () => {
-      const o = onMenu();
-      return o.reduce((a, d) => a + price(d.id, false), 0) / o.length;
+      const o = onMenu().filter((d) => !SP[d.id]);
+      return !o.length ? 5 : o.reduce((a, d) => a + price(d.id, false), 0) / o.length;
     };
   const tables = () => Math.min(1 + UPGRADES.filter((u) => u.table && !u.out && S.own[u.id]).length, Room.SIZES[UPGRADES.filter((u) => u.room && S.own[u.id]).length][2]) + UPGRADES.filter((u) => u.out && S.own[u.id]).length + S.extra,
     seatsNow = () => Array.from({ length: tables() }, (_, i) => S.seats[i] || 1).reduce((a, b) => a + b, 0),
@@ -671,7 +677,7 @@
     // whatever is on the menu, what it needs comes out of the cupboard by itself
     setBar = () => {
       for (const id in S.dish) if (!hasKit(id)) S.own[kitOf(id) + 1] = 1; // a recipe from a friend comes with what it needs
-      S.bar = fill(S.bar, S, pans);
+      S.bar = fill(S.bar, plated() ? { ...S, menu: [...S.menu, S.special] } : S, pans);
       if (phase === 'open') for (const c of folk) if (['walk', 'look', 'order'].includes(c.st) && c.dish && !kitsFor(c.dish).length) c.dish = pickDish(); // they fancy something else after all
     };
   // the bank: a tenth grows on every real day, three days at most until somebody looks in; only what the pig holds counts
@@ -748,7 +754,7 @@
     Sound.play('buy');
     return true;
   }
-  const matName = (k) => ({ fruit: 'fruit', ground: 'wild finds', shell: 'shells', wood: 'wood', fish: 'fish' })[k];
+  const matName = (k) => ({ fruit: 'fruit', ground: 'wild finds', shell: 'shells', wood: 'wood', fish: 'fish', honey: 'honeycombs' })[k];
   const costHtml = (cost) =>
     `<span class="cost${dealNow() && parts(cost).some(([k]) => k === 'coins') ? ' deal' : ''}">${parts(cost)
       .map(([k, n]) => `<b class="${have(k) < n ? 'short' : ''}"><i data-i="icon:${k === 'coins' ? 'coin' : k}:20"></i>${num(n)}</b>`)
@@ -785,7 +791,7 @@
   // Gather shows the shiny ones before they are picked, and says so here; left out, chance decides
   // times: a big fish is worth several
   function harvest(kind, rare = Math.random() < shinyOdds(kind), times = 1) {
-    const n = gain(kind, haul(kind) * times * (rare ? 3 : 1));
+    const n = gain(kind, kind === 'honey' ? 1 : haul(kind) * times * (rare ? 3 : 1));
     if (rare) parcelFor('icon:' + itemPic(kind, S.season), 'You found a shiny one');
     return { n, rare };
   }
@@ -1066,7 +1072,7 @@
     }
     if (weather() === 'rain') S.seenRain = true;
     fishNews();
-    if (!onMenu().some((d) => d.id === S.special)) S.special = onMenu()[0].id;
+    if (!onToday().some((d) => d.id === S.special)) S.special = onMenu()[0].id;
     Town.newDay();
     digSpot();
     granShow();
@@ -2425,6 +2431,34 @@ let n = 0;
     if (best || passing) say(c.b, passing ? hint[told] : 'Best plate on this coast!', 5.2);
     return best || passing;
   }
+  // what is in the bag, by its name: 'mushrooms'
+  const findName = (k, n = 2) => FIND_NAMES[k][FIND_NAMES[k].length > 1 ? S.season : 0][n === 1 ? 0 : 1];
+  // the seasonal specials you could make now: only with something to make them on, and once there has been time to gather
+  const specialsNow = () => (S.total < 2 ? [] : SPECIALS.filter((d) => (d.season === undefined || d.season === S.season || S.batch[d.id] > 0) && hasKit(d.id) && (d.takes !== 'fish' || S.tool.rod) && (d.takes !== 'honey' || S.bag.honey || S.batch[d.id] || S.made[d.id])));
+  function seasonal() {
+    const L = specialsNow();
+    if (!L.length) return '';
+    return `<h3 class="sec">Or a seasonal special</h3><div class="extra">${L.map((d) => {
+      const left = S.batch[d.id] || 0,
+        got = have(d.takes),
+        ok = left > 0 || got >= d.n,
+        pic = `<i data-i="icon:${itemPic(d.takes, S.season)}:24"></i>`;
+      return `<button data-sp="${d.id}" aria-pressed="${d.id === S.special}" ${ok ? '' : 'disabled'} aria-label="${d.name}"><i data-i="food:${d.id}:58"></i><span><b>${d.name}</b><small>${left ? `${left} ${left > 1 ? 'plates' : 'plate'} left` : `${pic}${d.n} ${d.n > 1 ? 'make' : 'makes'} ${d.plates} plates`}</small></span><em>${ok ? `<i data-i="icon:coin:20"></i>${num(price(d.id, false) * (popular(d) ? 1.5 : 1))}` : `${pic}${got}/${d.n}`}</em></button>`;
+    }).join('')}</div>`;
+  }
+  // what the chosen special takes comes out of the bag when the door opens
+  function cookSpecial() {
+    const d = SP[S.special];
+    if (!d) return;
+    if (!(S.batch[d.id] > 0)) {
+      if (have(d.takes) < d.n) return void (S.special = onMenu()[0].id);
+      S.bag[d.takes] -= d.n;
+      S.batch[d.id] = d.plates;
+      later(1.2, () => toast(`${d.name}: ${d.plates} plates are ready to order`, 'food:' + d.id));
+    }
+    setBar();
+    Room.kits(S.bar, S.tint);
+  }
   // before opening: pick the special by its picture, and go
   function morningCard() {
     const why = (d) => (d.season === S.season ? 's-' + S.season : 'w-' + weather());
@@ -2435,7 +2469,7 @@ let n = 0;
       (d) =>
         `<button data-sp="${d.id}" aria-pressed="${d.id === S.special}" aria-label="${d.name}${popular(d) ? ', popular today' : ''}"><i data-i="food:${d.id}:62"></i>${popular(d) ? `<em><i data-i="icon:${why(d)}:26"></i></em>` : ''}<span><i data-i="icon:coin:18"></i>${num(price(d.id, false) * (popular(d) ? 1.5 : 1))}</span></button>`,
     )
-    .join('')}</div>
+    .join('')}</div>${seasonal()}
   ${S.total ? `<div class="desk">${[['menu', 'Recipes', 'icon:book'], ['staff', 'Staff', 'staff:pip']].map(([k, n, i]) => (k === 'staff' && !staffUp() ? '' : `<button data-page="${k}"${navDot[k] ? ' class="dot"' : ''}><i data-i="${i}:34"></i>${n}</button>`)).join('')}<button id="decorate"><i data-i="icon:sofa:34"></i>Decorate</button></div>` : ''}
   <div class="two"><button class="side" id="stroll" aria-label="Not yet"><i data-i="icon:close:34"></i></button><button class="go" id="open">Open</button></div>`);
     $('card').onclick = (e) => {
@@ -2460,6 +2494,7 @@ let n = 0;
     // standing at your own front door you walk in through it
     if (walk && swings() && !Doors.busy && !inside(Town.you.x) && Doors.play('cafe', 'in', Town.you, () => (Doors.finish(), openCafe()))) return void ((dest = onArrive = null), (view.close = T + 1.6));
     Doors.finish();
+    cookSpecial();
     phase = 'open';
     walk = false;
     bench = null;
@@ -2637,7 +2672,9 @@ let n = 0;
   }
   const pickDish = () => {
     // most of them fancy something that can be made right away
-    const all = onMenu(),
+    // no more of the seasonal special than there are plates of it
+    const sold = plated() && folk.filter((c) => c.dish === S.special && ['walk', 'look', 'talk', 'order', 'cook'].includes(c.st)).length >= S.batch[S.special],
+      all = sold ? onMenu() : onToday(),
       idle = all.filter((d) => folk.filter((c) => ['walk', 'look', 'order', 'cook'].includes(c.st) && kitOf(c.dish) === kitOf(d.id)).length < kitsFor(d.id).length),
       o = idle.length && Math.random() < 0.7 ? idle : all;
     const w = o.map((d, i) => (1 + i * 0.5) * (d.id === S.special ? 3 : 1) * (d.season === S.season ? 1.5 : 1));
@@ -2776,6 +2813,14 @@ let n = 0;
     icons(e);
     Bubbles.add('paid', b, 3.6, 'paid' + (lucky ? ' lucky' : ''), e);
   }
+  // one plate of a seasonal special less; after the last one the best of the menu is the special again
+  function lastPlate(id) {
+    S.batch[id] = (S.batch[id] || 0) - 1;
+    if (S.batch[id] > 0) return;
+    delete S.batch[id];
+    toast(`${D[id].name}: sold out!`, 'food:' + id);
+    if (S.special === id) (S.special = onMenu()[0].id), board();
+  }
   function serve(c, L, staff) {
     const i = L.findIndex((p) => p.dish === c.dish);
     if (i < 0) return false;
@@ -2789,11 +2834,7 @@ let n = 0;
     const perfect = plate.q === 2,
       quick = c.w < 17 ? 1 : c.w < 34 ? 0.6 : 0.15;
     if (!staff) flow = perfect ? Math.min(15, flow + 1) : flow >> 1;
-    // something fresh from the bag goes in, and the guest pays for it
-    const uses = D[c.dish].uses,
-      good = Math.min(FRESH_MAX, S.bag[uses]);
-    S.bag[uses] -= good;
-    let p = price(c.dish) * (1 + FRESH * good) * [1, 1.35, 1.9][plate.q] * plate.m * FAIR * (1 + 0.03 * flow) * (c.lucky ? 5 : 1);
+    let p = price(c.dish) * [1, 1.35, 1.9][plate.q] * plate.m * FAIR * (1 + 0.03 * flow) * (c.lucky ? 5 : 1);
     p = Math.max(1, Math.round(p));
     c.st = 'eat';
     c.t = 0;
@@ -2811,10 +2852,10 @@ let n = 0;
     addXp(XP.serve + (perfect ? XP.perfect : 0));
     bump('serve');
     if (c.dish === S.special) bump('special');
+    if (SP[c.dish]) lastPlate(c.dish);
     const [x, y] = spot(c);
     c.gold = perfect;
     c.staff = staff;
-    if (good) later(0.5, () => emote(c.b, 'icon:' + itemPic(uses, S.season), 1.1));
     Town.plate(c, staff);
     if (perfect) {
       run.perfect++;
@@ -4736,7 +4777,6 @@ let n = 0;
     x.pic ? x.pic : x.on ? 'decor:' + x.id : WALLS.includes(WALLS.find((w) => w.name === x.name)) ? 'wall:' + x.id : FLOORS.some((w) => w.name === x.name) ? 'floor:' + x.id : COUNTERS.includes(x) || COUNTERS.some((w) => w.name === x.name) ? 'bench:' + x.id : TOOLS[x.id] ? 'icon:t-' + x.id : x.perk ? 'pet:' + x.id : x.slot ? 'wear:' + x.id : CLOTHS.includes(CLOTHS.find((c) => c.id === x.id && c.name === x.name)) ? 'cloth:' + x.id : D[x.id]?.name === x.name ? 'food:' + x.id : STF[x.id] ? 'staff:' + x.id : PROJECTS.some((p) => p.id === x.id) ? 'icon:p-' + x.id : 'icon:u-' + x.id;
   // one picture card: a picture, a name, one number, one button
   // the ingredient of a dish, and what a plate earns more with it
-  const freshRow = (d) => `<span class="uses ${S.bag[d.uses] > 0 ? 'on' : ''}"><i data-i="icon:${d.uses}:24"></i>${S.bag[d.uses] > 0 ? '+' + Math.round(FRESH * 100 * Math.min(FRESH_MAX, S.bag[d.uses])) + '% extra' : 'Optional: +10%'}</span>`;
   const tile = (i, name, mid, btn, cls = '') => `<div class="tile ${cls}"><i data-i="${i}"></i><h3>${name}</h3>${mid || ''}${btn || ''}</div>`,
     starRow = (n, say = 'stars') => `<span class="star" aria-label="${n} of 5 ${say}">${pips(n)}</span>`,
     barOf = (v, cls = '') => `<div class="bar ${cls}"><i style="width:${clamp(v, 0, 1) * 100}%"></i></div>`,
@@ -5032,6 +5072,20 @@ let n = 0;
   const recipeTiles = (t, L, f) => (L.length ? `<h3 class="sec">${t}</h3><div class="tiles">${L.map(f).join('')}</div>` : '');
   // a recipe that nothing of yours could make: where to find what does
   const kitFirst = (d) => `<small>Made with ${/^[aeio]/.test(kitWord(d.id)) ? 'an' : 'a'} ${kitWord(d.id)}</small>` + (shown2('cafe') ? useBtn('data-shop="work.stoves"', 'See the shop') : '<span class="lock">Soon in the shop</span>');
+  // on the recipe page: this season's specials with what they take, then everything you have gathered and what it is good for
+  function specialTiles() {
+    if (S.total < 2) return '';
+    const L = SPECIALS.filter((d) => (d.season === undefined || d.season === S.season) && (d.takes !== 'fish' || S.tool.rod)),
+      USE = { shell: 'For shell lamps, wreaths and wind chimes', wood: 'For barrels and the wooden gull' }, // sold among the furniture
+      use = (k) => {
+        const d = L.find((x) => x.takes === k);
+        return d ? `For ${d.name.toLowerCase()}` : USE[k] || (k === 'ground' ? 'For a frame of pressed flowers' : 'Friends like them as a present');
+      };
+    return `<h3 class="sec">Seasonal specials</h3><p class="note">Pick one when you open the cafe.</p><div class="tiles">${L.map((d) => {
+      const ok = hasKit(d.id);
+      return tile(`food:${d.id}:100`, d.name, `<span class="uses ${have(d.takes) >= d.n ? 'on' : ''}"><i data-i="icon:${itemPic(d.takes, S.season)}:24"></i>${Math.min(have(d.takes), d.n)}/${d.n} for ${d.plates} plates</span>`, ok ? `<span class="worth"><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>` : `<span class="lock">Needs ${/^[aeiou]/.test(kitWord(d.id)) ? 'an' : 'a'} ${kitWord(d.id)}</span>`, ok ? '' : 'locked');
+    }).join('')}</div><h3 class="sec">Your finds</h3><div class="finds">${Object.keys(FIND_NAMES).filter((k) => S.bag[k] > 0).map((k) => `<div><i data-i="icon:${itemPic(k, S.season)}:34"></i><b>${num(S.bag[k])}</b><span>${findName(k, S.bag[k])}<small>${use(k)}</small></span></div>`).join('') || '<p class="note">Nothing yet. Have a look round town!</p>'}</div>`;
+  }
   const menuBtn = (id) => (S.menu.includes(id) ? onNow('On the menu') : useBtn(`data-serve="${id}"`, 'Put on menu'));
   // where the letter you carry has to go: to somebody out in town, or to a shop
   const postTo = () => {
@@ -5132,9 +5186,9 @@ let n = 0;
         (d) => {
           const n = stars(d.id),
             from = STAR_AT[n - 1] || 0;
-          return tile(`food:${d.id}:100`, d.name, freshRow(d) + starRow(n) + (n < 5 ? barOf(((S.made[d.id] || 0) - from) / (STAR_AT[n] - from)) : ''), `<span class="worth"><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${menuBtn(d.id)}`, S.menu.includes(d.id) ? 'on' : '');
+          return tile(`food:${d.id}:100`, d.name, starRow(n) + (n < 5 ? barOf(((S.made[d.id] || 0) - from) / (STAR_AT[n] - from)) : ''), `<span class="worth"><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${menuBtn(d.id)}`, S.menu.includes(d.id) ? 'on' : '');
         },
-      )}${S.gran.clue < 0 ? '' : `<h3 class="sec">Gran’s recipes</h3><div class="tiles">${GRANS.map((d, i) => (S.gran.found[i] ? tile(`food:${d.id}:100`, d.name, `<small>${Gran.PAGES[i].note}</small>${starRow(stars(d.id))}`, `<span class="worth"><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${menuBtn(d.id)}`, S.menu.includes(d.id) ? 'on' : '') : tile(`icon:s-${d.season}:84`, 'Still hidden', i === S.gran.clue ? `<small>${Gran.PAGES[i].where}</small>` : '', '', 'locked'))).join('')}</div>`}`,
+      )}${specialTiles()}${S.gran.clue < 0 ? '' : `<h3 class="sec">Gran’s recipes</h3><div class="tiles">${GRANS.map((d, i) => (S.gran.found[i] ? tile(`food:${d.id}:100`, d.name, `<small>${Gran.PAGES[i].note}</small>${starRow(stars(d.id))}`, `<span class="worth"><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${menuBtn(d.id)}`, S.menu.includes(d.id) ? 'on' : '') : tile(`icon:s-${d.season}:84`, 'Still hidden', i === S.gran.clue ? `<small>${Gran.PAGES[i].where}</small>` : '', '', 'locked'))).join('')}</div>`}`,
     ],
     // one stand of a shop, beside the room
     shelf: (id) => {
@@ -5590,7 +5644,7 @@ let n = 0;
       else if (M.length < 2) return toast('Keep one dish on!', 'icon:cup');
       else M.splice(at, 1);
       swapIn = null;
-      if (!onMenu().some((x) => x.id === S.special)) S.special = onMenu()[0].id;
+      if (!onToday().some((x) => x.id === S.special)) S.special = onMenu()[0].id;
       setBar();
       Sound.play('tink', 3);
       save();
@@ -6344,12 +6398,15 @@ let n = 0;
     },
     // something reached the player's arms: into the bag, with a note that climbs while the picking goes on
     award(kind, shiny) {
-      const { n } = harvest(kind, shiny),
-        u = this.you;
+      const had = have(kind),
+        { n } = harvest(kind, shiny),
+        u = this.you,
+        dish = specialsNow().find((d) => d.takes === kind && had < d.n && have(kind) >= d.n);
+      if (dish) later(0.8, () => toast(`Enough for ${dish.name.toLowerCase()}!`, 'food:' + dish.id)); // what it is good for, the moment it is
       streak = T - streakT < 7 ? streak + 1 : 1;
       streakT = T;
       const five = streak % 5 === 0;
-      if (five) gain(kind, 1);
+      if (five && kind !== 'honey') gain(kind, 1);
       Sound.play('pick', streak, five);
       const [x, y] = World.project(u.x, u.y + 1.5, u.z);
       if (shiny) {
@@ -6359,7 +6416,7 @@ let n = 0;
         emote(u, 'icon:parcel');
       }
       buzz(shiny ? [18, 40, 34] : five ? 22 : 10);
-      float(x + (streak % 2 ? 22 : -22), y - 6, '+' + (n + (five ? 1 : 0)), five || shiny ? '#ffe27a' : '#fff', five || shiny ? 28 : 22);
+      float(x + (streak % 2 ? 22 : -22), y - 6, '+' + (n + (five && kind !== 'honey' ? 1 : 0)), five || shiny ? '#ffe27a' : '#fff', five || shiny ? 28 : 22);
       wings.push({ kind, x, y, t: 0, five, c: (wingPic[kind + S.season] ||= icon('icon', itemPic(kind, S.season), 40)) });
       saveSoon = 1.2;
     },
@@ -6947,7 +7004,7 @@ let n = 0;
     if (dirty || grown !== World.grown) {
       dirty = false;
       World.grown = grown;
-      S.bar = fill(S.bar, S, pans); // a bigger room has a longer counter
+      S.bar = fill(S.bar, plated() ? { ...S, menu: [...S.menu, S.special] } : S, pans); // a bigger room has a longer counter
       World.setTown?.(S.town, (id) => S.town[id] > 0 || (PROJECT[id].lv <= coveLevel() + 2 && knows(PROJECT[id])));
       const rooms = UPGRADES.filter((u) => u.room && S.own[u.id]).length;
       if (S.winAt !== rooms) (S.decor = Fittings.moved(S.decor, S.winAt, rooms)), (S.winAt = rooms);
@@ -6976,13 +7033,14 @@ let n = 0;
       painted = '';
     }
     Room.kits(S.bar, S.tint);
-    Room.menu(onMenu().map((d) => ({ id: d.id, name: d.name, price: num(price(d.id, false)), stars: Math.min(5, stars(d.id)), best: d.id === S.special && onMenu().length > 1 })));
+    board();
     yield;
     if (key !== painted) {
       painted = key;
       World.setEnv({ season: s, weather: wt, t, day: S.dayIn, was: wt === weather() ? WEATHER_BY_SEASON[S.season][S.dayIn - 1] : '' });
     }
   }
+  const board = () => Room.menu([...(plated() ? [plated()] : []), ...onMenu()].slice(0, 4).map((d) => ({ id: d.id, name: d.name, price: num(price(d.id, false)), stars: Math.min(5, stars(d.id)), best: d.id === S.special && onMenu().length > 1 }))); // the slate on the wall
   const tags = new Map();
   // one press of a bubble counts once, whichever event brought the news that the finger is gone
   function press(e) {
@@ -9593,6 +9651,7 @@ let n = 0;
         get jobs() { return jobs; },
         set soil(v) { soil = v; },
         openCafe,
+        morningCard,
         evening,
         sleep, num, sitOn,
         // to bed from wherever you are (tests)

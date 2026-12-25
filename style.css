@@ -5336,3 +5336,71 @@ body:has(#night:not([hidden])) #toast {
   text-align: center;
   font-size: 16px;
 }
+
+/* ---------- seasonal specials ---------- */
+.extra {
+  display: grid;
+  gap: 6px;
+}
+.extra button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 2px 12px 2px 6px;
+  border: 3px solid transparent;
+  border-radius: 18px;
+  background: #fffdf6;
+  text-align: left;
+  color: inherit;
+}
+.extra button[aria-pressed='true'] {
+  border-color: #f2b33d;
+  background: #fff3cf;
+}
+.extra button:disabled {
+  opacity: 0.62;
+}
+.extra span {
+  flex: 1;
+  min-width: 0;
+}
+.extra span b {
+  display: block;
+  line-height: 1.15;
+}
+.extra small,
+.extra em {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.extra em {
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.finds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+}
+.finds > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: #fffdf6;
+}
+.finds > div > b {
+  min-width: 26px;
+  font-size: 20px;
+}
+.finds small {
+  display: block;
+}
+.note {
+  margin: 0 0 8px;
+  text-align: center;
+}

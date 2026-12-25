@@ -18,7 +18,8 @@ const Gather = (() => {
     shownOn = false,
     seasonIs = -1,
     clock = 0,
-    slow = 0;
+    slow = 0,
+    combIn = null; // the tree with the bees
 
   /* ---------- models, all about half a metre and drawn a little brighter than the world ---------- */
   let mat = null;
@@ -147,6 +148,24 @@ const Gather = (() => {
       k.e('#ff8fa8', [0, 0.05, 0.02], [0.13, 0.05, 0.05]);
       k.pop();
     },
+    // three cells of honeycomb, one of them running over
+    comb: (k) => {
+      for (const [x, y] of [[-0.11, 0.1], [0.11, 0.1], [0, 0.29]]) {
+        k.add(GEO.cyl(1, 6), '#f3a92a', [x, y, 0], [0.125, 0.11, 0.125], [Math.PI / 2, 0, 0], 'lit', 0);
+        k.add(GEO.cyl(1, 6), '#ffd45e', [x, y, 0.05], [0.09, 0.03, 0.09], [Math.PI / 2, 0, 0], 'lit', 0);
+      }
+      k.e('#ffc23a', [0.17, 0.02, 0.06], [0.035, 0.08, 0.03], undefined, 'lit', 0);
+    },
+    // a wild bees' nest: a straw-coloured drop with a little door
+    hive: (k) => {
+      for (let i = 0; i < 5; i++) k.add(GEO.sph(12, 7), i % 2 ? '#e2aa52' : '#f0c06a', [0, 0.4 - i * 0.13, 0], [[0.13, 0.22, 0.26, 0.23, 0.14][i], 0.09, [0.13, 0.22, 0.26, 0.23, 0.14][i]]);
+      k.e('#6b4228', [0, 0.1, 0.235], [0.07, 0.075, 0.03], undefined, 'lit', 0);
+    },
+    bee: (k) => {
+      k.e('#ffcf3e', [0, 0, 0], [0.085, 0.06, 0.06], undefined, 'lit', 0);
+      for (const x of [-0.02, 0.035]) k.e('#5a3a2c', [x, 0, 0], [0.014, 0.063, 0.063], undefined, 'lit', 0);
+      for (const s of [-1, 1]) k.e('#ffffff', [0, 0.065, s * 0.04], [0.035, 0.01, 0.05], [s * 0.5, 0, 0], 'lit', 0);
+    },
     whelk: (k) => {
       k.push(0, 0.16, 0, 0.5, 1, 0, 1.2);
       for (let i = 0; i < 6; i++) k.add(GEO.sph(9, 6), i % 2 ? '#fff0d6' : '#f5b98a', [Math.sin(i * 1.1) * 0.02, 0.05 + i * 0.075 - i * i * 0.003, 0], [0.175 - i * 0.028, 0.07, 0.175 - i * 0.028], [0.15, 0, 0]);
@@ -191,7 +210,7 @@ const Gather = (() => {
       k.x('#8fa3ae', [-0.05, 0.43, 0], 0.13, 0.17, 0.09, 0.03);
     },
   };
-  const MAX = { fruit: 50, ground: 26, shell: 16, whelk: 12, stick: 16, log: 24, stump: 10, keep: 2 };
+  const MAX = { fruit: 50, ground: 26, shell: 16, whelk: 12, stick: 16, log: 24, stump: 10, keep: 2, comb: 2, hive: 1, bee: 4 };
   function geo(make) {
     const k = new Kit();
     make(k);
@@ -254,7 +273,7 @@ const Gather = (() => {
     l.setIndex([0, 1, 2, 0, 2, 3]);
     meshes.bit = inst(l, patch(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), { rim: 0, bit: 1 }), BITS);
     for (let i = 0; i < BITS; i++) meshes.bit.setColorAt(i, C.set('#fff'));
-    for (const id of ['shell', 'whelk', 'stick', 'log', 'stump', 'keep']) dress(id, MODEL[id]);
+    for (const id of ['shell', 'whelk', 'stick', 'log', 'stump', 'keep', 'comb', 'hive', 'bee']) dress(id, MODEL[id]);
     axe = new THREE.Mesh(geo(MODEL.axe), MAT.folk);
     inHand = new THREE.Mesh(axe.geometry, MAT.folk);
     inHand.visible = false;
@@ -391,6 +410,9 @@ const Gather = (() => {
     });
     const L = items.filter((o) => o.what === 'keep');
     if (L.length && !gone.includes(-1)) fill(L[(api.day() * 7) % L.length], true);
+    // one tree a day has a wild bees' nest in it, from the third day on, and never in winter
+    const T = items.filter((o) => o.what === 'tree' && o.on && o.left === 3);
+    combIn = api.day() > 1 && api.season() !== 1 && !gone.includes(-2) && T.length ? T[(api.day() * 5 + 2) % T.length] : null;
     shownOn = true;
   }
   // nothing that was picked is lost
@@ -492,6 +514,13 @@ const Gather = (() => {
         [hx, hy, hz] = o.hang[o.left];
       spray(calm() ? 3 : 9, t.x, t.y + 2.7 * t.s, t.z + 0.5, 1.2 * t.s, 0, api.leaves());
       fly(o, t.x + hx * t.s, t.y + hy * t.s, t.z + hz * t.s, true);
+      if (o === combIn) {
+        // the bees are glad to share
+        combIn = null;
+        api.taken().push(-2);
+        fly(o, t.x + 0.5, t.y + 2.1 * t.s, t.z + 0.9, true);
+        Object.assign(flying[flying.length - 1], { kind: 'honey', m: 'comb', shiny: false });
+      }
     } else {
       const c = Math.cos(o.ry),
         s = Math.sin(o.ry),
@@ -556,7 +585,7 @@ const Gather = (() => {
         }
         if (f.t > 0.95) {
           f.wait = 0;
-          if (!u.act && !u.mv) gesture(u, 'catch-' + f.kind, 0.62); // the last one: your hands are free
+          if (!u.act && !u.mv) gesture(u, 'catch-' + (f.kind === 'honey' ? 'fruit' : f.kind), 0.62); // the last one: your hands are free
         }
         continue;
       }
@@ -674,6 +703,17 @@ const Gather = (() => {
             o.lean = w;
           }
           if (!o.on) continue;
+          if (o === combIn) {
+            const x = T.x + 0.72 * T.s,
+              y = T.y + 1.3 * T.s,
+              z = T.z + 0.95 * T.s;
+            put('hive', x, y, z, 0.15, 1.35, 0, 0, still ? 0 : Math.sin(t * 1.3) * 0.05 + w * 2);
+            for (let i = 0; i < 4; i++) {
+              const a = still ? i * 1.6 : t * (1.5 + i * 0.22) + i * 1.7;
+              put('bee', x + Math.cos(a) * (0.5 + i * 0.09), y + 0.2 + Math.sin(a * 1.7 + i) * 0.26, z + 0.2 + Math.sin(a) * 0.4, -a - Math.PI / 2, 1.05);
+            }
+            gleam({ shiny: 0, n: 3 }, x, y + 0.5, z + 0.2, 0.3, t);
+          }
           for (let i = 0; i < o.left; i++) {
             const [hx, hy, hz] = o.hang[i],
               x = T.x + (hx - w * hy) * T.s,
@@ -753,6 +793,7 @@ const Gather = (() => {
     SIZE = { shell: 0.7, whelk: 0.7, stick: 0.95, fruit: 0.7, ground: 0.7, keep: 0.9 }; // in the hand
   let quiet = false; // nothing lies about while a memory plays
   return {
+    combAt: () => combIn,
     hush: (on) => (quiet = on),
     items,
     get busy() {
