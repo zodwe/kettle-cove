@@ -14,7 +14,7 @@ const TALK = {
     gift: ['That’s kind of you. Thank you!', 'A present! You remembered what I like!', 'These are my very favourite! How did you know?'],
   },
   bram: {
-    bench: ['Mind if I join you? My knees need a rest.', 'You can see the whole harbour from here.', 'I sailed that ferry for forty years.', 'I still wake up when the tide turns.'],
+    bench: ['Mind if I join you? My knees need a rest.', 'You can see the whole harbour from here.', 'I sailed a ferry for forty years.', 'I still wake up when the tide turns.'],
     season: ['Autumn storms coming. Tie your boat up well.', 'There’s ice on the ropes this morning.', 'The swallows are back. That means good weather.', 'Not a breath of wind. Good day to sit.'],
     you: 'There you are, {you}. Good to see you.',
     again: ['I enjoyed our sit today. Come again tomorrow.', 'Same time tomorrow? I’ll save your place.'],
@@ -103,7 +103,7 @@ const TALK = {
     gift: ['How sweet! Let me take its picture first.', 'It matches me! Give me a moment. There!', 'Stamps! They’re tiny pictures that travel!'],
   },
   rory: {
-    bench: ['Is this a bench? Oh, good. It’s been a hedge before.', 'Shh. The sea’s doing the quiet verse.', 'I tune my guitar to that squeaky gate.', 'A song’s only half done until somebody hums it.'],
+    bench: ['Is this a bench? Oh, good. It’s been a hedge before.', 'Shh. The sea’s doing the quiet verse.', 'I tune my guitar to the creak of this bench.', 'A song’s only half done until somebody hums it.'],
     season: ['Leaves come down in threes. It’s a waltz.', 'My fingers are cold, so it’s slow songs only.', 'The lambs are awake! They like the fast ones.', 'Warm nights are for singing with the door open.'],
     you: '{you}! I know your footsteps. They’re in four-four!',
     again: ['Let it rest a night. Songs need sleep too.', 'We’ve hummed it flat! Come back tomorrow.'],
@@ -155,7 +155,7 @@ const TALK = {
     letter: 'This is from my old tailoring teacher!',
   },
   nutmeg: {
-    season: ['I buried forty acorns and forgot where.', 'All my animals have little coats on today!', 'Three new babies were born this morning!', 'Give your pet plenty of water today.'],
+    season: ['I buried forty acorns and forgot where.', 'All my animals are cuddled up together today!', 'Three new babies were born this morning!', 'Give your pet plenty of water today.'],
     letter: 'A thank-you note from a dog! With a paw print!',
   },
   swatch: {
@@ -184,13 +184,13 @@ const VISITORS = [
   ['Barnaby', 'I came all this way to see the old bridge.', 'My aunt used to paint this cove.'],
   ['Cassie', 'I threw a coin in the fountain. I wished for cake.', 'That big kettle fountain is my favourite thing here.'],
   ['Moss', 'It’s so green here. I feel right at home.', 'I’m named after moss. My mum loves gardening.'],
-  ['Biddy', 'Forty steps up to that door! I counted.', 'At my age, a town full of benches is heaven.'],
+  ['Biddy', 'What a hill! I counted every step.', 'At my age, a town full of benches is heaven.'],
   ['Arlo', 'Which way is the lighthouse?', 'I want to see the whole coast before supper.'],
   ['Hattie', 'I came to buy a hat. I’m leaving with three.', 'Do you think this colour suits me?'],
-  ['Digby', 'Someone told me there’s treasure buried around here.', 'I’ve dug four holes and found one spoon.'],
+  ['Digby', 'Someone told me there’s treasure buried around here.', 'I’ve been digging all day. I found one spoon.'],
   ['Bracken', 'Whoever looks after these flowers does it well.', 'I watered a dry one for you. Hope that’s all right.'],
   ['Rollo', 'I rolled all the way down that hill!', 'Come and roll down the hill with me!'],
-  ['Tansy', 'There are so many bees by the flowers today!', 'I’m picking herbs for my grandmother’s soup.'],
+  ['Tansy', 'There are so many butterflies by the flowers today!', 'I’m picking herbs for my grandmother’s soup.'],
   ['Gus', 'First holiday in six years. I’m doing nothing at all.', 'I fell asleep on the beach. Is my nose red?'],
   ['Marigold', 'Everybody here says hello. It’s lovely!', 'I might move to a town like this one day.'],
   ['Ned', 'I’d love a swim, but I forgot my towel.', 'Is the sea very cold today?'],

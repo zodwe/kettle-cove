@@ -158,7 +158,7 @@ const HOURS = [
   [0, NIGHT_AT, [
     'The wind’s from the west. It’ll be a fine day.', 'Not a breath of wind. Good day to sit.', '...the water is very clear today.', 'There’s no need to hurry on a day like this.',
     'Stand there a second. The light is wonderful!', 'The sea is so blue today. I must paint it!', 'The sun’s too bright at noon. Wait for evening.', 'It gets hot in a teapot. I’m in the shade today.',
-    'It’s the best kite weather of the whole year!', 'There are so many bees by the flowers today!', 'The light here is perfect for sketching.', 'I want to see the whole coast before supper.',
+    'It’s the best kite weather of the whole year!', 'There are so many butterflies by the flowers today!', 'The light here is perfect for sketching.', 'I want to see the whole coast before supper.',
     'I found a warm stone to sit on all day.', 'Your cafe looks tiny from up at the lighthouse!', 'Paint dries in no time in this sun!',
     'Good day! Your coins have been very well behaved.', 'Good day, {you}. You look like a million coins!', 'Squirrels are the finest savers of all. Watch them now!', 'Come and see the stars with me some night.',
   ]],
@@ -176,7 +176,7 @@ const DRY = ['sun', 'hot', 'wind'],
       'Not a breath of wind. Good day to sit.', 'It’s too hot to run. I’ll run anyway.', 'It gets hot in a teapot. I’m in the shade today.', 'My headphones get ever so sweaty in this heat.', 'The sun’s too bright at noon. Wait for evening.',
       'I water twice a day in this heat.', 'I found a warm stone to sit on all day.', 'You need a big sun hat, dear.', 'Paint dries in no time in this sun!', 'Too hot to count. I’ll just look at the coins.',
     ]],
-    [DRY, [0, 2, 3], ['There are so many bees by the flowers today!', 'I fell asleep on the beach. Is my nose red?', 'I watered a dry one for you. Hope that’s all right.']],
+    [DRY, [0, 2, 3], ['There are so many butterflies by the flowers today!', 'I fell asleep on the beach. Is my nose red?', 'I watered a dry one for you. Hope that’s all right.']],
     [DRY, [1], ['snow is coming. i can feel it']],
     [null, [0, 2, 3], ['It’s so green here. I feel right at home.', 'I’d love a swim, but I forgot my towel.', 'Mind your feet, I’ve just planted seeds there!']],
   ];
