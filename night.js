@@ -9,7 +9,7 @@ const Night = (() => {
     HOP = 1.05, // yawn, the blanket is folded back, then up onto the bed
     BACK = 1.75, // sat for a moment, now lie down
     TUCK = 2.25, // pull it up
-    PAY = 3.4,
+    PAY = 3.9,
     FALL = 2.1, // nodding off outside: sway, topple, snore, dark
     DARK = 4.3,
     HOME = 5.2,
@@ -54,6 +54,15 @@ const Night = (() => {
     if (!on) return;
     const y = G.you(),
       { mode, t } = on;
+    // A hand follows the jaw or the edge of the quilt. The shoulders come forward
+    // so the short arms can reach past a round cheek without hiding inside it.
+    for (const [i, h] of y.R.hands.entries()) {
+      const arm = h.parent, u = y.actT;
+      const reach = y.act === 'last-yawn' && y.R.sleepSide === i + 1
+        ? 0.165 * smooth(0, 0.34, u) * (1 - smooth(0.7, 1.07, u))
+        : y.act === 'snuggle' ? (0.14 + (y.R.sleepSide === i + 1 ? 0.06 : 0)) * smooth(0.38, 0.89, u) : 0;
+      arm.position.z = arm.rest[2] + reach;
+    }
     y.abed = false; // no shade on the floor from somebody under a blanket
     if (mode === 'wait') return void (y.R.g.rotation.x = 0); // the new season is on show
     if (mode === 'faint') {
@@ -102,6 +111,108 @@ const Night = (() => {
   }
   // the same direction, written so that turning from a to b takes the short way
   const near = (a, b) => a + Math.round((b - a) / TAU) * TAU;
+
+  // A spot at the pillow end first, then along the bed and around its foot.
+  // Search in the furnished house, including beds the player has moved or turned.
+  function gather() {
+    const b = Nest.bed, beds = on.beds = [], all = Pets.all.slice().sort((a, b) => (b === Pets.mate) - (a === Pets.mate));
+    if (!all.length) return;
+    const spots = [], own = Nest.bunks || (G.petBed() ? [[...Nest.PET, 0.22]] : []);
+    for (let z = 0.94; z < Nest.D - 0.46; z += 0.33) for (let u = -Nest.W / 2 + 0.53; u < Nest.W / 2 - 0.4; u += 0.33) {
+      const x = Nest.OX + u;
+      if (Nest.shut(x, z, 0.41) || Math.hypot(x - b.side[0], z - b.side[1]) < 0.78) continue;
+      // Prefer the clear side in view to a spot just behind, say, the wardrobe.
+      const cost = Math.hypot(x - b.x, z - b.z) + 0.1 * Math.abs(x - b.x) + 0.23 * Math.abs(z - b.z)
+        + (Nest.shut(x, z + 0.68, 0.46) ? 1.7 : 0) + (Nest.shut(x, z, 0.46) ? 0.5 : 0);
+      spots.push({ x, z, cost });
+    }
+    spots.sort((a, b) => a.cost - b.cost);
+    // Keep a spot reachable. A path to a blocked-off nook ends at the last reachable cell.
+    const floor = () => {
+      for (const gap of [0.94, 0.78, 0.56]) for (const p of spots) {
+        if (beds.some((a) => Math.hypot(a.x - p.x, a.z - p.z) < gap)) continue;
+        if (p.ok === undefined) {
+          const [x, z] = Nest.path(...b.side, p.x, p.z).at(-1) || b.side;
+          p.ok = Math.hypot(x - p.x, z - p.z) < 0.25;
+        }
+        if (p.ok) return [p.x, p.z];
+      }
+      return Nest.collide(b.side[0] - 0.22 * beds.length, b.side[1] + 0.47);
+    };
+    let left = b.x - 0.88, right = b.x + 0.88, back = b.z - 1.1, front = b.z + 1.17;
+    for (const [i, o] of all.entries()) {
+      const [x, z, high = 0, way] = own[i] || floor(),
+        nest = way != null, jump = nest ? Evenings.BUNK.from : 0,
+        [ax, az] = Nest.collide(x + (nest ? Math.sin(way) * jump : 0), z + (nest ? Math.cos(way) * jump : 0)),
+        home = Nest.here(o.x), initial = home ? [o.x, o.z] : Nest.collide(Nest.OX + ((i % 3) - 1) * 0.65, Nest.D - 0.46 - 0.47 * Math.floor(i / 3)),
+        there = home && Math.hypot(o.x - x, o.z - z) < 0.21 && Math.abs(o.y - high) < 0.19,
+        path = [initial, ...(there ? [] : Nest.path(...initial, ax, az))],
+        end = path.at(-1);
+      if (Math.hypot(x - end[0], z - end[1]) > 0.01) path.push([x, z]);
+      const lengths = [0];
+      for (let j = 1; j < path.length; j++) lengths.push(lengths[j - 1] + Math.hypot(path[j][0] - path[j - 1][0], path[j][1] - path[j - 1][1]));
+      const dist = lengths.at(-1), n = (on.night + i * 5) % 6, side = n % 2 ? -1 : 1;
+      if (!o.along && !o.morningHome) o.morningHome = [o.x, o.y, o.z, o.ry];
+      Pets.ready(o);
+      const spot = { o, x, z, high, path, lengths, dist, n, side, start: o.ry, y: home ? o.y : 0,
+        face: nest ? way + side * 1.1 : 0.25 * Math.sign(b.x - x) + side * (0.4 + 0.12 * (n % 3)),
+        when: there ? 0 : 0.06 * (i % 4), arrive: there ? 0 : clamp(dist / 3.6 + 0.13 * (i % 3), 0.82, 2.1),
+        ready: there && o.nap > 0.6, wake: 0.35 + 0.21 * ((i + on.night) % all.length) };
+      beds.push(spot);
+      o.doze = spot;
+      left = Math.min(left, x - 0.54);
+      right = Math.max(right, x + 0.54);
+      front = Math.max(front, z + 0.54);
+      back = Math.min(back, z - 0.54);
+    }
+    on.frame = { x: (left + right) / 2, z: (front + back) / 2, w: right - left, h: front - back };
+  }
+  function release() {
+    for (const { o } of on?.beds || []) {
+      o.doze = null;
+      o.nap = o.rest = o.lift = o.hop = o.sit = o.mv = 0;
+      o.awake = 6;
+    }
+  }
+  function pets(t, dt) {
+    if (!on?.beds?.length || on.mode === 'wait') return false;
+    const up = on.mode === 'up', v = on.t;
+    for (const a of on.beds) {
+      const { o, path, lengths, dist, when, arrive, side, high } = a,
+        time = on.mode === 'in' && !G.calm ? v : PAY + (up ? 0 : v),
+        u = arrive ? clamp((time - when) / (arrive - when), 0, 1) : 1,
+        end = smooth(0.75, 1, u),
+        along = u * (1 + 0.45 * (1 - u)) * dist;
+      let j = 1;
+      while (j < path.length - 1 && lengths[j] < along) j++;
+      const l = path[j - 1], r = path[j] || l, k = clamp((along - lengths[j - 1]) / (lengths[j] - lengths[j - 1] || 1), 0, 1),
+        moving = u > 0 && u < 1 && dist > 0.05,
+        climb = high && arrive ? smooth(0.6, 1, u) : 1,
+        rest = time - arrive,
+        wake = up ? (G.calm ? 9 : v - a.wake) : -9,
+        turn = smooth(-0.18, 0.38, rest);
+      o.x = u === 1 ? a.x : lerp(l[0], r[0], k);
+      o.z = u === 1 ? a.z : lerp(l[1], r[1], k);
+      o.y = a.y * (1 - smooth(0, 0.3, u)) + climb * high + (1 - climb) * climb * 1.1;
+      o.mv = moving ? Math.min(4.6, dist / (arrive - when)) * (1 - end) : 0;
+      o.ph += dt * 7.4 * Math.sqrt(o.mv);
+      const face = u > 0 && dist > 0.05 ? Math.atan2(r[0] - l[0], r[1] - l[1]) : a.start,
+        look = a.face + side * 0.22 * Math.sin(turn * Math.PI),
+        toward = Math.atan2(G.you().x - o.x, G.you().z - o.z),
+        yaw = lerp(near(face, look), look, turn),
+        want = lerp(near(yaw, toward), toward, smooth(0.72, 1.62, wake));
+      o.ry = G.calm || (up && v > 3.7) ? want : lerp(near(o.ry, want), want, 1 - Math.exp(-dt * 13));
+      o.nap = (a.ready ? 1 : smooth(0.34, 1.19, rest)) * (1 - smooth(0, 0.81, wake));
+      a.yawn = a.ready || G.calm ? 0 : smooth(0, 0.22, rest) * (1 - smooth(0.25, 0.68, rest));
+      a.stretch = !G.calm && up ? smooth(0.42, 0.93, wake) * (1 - smooth(1.03, 1.47, wake)) : 0;
+      a.beat = up ? wake : rest;
+      a.phase = G.calm ? 0.6 : on.all;
+      o.curl = side;
+      o.g.visible = true;
+      Pets.pose(o, G.calm ? 0.6 : t);
+    }
+    return true;
+  }
 
   /* ---------- the sum of the day ---------- */
   const heart = (w) => `<span class="track"><u style="width:${w * 100}%"></u></span>`;
@@ -244,7 +355,8 @@ const Night = (() => {
   }
   function start(o) {
     const y = G.you();
-    on = { ...o, t: 0, all: 0, mode: o.out ? 'faint' : 'in' };
+    on = { ...o, t: 0, all: 0, night: G.day().n, mode: o.out ? 'faint' : 'in' };
+    $('nightSkip').hidden = !!o.out;
     y.path = [];
     y.ry = 0;
     if (o.out) return G.emote(y, 'sleep', 2.4);
@@ -257,7 +369,14 @@ const Night = (() => {
     y.y = 0;
     y.vx = y.vz = 0;
     y.ry = y.R.g.rotation.y = 0;
-    if (on.mode === 'in' && !G.calm) gesture(y, 'stretch', HOP + 0.2);
+    y.R.sleepSide = on.night % 3;
+    if (on.mode === 'in' && !G.calm) gesture(y, 'last-yawn', HOP + 0.2);
+    gather();
+  }
+  function snuggle(y, elapsed = 0) {
+    y.R.sleepSide = on.night % 3;
+    gesture(y, 'snuggle', 1e9);
+    y.actT = G.calm ? 1.9 : elapsed;
   }
   // the picture closes to a small round hole over your head, and opens again
   function iris(shut) {
@@ -274,6 +393,14 @@ const Night = (() => {
       e.className = '';
       setTimeout(() => !e.className && (e.hidden = true), 700);
     }
+  }
+  // Cross the normal time markers exactly once, including the change of clothes
+  // and the single payment/save. Never skip the results, a letter or a season.
+  function skip() {
+    if (on?.mode !== 'in' && on?.mode !== 'up') return;
+    on.quick = true;
+    tick((on.mode === 'in' ? PAY : END) - on.t + 0.01);
+    if (on) on.quick = false;
   }
   function tick(dt) {
     if (!on || on.mode === 'wait') return;
@@ -302,16 +429,15 @@ const Night = (() => {
         put();
         G.snap();
         iris();
-        gesture(y, 'sleep', 1e9);
+        snuggle(y, 2);
         begin();
       }
       return;
     }
     if (on.mode === 'in') {
-      if (past(0.5)) Sound.play('cloth');
-      if (past(HOP + 0.4)) Sound.play('thud');
-      if (past(TUCK)) Sound.play('cloth');
-      if (past(TUCK + 0.7)) gesture(y, 'sleep', 1e9);
+      if (!on.quick && (past(0.5) || past(TUCK))) Sound.play('cloth');
+      if (!on.quick && past(HOP + 0.4)) Sound.play('thud');
+      if (past(BACK - 0.12)) snuggle(y, on.t - BACK + 0.12);
       if (on.t > TUCK + 0.8) G.emote(y, 'sleep', 1);
       if (on.t > PAY) (on.mode = 'pay'), (on.t = 0), begin();
       return;
@@ -320,13 +446,18 @@ const Night = (() => {
       G.emote(y, 'sleep', 1);
       return count(dt);
     }
-    if (past(SIT)) gesture(y, G.calm ? 'stretch' : Homeways.wake(G.day()), DOWN - SIT), Sound.play('bird' + ((Math.random() * 4) | 0));
-    if (past(DOWN)) (y.act = null), Sound.play('tap');
+    if (!on.quick && past(SIT)) gesture(y, G.calm ? 'stretch' : Homeways.wake(G.day()), DOWN - SIT), Sound.play('bird' + ((Math.random() * 4) | 0));
+    if (past(DOWN)) (y.act = null), !on.quick && Sound.play('tap');
     if (past(DOWN + 0.2)) undress(false), (y = G.you());
-    if (past(MAKE)) Sound.play('cloth');
+    if (!on.quick && past(MAKE)) Sound.play('cloth');
     if (on.t > END) {
       const o = on;
+      release();
       on = null;
+      $('nightSkip').hidden = true;
+      y.act = null;
+      for (const h of y.R.hands) h.parent.position.z = h.parent.rest[2];
+      y.abed = false;
       y.sit = 0;
       y.R.g.rotation.x = y.R.g.rotation.z = 0;
       snug(0);
@@ -337,6 +468,7 @@ const Night = (() => {
   }
   const put2 = (y) => ([y.x, y.z] = Nest.bed.side);
   function begin() {
+    $('nightSkip').hidden = true;
     on.sum = on.dark(); // paid and saved now, whatever happens to the page while it is shown
     panel();
   }
@@ -355,10 +487,13 @@ const Night = (() => {
     on.t = 0;
     put2(G.you());
     G.you().ry = G.you().R.g.rotation.y = 0;
-    gesture(G.you(), 'sleep', SIT);
+    $('nightSkip').hidden = false;
+    snuggle(G.you(), 3.2);
     G.emote(G.you(), 'icon:w-sun', 1.6);
   }
   const quit = () => {
+    release();
+    $('nightSkip').hidden = true;
     undress(false);
     G.you().abed = false;
     // for a day that is over at once (tests)
@@ -385,7 +520,14 @@ const Night = (() => {
       tx = clamp(b.x, Nest.OX - Nest.W / 2 + 2, Nest.OX + Nest.W / 2 - 1.55) + (wide ? k * a * 0.14 * d : 0),
       ty = 0.75 - (wide ? 0 : k * d * (0.015 + 155 / World.h)), // the taller the screen, the more room above the card
       z = Math.max(1.2, b.z);
+    if (on.frame) {
+      const f = on.frame, card = pay && wide ? Math.min(0.45, 450 / World.w) : 0,
+        dist = Math.max(wide ? 5.1 : 6.3, f.h * 1.04 + 1.72, f.w * 1.19 / (a * (1 - card)) + 0.52),
+        X = f.x + dist * card * a * 0.45, Z = Math.max(1.31, f.z) + (pay && !wide ? 0.38 : 0),
+        Y = 0.61 - (!wide && pay ? dist * Math.min(0.245, 162 / World.h) : 0);
+      return [[X - 0.4, Y + dist * 0.72, Z + dist * 0.7], [X, Y, Z], [Nest.OX, 0, 3]];
+    }
     return [[tx - (wide ? 1.1 : 0.5), ty + d * 0.62, z + d * 0.78], [tx, ty, z], [Nest.OX, 0, 3]];
   }
-  return { init: (g) => (G = g), start, tick, pose, view, quit, get bare() { return bare; }, get on() { return on; } };
+  return { init(g) { G = g; $('nightSkip').onclick = skip; }, start, tick, pose, pets, view, quit, get bare() { return bare; }, get on() { return on; } };
 })();

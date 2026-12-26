@@ -549,6 +549,9 @@ const World = (() => {
       [3.1, 2.9, -0.5],
       [-18.2, 13.1, -1.9],
       [8.4, 12.9, 2.95],
+      // Driftwood above the tide and in the grass beside the old boat.
+      [-1.05, -16.45, 0.23, 'log'],
+      [16.85, -17.55, -1.03, 'log'],
     ],
     view: [
       { at: [-29, -22.4], cam: [-30.4, 11.4, -14.6], look: [-26.5, 4.4, -32] }, // quiet hill, out to sea
@@ -1066,8 +1069,14 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       rnd = rng(8);
     Object.assign(PLACES, NOOKS);
     yield* Houses.build(W, scene, height, PLACES, [0, 6]); // every building, the noticeboard and the fountain: houses.js
-    for (const [x, z, a] of W.SPOTS.sit) {
+    for (const [x, z, a, kind] of W.SPOTS.sit) {
       k.push(x, height(x, z), z, a);
+      if (kind === 'log') {
+        Bond.MAKE.log(k);
+        k.pop();
+        W.blocks.push([x, z, 0.97, 0.26, a]);
+        continue;
+      }
       for (const q of [0, 0.2, 0.4]) k.x('#c4946a', [0, 0.45, q - 0.2], 1.5, 0.07, 0.16, 0.03);
       for (const q of [0.7, 0.92]) k.x('#c4946a', [0, q, -0.28], 1.5, 0.15, 0.06, 0.03, [-0.12, 0, 0]);
       for (const s of [-1, 1]) k.x('#5a6478', [s * 0.6, 0.22, 0], 0.08, 0.45, 0.5, 0.03);

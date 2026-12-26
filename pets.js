@@ -2,12 +2,15 @@
    Those told to stay (S.stay) laze about at the cafe. Bought in game.js (S.pets, S.pet), listed in data.js (PETS). A few small meshes each: body, head, tail, legs. */
 const Pets = (() => {
   const DARK = '#33303f',
-    // big shiny eyes, a blush
-    face = (k, x, y, z, r = 0.05, blush = '#ff9f9f') => {
+    // The cheeks stay on the head. Both eyes ride on a single bone in the same skinned mesh.
+    cheeks = (k, [x, y, z, r, blush = '#ff9f9f']) => {
+      if (blush) for (const s of [-1, 1]) k.e(blush, [s * (x + r * 1.5), y - r * 1.5, z - r * 0.5], [r * 0.9, r * 0.55, r * 0.35], undefined, undefined, 0);
+    },
+    eye = function (k) {
+      const [x, , , r] = this.face;
       for (const s of [-1, 1]) {
-        k.s(DARK, [s * x, y, z], [r, r * 1.2, r * 0.6], undefined, undefined, 0);
-        k.e('#ffffff', [s * x + r * 0.3, y + r * 0.45, z + r * 0.5], r * 0.34, undefined, undefined, 0);
-        if (blush) k.e(blush, [s * (x + r * 1.5), y - r * 1.5, z - r * 0.5], [r * 0.9, r * 0.55, r * 0.35], undefined, undefined, 0);
+        k.s(DARK, [s * x, 0, 0], [r, r * 1.2, r * 0.6], undefined, undefined, 0);
+        k.e('#ffffff', [s * x + r * 0.3, r * 0.45, r * 0.5], r * 0.34, undefined, undefined, 0);
       }
     },
     leg = (k, x, z, h, r, c, paw = c) => {
@@ -23,6 +26,7 @@ const Pets = (() => {
     // hip: how high the legs hang from. neck: where the head sits. rump: where the tail starts. sit: how far the body leans back to sit
     MAKE = {
       duck: {
+        face: [0.095, 0.19, 0.17, 0.034], eye,
         hip: 0.13, neck: [0, 0.4, 0.1], rump: [0, 0.29, -0.24], sit: 0, tall: 0.75, waddle: 1,
         body(k) {
           k.s('#ffd95e', [0, 0.26, 0], [0.22, 0.19, 0.25]);
@@ -39,7 +43,7 @@ const Pets = (() => {
           k.s('#ffd95e', [0, 0.17, 0.02], [0.2, 0.185, 0.185]);
           k.s('#ff9a3d', [0, 0.135, 0.215], [0.085, 0.032, 0.075], [0.08, 0, 0]);
           k.s('#ee7f2a', [0, 0.112, 0.2], [0.065, 0.02, 0.055]);
-          face(k, 0.095, 0.19, 0.17, 0.034);
+          cheeks(k, this.face);
           for (const [x, a] of [[-0.02, 0.5], [0.02, -0.2], [0.05, -0.8]]) k.e('#ffe98f', [x, 0.37, -0.01], [0.018, 0.06, 0.018], [-0.3, 0, a]);
         },
         tail(k) {
@@ -130,6 +134,7 @@ const Pets = (() => {
         },
       },
       kitten: {
+        face: [0.095, 0.155, 0.16, 0.04], eye,
         hip: 0.2, neck: [0, 0.42, 0.21], rump: [0, 0.36, -0.24], sit: 0.75, tall: 0.95,
         body(k) {
           k.s('#fffaf2', [0, 0.31, 0], [0.145, 0.145, 0.27]);
@@ -144,7 +149,7 @@ const Pets = (() => {
           k.s('#5d5a6b', [-0.11, 0.24, -0.02], [0.11, 0.095, 0.135]);
           k.s('#ffffff', [0, 0.085, 0.15], [0.075, 0.05, 0.05]);
           k.e('#ff8f9c', [0, 0.115, 0.197], [0.02, 0.014, 0.012], undefined, undefined, 0);
-          face(k, 0.095, 0.155, 0.16, 0.04);
+          cheeks(k, this.face);
           for (const s of [-1, 1]) {
             const c = s > 0 ? '#f2a35c' : '#5d5a6b';
             k.k(c, [s * 0.125, 0.335, -0.01], 0.08, 0.16, [0, 0, s * -0.28]);
@@ -160,6 +165,7 @@ const Pets = (() => {
         hind: (k, s) => leg(k, 0, 0, 0.2, 0.043, s > 0 ? '#fffaf2' : '#f2a35c', '#fffaf2'),
       },
       panda: {
+        face: [0.095, 0.17, 0.16, 0.038, ''], eye,
         hip: 0.18, neck: [0, 0.42, 0.22], rump: [0, 0.34, -0.26], sit: 0.7, tall: 0.95,
         body(k) {
           k.s('#c8623a', [0, 0.31, -0.01], [0.175, 0.17, 0.29]);
@@ -178,7 +184,7 @@ const Pets = (() => {
             k.s('#8f3f2c', [s * 0.17, 0.3, 0.012], [0.05, 0.052, 0.025]);
           }
           k.s(DARK, [0, 0.105, 0.212], [0.032, 0.022, 0.018]);
-          face(k, 0.095, 0.17, 0.16, 0.038, '');
+          cheeks(k, this.face);
         },
         tail(k) {
           for (let i = 0; i < 6; i++) k.s(i % 2 ? '#f0b07c' : i === 5 ? '#6f3a30' : '#c8623a', [0, 0.02 + i * i * 0.009, -0.05 - i * 0.062], [0.09 - Math.abs(i - 2) * 0.008, 0.09 - Math.abs(i - 2) * 0.008, 0.055]);
@@ -188,6 +194,7 @@ const Pets = (() => {
         hind: (k, s) => leg(k, 0, 0, 0.18, 0.054, '#4a3238'),
       },
       penguin: {
+        face: [0.085, 0.16, 0.18, 0.034], eye,
         hip: 0.07, neck: [0, 0.42, 0], rump: [0, 0.13, -0.18], sit: 0, tall: 0.95, waddle: 1.3,
         body(k) {
           k.s('#5b7fa8', [0, 0.27, -0.01], [0.21, 0.25, 0.19]);
@@ -201,7 +208,7 @@ const Pets = (() => {
           k.s('#5b7fa8', [0, 0.16, 0], [0.205, 0.185, 0.185]);
           for (const s of [-1, 1]) k.s('#fffdf6', [s * 0.07, 0.13, 0.085], [0.105, 0.115, 0.115]);
           k.k('#ffb03c', [0, 0.115, 0.225], 0.04, 0.085, [Math.PI / 2, 0, 0]);
-          face(k, 0.085, 0.16, 0.18, 0.034);
+          cheeks(k, this.face);
           k.e('#4a6b92', [0.01, 0.36, -0.02], [0.02, 0.055, 0.02], [-0.4, 0, -0.3]);
           k.e('#4a6b92', [-0.02, 0.35, -0.02], [0.018, 0.045, 0.018], [-0.4, 0, 0.4]);
         },
@@ -213,6 +220,7 @@ const Pets = (() => {
         },
       },
       turtle: {
+        face: [0.085, 0.15, 0.175, 0.032], eye,
         hip: 0.13, neck: [0, 0.19, 0.29], rump: [0, 0.14, -0.33], sit: 0, tall: 0.8, slow: 1,
         body(k) {
           k.s('#e8d9a0', [0, 0.17, 0], [0.27, 0.09, 0.33]);
@@ -231,7 +239,7 @@ const Pets = (() => {
         head(k) {
           k.s('#a8cf7e', [0, 0.04, -0.07], [0.075, 0.075, 0.13], [-0.4, 0, 0]);
           k.s('#a8cf7e', [0, 0.13, 0.07], [0.145, 0.125, 0.135]);
-          face(k, 0.085, 0.15, 0.175, 0.032);
+          cheeks(k, this.face);
           k.e('#8db865', [0, 0.115, 0.205], [0.012, 0.006, 0.006]);
         },
         tail(k) {
@@ -243,6 +251,7 @@ const Pets = (() => {
         },
       },
       jelly: {
+        face: [0.09, 0, 0.19, 0.034, '#ff9fc4'], eye,
         hip: 0.62, neck: [0, 0.62, 0], rump: [0, 0.6, 0], sit: 0, tall: 1.35, float: 1,
         body(k) {
           const bell = G3('bell', () => new THREE.SphereGeometry(1, 18, 9, 0, TAU, 0, 1.75));
@@ -254,7 +263,7 @@ const Pets = (() => {
         head(k) {
           // only the face; the bell is the head
           k.push(0, 0.03, 0.06);
-          face(k, 0.09, 0, 0.19, 0.034, '#ff9fc4');
+          cheeks(k, this.face);
           k.e('#7a6bb0', [0, -0.045, 0.2], [0.022, 0.01, 0.01], undefined, undefined, 0);
           k.pop();
         },
@@ -332,6 +341,7 @@ const Pets = (() => {
       },
       both = (name, [x, y, z]) => [1, -1].map((s) => onHead(name, [s * x, y, z], s));
     if (m.ears) Object.assign(o, { ears: both('ear', m.ears), eyes: onHead('eye', m.eyes), brows: both('brow', m.brows), jaw: onHead('jaw', m.chin), ef: [0, 0, 0, 0] });
+    else o.eyes = onHead('eye', [0, m.face[1], m.face[2]]);
     skin(id, all, [o.body, o.head, o.tail, ...o.legs, ...more]);
     o.R = { g, tall: m.tall }; // what bubbles need to know
     return o;
@@ -387,7 +397,7 @@ const Pets = (() => {
       breath = Math.sin(t * (nap ? 1.5 : 2.6) + o.n) * 0.014,
       run = clamp((o.mv - 2.6) / 2, 0, 1),
       // its own way of doing all this is in N now (petways.js)
-      w = PetWays.now(o, t, Math.min(1, o.mv / 1.2), run, up, !o.mv && !up && !o.act && !o.tied && !o.climb),
+      w = PetWays.now(o, t, Math.min(1, o.mv / 1.2), run, up, !o.mv && !up && !o.act && !o.tied && !o.climb && !o.doze && !o.bowing),
       rise = Math.max(N.rise, N.pretty),
       sit = Math.max(o.sit, N.seat) * (1 - Math.max(N.stand, rise));
     o.g.position.set(o.x, o.y, o.z);
@@ -432,6 +442,7 @@ const Pets = (() => {
     o.head.position.y -= flat * (m.float ? 0 : Math.max(0, m.neck[1] - 0.2 - m.hip) * 0.75);
     o.head.rotation.set(Math.sin(t * 0.9 + o.n) * 0.05 + flat * 0.16 - up * 0.25 + s * s * 0.05 * w + N.hx, o.look * (1 - nap) + N.hy, Math.sin(t * 0.55 + o.n * 2) * 0.09 * (1 - w) * (1 - N.flat) + flat * 0.12 + N.hz);
     if (o.ears) mien(o, t);
+    else o.eyes.scale.y = 1 - 0.9 * Math.max(smooth(0.25, 0.65, nap), N.lid);
     const wag = (o.glad > 0 ? 16 : w ? 9 : 2.2) * PetWays.WAG[o.id];
     o.tail.rotation.set(lean * 0.5 + N.ax, Math.sin(t * wag) * (o.glad > 0 ? 0.55 : 0.25) * (1 - nap) + N.ay, 0);
     const k = 0.62 * w + run * 0.25,
@@ -1082,6 +1093,11 @@ const Pets = (() => {
   // quiet: nobody starts anything (indoors, at night, while you talk)
   function tick(e, t, dt) {
     ears = e.you;
+    if (e.perform?.(t, dt)) return;
+    for (const o of out) if (o.morningHome && (o.along || !Nest.here(e.you.x))) {
+      if (!o.along) [o.x, o.y, o.z, o.ry] = o.morningHome;
+      o.morningHome = null;
+    }
     stir(e, t, dt);
     Begging.tick(e, out, dt);
     const second = e.loft && out.find((o) => o.along && o !== mate); // the upper bunk
@@ -1138,7 +1154,8 @@ const Pets = (() => {
         else if (o.act.y != null) y = o.act.y;
       } else if (o.tied) {
         // the other one leads
-      } else if (o.along) roam(o, e.you, dt, Nest.here(e.you.x) ? 2.4 : 3.9);
+      } else if (o.morningHome) laze(o, e.you, dt, 0);
+      else if (o.along) roam(o, e.you, dt, Nest.here(e.you.x) ? 2.4 : 3.9);
       else if (e.night > 0.5 || (o.spot[3] && !(o.awake > 0)) || o.wait > 0) laze(o, e.you, dt, e.night), (o.wait = Math.max(0, (o.wait || 0) - dt));
       else (o.awake = Math.max(0, (o.awake || 0) - dt)), roam(o, { x: o.spot[0], z: o.spot[1], ry: 0, mv: 0 }, dt, 2.6);
       // hungry, and you stand there
@@ -1173,6 +1190,13 @@ const Pets = (() => {
       return { o: o.g, look: [h * (o.m.float ? 0.58 : 0.47), h * 0.35, 2.75 + (h > 1 ? 0.35 : 0)] };
     },
     make: model,
+    // A shared scene takes the reins from play, begging and following.
+    ready(o) {
+      end(o);
+      o.tied = null;
+      o.fetch = o.glad = o.sit = o.hop = o.rest = o.look = o.ko = o.ks = o.km = o.kh = o.kb = o.climb = o.lie = 0;
+      o.eatT = o.gone = undefined;
+    },
     pose,
     set,
     settle,

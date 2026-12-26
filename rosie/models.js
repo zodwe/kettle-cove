@@ -2737,11 +2737,26 @@ const ACT = {
     M.ear1 -= air * 0.4 - hump(f, 0.7, 1) * 0.4;
     if (R.habit === 'hush') M.p2 += 1;
   },
-  bow(u) {
+  'settle-in'(u) {
+    const k = env(u, 0, 0.27, 0.39, 0.76);
+    M.bx += 0.25 * k;
+    M.hx += 0.13 * k;
+    M.sq -= 0.052 * k;
+    for (const i of [0, 1]) arm(i, k, -0.54, 0.43, -0.35);
+  },
+  // Both hands to the heart, then a little nod.
+  thanks(u) {
+    const k = env(u, 0, 0.24, 0.75, 1.04);
+    for (const i of [0, 1]) arm(i, k, -1.24, -0.44, -0.57);
+    M.joy += k;
+    M.hz -= k * 0.17;
+    M.hx += hump(u, 0.25, 0.79) * 0.21;
+  },
+  bow(u, R) {
     const k = env(u, 0.25, 0.6, 1.05, 1.45);
     M.bx -= hump(u, 0, 0.35) * 0.1;
-    M.bx += k * 0.75;
-    M.hx += k * 0.25;
+    M.bx += k * (R?.thank ? 0.43 : 0.75);
+    M.hx += k * (R?.thank ? -0.1 : 0.25);
     arm(0, k, -0.5, -0.35, -1.1);
     arm(1, k, 0.75, 0.35, -0.5);
     M.shut += k;

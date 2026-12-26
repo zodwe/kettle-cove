@@ -33,8 +33,8 @@ const PetWays = (() => {
         N.hx -= run * 0.2;
       },
       // the bill goes into the feathers of its back
-      nap(k, t) {
-        N.hy += 2.55 * k;
+      nap(k, t, e = 1) {
+        N.hy += 2.55 * k * e;
         N.hb -= 0.13 * k;
         N.hu -= 0.03 * k;
         N.hx += 0.3 * k;
@@ -525,6 +525,122 @@ const PetWays = (() => {
   const ease = (a, b, k) => (abs(b - a) < 0.002 ? b : a + (b - a) * k);
   /* fills N for this pet and moment. What pets.js says about it:
      o.beg, o.hail, o.hi  1 while it begs, greets a guest, says good morning; o.begT, o.hailT, o.hiT: since when, in seconds */
+  // Room for individual rituals on the way into and out of each sleeping pose.
+  function dream(o, t) {
+    const { yawn: y, stretch: a, n, side: s, beat } = o.doze,
+      nap = o.nap, k = y + a, pulse = bump(0.04, 0.16, 0.27, 0.49, (beat + n * 1.67 + 10) % 5.3) * nap,
+      twitch = pulse * sin(t * 18);
+    N.lid = max(N.lid, y, a * 0.84);
+    N.hz += s * (y * 0.19 + a * 0.11 + twitch * 0.035);
+    N.sq += a * 0.08 - y * 0.025;
+    if (o.id === 'pup') {
+      N.jaw += y * 0.58;
+      N.ear += 0.69 * y - twitch * 0.23;
+      N.perk += a * 0.52;
+      N.hx += -y * 0.42 + a * 0.28;
+      N.tx += a * 0.23;
+      paws(-0.85 * a, -0.94 * a);
+      N.ay += a * sin(t * 16) * 0.54;
+    } else if (o.id === 'kitten') {
+      // Knead the floor first. Back high, both paws out on waking.
+      const paw = sin(t * 15) * y * 0.43;
+      paws(-a - 0.4 * y - paw, -a - 0.4 * y + paw);
+      N.tx += 0.32 * a;
+      N.hx += -0.18 * k;
+      N.ax -= 0.68 * a;
+      N.ay += 0.26 * twitch;
+    } else if (o.id === 'panda') {
+      paws(-k * 1.02, -k * 1.25);
+      N.hx += y * 0.34 - a * 0.27;
+      N.tz += s * 0.24 * k;
+      N.l2 += twitch * 0.27;
+      N.ay += y * s * 0.7;
+    } else if (o.id === 'duck') {
+      N.hy += s * 0.63 * y;
+      N.hx += -0.55 * a + 0.17 * y;
+      N.tx -= a * 0.17;
+      N.ay += sin(t * 27) * (a + pulse) * 0.28;
+    } else if (o.id === 'penguin') {
+      N.hx += y * 0.51 - a * 0.42;
+      N.tz += s * (y * 0.13 + a * sin(t * 13) * 0.21);
+      N.tx += y * 0.13;
+    } else if (o.id === 'turtle') {
+      N.hu += 0.087 * a;
+      N.hy += s * 0.49 * a;
+      N.hx += 0.19 * y - 0.18 * a;
+      N.hide = max(0, N.hide - 0.14 * pulse);
+    } else {
+      N.tz += 0.22 * s * k;
+      N.sq -= 0.15 * y;
+      N.out += sin(t * 9) * k * 0.48;
+      N.up += 0.21 * a + pulse * 0.028;
+    }
+  }
+  // A small bow for every animal, with the weight over the paws (or feet).
+  // The cheer that follows depends on the same marks the player will see.
+  function bow(o, t) {
+    const { bow: b, after: u, count, sign: s, joy, day, i } = o.bowing,
+      lift = still ? 0 : joy,
+      tilt = o.id === 'pup' || o.id === 'kitten' ? 0.33 : o.id === 'turtle' ? 0.29 : 0.47,
+      soft = count === 0 ? 0.72 : count === 1 ? 0.84 : 1,
+      wag = sin(u * (count === 0 ? 9 : 18) + i);
+    N.tx += b * tilt * soft;
+    N.hx += b * 0.34;
+    N.lid = max(N.lid, b);
+    N.sq -= 0.065 * b;
+    if (o.m.four) {
+      paws(-0.41 * b, -0.41 * b);
+      feet(0.16 * b, 0.16 * b);
+      N.ax -= 0.38 * b;
+    }
+    const nod = sin(u * 8) * lift;
+    // A difficult day ends with a head tilt and a small reassuring nod.
+    if (count === 0) {
+      N.hz += s * 0.31 * lift;
+      N.hx += 0.18 * nod;
+      N.lid = max(N.lid, max(0, nod));
+      N.seat += 0.8 * joy;
+    } else if (count === 1) {
+      N.hz += s * 0.13 * lift;
+      N.l0 -= 1.04 * lift;
+      N.out += 0.19 * lift;
+      N.tz += 0.15 * s * nod;
+    } else {
+      N.hx -= 0.23 * lift;
+      N.l0 -= 0.67 * lift;
+      N.l1 -= 0.38 * lift;
+      N.tz += nod * 0.16 * s;
+      if (count === 3 && !still) {
+        if (o.id !== 'turtle' && (o.id !== 'pup' || (i + day) % 2)) N.ty += s * PI * 2 * smooth(0.02, 0.8, u);
+        else N.hy += 0.56 * nod;
+      }
+    }
+    if (o.id === 'pup') {
+      N.perk += lift * 0.55;
+      N.ear += b * 0.48;
+      N.pant += lift * 0.86;
+      N.ay += wag * lift * 0.63;
+    } else if (o.id === 'kitten') {
+      N.ax -= 0.73 * lift;
+      N.ay += 0.38 * nod;
+      N.l0 -= lift * 0.42;
+    } else if (o.id === 'duck') {
+      N.ay += 0.53 * wag * lift;
+      N.tz += 0.12 * wag * lift;
+    } else if (o.id === 'panda') {
+      N.ay += 0.53 * nod;
+      N.seat += lift * 0.7;
+      N.l1 -= 0.82 * lift;
+    } else if (o.id === 'turtle') {
+      N.hide += b * 0.34;
+      N.hu += lift * 0.11;
+      N.hy += 0.43 * nod;
+    } else if (o.id === 'penguin') N.tz += 0.28 * nod;
+    else {
+      N.up += 0.12 * nod;
+      N.out += (0.86 + 0.14 * wag) * lift;
+    }
+  }
   function now(o, t, w, run, up, idle) {
     zero();
     const W = WAYS[o.id],
@@ -543,8 +659,26 @@ const PetWays = (() => {
     if (w) W.walk(w, sin(o.ph), cos(o.ph), run, o.ph);
     if (up) W.leap(up, t);
     // it lies down with its face to whoever looks: the camera stands to the south
-    if (!(o.nap > 0.08)) o.curl = sin(o.ry) > 0 ? -1 : 1;
-    if (o.nap > 0) W.nap(o.nap, q, o.curl || -1);
+    if (!o.doze && !(o.nap > 0.08)) o.curl = sin(o.ry) > 0 ? -1 : 1;
+    if (o.nap > 0) {
+      // Sometimes the puppy sleeps with chin on paws, the kitten in a loaf.
+      // The jelly's slow spin starts over with each night, even after hours of play.
+      if (o.doze?.n % 3 === 2 && (o.id === 'pup' || o.id === 'kitten')) {
+        const b = o.nap, cat = o.id === 'kitten', side = o.doze.side;
+        N.up += b * 0.025;
+        N.hx += b * (cat ? 0.14 : 0.27);
+        N.hu -= b * (cat ? 0.062 : 0.13);
+        N.hy += b * side * (cat ? 0.42 : 0.18);
+        N.hz += b * 0.13 * side;
+        N.ax -= (cat ? 1.24 : 0.56) * b;
+        N.ay -= (cat ? 1.77 : 0.69) * side * b;
+        N.along += b * (cat ? 0.4 : 0.12);
+        paws(-1.21 * b, -1.32 * b);
+        feet(1.29 * b, 1.31 * b);
+      } else W.nap(o.nap, o.doze && o.id === 'jelly' ? o.doze.phase : q, o.curl || -1);
+    }
+    if (o.doze && !still) dream(o, t);
+    if (o.bowing) bow(o, t);
     if (o.kb) W.beg(o.kb, q, o);
     if (W.gone && o.gone !== undefined && !still) W.gone(o.gone, q);
     if (W.eat && o.eatT !== undefined && !still) W.eat(o.eatT, q);

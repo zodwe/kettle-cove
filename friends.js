@@ -90,15 +90,6 @@ const Bond = (() => {
 
   /* ---------- things to do together ---------- */
   let D = null; // { k: way, b: friend, y: you, api, t, ... }
-  const bits = [];
-  const put = (id, x, z, ry = 0) => {
-    const m = mesh(id);
-    m.position.set(x, World.y(x, z), z);
-    m.rotation.y = ry;
-    World.scene.add(m);
-    bits.push(m);
-    return m;
-  };
   const good = (x, z) => World.stands(x, z, 0.02) && !World.wet(x, z);
   // a free place at about this distance that you can walk to
   function somewhere(x, z, r0, r1) {
@@ -114,27 +105,43 @@ const Bond = (() => {
     }
     return null;
   }
-  const SEAT = 0.57, // from the middle of the log to each of them
-    BEFORE = 0.8, // where they stand before it
-    HOP = 0.45, // seconds up and down again
-    REST = 10.2; // and how long they sit
-  // an open place close by, with nothing and nobody on it, or right in front of it either
-  function clearing(mx, mz, wide) {
-    const others = (D.api.people?.() || []).filter((o) => o !== D.b && o !== D.y);
-    for (let r = 0; r < 13; r += 1)
-      for (let i = 0; i < (r ? 12 : 1); i++) {
-        const x = mx + Math.cos(i * 0.524) * r,
-          z = mz + Math.sin(i * 0.524) * r,
-          y = World.y(x, z),
-          flat = (p, q) => good(p, q) && Math.abs(World.y(p, q) - y) < 0.12;
-        if (![-1.4, -0.7, 0, 0.7, 1.4].every((k) => (wide ? [-0.7, 0, 0.8, 1.6, 2.4] : [0, 0.8]).every((q) => flat(x + k, z + q)))) continue;
-        if (!World.trees.every((t) => Math.abs(t.x - x) > 2.2 || t.z < z - 0.5 || t.z > z + 7)) continue;
-        if (others.some((o) => Math.abs(o.x - x) < 2.4 && o.z > z - 1.6 && o.z < z + (wide ? 5 : 2))) continue;
-        const e = Walk.path(D.y.x, D.y.z, x, z + BEFORE).pop(),
-          f = Walk.path(D.b.x, D.b.z, x, z + BEFORE).pop();
-        if ([e, f].every((q) => q && Math.hypot(q[0] - x, q[1] - z - BEFORE) < 0.6)) return [x, z];
+  // All seats already stand in the town. Each friend needs a route to the
+  // correct end. A cliff, an occupied seat or a blocked approach rules it out.
+  const BEFORE = 1.04, TURN = 0.66, SIT = 0.76, REST = 10.2;
+  const point = (seat, side, front) => {
+    const { mid: [x, z], ry } = seat, a = Math.cos(ry), b = Math.sin(ry);
+    return [x + a * side + b * front, z - b * side + a * front];
+  };
+  function chooseSeat() {
+    const { y, b, api } = D, people = api.people().filter(o => o !== y && o !== b && o.sit && o.R?.g.visible);
+    let best = null, cost = Infinity;
+    for (const seat of Rest.LIST) {
+      const [x, z] = seat.mid, ry = seat.ry, wide = seat.log ? 0.57 : 0.49,
+        across = (y.x - b.x) * Math.cos(ry) - (y.z - b.z) * Math.sin(ry),
+        gap = Math.max(Math.hypot(y.x - x, y.z - z), Math.hypot(b.x - x, b.z - z));
+      if (gap > cost + BEFORE + wide || people.some(o => Math.hypot(o.x - x, o.z - z) < 0.9)) continue;
+      const two = [];
+      for (const o of [y, b]) {
+        const side = (o === y ? 1 : -1) * (across <= 0 ? -1 : 1),
+          at = point(seat, side * wide, 0.08), front = point(seat, side * wide, BEFORE);
+        if (!good(...front)) break;
+        const path = Walk.path(o.x, o.z, ...front), last = path.at(-1) || [o.x, o.z];
+        if (Math.hypot(last[0] - front[0], last[1] - front[1]) > 0.35) break;
+        let length = 0, prev = [o.x, o.z];
+        for (const q of path) {
+          length += Math.hypot(q[0] - prev[0], q[1] - prev[1]);
+          prev = q;
+        }
+        two.push({ o, at, front, side: -side, path, length });
       }
-    return null;
+      if (two.length !== 2) continue;
+      const total = Math.max(two[0].length, two[1].length) + Math.abs(two[0].length - two[1].length) * 0.12;
+      if (total < cost) {
+        cost = total;
+        best = { seat, two, c: seat.mid };
+      }
+    }
+    return best;
   }
   // what happens while they sit: [when, what]
   const QUIET = [
@@ -151,101 +158,97 @@ const Bond = (() => {
   function glance(k, only) {
     for (const { o, side } of D.two) if (!only || only === o) o.gaze = side * 1.05 * k;
   }
-  // from the ground (0) up onto the log (1): h
+  const angle = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+  // Half a step back, weight forward, knees fold, then both settle.
+  // Reversing the motion plants their feet before they stand.
   function perch(h) {
-    const up = h > 0 && h < 1;
-    for (const { o, x } of D.two) {
-      const k = up ? h * h * (3 - 2 * h) : h;
-      o.x = x;
-      o.z = D.c[1] + BEFORE + (0.1 - BEFORE) * k;
-      o.lift = up ? Math.sin(h * Math.PI) * 0.34 : 0;
-      o.sit = h > 0.5 ? 1 : 0;
+    const k = smooth(0, 1, h), stand = smooth(0, 0.42, h);
+    for (const { o, at, front } of D.two) {
+      const s = 0.28 + 0.72 * k;
+      o.x = lerp(front[0], at[0], s);
+      o.z = lerp(front[1], at[1], s);
+      o.lift = (World.y(...D.c) - World.y(o.x, o.z)) * k + (still ? 0 : (0.08 * Math.sin(Math.PI * k) - 0.045 * Math.sin(Math.PI * stand)));
+      o.sit = h > 0.36 ? 1 : 0;
       o.mv = 0;
-      o.ry = 0;
+      o.ry = D.seat.ry;
     }
   }
   function sitting(dt) {
-    const { b, y } = D,
-      was = D.u || 0;
+    const { b, y, seat } = D, was = D.u || 0;
     D.u = was + dt;
-    if (D.log.scale.x < 1) {
-      // down it plops while they are still on their way
-      const u = Math.min(1, D.t / 0.5),
-        [x, z] = D.c;
-      D.log.scale.setScalar(Math.max(0.001, still ? 1 : u < 0.6 ? u / 0.6 : 1 + Math.sin(((u - 0.6) / 0.4) * Math.PI) * 0.08));
-      if (u >= 1) D.log.scale.setScalar(1);
-      if (!D.thud && u >= 0.6) {
-        D.thud = 1;
-        Sound.play('thud');
-        for (let i = 0; i < 6; i++) Life.puff('dust', x + (i - 2.5) * 0.36, World.y(x, z) + 0.1, z + 0.28, (i - 2.5) * 0.12, 0.25, 0.25, 0.3, 0.8, '#efe2c8');
-      }
-    }
     if (D.st === 'walk') {
       let there = true;
-      for (const { o, x } of D.two) if (!o.done && !(o.done = D.api.go(o, dt, 3.1))) there = false;
-      if (!there && D.u < 9) return;
-      for (const { o } of D.two) (o.done = 0), (o.path = []), (o.mv = 0), (o.from = [o.x, o.z]);
+      for (const part of D.two) {
+        const { o, length } = part;
+        if (!part.ready) part.ready = D.api.go(o, dt, clamp(length / 3.8, 2.75, 4.7));
+        if (!part.ready) there = false;
+      }
+      if (!there) return;
+      for (const p of D.two) {
+        p.from = [p.o.x, p.o.z];
+        p.yaw = p.o.ry;
+        p.o.act = null;
+      }
       D.st = 'turn';
       D.u = 0;
     } else if (D.st === 'turn') {
-      // the last step into place, and round to face the view
-      const k = Math.min(1, D.u / 0.45);
-      for (const { o, x } of D.two) {
-        o.x = o.from[0] + (x - o.from[0]) * k;
-        o.z = o.from[1] + (D.c[1] + BEFORE - o.from[1]) * k;
-        o.ry = 0;
-        o.act = null;
+      const k = smooth(0, TURN, D.u);
+      for (const { o, front, at, from, yaw } of D.two) {
+        o.x = lerp(from[0], lerp(front[0], at[0], 0.28), k);
+        o.z = lerp(from[1], lerp(front[1], at[1], 0.28), k);
+        o.ry = angle(yaw, seat.ry, k);
       }
-      if (D.u > 0.6) (D.st = 'up'), (D.u = 0);
+      if (D.u >= TURN) {
+        D.st = 'up';
+        D.u = 0;
+        if (!still) for (const { o } of D.two) gesture(o, 'settle-in', SIT);
+      }
     } else if (D.st === 'up') {
-      perch(Math.min(1, D.u / HOP));
-      if (D.u < HOP) return;
-      Sound.play('plop');
+      perch(Math.min(1, D.u / SIT));
+      if (D.u < SIT) return;
+      Sound.play('cloth');
       glance(0);
       D.st = 'rest';
       D.u = 0;
     } else if (D.st === 'rest') {
       perch(1);
+      if (was < 2.1 && D.u >= 2.1) getUp.hidden = false;
       for (const [at, f] of QUIET) if (was < at && D.u >= at) f(D);
-      if (D.u > REST) (D.st = 'down'), (D.u = 0), (b.act = y.act = null);
+      if (D.u > REST) {
+        getUp.hidden = true;
+        D.st = 'down';
+        D.u = 0;
+        b.act = y.act = null;
+        if (!still) for (const { o } of D.two) gesture(o, 'settle-in', SIT);
+      }
+    } else if (D.st === 'down') {
+      perch(1 - Math.min(1, D.u / SIT));
+      if (D.u < SIT) return;
+      D.st = 'step';
+      D.u = 0;
     } else {
-      perch(1 - Math.min(1, D.u / HOP));
-      if (D.u < HOP) return;
-      // the log stays until you have gone on
-      left = { you: y, log: D.log, at: D.c, box: [D.c[0], D.c[1], 0.95, 0.25, 0] };
-      bits.length = 0;
-      World.blocks.push(left.box);
-      end(4);
+      const k = smooth(0, 0.38, D.u);
+      for (const { o, at, front, side } of D.two) {
+        o.x = lerp(front[0], at[0], 0.28 * (1 - k));
+        o.z = lerp(front[1], at[1], 0.28 * (1 - k));
+        o.ry = seat.ry + side * k * 0.72;
+        o.mv = k < 1 ? 1 : 0;
+      }
+      if (k >= 1) end(4);
     }
   }
-  let left = null; // the log you sat on last
-  function tidy(now) {
-    if (!left || (!now && Math.hypot(left.you.x - left.at[0], left.you.z - left.at[1]) < 17)) return;
-    World.scene.remove(left.log);
-    const i = World.blocks.indexOf(left.box);
-    if (i >= 0) World.blocks.splice(i, 1);
-    left = null;
-  }
   const BEGIN = {
-    // the two of you stroll over to a log, hop up on it, and sit for a while
     sit() {
-      const { b, y } = D,
-        c = clearing((b.x + y.x) / 2, (b.z + y.z) / 2, true) || clearing((b.x + y.x) / 2, (b.z + y.z) / 2, false);
-      if (!c) return false;
-      D.c = c;
-      D.log = put('log', ...c);
-      D.log.scale.setScalar(0.001);
-      D.st = 'walk';
-      // whoever is further left takes the left end: nobody walks through the other
-      const s = y.x <= b.x ? -1 : 1;
-      D.two = [y, b].map((o, i) => {
-        const x = c[0] + (i ? -s : s) * SEAT;
-        o.path = Walk.path(o.x, o.z, x, c[1] + BEFORE);
-        o.sit = 0;
+      const pair = chooseSeat();
+      if (!pair) return false;
+      Object.assign(D, pair, { st: 'walk' });
+      for (const { o, path } of pair.two) {
+        o.path = path;
+        o.sit = o.lift = 0;
         o.act = null;
-        return { o, x, side: i ? s : -s }; // side: where the other one sits
-      });
-      b.mine = 1;
+      }
+      D.b.mine = 1;
+      document.body.classList.add('sittingTogether');
       return true;
     },
     race() {
@@ -283,9 +286,13 @@ const Bond = (() => {
     D.turn = 0;
     return true;
   }
+  const getUp = document.getElementById('standTogether');
+  getUp.onclick = () => {
+    if (D?.k === 'sit' && D.st === 'rest') D.u = REST;
+    getUp.hidden = true;
+  };
   function start(k, b, y, api) {
     stop();
-    tidy(true);
     D = { k, b, y, api, t: 0 };
     if (BEGIN[k]()) return true;
     stop();
@@ -294,12 +301,18 @@ const Bond = (() => {
   function stop() {
     if (!D) return;
     const { b, y, k } = D;
+    getUp.hidden = true;
+    document.body.classList.remove('sittingTogether');
     b.mine = 0;
     b.run = 0;
-    if (k === 'sit')
-      for (const o of [y, b]) (o.sit = o.lift = o.done = 0), (o.mv = 0), (o.path = []), (o.gaze = undefined);
-    for (const m of bits) World.scene.remove(m);
-    bits.length = 0;
+    if (k === 'sit') for (const { o, front } of D.two || []) {
+      // If another scene took over during the rest, leave both on clear ground.
+      if (D.st !== 'walk' && Math.hypot(o.x - D.c[0], o.z - D.c[1]) < 1.45) [o.x, o.z] = front;
+      o.sit = o.lift = o.mv = 0;
+      o.path = [];
+      o.gaze = undefined;
+      if (o.act === 'settle-in' || o.act === 'hum') o.act = null;
+    }
     Walk.ring('goal2', 0, 0, 1, 0);
     D = null;
   }
@@ -328,7 +341,7 @@ const Bond = (() => {
     compose();
   }
   function tick(dt) {
-    if (!D) return tidy();
+    if (!D) return;
     const { b, y, k, api } = D;
     D.t += dt;
     if (k === 'sit') {
@@ -361,12 +374,13 @@ const Bond = (() => {
     }
   }
   const Town_go = (b, dt, v) => D.api.go(b, dt, v);
-  // both of you, on the log: from in front, a little to one side
+  // Both faces, from the front of the chosen seat.
   function view(a) {
     const [x, z] = D.c,
       y = World.y(x, z) + 0.95,
       R = Math.max(5.6, 3.9 / (0.933 * a));
-    return [[x + 1.1 + (still ? 0 : Math.sin(D.t * 0.16) * 0.6), y + R * 0.27, z + R * 0.96], [x, y + 0.25, z], [x, y - 0.9, z]];
+    const [cx, cz] = point(D.seat, 0.75 + (still ? 0 : Math.sin(D.t * 0.16) * 0.38), R * 0.94);
+    return [[cx, y + R * 0.34, cz], [x, y + 0.16, z], [x, y - 0.9, z]];
   }
-  return { MAKE, mesh, pic, taste, start, stop, tick, sing, view, get on() { return D; }, get left() { return left; }, get close() { return D?.k === 'sit' && D.st !== 'walk'; } };
+  return { MAKE, mesh, pic, taste, start, stop, tick, sing, view, get on() { return D; }, get close() { return D?.k === 'sit' && D.st !== 'walk'; } };
 })();

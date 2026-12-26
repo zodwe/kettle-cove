@@ -7,6 +7,48 @@ const Homeways = (() => {
 
   /* ---------- sitting up in bed: about 2.4 seconds, all of it above the blanket ---------- */
   Object.assign(ACTS, {
+    /* One last yawn. One hand covers the mouth, one reaches up, or both get a stretch. */
+    'last-yawn'(u, R) {
+      const k = env(u, 0, 0.34, 0.7, 1.07),
+        n = R.sleepSide || 0,
+        s = n === 2 ? 1 : -1;
+      if (n === 0) both(k, -0.22, 2.02, -0.08);
+      else {
+        arm(n - 1, k, -1.69, -0.38, -0.49);
+        arm(2 - n, k, -0.15, n === 1 ? 1.94 : 0.81, -0.14);
+      }
+      M.shut += k;
+      M.hz += s * k * (n === 2 ? 0.28 : 0.12);
+      M.bz += s * k * 0.07;
+      M.hx -= k * (n === 2 ? -0.1 : 0.23);
+      M.bx -= k * 0.09;
+      M.open += k * (n === 2 ? 0.62 : 0.92);
+      M.wide -= k * 0.22;
+      M.sq += k * 0.045;
+      M.still = 1;
+    },
+    // Pull the turned-down edge close. One cheek finds the pillow. A tiny start, then quiet.
+    'snuggle'(u, R) {
+      const n = R.sleepSide || 0,
+        s = n === 0 ? 0 : n === 1 ? -1 : 1,
+        settle = smooth(0.24, 1.23, u),
+        tug = env(u, 0.08, 0.79, 1.17, 1.65),
+        dream = env(u % 7.3, 2.35, 2.47, 2.56, 2.86),
+        breath = sin(u * 1.7) * settle;
+      M.shut += smooth(0.24, 0.53, u);
+      M.hx += 0.12 * settle + 0.025 * breath;
+      M.hy += s * (0.62 * settle - dream * 0.09);
+      M.hz += (s || 1) * (0.08 * settle + 0.025 * breath);
+      M.by += 0.15 * s * settle;
+      M.sq += 0.012 * breath;
+      M.open += (n ? 0.12 : 0.23) * settle + 0.06 * breath;
+      M.wide -= 0.58 * settle;
+      for (let i = 0; i < 2; i++) {
+        const near = (i ? 1 : -1) === s, cuddle = near ? settle : tug;
+        arm(i, Math.max(settle, tug), -0.73 - cuddle * 0.57 - (near ? 0.11 * dream : 0), -0.12 + (near ? 0.19 : 0), -0.52 - cuddle * 0.16);
+      }
+      M.still = 1;
+    },
     'wake-sun'(u) {
       // so bright! A hand before the eyes, then arms wide to the morning
       const a = env(u, 0.05, 0.3, 0.85, 1.1),

@@ -6138,3 +6138,72 @@ body:has(#arrange .pieceList:not([hidden])) :is(#tray, #look, #hold, #arrange .e
   border-radius: 50%;
   box-shadow: -6px 0 #287c78, 6px 0 #287c78;
 }
+
+/* There is always a way past the two short bedtime scenes. */
+body.sittingTogether :is(#catch, #hint) {
+  visibility: hidden;
+}
+body:has(#sheet:not([hidden]), #card:not([hidden]), #talk:not([hidden])) #standTogether {
+  visibility: hidden;
+}
+#standTogether,
+#nightSkip {
+  position: fixed;
+  right: calc(12px + var(--sr, 0px));
+  bottom: calc(12px + var(--sb, 0px));
+  min-width: 76px;
+  min-height: 44px;
+  padding: 0 17px;
+  border: 1px solid #fffb;
+  border-radius: 24px;
+  color: #fffdf3;
+  background: #1c3557c7;
+  font-size: 15px;
+  z-index: 8;
+}
+body:has(#nightSkip:not([hidden])) #toast {
+  visibility: hidden;
+}
+
+/* A few seconds for a group bow. Keep the counter and the faces clear. */
+body.curtain :is(#hud, #tags, #over, #toast, #hint, #guide, #memo, #nav, #main, #tag) {
+  visibility: hidden !important;
+  pointer-events: none;
+}
+#ovation {
+  position: fixed;
+  top: calc(10% + var(--st, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 3px #61362566);
+}
+#ovation > span {
+  animation: curtainStar 0.38s calc(0.14s * var(--slot)) both;
+}
+#ovation > span:nth-child(2):nth-last-child(2) {
+  margin-top: -8px;
+}
+#ovation canvas {
+  width: clamp(31px, 6vmin + 18px, 58px) !important;
+  height: auto !important;
+}
+#ovation:empty:before {
+  content: '♥';
+  color: #ffadb6;
+  font-size: clamp(28px, 5vmin + 14px, 50px);
+  -webkit-text-stroke: 2px #fff3da;
+}
+@keyframes curtainStar {
+  0% { opacity: 0; transform: translateY(15px) scale(0.36) rotate(-18deg); }
+  68% { opacity: 1; transform: translateY(-4px) scale(1.14) rotate(6deg); }
+  100% { opacity: 1; transform: none; }
+}
+@media (max-height: 500px) {
+  #ovation { top: calc(4% + var(--st, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ovation > span { animation: none; }
+}

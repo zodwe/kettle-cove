@@ -1610,7 +1610,7 @@
     gemQ.push({ t, id, first, n: haveOf(t.s), grew: Nest.stage(Object.keys(S.gems).length) > was });
   }
   // Who waits for whom: a card, a page, a scene or a working day comes first, then a banner, then a line of news. A card that opens sends the banner away (card()).
-  const stageFree = () => $('card').hidden && $('catch').hidden && $('memo').hidden && !sheetOn && !talkOn && !Night.on && !['open', 'decor', 'me'].includes(phase) && !busy();
+  const stageFree = () => $('card').hidden && $('catch').hidden && $('memo').hidden && !sheetOn && !talkOn && !Night.on && Bond.on?.k !== 'sit' && !['open', 'decor', 'me'].includes(phase) && !busy();
   const gemQ = [];
   let gemWait = 0;
   function nextGem(dt) {
@@ -2541,7 +2541,7 @@ let n = 0;
     run = {
       coins: S.till, served: Math.max(0, S.served - d.served), perfect: d.just, hearts: d.serviceHearts || 0,
       xp: d.openXp, lv: d.openLevel, n: 0, best: 0, seen: {}, ...was,
-      day: S.total, next: 0.8, rush: 0, shut: 0, last: 0, closing: 0,
+      day: S.total, next: 0.8, rush: 0, shut: 0, last: 0, closing: 0, wait: 0, marks: null,
     };
     pans = Array(12).fill(null);
     if (!was) Service.empty();
@@ -3337,6 +3337,7 @@ let n = 0;
   const longLine = () => folk.filter((c) => ['walk', 'talk', 'order', 'cook'].includes(c.st)).length >= 8 + S.bar.filter((id) => id && onMenu().some((d) => kitOf(d.id) === Kitchen.BY[id].kit)).length;
   function step(dt) {
     if (phase !== 'open' || Eclipse.on) return;
+    if (run.shut) return shutting(dt);
     const f = clock / (DAY_LEN * CLOSE),
       last = f >= 1 || !!run.last || !!run.closing;
     run.next -= dt;
@@ -3939,11 +3940,10 @@ let n = 0;
   /* closing time: everybody takes a bow behind the counter */
   const box3 = new THREE.Box3();
   function shutting(dt) {
-    const was = run.shut,
-      late = was > 1.1 && was < 1.2 && Town.crew.some((b) => b.path.length) && (run.wait = (run.wait || 0) + dt) < 4, // the bow waits for whoever has furthest to walk
+    const was = run.shut, line = [Town.you, ...Town.crew],
+      late = was < 1.2 && was + dt >= 1.2 && line.some((b) => b.path.length) && (run.wait = (run.wait || 0) + dt) < 5,
       t = (run.shut += late ? 0 : dt),
-      at = (s) => was < s && t >= s,
-      line = [Town.you, ...Town.crew];
+      at = (s) => was < s && t >= s;
     if (!was) {
       bagBy = null;
       flow = 0;
@@ -3963,6 +3963,13 @@ let n = 0;
         const z = clamp(Room.COUNTER.z - Room.COUNTER.d - 0.08 - Math.max(0.9, tall(b) * 0.66), 0.12, Room.CHEF);
         b.path = Room.path(b.x, b.z, Room.OX + (i - (line.length - 1) / 2) * gap, z);
       });
+      run.marks = marks();
+      Curtain.start(run.marks, S.total, gap * (line.length - 1), calm, icons);
+      if (Curtain.on.stand) {
+        const y = Town.you;
+        y.path = Room.path(y.x, y.z, ...Curtain.on.stand);
+      }
+      for (const b of line) b.R.thank = true;
       $('glow').className = 'dusk';
       if (!soil.length && !S.dawn.shone && S.served > S.dawn.served) {
         // everything shines after a real day's work: a little extra, once a day
@@ -3972,11 +3979,24 @@ let n = 0;
         toast(`Sparkling clean! +${num(n)}`, 'icon:star');
       }
     }
+    Curtain.time(t);
     for (const b of line) if (Town.go(b, dt, 6)) b.ry = 0;
     if (at(1.2)) for (const b of line) if (!b.path.length) gesture(b, 'bow', 1.4);
     if (at(1.3)) Sound.play('bell');
-    if (at(2.5)) for (const b of line) gesture(b, 'wave', 1.2);
-    if (at(3.5)) closeDay();
+    if (at(2.5)) {
+      const n = Curtain.on.count;
+      for (const [i, b] of line.entries()) {
+        const alt = (i + S.total) % 2;
+        const act = calm ? 'wave' : n === 3 ? (alt || b === Town.you ? 'cheer' : 'clap')
+          : n === 2 ? (alt ? 'clap' : 'wave') : n === 1 ? 'wave' : 'thanks';
+        gesture(b, act, 1.05);
+      }
+    }
+    if (at(3.5)) {
+      for (const b of line) b.R.thank = false;
+      Curtain.finish();
+      closeDay();
+    }
   }
   const known = (r) => (r.own ? S.here[r.id] : S.met[r.id]),
     around1 = (b) => b && (b === Town.host || Town.pals.includes(b)); // still here: in town, or behind the counter
@@ -4275,11 +4295,14 @@ let n = 0;
     return `<div class="tips"><i data-i="icon:heart:24"></i><b>Tips ${num(t.all)}</b><span><i data-i="icon:coin:24"></i>You ${num(t.you)}</span>${L.map((g) => `<span><i data-i="staff:${g.id}:30"></i>${g.name} ${num(g.ids.reduce((n, id) => n + t.by[id], 0))}</span>`).join('')}</div>`;
   }
   // how it went, when the cafe has shut
+  function marks() {
+    const d = S.dawn, fed = d.n - (d.lost || 0);
+    return [fed > 0 && d.glad / d.n >= 0.7, fed > 0 && d.just >= fed * 0.5, fed > 0 && !soil.length];
+  }
   function shutCard(won) {
-    // one star each, for the whole day: guests who had a nice time, plates that were just right, and a clean floor
     const D1 = S.dawn,
       fed = D1.n - (D1.lost || 0),
-      won3 = [fed > 0 && D1.glad / D1.n >= 0.7, fed > 0 && D1.just >= fed * 0.5, fed > 0 && !soil.length],
+      won3 = run.marks || marks(),
       good = won3.filter(Boolean).length,
       next = !fed
         ? 'Serve a guest to earn stars'
@@ -4737,7 +4760,7 @@ let n = 0;
   function nextNews() {
     clearTimeout(newsT);
     if (!news.length) return;
-    if (phase === 'me') return void (newsT = setTimeout(nextNews, 500)); // not over your face in the mirror
+    if (phase === 'me' || Bond.on?.k === 'sit') return void (newsT = setTimeout(nextNews, 500)); // leave the mirror and time together clear
     const wait = Math.max(toastFor - (performance.now() - toastAt), $('memo').hidden && ($('catch').hidden || $('catch').className !== 'new') ? 0 : 500); // a friend's note is read first, too
     if (wait > 0) return void (newsT = setTimeout(nextNews, wait));
     toast(...news.shift());
@@ -4745,7 +4768,7 @@ let n = 0;
   }
   function toast(s, i, now) {
     const e = $('toast');
-    if (i && !now && !atOnce && (performance.now() - toastAt < toastFor || !$('memo').hidden || (!$('catch').hidden && $('catch').className === 'new'))) {
+    if (i && !now && !atOnce && (Bond.on?.k === 'sit' || performance.now() - toastAt < toastFor || !$('memo').hidden || (!$('catch').hidden && $('catch').className === 'new'))) {
       if (!news.some((n) => n[0] === s)) news.push([s, i]);
       if (news.length > 3) news.shift();
       return nextNews();
@@ -6467,8 +6490,8 @@ let n = 0;
       if (bench) Rest.tick(dt);
       if (!calm) Homeways.tick(dt, this.you, e.free && !sheetOn && !talkOn && !busy() && !held.length, (S.hat || '') + S.top + S.feet + S.back + S.face);
       if (Wish.busy) Wish.tick(dt, S);
-      if ((Bond.on || Bond.left) && !talkOn && !sheetOn && $('card').hidden) Bond.tick(dt); // a race waits while you read
-      Pets.tick({ bed: Nest.here(this.you.x) && (S.care.bed || Nest.bunks) && (phase === 'evening' || phase === 'night' || (Pets.mate?.rest || 0) > 14) && !cared ? Nest.bunks?.[0] || Nest.PET : null, loft: (phase === 'evening' || phase === 'night') && !cared && Nest.here(this.you.x) ? Nest.bunks?.[1] : null, you: this.you, show: e.show && e.town && phase !== 'arrive' && phase !== 'decor', still: phase === 'open', night: e.night, pals: this.pals, folk, hungry: !!S.pet && !(fedNow() && sipNow()), quiet: talkOn || sheetOn || Nest.here(this.you.x) || !!Care.game.on || !!Bond.on || !!Fish.on || Stars.on || !!(cared && !cared.r) }, t, dt);
+      if (Bond.on && !talkOn && !sheetOn && $('card').hidden) Bond.tick(dt); // a race waits while you read
+      Pets.tick({ perform: Curtain.on ? Curtain.pets : Night.on ? Night.pets : null, bed: Nest.here(this.you.x) && (S.care.bed || Nest.bunks) && (phase === 'evening' || phase === 'night' || (Pets.mate?.rest || 0) > 14) && !cared ? Nest.bunks?.[0] || Nest.PET : null, loft: (phase === 'evening' || phase === 'night') && !cared && Nest.here(this.you.x) ? Nest.bunks?.[1] : null, you: this.you, show: e.show && e.town && phase !== 'arrive' && phase !== 'decor', still: phase === 'open', night: e.night, pals: this.pals, folk, hungry: !!S.pet && !(fedNow() && sipNow()), quiet: talkOn || sheetOn || Nest.here(this.you.x) || !!Care.game.on || !!Bond.on || !!Fish.on || Stars.on || !!(cared && !cared.r) }, t, dt);
       if (this.host && !Shops.here(this.you.x)) this.host = void this.kill(this.host);
       this.whole(dt);
       if (!this.host && Shops.here(this.you.x) && !$('veil').classList.contains('on')) shopNow(Shops.id); // back from the mirror
@@ -7154,6 +7177,7 @@ let n = 0;
       return World.aim(a > 1 ? [-7.9, 7.4, -6.2] : [-7.2, 7.6, -5.4], [a > 1 ? -6.2 : -5.6, 1.6 + (a > 1 ? 1.2 : 0), -22], [-5, 1, -14], snap);
     if (bench) return World.aim(bench.cam, bench.look, [bench.mid[0], 1, bench.mid[1]], snap);
     if (Room.here(y.x)) {
+      if (Curtain.on) return World.aim(...Curtain.view(a), snap || calm ? 1 : 1 - Math.exp(-3.75 * dt));
       // the room like a doll's house: all of it in a wide window, a slice that follows you on a phone
       const W = Room.w + 1.1,
         yard = Room.far - Room.d,
@@ -9772,6 +9796,7 @@ let n = 0;
       calm, buzz, emote, icons, esc, num,
       you: () => Town.you,
       home: nestNow,
+      petBed: () => !!S.care.bed,
       day: () => ({ n: S.total, season: S.season, weather: weather(), bed: Nest.now.decor.find((p) => HOMEWARE.some((h) => h.id === p.id && h.kind === 'bed'))?.id }), // how to wake (homeways.js)
       dress: () => (wearNow(S), Town.dress()),
       snap: () => camera(1),

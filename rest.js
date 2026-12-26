@@ -2,7 +2,7 @@
    game.js moves you there and up again; tick runs while you sit. */
 const Rest = (() => {
   // [x, z, which way it faces], of world.js, and the long one in front of Tumble's house
-  const LIST = World.SPOTS.sit.map(([x, z, ry]) => {
+  const LIST = World.SPOTS.sit.map(([x, z, ry, kind]) => {
     const side = [Math.cos(ry), -Math.sin(ry)],
       y = () => World.y(x, z),
       put = (k) => [x + side[0] * k, z + side[1] * k];
@@ -11,6 +11,7 @@ const Rest = (() => {
     return {
       at: put(-0.36),
       mid: [x, z],
+      log: kind === 'log',
       free: put(0.4),
       ry,
       get cam() {
