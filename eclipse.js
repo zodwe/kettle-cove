@@ -68,13 +68,13 @@ const Eclipse = (() => {
     y.act = null;
     y.ry = y.R.g.rotation.y = Math.PI;
     const e = el();
-    e.innerHTML = '<div><p></p></div>';
+    e.innerHTML = '<div><p></p><button type="button" class="moreLine">Tap to continue ›</button></div>';
     e.className = '';
     e.hidden = false;
     e.onclick = () => {
-      // a tap moves on to the next thing worth seeing
-      const n = [4.5, COVER, OPEN, END].find((s) => s > on.t);
-      if (on.t > 2 && n - on.t < 6 && n - 0.02 > on.t) Sound.skip(n - 0.02 - on.t), (on.t = n - 0.02);
+      if (!on?.waiting) return;
+      on.waiting = false;
+      e.className = '';
     };
     document.getElementById('catch').hidden = true;
     sky();
@@ -104,7 +104,8 @@ const Eclipse = (() => {
     sky();
     for (const b of o.people) G.pose(b, t, dt, { face: o.t > COVER && o.t < COVER + 3 ? 'surprised' : '' });
     const all = [G.you(), ...o.people];
-    if (LINES[o.line] && o.t >= LINES[o.line][0]) {
+    if (!o.waiting && LINES[o.line] && o.t >= LINES[o.line][0]) {
+      o.waiting = true;
       el().className = 'in';
       const p = el().querySelector('p');
       p.textContent = LINES[o.line++][1];
@@ -128,7 +129,7 @@ const Eclipse = (() => {
       Sound.play('clap', 6);
       for (const [i, b] of all.entries()) gesture(b, ['cheer', 'clap', 'wave'][i % 3], 2.6), G.emote(b, ['heart', 'spark', 'star'][i % 3], 2.4);
     }
-    if (o.t > END && !o.done) {
+    if (o.t > END && !o.waiting && o.line === LINES.length && !o.done) {
       o.done = 1;
       G.veil(() => {
         for (const b of all) if (b.specs) b.R.b.head.remove(b.specs), b.specs.traverse((m) => m.geometry?.dispose()), (b.specs = null);

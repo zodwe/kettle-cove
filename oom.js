@@ -59,7 +59,9 @@ const Oom = (() => {
     Sound.play('bell');
   }
   function tick(dt) {
-    on.t += dt;
+    // Let the action play, then hold just before the next caption.
+    const edge = BEAT * (on.beat + 1);
+    on.t = on.visit || on.t >= edge ? on.t + dt : Math.min(edge - 0.0001, on.t + dt);
     if (on.visit) {
       World.oom.visiting = on.t;
       if (on.t > 2.85 && !on.delight) { on.delight = true; gesture(G.you(), 'cheer', 1.65); }

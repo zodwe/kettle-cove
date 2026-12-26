@@ -7107,3 +7107,32 @@ body:has(#sheet:not([hidden]), #card:not([hidden]), #talk:not([hidden]), #arrang
   #card:has(#stroll) > .top > canvas { display: none; }
   #card:has(#stroll) > .pick { grid-column: 2; grid-row: 1; }
 }
+
+/* Reading at your own pace */
+#readLine {
+  position: fixed; inset: auto 0 calc(var(--sb) + 24px); margin: 0 auto;
+  width: min(480px, 92vw); max-height: 75dvh; overflow: auto;
+  border: 0; border-radius: 24px; padding: 0; color: var(--ink);
+  background: var(--grain) var(--paper); box-shadow: var(--lift);
+}
+#readLine::backdrop { background: rgb(16 45 56 / 15%); }
+#readLine button, #memory div button, #hint.cap button, #movein span button, #gig .moreLine {
+  position: static; display: block; margin: auto; border: 0; background: transparent;
+  color: inherit; padding: 5px 8px; font: 400 15px/1.3 'Yusei Magic', sans-serif;
+  min-height: 40px; box-shadow: none; cursor: pointer; touch-action: manipulation;
+}
+#readLine button { width: 100%; padding: 16px 20px; font-size: 20px; line-height: 1.35; touch-action: pan-y; }
+#readLine span { display: block; text-wrap: balance; overflow-wrap: anywhere; }
+#readLine strong, #readLine small, #tableTalk small { color: #22665c; display: block; font-size: 15px; }
+#readLine small { margin-top: 10px; }
+#readLine strong:not(:empty) { margin-bottom: 6px; }
+.bigger #readLine button { font-size: 25px; }
+#memory div, #hint.cap, #gig div { max-height: 80dvh; overflow: auto; touch-action: pan-y; }
+#memory p[role=button] + button { display: none; }
+#memory div button, #movein span button { color: #22665c; }
+#season button, #tableTalk { pointer-events: auto; cursor: pointer; }
+#tableTalk small { font-size: 13px; margin-top: 3px; }
+#hint.cap button, #gig .moreLine { color: #ffdf92; }
+
+body:has(#readLine[open], #memory:not([hidden]), #movein:not([hidden]), #gig:not([hidden]), #hint.cap:not([hidden]), #season:not([hidden])) :is(#act, #nav, #main, #bag, #sweep, #snap, #deco, #cafeBtn, #catch, #tag, #guide, #toast, #hud, #standTogether, #care, #crave, #tags) { visibility: hidden; }
+body:has(#readLine[open]) #movein div { visibility: hidden; }

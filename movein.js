@@ -67,6 +67,12 @@ const Movein = (() => {
   }
   const skip = () => {
     if (!on || on.t < 0.7) return;
+    if (on.glad) return finish();
+    if (!on.line) {
+      on.t = Math.max(on.t, 2.7);
+      document.getElementById('movein').className = 'in';
+      return;
+    }
     const { b, spot } = on;
     if (b.path.length) (b.path = []), ([b.x, b.z] = spot), (b.y = World.y(b.x, b.z)); // whoever was still on the way is there
     if (!on.up) raise();
@@ -150,9 +156,10 @@ const Movein = (() => {
       G.emote(y, 'heart', 2);
       const s = document.querySelector('#movein span');
       s.textContent = o.done;
+      s.append(Object.assign(document.createElement('button'), { textContent: 'Tap to continue ›' }));
       document.getElementById('movein').className = 'in done';
     }
-    if (o.t > END + (on.slow || 0)) finish();
+    if (o.glad) o.t = Math.min(o.t, END + o.slow);
   }
   function finish() {
     const o = on;

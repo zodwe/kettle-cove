@@ -298,7 +298,9 @@ const Gran = (() => {
   }
   function tick(dt) {
     if (!on) return;
-    on.t += dt;
+    // Let the action play, then hold just before the next caption.
+    const edge = BEAT * (on.beat + 1);
+    on.t = on.visit || on.t >= edge ? on.t + dt : Math.min(edge - 0.0001, on.t + dt);
     while (on.todo.length && on.todo[0][0] <= on.t) on.todo.shift()[1]();
     const n = Math.floor(on.t / BEAT);
     if (n > on.beat && n < on.lines.length) {

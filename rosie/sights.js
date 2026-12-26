@@ -583,7 +583,8 @@ const Sights = (() => {
     if (!now) return;
     const { s, P } = now;
     if (now.hurry > P.t) dt = Math.max(dt, Math.min(0.12, now.hurry - P.t));
-    P.t += dt;
+    const edge = now.beat ? TALK : BEAT;
+    P.t = now.show && now.hurry !== edge ? Math.min(edge - 0.0001, P.t + dt) : P.t + dt;
     s.tick(P, Math.max(0, P.t - now.lead));
     if (now.show && !now.beat && P.t >= BEAT) {
       now.beat = 1;
@@ -591,7 +592,7 @@ const Sights = (() => {
       gesture(G.you(), { ducks: 'wave', geese: 'wave', dolphins: 'cheer', turtles: 'wave', seeds: 'gaze' }[s.id] || 'gasp', 2);
     }
     if (now.show && P.t >= TALK) free();
-    if (P.t > s.secs + now.lead) clear();
+    if (!now.show && P.t > s.secs + now.lead) clear();
   }
   // from which side to look: straight, unless your own head, a tree or a house is in the way
   function side() {

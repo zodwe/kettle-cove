@@ -338,7 +338,7 @@ const TableTalk = (() => {
     ['I brought a book to read.', 'I’ll be quiet. What’s it about?'],
     ['I hid my snack from the gulls.', 'Do you remember where?'],
   ];
-  let box, turn, reply, speaker, single, gap = 0, where, measured, serial = 0;
+  let box, turn, reply, speaker, where, measured, serial = 0;
   const waiting = [];
   const speakerName = c => {
     const name = c.helperName || GuestBook.themes[c.specialVisit]?.guest || c.reg?.name || KEEPERS.find((k) => k.id === c.who)?.name || c.look.sp || c.who;
@@ -348,14 +348,18 @@ const TableTalk = (() => {
     if (!box) {
       box = document.createElement('div');
       box.id = 'tableTalk';
+      box.setAttribute('role', 'button');
+      box.tabIndex = 0;
+      box.onkeydown = e => { if (!e.repeat && ['Enter', ' '].includes(e.key)) { e.preventDefault(); e.stopPropagation(); advance(); } };
       box.setAttribute('aria-atomic', 'true');
       document.getElementById('over').append(box);
     }
     speaker = c;
-    single = !back;
+    box.onclick = advance;
     const who = document.createElement('strong'), words = document.createElement('span');
     who.textContent = caption || speakerName(c);
     words.append(who, document.createTextNode(' ' + text));
+    words.append(Object.assign(document.createElement('small'), { textContent: 'Tap to continue ›' }));
     box.className = back ? 'reply' : '';
     box.replaceChildren(icon(c.helperName ? 'staff' : c.who ? 'folk' : 'diner', c.look, 42), words);
     box.hidden = false;
@@ -392,7 +396,7 @@ const TableTalk = (() => {
   // its opening line. A later answer replaces a stale complaint.
   function aside(c, text, greeting = false) {
     if (!text) return;
-    if (!(turn > 0) || (speaker === c && single && !reply)) return show(c, text, false);
+    if (!(turn > 0)) return show(c, text, false);
     const queued = waiting.findIndex((a) => a.c === c && !a.greeting);
     if (queued >= 0) waiting.splice(queued, 1);
     if (greeting || waiting.length < 1) waiting.push({ c, text, greeting });
@@ -405,7 +409,7 @@ const TableTalk = (() => {
     waiting.length = 0;
     speaker = null;
     reply = where = null;
-    turn = gap = serial = 0;
+    turn = serial = 0;
   }
   function tick(dt) {
     if (!(turn > 0)) {
@@ -417,13 +421,11 @@ const TableTalk = (() => {
       }
       return false;
     }
-    // A toast, a modal paper or an unusually crowded frame never costs reading time.
-    if (box.style.visibility === 'hidden') {
-      if ((gap += dt) > 8) box.hidden = true, turn = 0, reply = null;
-      return true;
-    }
-    gap = 0;
-    if ((turn -= dt) > 0) return true;
+    return true;
+  }
+  function advance() {
+    if (!(turn > 0)) return;
+    turn = 0;
     if (reply) {
       show(reply[0], reply[1], true, reply[2]);
       reply = null;

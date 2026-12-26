@@ -1114,8 +1114,7 @@
     fest = null,
     uid = 0,
     bench = null,
-    arrival = null,
-    seasonT = 0;
+    arrival = null;
   const isNight = () => clock / DAY_LEN > NIGHT_AT;
   // the cafe at work
   let pans = [], // one place for every ring: { c, dish, t, len, turned, flip } or null
@@ -1173,7 +1172,8 @@
     careOff();
     delete $('care').dataset.song;
     $('memo').hidden = true;
-    memoLeft = 0;
+    pages.length = 0;
+    if (reader.open) reader.close();
     wearNow(S);
     if (!S.now) {
       // a new day: everything has grown back and washed ashore
@@ -1751,7 +1751,7 @@
   // the lesson: he hands you his own rod and you catch one
   function lesson(b) {
     gesture(b, 'cheer', 1.4);
-    say(b, 'Here, borrow my rod. Wait until the float goes under.');
+    readLine(b, 'Here, borrow my rod. Wait until the float goes under.');
     emote(b, 'icon:t-rod', 2);
     b.wait = 30;
     later(1.5, () => {
@@ -1767,7 +1767,7 @@
     save();
     later(2, () => {
       const b = Town.pals.find((b) => b.r?.id === 'finlo');
-      if (b) gesture(b, 'cheer', 2), say(b, 'You did it! Come and see my shop!');
+      if (b) gesture(b, 'cheer', 2), readLine(b, 'You did it! Come and see my shop!');
       Sound.play('star');
     });
     later(5.4, () => {
@@ -1778,7 +1778,7 @@
     // and what he catches, you may cook
     later(8.6, () => {
       const b = Town.pals.find((b) => b.r?.id === 'finlo');
-      if (b && walk) gesture(b, 'cheer', 1.6), say(b, 'You can have my seafood recipes. I wrote most of them down.');
+      if (b && walk) gesture(b, 'cheer', 1.6), readLine(b, 'You can have my seafood recipes. I wrote most of them down.');
       toast('New: seafood recipes!', 'food:fishchips');
       Sound.play('star');
       nav();
@@ -1786,7 +1786,7 @@
     later(13, () => {
       const b = Town.pals.find((b) => b.r?.id === 'finlo');
       if (S.tool.rod) return;
-      if (b && walk) say(b, 'Borrow my rod any day. We’ll share what you catch.');
+      if (b && walk) readLine(b, 'Borrow my rod any day. We’ll share what you catch.');
       toast('Finlo lends you his rod: three casts a day', 'icon:t-rod');
     });
   }
@@ -2213,9 +2213,9 @@
         save();
         Shops.feed();
         later(0.5, () => Sound.play('coin'));
-        return say(b, `This pig is yours. I put ${BANK.START} coins in it to start.`);
+        return readLine(b, `This pig is yours. I put ${BANK.START} coins in it to start.`);
       }
-      say(b, Shops.id === 'work' && !S.own.table2 ? 'Only one table in your cafe? Let’s fix that!' : Shops.id === 'work' && coveLevel() > 1 && !UPGRADES.some((u) => u.kit && S.own[u.id] && !['kettle', 'jar'].includes(u.kit)) ? 'Only a kettle and a jar? Look at my toasters!' : Shops.id === 'work' && !S.own.table3 && coveLevel() < 5 ? 'The next table is still in pieces. Give me some time.' : rnd(timely(SHOPTALK[Shops.theme.who].hi, ...nowIs())));
+      readLine(b, Shops.id === 'work' && !S.own.table2 ? 'Only one table in your cafe? Let’s fix that!' : Shops.id === 'work' && coveLevel() > 1 && !UPGRADES.some((u) => u.kit && S.own[u.id] && !['kettle', 'jar'].includes(u.kit)) ? 'Only a kettle and a jar? Look at my toasters!' : Shops.id === 'work' && !S.own.table3 && coveLevel() < 5 ? 'The next table is still in pieces. Give me some time.' : rnd(timely(SHOPTALK[Shops.theme.who].hi, ...nowIs())));
     });
   }
   // the owner is glad about every sale
@@ -2224,7 +2224,8 @@
     const b = Town.host;
     if (!b || !Shops.here(Town.you.x)) return;
     Greet.play(b, 'ha', 'cheer', 1.4);
-    say(b, last === 'table2' ? 'That’s my only table for now. I’d better build another.' : rnd(SHOPTALK[Shops.theme.who].sold));
+    if (last === 'table2') readLine(b, 'That’s my only table for now. I’d better build another.');
+    else say(b, rnd(SHOPTALK[Shops.theme.who].sold));
   }
   // walk up to a stand and look at what is on it
   function toStand(id) {
@@ -4321,12 +4322,6 @@ let n = 0;
   const later = (secs, fn) => queue.push({ t: secs, fn });
   function tickSoon(dt) {
     nextGem(dt);
-    if (memoLeft > 0) {
-      const held = !!(sheetOn || talkOn || !$('card').hidden || phase === 'decor' || Photo.on || Bond.on?.k === 'song');
-      if (!held) memoLeft -= dt;
-      const hide = held || memoLeft <= 0;
-      if ($('memo').hidden !== hide) $('memo').hidden = hide;
-    }
     if (!queue.length) return;
     for (const l of queue) l.t -= dt;
     const due = queue.filter((l) => l.t <= 0);
@@ -4432,10 +4427,10 @@ let n = 0;
     save();
     if (m.act === 'cheer') Greet.play(b, 'love', 'cheer', 2.2);
     else gesture(b, m.act, 2.2);
-    say(b, m.say, 4.2);
+    readLine(b, m.say, r.name);
     Sound.play('heart');
     later(0.9, () => emote(b, 'icon:m-' + m.pic, 3.3));
-    later(4.1, () => memento(m, r)); // once the words are gone
+    memento(m, r);
     later(2.2, () => {
       if (k === 3 && r.id === 'bram') {
         toast('Bram’s cap. Yours now.');
@@ -4449,14 +4444,43 @@ let n = 0;
       nav();
     });
   }
-  let memoLeft = 0;
-  function memento(m, r) {
-    const e = $('memo');
-    e.innerHTML = `<i data-i="icon:m-${m.pic}:72"></i><p><b>From ${r.name}</b>${esc(m.memo)}</p>`;
-    icons(e);
-    memoLeft = Math.max(5, READ(m.memo) + 1.2);
-    e.hidden = !!(sheetOn || talkOn || !$('card').hidden || phase === 'decor' || Photo.on || Bond.on?.k === 'song');
+  // Directed speech waits for its reader. A modal keeps the finishing tap out of the world.
+  const pages = [], reader = document.createElement('dialog');
+  reader.id = 'readLine';
+  reader.setAttribute('aria-label', 'Conversation');
+  reader.innerHTML = '<button type="button"><strong></strong><span aria-live="polite"></span><small>Tap to continue ›</small></button>';
+  document.body.append(reader);
+  const nextPage = reader.querySelector('button');
+  function showPage() {
+    const page = pages[0];
+    if (!page) return reader.close();
+    nextPage.querySelector('strong').textContent = page.name;
+    nextPage.querySelector('span').textContent = page.text;
+    if (!reader.open) {
+      letGo();
+      reader.showModal();
+    }
+    reader.scrollTop = 0;
+    if (page.voice) Sound.voice?.(page.voice, page.text);
   }
+  nextPage.onclick = () => {
+    if (!reader.open) return;
+    pages.shift();
+    showPage();
+  };
+  reader.oncancel = e => { e.preventDefault(); nextPage.click(); };
+  function readLine(b, text, name) {
+    if (!text) return;
+    pages.push({ name: name || b?.r?.name || b?.k?.name || (typeof b?.look === 'string' && FRIENDS.find(r => r.id === b.look)?.name) || '', text, voice: b?.look });
+    if (pages.length === 1) showPage();
+  }
+  function memento(m, r) {
+    readLine(null, m.memo, 'From ' + r.name);
+  }
+  const memoryButton = document.createElement('button');
+  memoryButton.type = 'button';
+  memoryButton.textContent = 'Tap to continue ›';
+  $('memory').querySelector('div').append(memoryButton);
 
   /* ---------- end of day, festivals ---------- */
   function closeDay() {
@@ -4549,8 +4573,7 @@ let n = 0;
           [l, p] = lines[i];
         fest.to = p;
         if (S.year === 0 && S.season === 1 && i === 2) fest.eyes = [0, 0]; // back to sleep
-        hint(esc(l), next); // moves on by itself; a tap is only for the impatient
-        later(4.6, () => fest === over && fest.i === i && next());
+        hint(esc(l) + '<button type="button">Tap to continue ›</button>', next);
         for (const b of Town.pals) {
           gesture(b, p > 0.3 ? (i === lines.length - 1 ? 'wave' : 'cheer') : 'look', 3);
           if (p > 0.3) later(0.3 + Math.random() * 0.9, () => phase === 'fest' && emote(b, i === lines.length - 1 ? 'heart' : 'bang', 2.4));
@@ -4860,13 +4883,13 @@ let n = 0;
     phase = 'season';
     walk = false;
     arrival = null;
-    seasonT = 5;
     $('hud').hidden = $('nav').hidden = $('main').hidden = true;
     $('season').innerHTML = `<i data-i="icon:s-${S.season}:92"></i><b>${SEASONS[S.season].name}</b>`;
     icons($('season'));
     $('season').hidden = false;
     Sound.play('bell');
-    if (calm) seasonT = 2.5;
+    $('season').insertAdjacentHTML('beforeend', '<button class="go">Tap to continue ›</button>');
+    $('season').querySelector('button').onclick = seasonDone;
   }
   function seasonDone() {
     if (phase !== 'season') return;
@@ -7345,7 +7368,7 @@ let n = 0;
       b.ry = Math.atan2(y.x - b.x, y.z - b.z);
       gesture(b, S.town.lamps ? 'cheer' : 'look', 1.6);
       emote(b, S.town.lamps ? 'heart' : 'icon:moon', 2);
-      say(b, line);
+      readLine(b, line);
     },
     // the first hello of the day, from where you stand
     hello(b) {
@@ -7366,7 +7389,7 @@ let n = 0;
       save();
     },
     talk(b) {
-      // one tap: they turn, gesture, say one tiny line, and that is all
+      // Their reply stays on screen until the player continues.
       const y = this.you,
         r = b.r;
       if (b.mine && Bond.on?.b === b) return emote(b, 'bang', 0.9); // in the middle of a race: no time to talk
@@ -7381,14 +7404,14 @@ let n = 0;
         emote(b, rnd(['note', 'spark', 'star']));
         {
           const L = timely(b.v.slice(1), ...nowIs());
-          return say(b, L[(b.said = b.said ? 0 : 1) % L.length]);
+          return readLine(b, L[(b.said = b.said ? 0 : 1) % L.length]);
         }
       }
       if (r.id === 'finlo' && S.finlo < 3) {
         if (S.finlo === 2) return lesson(b);
         gesture(b, 'wave');
         emote(b, 'food:' + r.fav, 2.4);
-        return say(b, 'I just moved in. I haven’t had a real meal yet!');
+        return readLine(b, 'I just moved in. I haven’t had a real meal yet!');
       }
       const E = S.errand;
       const own = TALK[r.id];
@@ -7424,7 +7447,7 @@ let n = 0;
       const lamp = !(E && !E.done && E.who === r.id) && this.lampline(b);
       if (hint && line === own.taste && !lamp) bondOf(r.id).heard = 1;
       if (!lamp && spoken[r.id]?.at(-1) !== line) (spoken[r.id] ||= []).push(line), spoken[r.id].length > 4 && spoken[r.id].shift();
-      say(b, lamp ? lamp : hint ? line : S.you && !S.chatted.includes(r.id) && fitsNow(own.you, ...now) && Math.random() < 0.4 ? own.you.replace('{you}', S.you) : line);
+      readLine(b, lamp ? lamp : hint ? line : S.you && !S.chatted.includes(r.id) && fitsNow(own.you, ...now) && Math.random() < 0.4 ? own.you.replace('{you}', S.you) : line);
       if (r.id !== 'finlo' || S.finlo > 2) careBar(b);
       if (!S.chatted.includes(r.id)) {
         S.chatted.push(r.id);
@@ -8660,7 +8683,7 @@ let n = 0;
         return [L[i * 2], L[i * 2 + 1]];
       },
       say(f, s) {
-        say(f, s);
+        readLine(f, s);
       },
     });
     nav();
@@ -9221,8 +9244,8 @@ let n = 0;
       o = bondOf(r.id),
       y = Town.you;
     const practice = B.way === 'song' && o.did === S.total;
-    if (o.did === S.total && !practice) return say(b, rnd(TALK[r.id].again));
-    if (B.night && phase !== 'evening') return say(b, TALK[r.id].night);
+    if (o.did === S.total && !practice) return readLine(b, rnd(TALK[r.id].again));
+    if (B.night && phase !== 'evening') return readLine(b, TALK[r.id].night);
     if (b.host && B.night) {
       // too little room between the shelves: both of you step outside
       const id = Shops.id;
@@ -9235,7 +9258,7 @@ let n = 0;
       );
     }
     if (B.way === 'letter') {
-      if (S.letter) return say(b, TALK[r.id].busy);
+      if (S.letter) return readLine(b, TALK[r.id].busy);
       // for a friend out in town, or a keeper behind their counter, often one of the furthest; with nobody else about, the letter is yours
       const L = Town.pals.filter((q) => (q.r || q.k) && (q.r || q.k).id !== r.id).map((q) => ({ id: (q.r || q.k).id, name: (q.r || q.k).name, x: q.x, z: q.z }));
       for (const k of KEEPERS) if (S.here[k.id] && k.id !== r.id && !L.some((q) => q.id === k.id)) L.push({ id: k.id, name: k.name, x: k.at[0], z: k.at[1] });
@@ -9246,7 +9269,7 @@ let n = 0;
         o.did = S.total;
         gesture(b, 'cheer', 1.4);
         gesture(y, 'bow', 0.8);
-        say(b, `Oh, here’s another one. It’s for you${S.you ? ', ' + S.you : ''}!`);
+        readLine(b, `Oh, here’s another one. It’s for you${S.you ? ', ' + S.you : ''}!`);
         emote(y, 'gift:letter', 2.6);
         fonder(r, 3, b);
         return palBar(b);
@@ -9254,7 +9277,7 @@ let n = 0;
       S.letter = { to: far.id, by: r.id };
       gesture(b, 'wave', 1.2);
       gesture(y, 'pick', 0.7);
-      say(b, TALK[r.id].run.replace('{who}', far.name));
+      readLine(b, TALK[r.id].run.replace('{who}', far.name));
       emote(y, 'gift:letter', 2.6);
       Sound.play('find');
       careOff();
@@ -9272,7 +9295,7 @@ let n = 0;
       o.did = S.total;
       gesture(y, 'bow', 0.8);
       gesture(b, 'cheer', 1.8);
-      say(b, THANKS[r.id]);
+      readLine(b, THANKS[r.id]);
       fonder(r, 4, b);
       return palBar(b);
     }
@@ -9297,7 +9320,7 @@ let n = 0;
         gesture(b, B.way === 'sit' ? 'bow' : 'cheer', 1.8);
         if (B.way !== 'sit') gesture(y, 'cheer', 1.4);
         const end = TALK[r.id].over;
-        say(b, Array.isArray(end) ? end[n > 3 ? 1 : 0] : end);
+        readLine(b, Array.isArray(end) ? end[n > 3 ? 1 : 0] : end);
         b.wait = 5;
         songKeys(null);
         if (!practice) fonder(r, n, b);
@@ -9305,7 +9328,7 @@ let n = 0;
       },
     });
     if (!ok) return toast('Too little room here', w0(B), 1);
-    if (TALK[r.id].start) say(b, TALK[r.id].start);
+    if (TALK[r.id].start) readLine(b, TALK[r.id].start);
     careOff();
     if (B.way === 'song') songKeys(-2);
     nav();
@@ -9357,7 +9380,7 @@ let n = 0;
         if (b && o.did !== S.total) {
           o.did = S.total;
           b.wait = 5;
-          say(b, 'I think that star waved at us!');
+          readLine(b, 'I think that star waved at us!');
           fonder(b.r, 4, b);
         }
         later(1, prizes);
@@ -9405,7 +9428,7 @@ let n = 0;
     gesture(Town.you, 'bow', 0.8);
     gesture(b, 'cheer', 1.6);
     emote(b, 'gift:letter', 2.6);
-    say(b, TALK[(b.r || b.k).id].letter);
+    readLine(b, TALK[(b.r || b.k).id].letter);
     fonder(by, 5, Town.pals.find((p) => p.r === by));
     toast(`${by.name} is so pleased!`, 'folk:' + by.id);
     if (b.r) S.pts[b.r.id] = (S.pts[b.r.id] || 0) + 1;
@@ -9448,7 +9471,7 @@ let n = 0;
       emote(b, ['spark', 'note', 'star', 'heart'][n], 2.2);
       gesture(b, n > 1 ? 'cheer' : 'bow', n > 2 ? 2.4 : 1.6);
       if (n > 1 && !S.arms.length) gesture(y, 'cheer', 1.2);
-      say(b, n ? TALK[who].gift[n - 1] : TALK[who].meh, 4);
+      readLine(b, n ? TALK[who].gift[n - 1] : TALK[who].meh);
       glad(r, [1, 2, 4, 7][n], b);
       if (n > 2) toast(`${r.name} loves the ${PRESENT[g].name.toLowerCase()}!`, 'gift:' + g);
     });
@@ -10128,6 +10151,8 @@ let n = 0;
     if (/input/i.test(e.target.tagName)) return;
     // Ctrl, Alt and Cmd belong to the browser; and while Cmd is down a Mac never says that a letter was lifted
     if (e.ctrlKey || e.altKey || e.metaKey) return letGo();
+    if (reader.open) { if (e.repeat) e.preventDefault(); return; }
+    if (e.target.closest?.('#memory, #hint.cap, #movein, #gig, #season') && e.target.tagName === 'BUTTON') { if (e.repeat) e.preventDefault(); return; }
     if (Tides.on) return; // the native dialog handles Escape and keyboard activation
     if (e.key === 'Escape' && Oom.on?.visit) return Oom.leave();
     if (e.key === 'Escape' && sheetOn) return closeSheet();
@@ -10141,7 +10166,7 @@ let n = 0;
     if (phase === 'decor') return void (sheetOn || Decorate.key(e));
     keys[e.key.toLowerCase()] = 1;
     if (phase === 'arrive') return skipIntro();
-    if (phase === 'season') return seasonDone();
+    if (phase === 'season') return ['Enter', ' '].includes(e.key) && seasonDone();
     if (Stars.on) return e.key === 'Escape' ? Stars.end() : Stars.key(e.key) && e.preventDefault();
     if (Care.game.on && [' ', 'e', 'Enter'].includes(e.key)) return e.repeat ? undefined : Care.press();
     // the big button keeps the focus after a click: Enter and space on it must hold the line too
@@ -10337,6 +10362,7 @@ let n = 0;
     for (const id of BEHIND) $(id).inert = behind;
   }
   function tick(dt) {
+    if (reader.open) return;
     if (waits && !elsewise()) away();
     if (Scrapbook.on) return;
     if (Bond.on && (busy() || !['morning', 'evening'].includes(phase) || inside(Town.you.x))) apart();
@@ -10348,7 +10374,6 @@ let n = 0;
     tickSoon(dt);
     crave();
     if (arrival) tickArrive(dt);
-    if (phase === 'season' && (seasonT -= dt) <= 0) seasonDone();
     Guide.tick(dt, S.hints);
     Gather.tick(dt);
     if (Fish.on && (!walk || bench)) Fish.leave();
@@ -10389,7 +10414,7 @@ let n = 0;
     const now = ms / 1000,
       dt = lastT ? Math.min(0.05, now - lastT) : 0;
     lastT = now;
-    T += dt;
+    if (!reader.open) T += dt;
     whole(tick, dt);
     // behind a sheet the town stands still, so one picture a second is plenty, and the phone stays cool
     if (sheetOn && !dirty && !resized && T - sheetT > 0.4 && T - drawnT < 1) return;
@@ -10561,7 +10586,7 @@ let n = 0;
       thud: () => Sound.play('thud'),
     });
     Movein.init({
-      calm, buzz, say, emote, icons,
+      calm, buzz, say: (b, text) => readLine(b, text, Movein.on?.name), emote, icons,
       you: () => Town.you,
       body: (look, x, z) => Town.body(look, x, z),
       go: (b, dt, sp) => Town.go(b, dt, sp),
