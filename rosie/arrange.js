@@ -327,7 +327,7 @@ const Arrange = (() => {
         .filter(({k,name,placed}) => {
           if (!shop && filter !== 'all' && !!placed !== (filter === 'used')) return false;
           const d = Decor.BY[k];
-          return !term || (name + (d ? ' ' + space(d) + ' ' + GuestBook.themes[GuestBook.theme(d)].title : '')).toLowerCase().includes(term);
+          return !term || (name + (d ? ' ' + space(d) + ' ' + (d.collection || '') + ' ' + GuestBook.themes[GuestBook.theme(d)].title : '')).toLowerCase().includes(term);
         });
       drawer.querySelectorAll('nav button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.plan === filter)));
       search.placeholder = shop ? 'Search the shop' : 'Find my furniture';

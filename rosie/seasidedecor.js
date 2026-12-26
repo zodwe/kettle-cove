@@ -511,3 +511,217 @@
     })),
   });
 })();
+
+// Tidekeep Inn. All pieces share the room's batched geometry.
+(() => {
+  const { ball, dot, flat, ring, star, lie } = Decor.tools, { low } = Houses.parts;
+  const gold='#ffbe48', cream='#ffefba', red='#ad354c', wine='#722944', oak='#81442e', dark='#492c36',
+    blue='#246078', teal='#46ae9f', stone='#b18a74', sand='#e8c29a', mint='#99dbac', ink='#302336';
+  const block=(k,c,x,y,z,w,h,d,a=0)=>k.lo(c,[x,y,z],w,h,d,Math.min(.035,w*.35,h*.35,d*.35),[0,0,a]),
+    badge=(k,c,x,y,z,r)=>k.shape(c,star(r),.012,[x,y,z],[0,0,0],undefined,.002),
+    candle=(k,x,y,z,h)=>{
+      low(k,gold,[x,y,z],.09,.055,1.3,12);
+      low(k,cream,[x,y+h/2,z],.055,h,1,12);
+      ball(k,'#ffb327',[x,y+h+.064,z],[.043,.084,.043],'glow',[0,0,.13]);
+    },
+    crown=(k,x,y,z,s)=>{
+      k.push(x,y,z,0,s);
+      low(k,gold,[0,.035,0],.11,.07,1.13,14);
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3, u=Math.sin(a)*.108,v=Math.cos(a)*.108;
+        low(k,gold,[u,.107,v],.055,.113,.12,7);
+        dot(k,cream,[u,.165,v],.018);
+      }
+      dot(k,teal,[0,.052,.12],[.028,.034,.014]);
+      k.pop();
+    };
+  Object.assign(Decor.MAKE,{
+    keepfire(k){
+      block(k,stone,0,.095,0,1.64,.19,.74);
+      block(k,dark,0,.59,-.2,1.38,.94,.23);
+      for(const s of [-1,1]) for(let i=0;i<3;i++)
+        block(k,i===1?stone:sand,.612*s,.325+i*.265,0,.31,.254,.55);
+      for(let i=-2;i<=2;i++) block(k,i%2?stone:sand,i*.211,1.01-i*i*.032,.034,.215,.28,.52,-i*.27);
+      block(k,oak,0,1.2,0,1.65,.15,.68);
+      for(let i=-2;i<=2;i++) {
+        const h=i===0?.58:i%2?.38:.25;
+        ball(k,'#fa672b',[i*.142,.26+h/2,.04],[.129,h/2,.1],'glow',[0,0,-i*.16+.14]);
+        ball(k,'#ffda57',[i*.142,.24+h*.29,.136],[.088,h*.31,.061],'glow');
+      }
+      for(const s of [-1,1]){
+        block(k,oak,.135*s,.25,.22,.54,.12,.13,s*.15);
+        candle(k,.6*s,1.29,0,s<0?.19:.29);
+      }
+      badge(k,gold,0,1.02,.315,.115);
+    },
+    keepsea(k){
+      ball(k,wine,[0,.12,0],[.66,.14,.49]);
+      lie(k,gold,[0,.12,0],[.65,.48,.48],.026);
+      ball(k,teal,[.11,.375,-.073],[.46,.275,.335]);
+      for(let i=0;i<8;i++){
+        const a=i*.33;
+        ball(k,teal,[.14+.395*Math.cos(a),.302,.337*Math.sin(a)],[.139-i*.009,.126-i*.009,.145-i*.009]);
+      }
+      for(let i=0;i<3;i++)ball(k,mint,[.22+i*.096,.582-i*.037,-.052],[.083,.166-i*.018,.16],undefined,[0,0,-.82]);
+      ball(k,teal,[-.227,.477,.079],[.314,.277,.279]);
+      for(const s of [-1,1]){
+        const x=-.23+s*.15;
+        low(k,cream,[x,.74,.042],.068,.205,.06,9);
+        ball(k,mint,[x+s*.13,.62,.024],[.075,.154,.056],undefined,[0,0,-s*.93]);
+        for(let j=-1;j<=1;j++)dot(k,ink,[x+j*.032,.495+.012*j*j,.33-j*s*.017],[.025,.013,.018]);
+        dot(k,'#ff9e93',[x+s*.041,.454,.303],[.048,.027,.025]);
+        ball(k,mint,[x,.272,.286],[.117,.072,.111]);
+      }
+      ball(k,mint,[-.23,.391,.346],[.167,.093,.115]);
+      for(const s of [-1,1])dot(k,blue,[-.23+s*.065,.427,.441],.015);
+    },
+    keepchair(k){
+      for(const x of [-.33,.33])for(const z of [-.33,.33])block(k,oak,x,.2,z,.12,.4,.12);
+      block(k,oak,0,.425,0,.89,.18,.84);
+      block(k,red,0,.56,0,.74,.14,.72);
+      block(k,oak,0,.95,-.352,.88,1.16,.136);
+      block(k,wine,0,1,-.27,.69,.93,.09);
+      for(const s of [-1,1]){
+        block(k,oak,s*.394,.674,0,.126,.37,.78);
+        block(k,gold,s*.394,.867,0,.14,.057,.8);
+        ball(k,gold,[s*.36,1.568,-.35],.078);
+      }
+      crown(k,0,1.532,-.346,1.46);
+      badge(k,gold,0,1.245,-.205,.164);
+    },
+    keepchest(k){
+      block(k,oak,0,.237,0,.98,.474,.62);
+      block(k,dark,0,.467,0,.91,.066,.575);
+      block(k,oak,0,.73,-.27,.98,.54,.119);
+      for(const s of [-1,1]){
+        block(k,gold,s*.34,.245,0,.072,.49,.65);
+        block(k,gold,s*.34,.73,-.27,.072,.55,.13);
+      }
+      block(k,gold,0,.398,.32,.17,.18,.04);
+      dot(k,dark,[0,.4,.35],.032);
+      for(let i=0;i<17;i++)ball(k,[gold,cream,teal,gold][i%4],[(i%6-2.5)*.14,.52+Math.sin(i)*.034,Math.floor(i/6)*.143-.084],.095);
+      crown(k,.071,.587,.042,1.17);
+    },
+    keepcandle(k){
+      low(k,oak,[0,.07,0],.245,.14,.61,12);
+      low(k,gold,[0,.65,0],.048,1.16,1,12);
+      for(const y of [.18,.89,1.18])ball(k,gold,[0,y,0],[.093,.072,.093]);
+      for(const s of [-1,1])block(k,gold,s*.119,1.009,0,.343,.06,.066,s*.676);
+      for(const i of [-1,0,1])candle(k,i*.245,i?1.122:1.26,0,.24);
+    },
+    keepbook(k){
+      block(k,oak,0,.062,0,.58,.124,.48);
+      block(k,oak,0,.54,0,.157,.97,.164);
+      k.push(0,1.025,0,0,1);
+      block(k,oak,0,0,0,.83,.087,.605);
+      for(const s of [-1,1]){
+        block(k,wine,s*.195,.07,0,.393,.065,.54);
+        block(k,cream,s*.184,.125,0,.356,.076,.503,-s*.062);
+        for(let j=0;j<5;j++)block(k,j?oak:red,s*.185,.17,j*.071-.156,j===4?.142:.223,.015,.016,-s*.062);
+      }
+      block(k,red,-.07,.17,.206,.045,.019,.191);
+      k.pop();
+    },
+    keepgarden(k){
+      low(k,stone,[0,.354,0],.33,.708,.94,12);
+      for(const y of [.08,.62])low(k,sand,[0,y,0],.366,.12,1,12);
+      for(let i=0;i<10;i++){
+        const a=i*.628,x=.277*Math.cos(a),z=.277*Math.sin(a);
+        block(k,sand,x,.755,z,.123,.157,.124);
+        ball(k,i%2?teal:mint,[x*.63,.905,z*.63],[.086,.252,.082],undefined,[z*2,0,-x*2]);
+        if(i%2)ball(k,i%3?red:gold,[x*.83,1.087,z*.83],.071);
+      }
+    },
+    keepcake(k){
+      for(const x of [-.46,.46])for(const z of [-.262,.262]){
+        flat(k,oak,[x,.123,z],.122,.122,.056);
+        block(k,oak,x,.44,z,.084,.57,.088);
+      }
+      for(const h of [.25,.76])block(k,oak,0,h,0,1.19,.1,.69);
+      for(let i=-1;i<=1;i++)ball(k,'#e69948',[i*.29,.411,0],[.167,.117,.189]);
+      for(let i=0;i<3;i++){
+        low(k,i%2?cream:red,[0,.891+i*.151,0],.302-.062*i,.16,1,18);
+        low(k,gold,[0,.953+i*.151,0],.307-.062*i,.028,1,18);
+      }
+      crown(k,0,1.27,0,1);
+      for(const s of [-1,1])candle(k,s*.461,.82,0,.184);
+    },
+    keepglass(k){
+      flat(k,oak,[0,0,.04],.585,.585,.08);
+      flat(k,blue,[0,0,.087],.521,.521);
+      ring(k,gold,[0,0,.109],.509,.039);
+      for(let i=0;i<10;i++){
+        const a=i*.62832;
+        ball(k,i%2?teal:'#ef7a70',[.311*Math.cos(a),.311*Math.sin(a),.109],[.159,.079,.022],undefined,[0,0,a]);
+      }
+      flat(k,gold,[0,0,.123],.155,.155);
+      badge(k,cream,0,0,.147,.123);
+    },
+    keepbanner(k){
+      block(k,oak,0,.49,.07,.85,.077,.081);
+      for(const [c,w,y] of [[gold,.348,.067],[red,.305,.099]])
+        k.shape(c,[[-w,-.36],[0,-.36-w*.86],[w,-.36],[w,.48],[-w,.48]],.02,[0,0,y]);
+      badge(k,gold,0,.011,.123,.224);
+      dot(k,cream,[0,-.409,.138],.043);
+    },
+    keeptower(k){
+      block(k,gold,0,0,.04,1.33,1.075,.054);
+      block(k,blue,0,0,.08,1.24,.99,.04);
+      flat(k,cream,[.27,.242,.111],.157,.157,.012);
+      for(const i of [-1,0,1]){
+        const h=i?.32:.478;
+        block(k,i?sand:cream,i*.216,-.25+h/2,.118,.215,h,.022);
+        k.shape(red,[[-.143,0],[.143,0],[0,.18]],.014,[i*.216,h-.25,.141]);
+        block(k,oak,i*.216,h-.344,.142,.056,.109,.013);
+      }
+      for(let i=-3;i<=3;i++)flat(k,teal,[i*.155,-.318+Math.sin(i)*.021,.144],.124,.077,.012);
+    },
+    keepkeys(k){
+      block(k,oak,0,.123,.037,.52,.164,.066);
+      for(let i=-1;i<=1;i++){
+        const h=i?.171:.262,x=i*.158;
+        ring(k,gold,[x,.051,.104],.063,.195);
+        block(k,gold,x,-h/2,.104,.031,h,.033);
+        block(k,gold,x+.026,-h,.104,.081,.045,.033);
+        dot(k,cream,[x,.123,.117],.031);
+      }
+    },
+    keeplute(k){
+      ball(k,oak,[0,-.194,.077],[.289,.318,.082]);
+      flat(k,'#e49b45',[0,-.198,.149],.246,.268,.028);
+      block(k,oak,0,.248,.091,.112,.614,.102);
+      flat(k,dark,[0,-.147,.168],.078,.078,.018);
+      block(k,dark,0,-.336,.174,.173,.037,.029);
+      for(const s of [-1,1]){
+        block(k,cream,s*.023,.057,.187,.01,.789,.012);
+        for(const y of [.383,.483])dot(k,gold,[s*.081,y,.098],.043);
+      }
+    },
+    keepstar(k){
+      for(const [i,c] of [wine,gold,red].entries())block(k,c,0,.007+i*.009,0,2.58-i*.149,.011,2-i*.149);
+      for(const x of [-.883,0,.883])k.shape(cream,star(x?.22:.669),.007,[x,.034,0],[-Math.PI/2,0,0],undefined,0);
+      k.shape(blue,star(.492),.007,[0,.044,0],[-Math.PI/2,0,0],undefined,0);
+    },
+    keepwalk(k){
+      block(k,blue,0,.01,0,2.87,.018,.926);
+      for(const s of [-1,1])block(k,gold,0,.024,s*.367,2.83,.011,.041);
+      for(let i=-3;i<=3;i++) k.shape(i%2?teal:cream,[[0,-.255],[.157,0],[0,.255],[-.157,0]],.009,[i*.374,.027,0],[-Math.PI/2,0,0],undefined,0);
+    },
+    keepcup(k){
+      low(k,gold,[0,.023,0],.081,.046,.49,12);
+      low(k,gold,[0,.114,0],.025,.164,1,10);
+      low(k,gold,[0,.226,0],.043,.137,2.36,14);
+      low(k,wine,[0,.297,0],.084,.008,1,14);
+      dot(k,red,[0,.213,.068],.029);
+    },
+    keepcrown(k){crown(k,0,0,0,.94);},
+    keepcastle(k){
+      for(const i of [-1,0,1]){
+        const h=i?.144:.223;
+        low(k,sand,[i*.109,h/2,0],.068,h,.89,10);
+        low(k,red,[i*.109,h+.047,0],.07,.097,.04,10);
+        dot(k,oak,[i*.109,h-.057,.06],[.021,.032,.009]);
+      }
+    },
+  });
+})();

@@ -214,6 +214,12 @@ const Papers = (() => {
       [line, rect(0, TOP - 0.165, w, 0.018)],
     ]);
   const ART = {
+    keep(p, i, w) {
+      const oak = p.c, side = i % 2 ? 1 : -1;
+      return [[oak, rect(0, 3.04, w, .16)], [oak, rect(0, 1.27, w, .1)],
+        [oak, [[-w/2, 2.93], [-w/2, 3.09], [w/2, 3.09-side*.55], [w/2, 2.93-side*.55]].map(([x,y]) => [x,y+(side<0?-.55:0)])],
+        ...(i%2 ? [[oak, rect(0, 2.16, .12, 1.8)], ['#e9ab51', oval(0, 2.89, .039, .039)]] : [])];
+    },
     lemon: (p, i, w, b) => turns(lemon, blossom, i, w, b, 0.52, 1.12),
     gingham(p, i, w, b) {
       const out = [[p.c, rect(-w / 4, (b + TOP) / 2, w / 2, TOP - b)]],

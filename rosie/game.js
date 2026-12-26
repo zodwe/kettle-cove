@@ -5537,6 +5537,7 @@ let n = 0;
   const has = (ids) => { const L = ids.split(' '); return (x) => L.includes(x.id); },
     SORTS = {
       sofa: [
+        ['Tidekeep Inn', 'decor:keepsea', (x) => !!x.collection],
         ['Plants', 'decor:fern', has('fern monstera palm tree cactus olivetree flowercart lemons chimearch')],
         ['Seats', 'decor:armchair', has('armchair sofa swing whalebench nook toadstools bear')],
         ['Lamps', 'decor:lamp', has('lamp moonlamp lanterntree startable fire')],
@@ -5550,12 +5551,14 @@ let n = 0;
         ['Play', 'decor:htoy', () => true],
       ],
       pics: [
+        ['Tidekeep Inn', 'decor:keepbanner', (x) => !!x.collection],
         ['Windows', 'decor:wcot', (x) => x.window],
         ['Shelves', 'decor:sbrose', (x) => x.board],
         ['Trinkets', 'decor:ojar', (x) => x.on === 'shelf'],
         ['Pictures and more', 'decor:seapic', () => true],
       ],
       rugs: [
+        ['Tidekeep Inn', 'decor:keepstar', (x) => !!x.collection],
         ['Rugs', 'decor:rugcat', (x) => !x.mat],
         ['Doormats', 'decor:mheart', () => true],
       ],

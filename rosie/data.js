@@ -810,6 +810,7 @@ const WALLS = [
   { id: 'harbour', name: 'Old harbour', a: '#f5ecd8', b: '#f0e5cd', wood: '#4a6c88', art: 'harbour', c: '#c8604d', pan: 'hull', lv: 31, cost: { coins: 128000 } },
   { id: 'stars', name: 'Moon and stars', a: '#3c4a7c', b: '#364373', wood: '#5a4a78', art: 'stars', c: '#f8dd8c', pan: 'arch', trim: '#e2bd6a', lv: 34, cost: { coins: 165000 } },
   { id: 'orrery', name: 'Observatory', a: '#35525c', b: '#314c56', wood: '#83553f', art: 'orrery', c: '#e0b468', pan: 'books', lv: 36, cost: { coins: 185000 } },
+  { id: 'keepoak', name: 'Tidekeep timbers', a: '#ffdfa7', b: '#ffe4b4', wood: '#85503e', art: 'keep', c: '#744137', lv: 4, cost: { coins: 210 } },
 ];
 // What the counters are made of (counters.js). kind: the fronts, tk: the top, and the colours of both.
 const COUNTERS = [
@@ -850,6 +851,7 @@ const FLOORS = [
   { id: 'deck', name: 'Old harbour deck', kind: 'deck', a: '#e2c39a', b: '#cfab7e', c: '#4a6c88', d: '#fbf0d8', e: '#c8604d', joint: '#5f5450', lv: 31, cost: { coins: 119000 } },
   { id: 'night', name: 'Starry night tiles', kind: 'stars', a: '#626a92', b: '#525a82', c: '#b9bdd6', d: '#ffe9ae', joint: '#3a4064', lv: 34, cost: { coins: 138000 } },
   { id: 'dial', name: 'Observatory floor', kind: 'dial', a: '#66838a', b: '#587580', c: '#e9c37c', d: '#f6e6bd', joint: '#cda35f', lv: 36, cost: { coins: 158000 } },
+  { id: 'keepstone', name: 'Tidekeep flagstones', kind: 'keep', a: '#e0bd99', b: '#ba9683', joint: '#8d695b', lv: 4, cost: { coins: 180 } },
 ];
 
 // Things to put up inside the cafe, one of each; models are in decor.js, you place them yourself (decorate.js).
@@ -1044,6 +1046,27 @@ const DECOR = [
   { id: 'lanterntree', name: 'Lantern tree', lv: 23, cost: { coins: 23000 }, charm: 0, on: 'floor', w: 1.3, d: 1.2 },
   { id: 'startable', name: 'Star table', lv: 28, cost: { coins: 41000 }, charm: 0, on: 'floor', w: 1.1, d: 1.1 },
   ...FITTINGS,
+  // Tidekeep Inn. Width and depth in metres, then wall clearance below and above the hook.
+  ...[
+    ['keepfire', 'Castle hearth', 7, 450, 'floor', 1.66, .76],
+    ['keepsea', 'Sleeping sea dragon', 8, 590, 'floor', 1.36, 1],
+    ['keepchair', 'Velvet throne', 6, 320, 'floor', .94, 1.01],
+    ['keepchest', 'Pearl treasure chest', 5, 220, 'floor', 1, .73],
+    ['keepcandle', 'Abbey candle stand', 3, 85, 'floor', .73, .56],
+    ['keepbook', 'Recipe lectern', 5, 190, 'floor', .84, .62],
+    ['keepgarden', 'Tower herb garden', 4, 120, 'floor', .76, .76],
+    ['keepcake', 'Banquet trolley', 6, 300, 'floor', 1.2, .7],
+    ['keepglass', 'Rose window mosaic', 7, 400, 'wall', 1.2, .18, .6, .6],
+    ['keepbanner', 'Royal pennant', 3, 75, 'wall', .86, .18, .69, .58],
+    ['keeptower', 'Island tapestry', 5, 190, 'wall', 1.36, .17, .56, .56],
+    ['keepkeys', 'Castellan’s keys', 2, 40, 'wall', .56, .18, .38, .24],
+    ['keeplute', 'Minstrel’s lute', 4, 125, 'wall', .68, .21, .52, .58],
+    ['keepstar', 'Royal star carpet', 5, 220, 'rug', 2.6, 2.04],
+    ['keepwalk', 'Great hall runner', 3, 95, 'rug', 2.9, .94],
+    ['keepcup', 'Golden chalice', 2, 35, 'shelf', .22, .22],
+    ['keepcrown', 'Sea queen’s crown', 4, 110, 'shelf', .32, .31],
+    ['keepcastle', 'Tiny sandcastle', 3, 65, 'shelf', .36, .23],
+  ].map(([id, name, lv, coins, on, w, d, low, top]) => ({ id, name, lv, cost: { coins }, on, w, d, low, top, charm: 0, collection: 'Tidekeep Inn medieval' })),
 ].sort((a, b) => a.lv - b.lv);
 
 // Regulars. `ch` is their story in four small moments: a gesture, a gift picture (moments.js), one clear sentence of 12 words at most, a keepsake sentence.

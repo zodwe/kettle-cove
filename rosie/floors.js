@@ -28,6 +28,18 @@ const Floors = (() => {
 
   // put(colour, corners, { gap, rim, made, y, whole }); R: x0, z0, x1, z1
   const PLANS = {
+    keep(f, R, put, r) {
+      const rows = Math.ceil((R[3]-R[1])/.74), h = (R[3]-R[1])/rows;
+      for (let j=0; j<rows; j++) {
+        for (let x=R[0]; x<R[2]-.001;) {
+          let w = j%2 && x===R[0] ? .55 : 1.04 + r()*.32;
+          if (R[2]-x < w+.42) w=R[2]-x;
+          const y=R[1]+j*h, a=.075;
+          put(mixc(f.a,f.b,r()), [[x+a,y],[x+w-a,y],[x+w,y+a],[x+w,y+h-a],[x+w-a,y+h],[x+a,y+h],[x,y+h-a],[x,y+a]], {gap:.009,rim:.016,made:STONE});
+          x+=w;
+        }
+      }
+    },
     // long boards, each row broken in another place
     plank(f, R, put, r) {
       const m = Math.round((R[3] - R[1]) / 0.44),
