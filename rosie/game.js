@@ -3252,6 +3252,10 @@ let n = 0;
       else ready.splice(ready.indexOf(j.o), 1);
       held.push(j.o);
       hands(y, held);
+      // Picking up for a table is one request. It still includes delivery if
+      // the queue only had one space when the player tapped.
+      if (j.deliver && !jobs.some(q => q.k === 'serve' && q.o === j.deliver))
+        jobs.unshift({ k: 'serve', o: j.deliver });
       Sound.play('tap');
     } else if (j.k === 'serve') {
       serve(j.o, held);
@@ -3739,7 +3743,9 @@ let n = 0;
   Naps.init({
     calm,
     day: () => S.total,
-    ok: (c) => S.total > 1 && phase === 'open' && !run.last && !run.closing && !c.lucky && !c.sad && !c.treat && c.b.z < Room.d,
+    // With every seat taken, last may still be unset after the bell. Never
+    // start a new nap then. A guest already tucked in finishes theirs.
+    ok: (c) => S.total > 1 && phase === 'open' && clock < CLOSE * DAY_LEN && !run.last && !run.closing && !c.lucky && !c.sad && !c.treat && c.b.z < Room.d,
     z: (b) => emote(b, 'sleep', 1),
     begun(c) {
       Town.unplate(c);
@@ -7311,6 +7317,7 @@ let n = 0;
       for (const s of STOPS)
         if (s.page && stopUp(s)) {
           const q = World.PLACES[s.id];
+          if (far(q[0], q[1]) && far(s.at[0], s.at[1])) continue;
           see(
             Math.min(Math.hypot(q[0] - o.x, q[1] - o.z) - 0.6, Math.hypot(s.at[0] - o.x, s.at[1] - o.z) + 0.4),
             s.id === 'board' ? 2.2 : 3.6,
@@ -7322,15 +7329,17 @@ let n = 0;
           );
         }
       for (const s of canFish() ? Fish.spots : [])
-        if (!s.own || S.own[s.own]) see(Math.hypot(s.x - o.x, s.z - o.z) - 0.2, 2.2, 'Fish', () => goFish(s), s, 'rod', 1);
+        if ((!s.own || S.own[s.own]) && !far(s.x, s.z)) see(Math.hypot(s.x - o.x, s.z - o.z) - 0.2, 2.2, 'Fish', () => goFish(s), s, 'rod', 1);
       for (const p of PROJECTS)
-        if ((S.town[p.id] || 0) < 3 && open(p)) {
-          const [x, z] = Projects.SITES[p.id].sign;
+        if ((S.town[p.id] || 0) < 3) {
+          const { sign } = Projects.SITES[p.id];
+          if (far(sign[0], sign[1]) || !open(p)) continue;
+          const [x, z] = sign;
           see(Math.hypot(x - o.x, z - o.z) - 0.4, 1.9, 'Build', () => sheet('site', p.id), (p.spot ||= { x, z }), 'build', 0.75);
         }
       for (const p of scopes()) see(Math.hypot(p.x - o.x, p.z - o.z), 2.2, 'Stars', Stargaze, p, 'star', 0.8);
       for (const b of Rest.LIST)
-        see(Math.hypot(b.mid[0] - o.x, b.mid[1] - o.z), 2.3, 'Sit', () => sitOn(b), (b.spot ||= { x: b.mid[0], z: b.mid[1] }), 'sit', 1);
+        if (!far(b.mid[0], b.mid[1])) see(Math.hypot(b.mid[0] - o.x, b.mid[1] - o.z), 2.3, 'Sit', () => sitOn(b), (b.spot ||= { x: b.mid[0], z: b.mid[1] }), 'sit', 1);
       if (gigOn()) {
         const [x, z] = Projects.SITES.stage.mid;
         see(Math.hypot(o.x - x, (o.z - z - 1.6) * 0.8) - 2.4, 2.4, 'Listen', gig, Object.assign(GIGAT, { x, z: z + 2.4 }), 'star', 1.2);
@@ -7372,10 +7381,25 @@ let n = 0;
     aimAt = [0, 0, 0],
     foc = [0, 0, 0],
     view = { x: 0, y: 0, z: 0, turn: 0, spin: 0, d: 12, e: 0.5, t: 0, close: 0, up: 0.5, clear: 0, vd: 0, ve: 0 }; // t: seconds since the walking camera took over; up: the tilt it goes for; clear: seconds a lower one would do; vd, ve: how fast distance and tilt change
+  // While the camera stays within two metres sideways, only trees in this band
+  // can enter either sightline. Include the whole orchard, even before it grows.
+  const closeTrees = [];
+  let treeX = Infinity, treeCount = 0, treeSource;
+  function besideCamera(x) {
+    const trees = World.trees;
+    if (Math.abs(x - treeX) <= 2 && trees === treeSource && trees.length === treeCount) return closeTrees;
+    treeX = x;
+    treeSource = trees;
+    treeCount = trees.length;
+    let n = 0;
+    for (const t of trees) if (t.full || Math.abs(t.x - x) <= 2.5 + 2 * (t.s || 1)) closeTrees[n++] = t;
+    closeTrees.length = n;
+    return closeTrees;
+  }
   // would the camera sit in a tree, a roof or a hillside here?
   function eyeBlocked(x, y, z) {
     if (y < World.y(x, z) + 1.8) return true;
-    for (const t of World.trees) {
+    for (const t of besideCamera(x)) {
       const s = t.s || 1;
       if (y > t.y + 1 && y < t.y + 5.4 * s + 0.4 && Math.hypot(t.x - x, t.z - z) < 2 * s + 0.5) return true;
     }
@@ -7388,7 +7412,7 @@ let n = 0;
   function hidden(x, y, z, d, e) {
     const c = Math.cos(e),
       s = Math.sin(e);
-    for (const t of World.trees) {
+    for (const t of besideCamera(x)) {
       const q = t.s || 1,
         dz = t.z - z,
         dy = t.y + 3.3 * q - y;
@@ -8021,20 +8045,21 @@ let n = 0;
       Service.place(wait, folk, you, 62, World.h - ($('crave').hidden || World.h <= 480 ? 20 : 196), dt, busyKitchen(), soil);
       for (const c of wait) {
         const mine = fits(c),
-          up = jobs.some((j) => j.o === c),
+          collect = !mine && c.st === 'cook' && ready.some(p => p.c === c),
+          up = jobs.some((j) => j.o === c || j.deliver === c),
           mood = c.w < 17 ? '' : c.w < 34 ? ' slow' : ' late';
         tag(
           'c' + c.id,
           c.hx + c.ox,
           c.hy + c.oy,
-          'bub ' + (c.st === 'cook' && !mine ? 'soon' : c.st === 'talk' ? 'talk' : 'order') + (mine ? ' mine' : '') + mood + (c.lucky ? ' lucky' : '') + (up ? ' up' : '') + (c.st === 'order' && allBusy(c.dish) && !mine ? ' wait' : '') + (nope['c' + c.id] > T ? ' nope' : ''),
-          c.st === 'talk' ? `<i data-i="icon:c-${c.fav}:48"></i>` : `<i data-i="food:${c.dish}:58"></i>`,
+          'bub ' + (collect ? 'ready' : c.st === 'cook' && !mine ? 'soon' : c.st === 'talk' ? 'talk' : 'order') + (mine ? ' mine' : '') + mood + (c.lucky ? ' lucky' : '') + (up ? ' up' : '') + (c.st === 'order' && allBusy(c.dish) && !mine ? ' wait' : '') + (nope['c' + c.id] > T ? ' nope' : ''),
+          c.st === 'talk' ? `<i data-i="icon:c-${c.fav}:48"></i>` : `<i data-i="food:${c.dish}:58"></i>` + (collect ? '<span aria-hidden="true" class="pickup">✓</span>' : ''),
           () => hitTable(c),
         );
         const e = tags.get('c' + c.id),
           tail = clamp(-c.ox * 0.55, -17, 17).toFixed(0) + 'px';
         if (e.tail !== tail) e.style.setProperty('--tail', (e.tail = tail));
-        const verb = mine ? 'Serve' : c.st === 'talk' ? 'Guess their favourite' : c.st === 'cook' ? 'Check' : 'Make';
+        const verb = mine ? 'Serve' : collect ? 'Pick up and serve' : c.st === 'talk' ? 'Guess their favourite' : c.st === 'cook' ? 'Check' : 'Make';
         labelTag(e, (c.sad ? 'Waiting a long time. ' : '') + verb + (c.st === 'talk' ? '' : ' ' + D[c.dish].name));
       }
       // a dial on the front of the stove for every pan
@@ -9524,10 +9549,15 @@ let n = 0;
     }
     todo({ k: 'clean', o: d });
   }
-  function hitPass(p) {
+  function hitPass(p, deliver) {
     if (run.shut) return;
-    if (jobs.filter((j) => j.k === 'pick' && j.o !== p).length >= hands3()) return refuse('p');
-    todo({ k: 'pick', o: p });
+    const queued = jobs.find(j => j.k === 'pick' && j.o === p);
+    if (queued) {
+      if (deliver) queued.deliver = deliver;
+      return;
+    }
+    if (jobs.filter((j) => j.k === 'pick').length >= hands3()) return refuse('p');
+    todo({ k: 'pick', o: p, deliver });
   }
   // Hello from where you stand: you turn, wave and make a happy sound, and they wave back. Nobody walks anywhere.
   function hail(b) {
@@ -9580,10 +9610,8 @@ let n = 0;
       // still in the pan, or waiting on the slate
       const p = ready.find((p) => p.c === c),
         i = pans.findIndex((p) => p?.c === c);
-      if (p) {
-        hitPass(p);
-        todo({ k: 'serve', o: c });
-      } else if (i >= 0) hitRing(i);
+      if (p) hitPass(p, c);
+      else if (i >= 0) hitRing(i);
       else toast('It’s on its way!', 'food:' + c.dish, 1);
     } else if (c.st === 'eat') {
       // hello to somebody who is eating: a wave each, and a slightly bigger tip

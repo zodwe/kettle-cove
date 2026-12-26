@@ -79,7 +79,12 @@ const Begging = (() => {
   }
   function crumb() {
     if (!bite) {
-      bite = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshLambertMaterial({ color: '#d99a58' }));
+      // A toasted edge and a pale crumb keep the bite visible against warm wood.
+      const k = new Kit(), ball = GEO.sph(9, 6);
+      k.add(ball, '#b56832', [0, 0, 0], [0.093, 0.085, 0.065]);
+      k.add(ball, '#ffda78', [0, 0.013, 0.009], [0.088, 0.079, 0.065]);
+      k.add(ball, '#fff8cf', [-0.019, 0.041, 0.05], [0.035, 0.024, 0.018]);
+      bite = k.mesh('folk', false);
       World.scene.add(bite);
     }
     return bite;
@@ -189,7 +194,8 @@ const Begging = (() => {
       if (u < 0 || !on.from) on.from = palm(c, hand).toArray();
       const k = Math.max(0, u / FLIES),
         to = o.jaw ? o.jaw.getWorldPosition(mouth) : mouth.set(o.x, o.y + o.m.tall * 0.62, o.z); // into the mouth, for who has one that opens
-      m.position.set(lerp(on.from[0], to.x, k), lerp(on.from[1], to.y, k) + 0.9 * k * (1 - k), lerp(on.from[2], to.z, k));
+      m.rotation.z = k * 3.8;
+      m.position.set(lerp(on.from[0], to.x, k), lerp(on.from[1], to.y, k) + 1.55 * k * (1 - k), lerp(on.from[2], to.z, k));
       if (u > 0.1 && !on.up) (on.up = 1), (o.hop = 0.55);
     } else if (m) m.visible = false;
     if (u >= FLIES && !on.had) {

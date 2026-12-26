@@ -7,8 +7,8 @@ const Slim = (() => {
     ROUND = 0.12, // the same for people and animals, who are round all over
     FAR = 36, // from here on people are drawn from the coarse list
     SLICE = 1500, // triangles worked on at a stretch
-    SQUARE = 3, // metres
-    GAP = 4000, // triangles rather drawn along than left out with one more call
+    SQUARE = 2, // metres
+    GAP = 1550, // triangles rather drawn along than left out with one more call
     SLACK = 1.4; // shadows are made every second to fourth picture: how far the camera may get meanwhile
   const plane = new Float64Array(20), // left, right, top, bottom and near side of the view
     fr = new THREE.Frustum(),
@@ -249,7 +249,7 @@ const Slim = (() => {
         x = (P[a] + P[b] + P[c]) / 3;
       let s = 0;
       while (s < strips - 1 && z < cut[s]) s++;
-      const q = (at[t] = s * nx + clamp(Math.floor((x - x0) / SQUARE), 0, nx - 1)),
+      const q = (at[t] = s * nx + clamp(Math.floor((x - x0) / G.cell), 0, nx - 1)),
         B = G.box;
       start[q + 1]++;
       for (let k = 0; k < 3; k++) {
@@ -273,7 +273,7 @@ const Slim = (() => {
     for (let i = 0; i <= N; i++) start[i] = from + start[i] * 3;
     return start;
   }
-  function* make(g, casts, wide, herd) {
+  function* make(g, casts, wide, herd, lawn) {
     const P = g.attributes.position.array,
       count = g.attributes.position.count,
       I = g.index.array,
@@ -324,9 +324,12 @@ const Slim = (() => {
         if (x < x0) x0 = x;
         if (x > x1) x1 = x;
       }
-      G.strips = clamp(Math.round(T / 14000), 1, 4);
+      // A shop's lawn runs far past either edge of the view. Its long outermost
+      // squares can be kept together. Other scenery benefits from tighter strips.
+      G.strips = lawn ? 12 : clamp(Math.round(T / 6400), 1, 11);
+      G.cell = lawn ? 7 : SQUARE;
       G.x0 = x0;
-      G.nx = Math.ceil((x1 - x0) / SQUARE) || 1;
+      G.nx = Math.ceil((x1 - x0) / G.cell) || 1;
       G.cut = Array.from({ length: G.strips - 1 }, (_, i) => zs[Math.floor((zs.length * (G.strips - 1 - i)) / G.strips)]);
       const N = G.strips * G.nx;
       G.box = new Float32Array(N * 6).map((_, i) => (i % 6 < 3 ? 1e9 : -1e9));
@@ -360,8 +363,8 @@ const Slim = (() => {
     if (!g.index || o.isInstancedMesh || g.isInstancedBufferGeometry || g.index.count < 1500 || g.drawRange.count !== Infinity || g.groups.length || g.morphAttributes.position) return;
     const r = (g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere)).radius,
       m = o.material,
-      wide = !o.isSkinnedMesh && r > 15 && r < 200 && o.frustumCulled && !m.transparent && (m === MAT.lit || m === MAT.dry || o === S.ground); // dry: the garden round a room
-    if (o.castShadow || wide) queue.push({ g, it: make(g, o.castShadow, wide, o.userData.herd) });
+      wide = o.userData.lawn || (!o.isSkinnedMesh && r > 15 && r < 200 && o.frustumCulled && !m.transparent && (m === MAT.lit || m === MAT.dry || o === S.ground)); // dry: the garden round a room
+    if (o.castShadow || wide) queue.push({ g, it: make(g, o.castShadow, wide, o.userData.herd, o.userData.lawn) });
   };
 
   /* ---------- drawing ---------- */

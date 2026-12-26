@@ -2076,6 +2076,24 @@ input {
   --tip: #ffb81f;
   background: radial-gradient(circle closest-side, #fffdf6 80%, #ffb81f 82%);
 }
+/* The order is waiting on the counter. Tap its own bubble for pickup and
+   delivery. Leave the other side of the dish free for the urgency mark. */
+.bub.ready .pickup {
+  position: absolute;
+  z-index: 1;
+  top: -3px;
+  left: -2px;
+  border-radius: 50%;
+  border: 2px solid #fffdf6;
+  background: #176b63;
+  color: white;
+  width: 21px;
+  height: 21px;
+  font: bold 16px/21px sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+.serving #tags .bub.ready { z-index: 2; }
 .bub.hot {
   background: radial-gradient(circle closest-side, #fff3b8 20%, #ffe07a 80%, #ffb81f 82%);
   animation: golden 0.42s infinite alternate ease-in-out;

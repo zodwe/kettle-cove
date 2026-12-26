@@ -117,28 +117,40 @@ const Peek = (() => {
   function undress(g) {
     for (const top of [g, ...(g.userData.parts || [])]) top.traverse((o) => o.userData.solid && ((o.material = o.userData.solid), (o.userData.solid = null)));
   }
+  const all = [], samples = [[0, 0.5], [0, 1.1], [0, 1.6], [-0.35, 1.1], [0.35, 1.1]];
   function houses(c, dt, on, player) {
-    const all = [World.cafeHouse, ...Object.values(World.houses)];
+    if (!on && !mists.length) return;
+    let n = 1;
+    all[0] = World.cafeHouse;
+    for (const id in World.houses) all[n++] = World.houses[id];
+    all.length = n;
     for (const q of mists) if (q.of && !all.includes(q.of)) q.of = null; // the cafe has been built anew meanwhile
     for (const g of all) {
       if (!g || !g.visible) continue;
       const u = g.userData;
+      if (!on && !u.gone) continue;
       if (!u.box) {
         g.updateMatrixWorld(true);
+        u.bounds = new THREE.Box3();
         u.box = [];
         g.traverse((o) => {
           if (!o.isMesh) return;
           o.geometry.boundingBox || o.geometry.computeBoundingBox();
           u.box.push(BOX.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).clone());
+          u.bounds.union(BOX);
         });
       }
-      let d = 99;
-      for (const b of u.box) d = Math.min(d, b.distanceToPoint(c));
+      // A distant house needs one check. Near a chimney or an eave test the individual shapes.
+      const limit = u.mist ? OUT : IN;
+      let near = false;
+      if (on && (!hid || u.mist) && u.bounds.distanceToPoint(c) < limit) {
+        for (const b of u.box) if (b.distanceToPoint(c) < limit) { near = true; break; }
+      }
       // The tall tower can block the whole path even when its roof is far from the camera.
       const [lx, lz] = World.PLACES.light;
       const behind = g === World.houses.light && player && player.z < lz && c.z > lz &&
         Math.abs(player.x + (c.x - player.x) * (lz - player.z) / (c.z - player.z) - lx) < (u.mist ? 2.9 : 2.5);
-      const want = on && (behind || (d < (u.mist ? OUT : IN) && !(hid && !u.mist)));
+      const want = on && (behind || near);
       if (!want && !u.gone) continue;
       if (!u.mist) {
         let set = mists.find((q) => !q.of);
@@ -162,7 +174,7 @@ const Peek = (() => {
       work(1.5);
       if (map) {
         let n = 0;
-        for (const [a, h] of [[0, 0.5], [0, 1.1], [0, 1.6], [-0.35, 1.1], [0.35, 1.1]]) if (blocked(x + a, y + h, z, c)) n++;
+        for (const q of samples) if (blocked(x + q[0], y + q[1], z, c)) n++;
         hid = n > (hid ? 0 : 1);
       }
       open = clamp(open + (hid ? dt : -dt) * 4.5, 0, 1);

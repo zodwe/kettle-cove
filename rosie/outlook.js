@@ -300,6 +300,7 @@ const Outlook = (() => {
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, (ground ||= new THREE.MeshLambertMaterial({ vertexColors: true })));
     m.receiveShadow = true;
+    m.userData.lawn = true; // the room's fixed, wide strip of beach and grass
     return m;
   }
   function bush(k, x, z, q, s, r) {

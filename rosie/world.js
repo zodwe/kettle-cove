@@ -8,10 +8,10 @@ const Whole = (() => {
     at = new THREE.Vector3(),
     ball = new THREE.Sphere(),
     seen = new THREE.Vector3(1e9, 0, 0), // where the camera was at the last count
-    far = [], // [mesh, twin]
-    was = [], // the materials to put back
+    far = [], // [mesh, twin, material to put back], reused across counts
     MARGIN = 2.5; // so far the camera may move before the next count
   let n = 0,
+    active = 0,
     lim = 0;
   function twin(o, scene, cam, R) {
     let t = twins.get(o.material);
@@ -21,7 +21,7 @@ const Whole = (() => {
       m.asIf = o.material.id; // drawn in the same order (see setOpaqueSort)
       twins.set(o.material, (t = { m, ready: {} }));
     }
-    const kind = [o.isInstancedMesh, o.instanceColor, o.receiveShadow, o.geometry.attributes.color].map((v) => +!!v).join('');
+    const kind = (o.isInstancedMesh ? 8 : 0) | (o.instanceColor ? 4 : 0) | (o.receiveShadow ? 2 : 0) | (o.geometry.attributes.color ? 1 : 0);
     if (t.ready[kind] === undefined) {
       // made ready in the background: until then the old one is used, and nothing stutters
       t.ready[kind] = 0;
@@ -36,7 +36,7 @@ const Whole = (() => {
     return t.ready[kind] ? t.m : null;
   }
   function count(scene, cam, R) {
-    far.length = 0;
+    let size = 0;
     seen.copy(cam.position);
     cam.getWorldDirection(dir);
     const from = Math.max(U.uCutN.value, lim) + MARGIN;
@@ -47,8 +47,13 @@ const Whole = (() => {
       ball.copy(b).applyMatrix4(o.matrixWorld);
       if (at.copy(ball.center).sub(seen).dot(dir) - ball.radius < from) return;
       const m = twin(o, scene, cam, R);
-      if (m) far.push([o, m]);
+      if (!m) return;
+      const slot = far[size] || (far[size] = [null, null, null]);
+      slot[0] = o;
+      slot[1] = m;
+      size++;
     });
+    far.length = size; // let a rebuilt house or a departed guest be collected
   }
   return {
     list: far,
@@ -57,11 +62,20 @@ const Whole = (() => {
       if (this.skip) return;
       const w = U.uCut.value.w;
       if (--n < 0 || Math.abs(w - lim) > 1 || seen.distanceToSquared(cam.position) > 2) (n = 12), (lim = w), count(scene, cam, R);
-      for (const [o, m] of far) was.push(o.material), (o.material = m);
+      for (let i = 0; i < far.length; i++) {
+        const pair = far[i];
+        pair[2] = pair[0].material;
+        pair[0].material = pair[1];
+      }
+      active = far.length;
     },
     off() {
-      for (let i = 0; i < was.length; i++) far[i][0].material = was[i];
-      was.length = 0;
+      for (let i = 0; i < active; i++) {
+        const pair = far[i];
+        pair[0].material = pair[2];
+        pair[2] = null;
+      }
+      active = 0;
     },
   };
 })();
@@ -2443,8 +2457,11 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       if (!indoors) green.cast();
     }
     Whole.on(scene, cam, R);
-    R.render(scene, cam);
-    Whole.off();
+    try {
+      R.render(scene, cam);
+    } finally {
+      Whole.off();
+    }
     // a dot that is half gone must not let the page shine through the picture
     if (U.uCutS.value) {
       const gl = R.getContext();
