@@ -1766,7 +1766,7 @@
     save();
     later(2, () => {
       const b = Town.pals.find((b) => b.r?.id === 'finlo');
-      if (b) gesture(b, 'cheer', 2), say(b, 'You’re a natural! Come and see my shop!');
+      if (b) gesture(b, 'cheer', 2), readLine(b, 'You’re a natural! Come and see my shop!');
       Sound.play('star');
     });
     later(5.4, () => {
@@ -1777,7 +1777,7 @@
     // and what he catches, you may cook
     later(8.6, () => {
       const b = Town.pals.find((b) => b.r?.id === 'finlo');
-      if (b && walk) gesture(b, 'cheer', 1.6), say(b, 'My seafood recipes are yours now. Get cooking!');
+      if (b && walk) gesture(b, 'cheer', 1.6), readLine(b, 'My seafood recipes are yours now. Get cooking!');
       toast('New: seafood recipes!', 'food:fishchips');
       Sound.play('star');
       nav();
@@ -7411,7 +7411,7 @@ let n = 0;
         if (S.finlo === 2) return lesson(b);
         gesture(b, 'wave');
         emote(b, 'food:' + r.fav, 2.4);
-        return say(b, 'I’ve only just moved here, and I’m starving!');
+        return readLine(b, 'I’ve only just moved here, and I’m starving!');
       }
       const E = S.errand;
       const own = TALK[r.id];
@@ -9275,7 +9275,7 @@ let n = 0;
         o.did = S.total;
         gesture(b, 'cheer', 1.4);
         gesture(y, 'bow', 0.8);
-        say(b, `This letter is for you, ${S.you || YOU}!`);
+        readLine(b, `This letter is for you, ${S.you || YOU}!`);
         emote(y, 'gift:letter', 2.6);
         fonder(r, 3, b);
         return palBar(b);
