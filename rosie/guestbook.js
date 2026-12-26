@@ -8,15 +8,17 @@ const GuestBook = (() => {
     play: { title: 'Playful' },
     art: { title: 'Handmade' },
   };
-  // These pieces are earned here and never enter the shop or the parcel pool.
+  // These keepsakes never enter the shop or the parcel pool.
   const gifts = [
     { id: 'dewjar', name: 'Sea glass posy', on: 'shelf', w: 0.32, d: 0.23 },
     { id: 'blossomframe', name: 'Wildflower trio', on: 'wall', w: 1.08, d: 0.09, low: 0.49, top: 0.56 },
     { id: 'tiderug', name: 'Tide pool rug', on: 'rug', w: 2.28, d: 2.28 },
+    { id: 'seastar', name: 'Little sun star', on: 'shelf', w: .395, d: .202 },
   ];
   for (const x of gifts) Decor.BY[x.id] = x;
   const { dot, ball, flat, flower, lie } = Decor.tools, { low } = Houses.parts;
   Object.assign(Decor.MAKE, {
+    seastar(k) { Tides.keepsake(k); },
     dewjar(k) {
       ball(k, '#4dbeb6', [0, 0.098, 0], [0.107, 0.106, 0.09]);
       low(k, '#a5eee0', [0, 0.18, 0], 0.06, 0.05, 1, 10);

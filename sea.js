@@ -61,8 +61,8 @@ const Sea = (() => {
   };
   const tex = { value: null };
   // The tide, known to both the water and the sand. x: where the water's edge is now, in metres up the beach; y: how far this wave reached; z: how much of that is still wet
-  const TIDE = `vec3 tide(float x,float uTime){float k=fract(uTime*.1+.12*sin(x*.19)+.04*sin(x*.61+2.));float r=.8+.22*sin(x*.45)+.14*sin(x*1.3+1.);
-    float u=smoothstep(0.,.3,k)*(1.-smoothstep(.3,1.,k));return vec3(mix(-.75,r,u),r,k<.3?.35:mix(1.,.35,smoothstep(.5,1.,k)));}`;
+  const TIDE = `uniform float uLevel; vec3 tide(float x,float uTime){float k=fract(uTime*.1+.12*sin(x*.19)+.04*sin(x*.61+2.));float r=.8+.22*sin(x*.45)+.14*sin(x*1.3+1.);
+    float u=smoothstep(0.,.3,k)*(1.-smoothstep(.3,1.,k));return vec3(mix(-.75,r,u)+uLevel,r+uLevel,k<.3?.35:mix(1.,.35,smoothstep(.5,1.,k)));}`;
   /* Sand by the sea and under it. Goes at the end of the ground shader, where p is the place and d the distance from the shore. */
   const groundHead = 'uniform sampler2D uSea;uniform vec3 uSeaT,uSeaSky;uniform float uNight;' + TIDE;
   const groundBody = `
@@ -83,7 +83,7 @@ const Sea = (() => {
           float weed=smoothstep(.13,.3,far.r+.16*sin(p.x*.43+1.)*sin(p.y*.37))*smoothstep(-2.4,-4.,d); bed=mix(bed,vec3(.12,.34,.3),weed*.6);
           diffuseColor.rgb=mix(diffuseColor.rgb,bed,smoothstep(.1,-.5,d))+ca*vec3(.34,.36,.28)*(1.-uNight*.75); } }`;
 
-  const FRAG = (shore) => `uniform float uTime,uGlit,uRain,uSnow,uNight,uBend;uniform vec3 uDeep,uShal,uMid,uFoam,uFogC,uGlC,uSkyC,uSunV,uFocus;uniform vec4 uOom,uSurge,uRock[6],uBuoy[6],uHull[4],uQuay;uniform sampler2D uSea,uMask,uNear;varying vec3 vP;varying vec4 vF;varying float vD;${shore}${TIDE}
+  const FRAG = (shore) => `uniform float uTime,uGlit,uRain,uSnow,uNight,uBend;uniform vec3 uDeep,uShal,uMid,uFoam,uFogC,uGlC,uSkyC,uSunV,uFocus;uniform vec4 uOom,uSurge,uRock[6],uBuoy[6],uHull[4],uQuay,uSkiff,uNook[3];uniform float uRow,uGrotto;uniform sampler2D uSea,uMask,uNear;varying vec3 vP;varying vec4 vF;varying float vD;${shore}${TIDE}
     vec2 h2(vec2 p){return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5);}
     float drops(vec2 p){vec2 i=floor(p),h=h2(i);float t=fract(uTime*(.8+.4*h.y)+h.x);float r=length(fract(p)-.5-.22*(h-.5));return smoothstep(.05,.0,abs(r-t*.42))*(1.-t);}
     void main(){vec2 p=vP.xz;vec3 V=cameraPosition-vP;float vl=length(V);V/=vl;
@@ -169,6 +169,46 @@ const Sea = (() => {
       if(uNight>.02)for(int i=0;i<6;i++){vec2 q=p-uBuoy[i].xy,z=normalize(cameraPosition.xz-uBuoy[i].xy);float u=dot(q,z),v=q.x*z.y-q.y*z.x+s.x*1.7;
         c+=vec3(1.,.62,.26)*uNight*uBuoy[i].z*(smoothstep(-.3,.5,u)*exp(-v*v*(5./(1.+max(u,0.)*.35)))*exp(-max(u,0.)*.17)*(.45+.9*smoothstep(-.1,.16,s.y))+.3*exp(-dot(q,q)*.22));}
       if(uNight>.02){ vec4 nl=texture2D(uNear,(p+s*1.6-vec2(-50.,-62.))/vec2(140.625,100.)); c=mix(c,vec3(1.,.68,.34),nl.g*uNight*(.14+.5*smoothstep(-.06,.2,s.y+s.x*.5))); } // mixed, not added: added to blue it would turn pink
+    #ifndef POND
+      // Paint the wake into the moving water so it never hangs in the air.
+      if (uSkiff.x<100.) {
+        vec2 q=p-uSkiff.xy;
+        if (dot(q,q)<39.) {
+          vec2 b=vec2(dot(q,vec2(uSkiff.w,-uSkiff.z)),dot(q,uSkiff.zw));
+          float h=length(b*vec2(1.,.59))-.64;
+          float wake=abs(b.x)-.67-max(0.,b.y)*.25;
+          float flutter=s.x*.6+s.y*.8, scan=fract(uTime*.21);
+          c*=1.-.49*smoothstep(.92,.02,h+flutter);
+          a=max(a,.59*smoothstep(.9,0.,h));
+          f=max(f,.54*smoothstep(.097,.01,abs(h+flutter)));
+          f=max(f,smoothstep(.05,.0,abs(h+.3*flutter-scan*1.3))*(1.-scan)*.38);
+          f=max(f,uRow*smoothstep(-.34,.8,b.y)*smoothstep(5.4,.54,b.y)*smoothstep(.33,.025,abs(wake+flutter))*(.25+.75*lace));
+          vec2 lamp=b+vec2(0.,1.04);
+          c+=vec3(1.,.49,.17)*uNight*exp(-dot(lamp,lamp)*.86)*(.35+s.y);
+        }
+        // The colour of the crystals reaches right down into the pool.
+        if (abs(uGrotto)>.5) {
+          vec2 arch=p-vec2(12.,-49.3);
+          float shade=smoothstep(9.,1.,length(arch*vec2(.82,.73)));
+          float cove=smoothstep(4.23,.86,abs(arch.x)+s.x*.51)*smoothstep(-3.96,1.,arch.y);
+          vec3 pool=mix(vec3(.027,.064,.162),vec3(.054,.61,.59),cove);
+          pool+=vec3(.25,.47,.52)*smoothstep(.68,.97,min(A.b,B.b)+.12)*(.39+.26*cove);
+          float tint=exp(-abs(abs(arch.x+s.x*1.48)-2.75)*1.6)*smoothstep(5.,.4,abs(arch.y-.5));
+          pool+=vec3(.42,.22,.69)*tint*(.62+s.y*1.4);
+          c=mix(c,pool*(1.-uNight*.44),shade*.78);
+          for(int j=0;j<3;j++) {
+            vec4 animal=uNook[j];vec2 r=p-animal.xy;
+            float d=length(r*vec2(1.,1.1)),lip=d-animal.z;
+            c*=1.-.48*smoothstep(1.16,.0,d+s.y*.23);
+            float ring=fract(uTime*.47+.31*float(j));
+            float ripple=abs(lip-.67*ring+s.x*.34);
+            f=max(f,smoothstep(.062,.005,ripple)*(1.-ring)*(.46+animal.w*.36));
+            if(uGrotto<0.) f=max(f,smoothstep(.19,.02,abs(lip+s.y*.57))*.68);
+            else c+=vec3(.08,.19,.14)*smoothstep(.59,.0,abs(lip-.16))*(.61+.29*s.x);
+          }
+        }
+      }
+    #endif
       if(uRain>.01&&near>.01){float dr=drops(p*1.3)+drops(p*1.7+.5);f=max(f,dr*.42*uRain*near);}
     #ifdef POND
       f=max(f,smoothstep(.42,.62,vF.w+(lace-.5)*.5)*.9);
@@ -693,12 +733,18 @@ const Sea = (() => {
       uGlit: { value: 1 },
       uRain: { value: 0 },
       uNight: { value: 0 },
+      uLevel: { value: 0 },
+      uRow: { value: 0 },
+      uGrotto: { value: 0 },
+      uSkiff: { value: new THREE.Vector4(200,0,0,1) },
+      uNook: { value: [0,1,2].map(()=>new THREE.Vector4()) },
       uPx: { value: 500 },
     };
     W.gu.uSea = tex;
     W.gu.uSeaT = su.uShal;
     W.gu.uSeaSky = su.uSkyC;
     W.gu.uNight = su.uNight;
+    W.gu.uLevel = su.uLevel;
     // the sea: rows that follow the shore, close together at the edge and wide apart far out
     const rows = [2.4, 1.7, 1.1, 0.6, 0.2, -0.3, -1, -3.2, -8, -12, -17, -24, -34, -48, -66, -90, -130],
       xs = [];

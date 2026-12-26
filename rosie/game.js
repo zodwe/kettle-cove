@@ -682,6 +682,13 @@
   }
   function tickBag(dt) {
     if (!wings.length && bagT <= 0) return;
+    if (Tides.on || $('card').className === 'tide-note') {
+      // The item is already in inventory. Dismiss just its flying picture.
+      wings.length=0;
+      bagT=0;
+      $('bag').hidden=true;
+      return;
+    }
     for (let i = wings.length - 1; i >= 0; i--) {
       const w = wings[i];
       if (!w.t) showBag(w.kind);
@@ -1387,6 +1394,62 @@
       toast('A parcel, for keeping so still!', 'icon:parcel');
       Sound.play('find');
       nav();
+    });
+  }
+  // Nothing appears before the fishing lesson and the first few shifts.
+  const tideHour = () => Tides.hour(clamp(clock / DAY_LEN,0,1)),
+    coastOpen = () => S.finlo > 2 && S.total >= 5 && (Tides.known(S) || coveLevel() >= 8),
+    onCoast = () => (phase === 'morning' || phase === 'evening') && coastOpen(),
+    atCoast = () => onCoast() && canWalk() && !busy() && !Fish.on && !bench && !Bond.on && !homing && !sheetOn && !talkOn && $('card').hidden;
+  function readBottle() {
+    if (!atCoast() || !Tides.waiting(S)) return;
+    halt(Town.you);
+    dest = near = null;
+    Sound.play('find');
+    card(Tides.bottle(S,tideHour()));
+    $('card').className='tide-note';
+    $('hud').hidden=true;
+    $('toast').classList.remove('on');
+    nav();
+    save();
+    $('card').onclick = e => {
+      if (!e.target.closest('.go')) return;
+      Sound.play('tap');
+      card();
+      $('hud').hidden=false;
+      hudWas='';
+      nav();
+    };
+  }
+  function setSail() {
+    if (!atCoast() || !Tides.known(S)) return;
+    const y=Town.you, facing=y.ry;
+    halt(y);
+    y.path.length=0;
+    walk=false;
+    dest=near=null;
+    hint();
+    veil(()=>{
+      offstage();
+      y.sit=1;
+      Tides.start(S,tideHour(),calm,(shell,star)=>{
+        if (shell) gain('shell',1);
+        if (star) {
+          S.things.seastar=1;
+          S.known['decor:seastar']=2;
+        }
+        save();
+      },()=>{
+        y.R.g.position.set(y.x,y.y,y.z);
+        y.R.g.rotation.set(0,facing,0);
+        y.ry=facing;
+        y.sit=0;
+        y.act=null;
+        walk=true;
+        $('hud').hidden=false;
+        hudWas='';
+        nav();
+      },veil);
     });
   }
   // hello from the beach; the first one of a day, Oom blows something ashore
@@ -5020,7 +5083,7 @@ let n = 0;
   function nextNews() {
     clearTimeout(newsT);
     if (!news.length) return;
-    if (quote || phase === 'me' || Bond.on?.k === 'sit') return void (newsT = setTimeout(nextNews, 500)); // leave the mirror and time together clear
+    if (quote || phase === 'me' || Bond.on?.k === 'sit' || Tides.on || $('card').className === 'tide-note') return void (newsT = setTimeout(nextNews, 500)); // leave the mirror and time together clear
     const wait = Math.max(toastFor - (performance.now() - toastAt), $('memo').hidden && ($('catch').hidden || $('catch').className !== 'new') ? 0 : 500); // a friend's note is read first, too
     if (wait > 0) return void (newsT = setTimeout(nextNews, wait));
     toast(...news.shift());
@@ -5028,7 +5091,7 @@ let n = 0;
   }
   function toast(s, i, now) {
     const e = $('toast');
-    if (i && !now && !atOnce && (quote || Bond.on?.k === 'sit' || performance.now() - toastAt < toastFor || !$('memo').hidden || (!$('catch').hidden && $('catch').className === 'new'))) {
+    if (i && !now && (Tides.on || $('card').className === 'tide-note' || (!atOnce && (quote || Bond.on?.k === 'sit' || performance.now() - toastAt < toastFor || !$('memo').hidden || (!$('catch').hidden && $('catch').className === 'new'))))) {
       if (!news.some((n) => n[0] === s)) news.push([s, i]);
       if (news.length > 3) news.shift();
       return nextNews();
@@ -5050,7 +5113,7 @@ let n = 0;
   let clockWas = -1;
   function tellTime() {
     const t = clamp(clock / DAY_LEN, 0, 1),
-      m = Math.floor((t < 0.5 ? 7 + t * 20 : t < CLOSE ? 17 + ((t - 0.5) / (CLOSE - 0.5)) * 4 : 21 + ((t - CLOSE) / (1 - CLOSE)) * 2.9) * 6) * 10,
+      m = Math.floor(Tides.hour(t) * 6) * 10,
       d = $('dayBtn');
     if (m === clockWas || !d.firstChild) return;
     clockWas = m;
@@ -5557,6 +5620,11 @@ let n = 0;
     if (phase === 'open' || phase === 'decor') return [];
     const L = Town.pals.filter((b) => b.r).map((b) => ({ id: b.r.id, at: [b.x, b.z], b, name: b.r.name, pic: wanted().includes(b) && `folk:${b.r.id}:34` }));
     if (Dig.at) L.push({ id: 'dig', at: Dig.at, pic: 'icon:spade:26', name: 'Something in the sand' });
+    if (onCoast()) {
+      const {note,pier}=Tides;
+      if (Tides.waiting(S)) L.push({ id:'bottle', at:[note.x,note.z], pic:'gift:letter:32', name:'Message in a bottle', fn:()=>reach(note.x,note.z,.55,readBottle) });
+      if (Tides.known(S)) L.push({ id:'caves', at:[pier.x,pier.z], pin:Tides.moor, up:1, pic:'icon:shell:32', name:'Boat to the sea caves', fn:()=>reach(pier.x,pier.z,.61,setSail,null,Tides.moor) });
+    }
     if (stirs()) L.push({ id: 'wake', at: [-6.4, -16.6], pic: 'icon:shell:30', name: 'Something stirs in the bay', stop: 'beach', big: 1 });
     if (Gran.at) L.push({ id: 'gran', at: Gran.at, pic: 'folk:gran:34', name: 'Uncle Zak’s hidden recipe', fn: () => reach(...Gran.at, 0.7, granTin) });
     if (S.letter) {
@@ -5715,7 +5783,7 @@ let n = 0;
           [x, y] = onMap(at[0], at[1]);
         return `<button data-go="${p.id}" class="${navDot[p.page] ? 'dot' : ''}" style="left:${x * 100}%;top:${y * 100}%"><span>${{ cafe: 'Cafe', board: 'Notices', post: 'Post', beach: 'Beach', light: 'Lighthouse', bait: 'Bait shop', cot1: 'Pets', cot2: 'Paint', field: 'Flowers', quay: 'Quay' }[p.id] || p.name}</span></button>`;
       }).join('')}${faces().map((q) => {
-        const [x, y] = onMap(...q.at);
+        const [x, y] = onMap(...(q.pin||q.at));
         return `<button data-face="${q.id}" class="face${q.pic ? ' glint' : ''}${q.big ? ' big' : ''}" aria-label="${q.name}" style="left:${x * 100}%;top:${q.up ? `calc(${y * 100}% - 26px)` : y * 100 + '%'}">${q.pic ? `<i data-i="${q.pic}"></i>` : ''}${q.big ? `<span>${q.name}</span>` : ''}</button>`;
       }).join('')}${[['beach', -7, -33, 'Island · visit the beach'], ['quay', 6, -33.5, 'Boat · visit the quay']].map(([id,x,z,label]) => {
         const [u, v] = onMap(x,z);
@@ -5879,7 +5947,7 @@ let n = 0;
       const { se, season, now, note } = almanac(), next = SEASONS[(se + 1) % SEASONS.length],
         year = S.year + 1 - (S.paintSeason === SEASONS.length - 1 && S.season === 0 ? 1 : 0);
       return [season.name,
-        `<div class="cal"><div class="dayInfo" role="status">${note}</div><div class="days">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((c) => '<b>' + c + '</b>').join('')}</div><div class="grid">${Array.from({ length: DAYS_PER_SEASON }, (_, i) => {
+        `<div class="cal"><div class="dayInfo" role="status">${note}</div>${coastOpen() ? Tides.calendar(S,tideHour()) : ''}<div class="days">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((c) => '<b>' + c + '</b>').join('')}</div><div class="grid">${Array.from({ length: DAYS_PER_SEASON }, (_, i) => {
           const { fest, events, pic, headline } = almanac(i);
           return `<button data-date="${i}" class="${i < now ? 'past' : i === now ? 'today' : ''}${fest ? ' fest' : events.length ? ' comp' : ''}" aria-label="${esc(headline)}" aria-pressed="${i === now}"><span>${i + 1}</span>${pic ? '<i data-i="icon:' + pic + ':28"></i>' : ''}</button>`;
         }).join('')}</div><p><i data-i="icon:star:24"></i>${season.fest} · ${season.name} ${DAYS_PER_SEASON}</p><p><i data-i="icon:s-${(se + 1) % SEASONS.length}:24"></i>${next.name} starts after ${season.name} ${DAYS_PER_SEASON}.<em>Year ${year}</em></p>
@@ -6832,7 +6900,7 @@ let n = 0;
       if (b.hop && (b.hop += dt) > 0.36) b.hop = 0;
       b.y = near1(b.y, y, Math.min(1, dt * 12));
       b.R.g.position.set(b.x + (b.sx || 0), b.y + (b.lift || 0) + (b.hop ? Math.sin((b.hop / 0.36) * Math.PI) * 0.55 : 0), b.z + (b.sz || 0));
-      if (!b.abed && !(b === Town.you && Gran.on)) World.foot(b.x + (b.sx || 0), b.y, b.z + (b.sz || 0), b === Town.you && !b.R.g.visible ? 0 : undefined); // no spot under somebody who is not in the picture
+      if (!b.abed && !(b === Town.you && (Gran.on || Tides.on))) World.foot(b.x + (b.sx || 0), b.y, b.z + (b.sz || 0), b === Town.you && !b.R.g.visible ? 0 : undefined); // no spot under somebody who is not in the picture
       let d = b.ry - b.R.g.rotation.y;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       b.R.g.rotation.y += d * Math.min(1, dt * 11);
@@ -7365,6 +7433,11 @@ let n = 0;
         see(Math.hypot(Shops.OX - o.x, Shops.D - 0.5 - o.z), 1.0, 'Go out', () => doorway(0, Shops.id), Shops, 'door', 0.6);
         return best || { word: 'Go out', fn: goOut, pic: 'door' };
       }
+      if (onCoast() && !Bond.on && !Fish.on && !homing) {
+        const {note,pier}=Tides;
+        if (Tides.waiting(S)) see(Math.hypot(note.x-o.x,note.z-o.z)-.63,1.03,'Bottle',readBottle,note,'pick',.61);
+        if (Tides.known(S)) see(Math.hypot(pier.x-o.x,pier.z-o.z)-.57,1.26,'Sail',setSail,pier,'star',.73);
+      }
       if (mayVisit() && !Bond.on && !Fish.on && !homing && onBeach()) see(Math.hypot(shoreStep.x - o.x, shoreStep.z - o.z) - 1.3, .35, 'Visit Oom', visitOom, shoreStep, 'star', .81);
       if (Gran.at) see(Math.hypot(Gran.at[0] - o.x, Gran.at[1] - o.z) - 0.4, 2, 'Look', granTin, (Gran.at.spot ||= { x: Gran.at[0], z: Gran.at[1] }), 'pick', 0.6);
       if (Dig.at) see(Math.hypot(Dig.at[0] - o.x, Dig.at[1] - o.z) - 0.4, 1.8, 'Dig', dig, (Dig.at.spot ||= { x: Dig.at[0], z: Dig.at[1] }), 'pick', 0.8);
@@ -7692,6 +7765,10 @@ let n = 0;
     if (Music.on) return World.aim(...Music.view(a), snap ? 1 : 1 - Math.exp(-3 * dt));
     if (Movein.on) return World.aim(...Movein.view(a), snap ? 1 : 1 - Math.exp(-5 * dt));
     if (Sights.on) return (view.t = 0), World.aim(...Sights.view(a), snap ? 1 : 1 - Math.exp(-2.6 * dt));
+    if (Tides.on) {
+      view.t=0;
+      return World.aim(...Tides.view(a),1);
+    }
     if (Oom.on) {
       view.t = 0;
       return World.aim(...Oom.view(a), snap ? 1 : 1 - Math.exp(-5 * dt));
@@ -7711,7 +7788,7 @@ let n = 0;
       view.z = y.z;
       return Projects.busy ? World.aim(...Projects.watch(a), snap ? 1 : 1 - Math.exp(-4 * dt)) : Fish.view(snap, dt, a);
     }
-    if (walk && !bench && $('card').hidden && phase !== 'title' && phase !== 'fest') return follow(y, a, snap, dt);
+    if (walk && !bench && ($('card').hidden || $('card').className === 'tide-note') && phase !== 'title' && phase !== 'fest') return follow(y, a, snap, dt);
     view.t = 0;
     view.x = y.x;
     view.y = y.y;
@@ -8077,7 +8154,7 @@ let n = 0;
     U.uCutZ.value = 999;
     U.uCutN.value = walk && !inside(you.x) ? 5.2 : 8.6;
     Peek.houses(World.cam.position, dt, walk && !Doors.busy && !bench && !Photo.on && !inside(you.x), you);
-    if (walk && !bench && !Photo.on && $('card').hidden && !inside(you.x)) {
+    if (walk && !bench && !Photo.on && ($('card').hidden || $('card').className === 'tide-note') && !inside(you.x)) {
       const q = World.project(you.x, you.y + 1, you.z),
         pr = World.R.getPixelRatio();
       const k = Doors.busy ? 0 : Peek.look(you.x, you.y, you.z, World.cam.position, dt); // the wall you walk through stays shut
@@ -8085,7 +8162,7 @@ let n = 0;
       if (Math.abs(you.x) > 8 || you.z < -9 || you.z > 2) U.uCutZ.value = you.z + 1; // on the cafe deck there is nothing below to look through
     } else {
       cut.set(-9, -9, 1.5, 0);
-      U.uCutY.value = Photo.on || Oom.on?.visit ? 99 : Night.on ? 9 : 3; // in bed the camera is close, and the wall stays whole
+      U.uCutY.value = Photo.on || Oom.on?.visit || Tides.on ? 99 : Night.on ? 9 : 3; // in bed the camera is close, and the wall stays whole
       if (phase === 'fest') {
         // the cafe must not stand between you and everyone on the sand
         const q = World.project(-4.6, 1.2, -13.6),
@@ -8107,7 +8184,9 @@ let n = 0;
     World.shadowR = Room.here(you.x) || inside(you.x) ? 11 : walk ? 15 : 19;
     World.inside(Room.here(you.x) || (inside(you.x) && !outThere())); // the special is picked with the cafe in view, wherever you are
     World.you(you.x, you.z);
+    Tides.draw(t,S,tideHour(),onCoast(),!inside(you.x) && !Room.here(you.x),calm,you);
     World.render(t);
+    if (Tides.on) Tides.place();
     if (Gran.on) Scrapbook.expose(Gran.on);
     Bubbles.place();
     /* bubbles over heads */
@@ -8366,7 +8445,7 @@ let n = 0;
       if (!calm) navigator.vibrate?.(ms);
     } catch {}
   };
-  const busy = () => !!Xmas.on || !!Eclipse.on || !!Music.on || Projects.busy || !!Movein.on || !!Gran.on || !!Oom.on || Sights.on || !!Night.on || Photo.on;
+  const busy = () => !!Xmas.on || !!Eclipse.on || !!Music.on || Projects.busy || !!Movein.on || !!Gran.on || !!Oom.on || Tides.on || Sights.on || !!Night.on || Photo.on;
   const canWalk = () => walk && !Doors.busy && !$('veil').classList.contains('on') && !Stars.on && !Care.game.on && !['sit', 'song'].includes(Bond.on?.k) && !sheetOn && !talkOn && !busy() && phase !== 'title' && phase !== 'open' && phase !== 'fest' && phase !== 'me' && $('card').hidden;
   /* pictures for the big button */
   const HANDS = {
@@ -8886,6 +8965,11 @@ let n = 0;
     for (const l of Town.loot)
       if (l.on && l.what !== 'tree') see(l.x, l.z, 0.3, 0.65, { x: l.x, z: l.z, r: l.r > 1 ? l.r : 0.4, fn: () => Town.use(l) });
     for (const s of canFish() ? Fish.spots : []) if (!s.own || S.own[s.own]) see(s.x, s.z, 0.3, 0.8, { x: s.x, z: s.z, r: 0.6, fn: () => goFish(s) });
+    if (onCoast() && !Bond.on && !homing) {
+      const {note,pier,moor}=Tides;
+      if (Tides.waiting(S)) see(note.x,note.z,.41,.63,{ ...note, r:.55,fn:readBottle });
+      if (Tides.known(S)) see(...moor,.44-World.y(...moor),1.03,{ ...pier,r:.61,look:moor,fn:setSail });
+    }
     if (Gran.at) see(Gran.at[0], Gran.at[1], 0.35, 0.9, { x: Gran.at[0], z: Gran.at[1], r: 0.7, fn: granTin });
     // Project from sea level, not the seabed. On a tall phone that used to put
     // the hit area below his smile. Follow the eyes as he lifts out of the bay.
@@ -9943,6 +10027,7 @@ let n = 0;
     if (/input/i.test(e.target.tagName) || Xmas.on) return;
     // Ctrl, Alt and Cmd belong to the browser; and while Cmd is down a Mac never says that a letter was lifted
     if (e.ctrlKey || e.altKey || e.metaKey) return letGo();
+    if (Tides.on) return; // the native dialog handles Escape and keyboard activation
     if (e.key === 'Escape' && Oom.on?.visit) return Oom.leave();
     if (e.key === 'Escape' && sheetOn) return closeSheet();
     if (!sheetOn && !e.repeat && e.target.tagName !== 'BUTTON' && (talkOn || !$('card').hidden)) {
@@ -10182,7 +10267,7 @@ let n = 0;
     if (phase !== 'title') Projects.tick(dt);
     metalTick(dt);
     eclipse();
-    Xmas.on ? Xmas.tick(dt) : Eclipse.on ? Eclipse.tick(dt, T) : Music.on ? Music.tick(dt, T) : Movein.on ? Movein.tick(dt) : Gran.on ? Gran.tick(dt) : Oom.on ? Oom.tick(dt) : comer(dt);
+    Xmas.on ? Xmas.tick(dt) : Eclipse.on ? Eclipse.tick(dt, T) : Music.on ? Music.tick(dt, T) : Movein.on ? Movein.tick(dt) : Gran.on ? Gran.tick(dt) : Oom.on ? Oom.tick(dt) : Tides.on ? Tides.tick(dt) : comer(dt);
     Sights.tick(dt);
     sight();
     Night.tick(dt);

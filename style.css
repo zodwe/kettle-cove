@@ -6823,3 +6823,98 @@ body:has(#sheet:not([hidden]), #card:not([hidden]), #talk:not([hidden]), #arrang
 @media(max-width: 355px), (max-height: 440px) {
   #crave button .usual { width: 20px; height: 20px; font-size: 15px; }
 }
+
+/* The water stays in view. Only the creatures themselves, paper and
+   navigation take taps on a trip. A native dialog keeps Tab on board. */
+#sea-trip {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  overflow: hidden;
+}
+#sea-trip::backdrop { background: transparent; }
+#sea-trip .trip-top {
+  position: absolute;
+  inset: calc(10px + var(--st)) calc(12px + var(--sr)) auto calc(12px + var(--sl));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.trip-top > * {
+  background: var(--paper);
+  color: var(--ink);
+  border: none;
+  box-shadow: var(--lift);
+  border-radius: 26px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.trip-top button { min-height: 46px; padding: 9px 16px; }
+.trip-top span { padding: 8px 14px; }
+#sea-trip button:focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; }
+.trip-note {
+  position: absolute;
+  inset: auto 0 calc(13px + var(--sb));
+  width: min(92%, 390px);
+  margin: auto;
+  padding: 11px 14px;
+  font-size: 16px;
+  line-height: 1.25;
+  color: var(--ink);
+  text-align: center;
+  background: var(--paper) var(--grain);
+  border-radius: var(--cut);
+  box-shadow: var(--lift);
+}
+.trip-note strong { display: block; margin-bottom: 3px; color: #205f68; }
+#sea-trip .sea-pal {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: clamp(52px,17vmin,106px);
+  height: clamp(52px,17vmin,106px);
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  will-change: transform;
+}
+#sea-trip .sea-pal:active { filter: none; }
+#sea-trip .sea-pal[aria-pressed="false"]::before,
+#sea-trip .sea-pal.seen-now::before {
+  content: '✦';
+  position: absolute;
+  left: 50%;
+  bottom: 101%;
+  color: #fff6be;
+  transform: translateX(-50%);
+  font-size: clamp(17px,4.5vmin,24px);
+  text-shadow: 0 0 7px #ffa734, 0 1px 3px #693f48;
+}
+#sea-trip .sea-pal.seen-now::before { content: '♥'; color: #ffb2bc; }
+.cal .coast-hint, .coast-notes {
+  display: block;
+  text-align: left;
+  padding: 0 10px 8px;
+  font-size: 16px;
+  line-height: 1.28;
+}
+.coast-notes .star-prize { display: flex; align-items: center; gap: 8px; color: #18605b; }
+.coast-notes .star-prize i { flex-shrink: 0; }
+.coast-notes summary { cursor: pointer; font-weight: 700; min-height: 44px; padding: 5px 0; }
+.coast-notes summary small { display: block; font-size: 14px; margin: 2px 0 0 19px; color: var(--soft); }
+.cal .coast-notes p { display: block; padding: 2px 0; margin: 5px 0; font-size: 15px; }
+.coast-notes b { color: #176a6b; display: block; margin-top: 6px; }
+.coast-notes span { display: inline-block; padding: 2px 6px; }
+@media (max-height: 500px) {
+  #sea-trip .trip-top { top: calc(5px + var(--st)); }
+  .trip-note { left: auto; right: calc(9px + var(--sr)); width: 28%; bottom: calc(8px + var(--sb)); font-size: 15px; padding: 8px; }
+}
