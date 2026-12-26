@@ -382,6 +382,9 @@ const Service = (() => {
         want = c.t < FLY + 0.05 ? null : t < 0 ? glad(c) : t < Manners.LEN ? 'eat-' + m : 'full';
       if (want === c.did) return;
       c.did = want;
+      // Their answer to a wave can land in the same frame as the plate.
+      // Let the wave be the welcome, then take the first bite on time.
+      if (t < 0 && b.act?.startsWith('wave')) return;
       if (want) gesture(b, want, want.startsWith('eat-') ? 9 : 1.15);
       else if (b.act) b.act = null;
       return;
@@ -423,7 +426,7 @@ const Service = (() => {
     [X, Y, X0, Y0] = Array.from({ length: 4 }, () => new Float64Array(SPOTS));
   function place(L, folk, you, roof, floor, dt, keep = [], dirt = []) {
     const W = World.w;
-    HALF = W <= 620 ? 28 : 34;
+    HALF = W <= 620 ? 25 : 30;
     if (Cafe.sign && !Room.here(World.focus.x)) {
       const s = Cafe.sign,
         a = World.project(s[0] - s[3], s[1] + s[4], s[2]);
@@ -467,7 +470,7 @@ const Service = (() => {
           const dx = X[i] - dirt[j].px,
             dy = Y[i] - dirt[j].py,
             d = Math.sqrt(dx * dx + dy * dy) || 1,
-            m = HALF * 1.72; // both circles and a little air
+            m = HALF + 27; // both circles and a little air
           if (d >= m) continue;
           X[i] += (dx / d) * (m - d) * 0.6;
           Y[i] += (dy / d) * (m - d) * 0.6;

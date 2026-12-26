@@ -8,7 +8,10 @@ const Begging = (() => {
     SNEAK = 2.4, // seconds
     TOSS = 1.25, // when the bite leaves the hand
     FLIES = 0.42,
+    TREAT = 2.4, // and how long a pet chews, licks its nose and hopes for more
+    GONE = 1.9, // how long before that it sees that the plate is empty
     hand = new THREE.Vector3(),
+    mouth = new THREE.Vector3(),
     PACE = { turtle: 0.9, panda: 1.3, duck: 1.6, penguin: 1.5, jelly: 1.5 };
   let on = null, // { o, c, x, z, side, st: 'go' | 'beg' | 'eat' | 'back', t }
     rest = 6,
@@ -69,6 +72,7 @@ const Begging = (() => {
   }
   function home() {
     const c = on.c;
+    on.o.eatT = on.o.gone = undefined;
     c.b.gaze = 0;
     on.st = 'back';
     on.t = 0;
@@ -83,15 +87,33 @@ const Begging = (() => {
   // out of the way of anybody who comes by, so that nobody walks through it
   function dodge(o, e, dt) {
     for (const w of walkers(e)) {
-      if (!w || w === on.c.b || (!w.sit && !w.mv)) continue;
+      if (!w || w.sit || w === on.c.b || !w.mv) continue;
       const dx = o.x - w.x,
         dz = o.z - w.z,
         d = hypot(dx, dz);
-      const R = w.sit ? 0.68 : 0.85;
+      const R = 0.85;
       if (d > R || d < 0.001) continue;
       const v = Math.min(R - d, dt * 7);
       [o.x, o.z] = World.collide(o.x + (dx / d) * v, o.z + (dz / d) * v, 0.24);
-      if (!w.sit) return true;
+      return true;
+    }
+  }
+  // Walkers can nudge the pet, and travel takes another step after that.
+  // Leave space for seated feet at the end of the step, even at its own table.
+  function clearFeet(o, e) {
+    for (const c of e.folk) {
+      const b = c.b;
+      if (!b.sit) continue;
+      const x = o.x - b.x, z = o.z - b.z, r = hypot(x, z);
+      if (r >= 0.67) continue;
+      const a = r > 0.001 ? atan2(x, z) : b.ry + Math.PI * 0.5;
+      let best = r;
+      for (const w of [0, 0.32, -0.32, 0.64, -0.64, 1, -1]) {
+        const [u, v] = World.collide(b.x + sin(a + w) * 0.68, b.z + cos(a + w) * 0.68, 0.24);
+        const d = hypot(u - b.x, v - b.z);
+        if (d > best) (best = d), (o.x = u), (o.z = v);
+        if (best >= 0.65) break;
+      }
     }
   }
   // true while this pet is busy with it. T: how it walks and turns (pets.js)
@@ -124,38 +146,51 @@ const Begging = (() => {
     }
     // beside the chair
     o.mv = 0;
-    if (!there || (on.st === 'beg' && on.t > 26)) return home(), true;
+    if ((!there && !on.had) || (on.st === 'beg' && on.t > 26)) return home(), true;
     if (moved || hypot(o.x - x, o.z - z) > 0.2) {
       if (!moved) T.travel(o, x, z, v, dt);
       o.beg = 0;
       return true;
     }
-    T.face3(o, atan2(c.b.x - o.x, c.b.z - o.z), dt * 7);
+    // to the guest, but not with its back to whoever watches: the body a little to the south, the head to the plate
+    const to = atan2(c.b.x - o.x, c.b.z - o.z);
+    T.face3(o, to - sin(to) * 0.5, dt * 7);
+    o.look += (sin(to) * 0.22 - o.look) * Math.min(1, dt * 10);
     o.sit += (1 - o.sit) * Math.min(1, dt * 6);
     if (on.st === 'beg') {
       const eats = c.st === 'eat';
-      o.beg = eats || on.t % 7 < 4 ? 1 : 0;
+      // the plate is empty: whoever can pull a face (o.ears) stops, and cannot believe it. gone: how long ago
+      const gone = eats && o.ears ? c.t - (Service.STAY - 0.95 - GONE) : -1;
+      o.gone = gone > 0 ? gone : undefined;
+      const asks = (eats && gone < 0) || (!eats && on.t % 7 < 4) ? 1 : 0;
+      o.begT = asks && o.beg ? o.begT + dt : 0; // each time from the start
+      o.beg = asks;
       if (eats && c.t > Service.STAY - 0.95) {
         if (c.said) return home(), true;
         on.st = 'eat';
         on.t = 0;
         c.did = 'full'; // instead of patting their belly
-        c.treat = SNEAK - 0.8; // they stay that much longer
+        c.treat = SNEAK - 0.8 + (o.ears ? 1 : 0); // they stay that much longer
         c.b.R.sneaks = on.side;
         c.b.gaze = 0;
         gesture(c.b, 'sneak', SNEAK);
       }
       return true;
     }
+    // sees it coming, snaps it up, chews (petways.js)
+    o.eatT = on.t - TOSS - FLIES;
+    if (o.gone !== undefined) o.gone = o.eatT < -0.95 ? o.gone + dt : undefined;
+    o.begT += dt;
+    if (o.ears || o.eatT > -1.1) o.beg = 0;
     const u = on.t - TOSS,
       m = u > -0.35 && u < FLIES ? crumb() : bite;
     if (u > -0.35 && u < FLIES) {
       m.visible = true;
       if (u < 0 || !on.from) on.from = palm(c, hand).toArray();
       const k = Math.max(0, u / FLIES),
-        h = o.m.tall * 0.62;
-      m.position.set(lerp(on.from[0], o.x, k), lerp(on.from[1], o.y + h, k) + 0.9 * k * (1 - k), lerp(on.from[2], o.z, k));
-      if (u > 0.1 && !on.up) (on.up = 1), (o.hop = 0.55), (o.beg = 0);
+        to = o.jaw ? o.jaw.getWorldPosition(mouth) : mouth.set(o.x, o.y + o.m.tall * 0.62, o.z); // into the mouth, for who has one that opens
+      m.position.set(lerp(on.from[0], to.x, k), lerp(on.from[1], to.y, k) + 0.9 * k * (1 - k), lerp(on.from[2], to.z, k));
+      if (u > 0.1 && !on.up) (on.up = 1), (o.hop = 0.55);
     } else if (m) m.visible = false;
     if (u >= FLIES && !on.had) {
       on.had = 1;
@@ -164,7 +199,7 @@ const Begging = (() => {
       emote(o, 'heart');
       Sound.voice?.(o.id === 'kitten' ? 'cat' : o.id === 'turtle' ? 'thimble' : 'nim', 'happy');
     }
-    if (on.t > TOSS + FLIES + 1.5) home();
+    if (on.t > TOSS + FLIES + (o.ears ? TREAT : 1.5)) home();
     return true;
   }
   // where the guest's hand is on that side: beside the chair, a bit in front
@@ -177,6 +212,7 @@ const Begging = (() => {
   // before the pets move
   function tick(e, pets, dt) {
     if (on && (!e.still || !pets.includes(on.o))) {
+      on.o.eatT = on.o.gone = undefined;
       on = null;
       if (bite) bite.visible = false;
     }
@@ -187,7 +223,11 @@ const Begging = (() => {
   }
   return {
     tick,
-    go,
+    go(o, e, dt, T) {
+      if (!go(o, e, dt, T)) return false;
+      clearFeet(o, e);
+      return true;
+    },
     get on() {
       return on;
     },

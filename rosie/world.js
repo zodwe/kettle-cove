@@ -1427,7 +1427,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     }
     room = yield* Room.build(W, scene, o);
     if (o.loose) for (const p of Room.parts) p.table !== undefined && clothOver(p.g, o.cloth, [[0, 0, p.n]], 0);
-    else clothOver(room, o.cloth, Room.now.T.map((p) => [p.x, p.z, p.n]), 0);
+    else clothOver(room, o.cloth, Room.now.T.map((p) => [p.x, p.z, p.n, p.r]), 0);
     room.visible = !!indoors;
   };
   // which map of lamp light the shaders read: the cove's, or the cafe's own
@@ -1549,8 +1549,8 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     const top = new THREE.InstancedMesh(tg, m, at.length),
       sk = new THREE.InstancedMesh(sg, m, at.length),
       M = new THREE.Matrix4();
-    at.forEach(([x, z], i) => {
-      M.makeTranslation(x, (y ?? W.y(x, z)) + 0.655, z);
+    at.forEach(([x, z, , r = 0], i) => {
+      M.makeRotationY(r * Math.PI / 2).setPosition(x, (y ?? W.y(x, z)) + 0.655, z);
       top.setMatrixAt(i, M);
       sk.setMatrixAt(i, M);
     });

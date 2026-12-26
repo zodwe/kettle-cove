@@ -270,10 +270,12 @@ const Fittings = (() => {
   };
   for (const x of DECOR.filter((x) => x.board)) MAKE[x.id] = (k) => BOARDS[x.board].draw(k, x.tint);
   const isShelf = (id) => !!BY[id]?.board || BY[id]?.kind === 'gems',
-    key = (p) => (BY[p.id].kind === 'gems' ? 'gems' : p.id),
-    find = (s, L) => L.find((p) => p.id && isShelf(p.id) && key(p) === s),
+    // Each dining table has one place clear of the plates and the flowers.
+    tableTop = (p) => p?.s?.[0] === '@',
+    key = (p) => !p.id ? '@' + p.table : BY[p.id].kind === 'gems' ? 'gems' : p.id,
+    find = (s, L) => s?.[0] === '@' ? L.filter((p) => !p.id)[+s.slice(1)] : L.find((p) => p.id && isShelf(p.id) && key(p) === s),
     on = (p) => !!p.id && BY[p.id]?.on === 'shelf',
-    slots = (p) => (BY[p.id].board ? BOARDS[BY[p.id].board].slots : Nest.slots());
+    slots = (p) => !p.id ? [[0, 0.824, p.n > 1 ? 0.1 : 0.5]] : BY[p.id].board ? BOARDS[BY[p.id].board].slots : Nest.slots();
   // is that place there, and free?
   const free = (q, L) => {
     const p = q.s && find(q.s, L);
@@ -286,6 +288,10 @@ const Fittings = (() => {
     const p = find(q.s, L),
       at = p && slots(p)[q.i];
     if (!at) return null;
+    if (!p.id && !p.g) {
+      const [x, z] = Room.offset(p.x, p.z, at[0], at[2], p.r);
+      return [x, at[1], z, (p.r || 0) * Math.PI / 2];
+    }
     const g = p.g || (R.place(o3, p), o3);
     g.updateMatrix();
     v.set(...at).applyMatrix4(g.matrix);
@@ -296,7 +302,7 @@ const Fittings = (() => {
     if (at) g.position.set(at[0], at[1], at[2]), (g.rotation.y = at[3]);
   }
   // every free place: { s, i, at }
-  const places = (L, R, me) => L.filter((p) => p.id && isShelf(p.id)).flatMap((p) => slots(p).map((_, i) => ({ id: me.id, s: key(p), i })).filter((q) => free(q, L.filter((o) => o !== me))).map((q) => ({ ...q, at: spotOf(q, L, R) })));
+  const places = (L, R, me) => L.filter((p) => p.id ? isShelf(p.id) : !R.home && p.table !== undefined).flatMap((p) => slots(p).map((_, i) => ({ id: me.id, s: key(p), i })).filter((q) => free(q, L.filter((o) => o !== me))).map((q) => ({ ...q, at: spotOf(q, L, R) })));
   // the free place closest to where it was: on the same shelf, if there is one left
   function nearest(q, L) {
     const S = L.filter((p) => p.id && isShelf(p.id)),
@@ -304,12 +310,12 @@ const Fittings = (() => {
     return C.sort((a, b) => a[0] - b[0])[0]?.[1] || null;
   }
   // x, z and r of what stands on shelves, after a shelf was moved
-  function sync(L, R) {
+  function sync(L, R, tables = []) {
     for (const q of L)
       if (on(q) && !q.hover) {
-        const p = find(q.s, L);
+        const p = find(q.s, tableTop(q) ? tables : L);
         if (!p) continue;
-        const at = spotOf(q, [{ id: p.id, x: p.x, z: p.z, r: p.r }], R);
+        const at = spotOf(tableTop(q) ? { ...q, s: '@0' } : q, [{ id: p.id, x: p.x, z: p.z, r: p.r, n: p.n }], R);
         if (at) (q.x = +at[0].toFixed(2)), (q.z = +at[2].toFixed(2)), (q.r = p.r || 0);
       }
     return L;
@@ -607,5 +613,5 @@ const Fittings = (() => {
     },
   });
 
-  return { windows, step, fit, moved, panes, isShelf, key, find, on, slots, free, spotOf, put, places, nearest, sync, spot };
+  return { windows, step, fit, moved, panes, isShelf, tableTop, key, find, on, slots, free, spotOf, put, places, nearest, sync, spot };
 })();

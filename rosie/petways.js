@@ -8,9 +8,10 @@ const PetWays = (() => {
   // hx, hy, hz: the head nods, turns, tips; hu, hb, side: it goes up, forward, sideways. ax, ay: the tail; au: its root, along: its length
   // l0, l1: fore legs, l2, l3: hind legs, minus is forward; out: paws apart. stand: does not sit, seat: sits. rise: on its hind legs, pretty: upright on its bottom
   // hide: head in the shell. flat: does not sink down to sleep (it lies some other way)
+  // for a face of many pieces (the puppy): ear: laid back, perk: pricked, big: wide eyes, lid: shut, brow: raised and worried, pant: tongue out, jaw: open
   const N = {};
   const zero = () => {
-    N.tx = N.tz = N.ty = N.up = N.side = N.sq = N.hx = N.hy = N.hz = N.hu = N.hb = N.ax = N.ay = N.au = N.along = N.l0 = N.l1 = N.l2 = N.l3 = N.out = N.stand = N.seat = N.rise = N.pretty = N.hide = N.flat = N.h = 0;
+    N.tx = N.tz = N.ty = N.up = N.side = N.sq = N.hx = N.hy = N.hz = N.hu = N.hb = N.ax = N.ay = N.au = N.along = N.l0 = N.l1 = N.l2 = N.l3 = N.out = N.stand = N.seat = N.rise = N.pretty = N.hide = N.flat = N.h = N.ear = N.perk = N.big = N.lid = N.brow = N.pant = N.jaw = 0;
   };
   zero();
   const bump = (a, b, c, d, x) => smooth(a, b, x) * (1 - smooth(c, d, x)),
@@ -102,13 +103,105 @@ const PetWays = (() => {
         N.hy += (bump(0.04, 0.12, 0.42, 0.5, u) - bump(0.5, 0.58, 0.88, 0.96, u)) * 0.2 * k;
         N.ay += sin(t * 12) * 0.5 * k;
       },
-      // sits up and paddles with its paws
-      beg(k, t) {
+      // Please? Upright, both paws pressed together and pumping; then it only looks, with its head on one side and its eyes as big as they go;
+      // then a paw is laid on whoever it is, tap, tap; and then it nearly falls over
+      beg(k, t, o) {
+        const u = (o.begT ?? t) % 5.6,
+          ask = bump(0.1, 0.3, 1.5, 1.7, u) * k,
+          look = bump(1.6, 1.85, 2.9, 3.05, u) * k,
+          tap = bump(3, 3.2, 4.1, 4.3, u) * k,
+          sway = bump(4.2, 4.4, 5.3, 5.6, u) * k,
+          pump = sin(u * 15),
+          T = sin(max(0, u - 3.2) * 14) * (u < 4 ? 1 : 0);
         N.pretty = max(N.pretty, k);
-        paws((-0.75 + sin(t * 8) * 0.38) * k, (-0.75 - sin(t * 8) * 0.38) * k);
-        N.hz += sin(t * 1.9) * 0.22 * k;
-        N.hx -= 0.1 * k;
-        N.ay += sin(t * 14) * 0.5 * k;
+        paws(-1.05 * k, -1.05 * k);
+        paws((-0.2 - pump * 0.3) * ask, (-0.2 - pump * 0.3) * ask);
+        N.out -= 0.24 * ask;
+        N.up += abs(pump) * 0.014 * ask;
+        N.sq += pump * 0.018 * ask;
+        N.hx += pump * 0.05 * ask - 0.2 * k;
+        N.hz += 0.42 * look - 0.24 * tap;
+        N.hb += 0.03 * look;
+        paws(0.35 * look, 0.35 * look);
+        paws((-0.7 + T * 0.3) * tap, 0.3 * tap);
+        N.tx += (0.1 + T * 0.015) * tap;
+        const w = sin((u - 4.3) * 7.5);
+        N.tz += w * 0.17 * sway;
+        N.hz -= w * 0.2 * sway;
+        N.out += 0.75 * sway;
+        paws(sin(u * 22) * 0.5 * sway, -sin(u * 22) * 0.5 * sway);
+        N.ay += sin(t * 14) * (0.5 * k - 0.25 * look);
+        N.ear += (0.75 * ask + look) * 0.9 + 0.3 * tap;
+        N.perk += 0.9 * tap + sway;
+        N.brow += k * (0.55 + 0.45 * look);
+        N.big += k * (0.5 + 0.7 * look);
+        N.lid = max(N.lid, bump(2.3, 2.36, 2.42, 2.48, u) * k);
+        N.jaw += 0.24 * (tap + ask * 0.4 * max(0, pump));
+      },
+      // waiting on its bottom: from one paw to the other, a look up, a look at the door, and it cannot help panting a little
+      wait(k, t, o) {
+        if (o.sit < 0.6) return;
+        const u = t % 7;
+        const s = sin(t * 1.7);
+        N.tz += s * 0.022 * k;
+        N.hz += (bump(1, 1.2, 2.3, 2.5, u) - bump(4, 4.2, 5, 5.2, u)) * 0.26 * k;
+        N.perk += (bump(0.9, 1.05, 2.3, 2.6, u) + bump(3.9, 4.05, 5, 5.3, u)) * 0.9 * k;
+        N.brow += bump(1, 1.2, 2.3, 2.5, u) * 0.6 * k;
+        N.pant = max(N.pant, bump(2.8, 3, 6.4, 6.8, u) * k);
+        const p = bump(5.2, 5.35, 5.5, 5.7, u) * k; // one paw up and down again
+        paws(-0.5 * p, 0);
+        N.ay += sin(t * 7) * 0.35 * k;
+      },
+      // the plate is empty. A moment of not moving at all; then the ears sink, the head sinks, all of it sinks; and slowly it looks up again, with those eyes
+      gone(T) {
+        const stop = bump(0, 0.08, 0.4, 0.6, T),
+          sink = bump(0.4, 0.95, 1.3, 1.75, T),
+          up = bump(1.3, 1.8, 2.5, 2.8, T);
+        N.perk += stop;
+        N.big += stop * 0.9 + up * 1.3;
+        N.pant = 0;
+        N.ear += sink * 1.5 + up * 1.1;
+        N.brow += sink * 0.8 + up;
+        N.hx += 0.42 * sink - 0.3 * up;
+        N.hu -= 0.05 * sink;
+        N.sq -= 0.1 * sink + 0.03 * up;
+        N.lid = max(N.lid, 0.45 * sink);
+        N.hz += 0.22 * up;
+        N.ax -= 0.5 * sink;
+      },
+      /* a bite is coming. T: seconds until (minus) and since it was caught
+         It sees it: ears up, bottom wiggling, low before the jump. Snap. Then it chews with its whole head, swallows, licks its nose, and looks up: is there more? */
+      eat(T, t) {
+        const see = bump(-1.15, -0.95, -0.42, -0.3, T),
+          low = bump(-0.62, -0.46, -0.4, -0.3, T),
+          fly = bump(-0.34, -0.2, 0.02, 0.2, T),
+          land = bump(0.14, 0.22, 0.26, 0.5, T),
+          chew = bump(0.32, 0.42, 1.12, 1.25, T),
+          gulp = bump(1.2, 1.32, 1.42, 1.6, T),
+          lick = bump(1.55, 1.7, 2.1, 2.3, T),
+          c = sin(T * 21);
+        N.perk += see + fly + lick * 0.4;
+        N.big += see * 1.2 + fly + lick * 0.6;
+        N.brow += see * 0.5 + lick * 0.8;
+        N.ty += sin(T * 34) * 0.09 * see;
+        N.hx -= 0.3 * see + 0.35 * fly;
+        N.sq -= 0.13 * low + 0.15 * land;
+        N.sq += 0.12 * fly;
+        N.rise = max(N.rise, 0.55 * fly);
+        paws(-1.25 * fly, -0.95 * fly);
+        N.jaw += 0.95 * bump(-0.26, -0.12, -0.03, 0.02, T);
+        N.hb += 0.05 * bump(-0.14, -0.04, 0.02, 0.12, T);
+        N.jaw += max(0, c) * 0.34 * chew;
+        N.hx += (0.12 + c * 0.07) * chew;
+        N.hz += sin(T * 10.5) * 0.15 * chew;
+        N.lid = max(N.lid, chew, gulp);
+        N.hu += -0.018 * c * chew + 0.035 * gulp;
+        N.hx -= 0.32 * gulp;
+        N.sq += 0.05 * gulp;
+        N.jaw += (0.22 + sin(T * 13) * 0.12) * lick;
+        N.hz -= 0.36 * lick;
+        N.hx -= 0.12 * lick;
+        N.ay += sin(t * 24) * 0.8 * (chew + gulp + lick);
       },
       // cannot keep its front paws on the floor
       meet(k, t, T) {
@@ -452,7 +545,10 @@ const PetWays = (() => {
     // it lies down with its face to whoever looks: the camera stands to the south
     if (!(o.nap > 0.08)) o.curl = sin(o.ry) > 0 ? -1 : 1;
     if (o.nap > 0) W.nap(o.nap, q, o.curl || -1);
-    if (o.kb) W.beg(o.kb, q);
+    if (o.kb) W.beg(o.kb, q, o);
+    if (W.gone && o.gone !== undefined && !still) W.gone(o.gone, q);
+    if (W.eat && o.eatT !== undefined && !still) W.eat(o.eatT, q);
+    if (W.wait && idle && !o.beg && o.gone === undefined) W.wait(1 - o.kb, q, o);
     if (o.km) W.meet(o.km, q, still ? 1.3 : o.hailT || 0);
     if (o.kh) W.hello(o.kh, q, o.hiT || 0);
     const [every, long] = OWN[o.id],

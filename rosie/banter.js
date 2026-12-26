@@ -1,5 +1,5 @@
 /* Guests who sit together talk to each other: one leans over and tells, the other listens, nods, cannot believe it, and in the end somebody laughs.
-   No words are needed for that; what friends say to each other in words (Gossip in guests.js) is played the same way.
+   TableTalk shows the words of one pair at a time, including stories between friends (Gossip in guests.js).
    Friends nod and laugh as they do with you (greetings.js). Every kind of visitor has a laugh of its own here.
    All of it happens on the chair, with hands above the table. */
 const Banter = (() => {
@@ -276,6 +276,7 @@ const Banter = (() => {
   return {
     SCENES,
     LAUGH,
+    near,
     tick,
     start,
     get on() {
@@ -288,4 +289,171 @@ const Banter = (() => {
       start(a, b, WORDS(wait));
     },
   };
+})();
+
+// One conversation at a time. The caption lives outside the order buttons,
+// so serving somebody cannot erase the end of a sentence or their reply.
+const TableTalk = (() => {
+  // A neighbour with a day visitor. Two neighbours use their own tales in Gossip.
+  const local = {
+    pell: ['I nearly delivered my lunch to the lighthouse.', 'Did you get a letter for lunch?'],
+    bram: ['I can tell the tide by that boat.', 'I just check which steps are wet.'],
+    finlo: ['A fish followed me all the way home.', 'You walked very slowly, then.'],
+    thimble: ['Rain came down my chimney last night.', 'Isn’t that your spout?'],
+    nim: ['Shall I water your flowers on my way home?', 'Just the ones outside, please.'],
+    rory: ['I need a rhyme for sandwich.', 'Could you make it toast?'],
+    juniper: ['I got my kite down in eight minutes.', 'How long did the ladder take?'],
+    marlo: ['How many verses can you stay for?', 'Will I need to order breakfast?'],
+    quill: ['...I can see this roof from my lantern.', 'I always look for your light coming home.'],
+    hush: ['i can hear your tummy from here', 'I was hoping that was the sea.'],
+    poppy: ['I planted my labels and took the seeds home.', 'What did the labels grow into?'],
+    rusty: ['I dug up a spoon on the beach.', 'Does it have a little dent?'],
+    iris: ['What a smile. Could you do that again?', 'Tell me the joke again.'],
+    tumble: ['I did a whole round in six hours once.', 'Was that your record?'],
+    basil: ['What colour would you call that sea?', 'About three kinds of blue.'],
+    olive: ['Is it too late for breakfast?', 'I was about to ask you that.'],
+    burl: ['I can tell who built a chair by feel.', 'Who built this one?'],
+    mabel: ['I keep finding sand in my sewing basket.', 'Have you been mending beach towels?'],
+    nutmeg: ['I can tell which kitten sneezed.', 'Even from here?'],
+    swatch: ['I’ve been trying to mix the colour of tea.', 'How much milk did you use?'],
+    truffle: ['I wrapped a present so well I lost it.', 'Did you wrap the table too?'],
+    curtis: ['That sea breeze does half my work.', 'Which way should I walk home?'],
+    penny: ['I count the steps here every day.', 'Does it take more going back?'],
+  };
+  const visitors = [
+    ['I think that gull remembers me.', 'You still owe it half a sandwich.'],
+    ['Can you keep a secret?', 'I forgot the last one.'],
+    ['I came in to rest my feet.', 'Mine want to stay for lunch.'],
+    ['I found a shell shaped like an ear.', 'Did it listen to you?'],
+    ['I waved at a boat for ages.', 'Did the boat wave back?'],
+    ['I can still taste the sea.', 'You’re supposed to swim with your mouth closed.'],
+    ['I saved you the nicer seat.', 'You remembered.'],
+    ['I tried walking backwards on the beach.', 'So those were your footprints!'],
+    ['I took a nap on the ferry.', 'Is that why you went around twice?'],
+    ['I know a shortcut to the beach.', 'Is it shorter this time?'],
+    ['I tried to count the waves.', 'I always lose my place.'],
+    ['I thought you said you were full.', 'That was before I sat down.'],
+    ['I found two matching shells.', 'Can I have the other one?'],
+    ['Shall we walk home together?', 'Let’s take the long way.'],
+    ['I brought a book to read.', 'I’ll be quiet. What’s it about?'],
+    ['I hid my snack from the gulls.', 'Do you remember where?'],
+  ];
+  let box, turn, reply, speaker, single, gap = 0, where, measured, serial = 0;
+  const waiting = [];
+  function show(c, text, back) {
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'tableTalk';
+      box.setAttribute('aria-atomic', 'true');
+      document.getElementById('over').append(box);
+    }
+    speaker = c;
+    single = !back;
+    const name = c.helperName || GuestBook.themes[c.specialVisit]?.guest || c.reg?.name || KEEPERS.find((k) => k.id === c.who)?.name || c.look.sp || c.who;
+    const who = document.createElement('strong'), words = document.createElement('span');
+    who.textContent = name[0].toUpperCase() + name.slice(1);
+    words.append(who, document.createTextNode(' ' + text));
+    box.className = back ? 'reply' : '';
+    box.replaceChildren(icon(c.helperName ? 'staff' : c.who ? 'folk' : 'diner', c.look, 42), words);
+    box.hidden = false;
+    box.style.visibility = 'hidden';
+    measured = null;
+    if (c.b.sit) Sound.voice?.(c.look, text);
+    turn = Math.max(4.4, READ(text) + 0.4);
+  }
+  function start(a, b, lines) {
+    show(a, lines[0], false);
+    reply = [b, lines[1]];
+    Banter.words(a, b, turn);
+  }
+  function visit(a, b, day) {
+    if (b.who) [a, b] = [b, a];
+    if (a.lastChat === b.id || b.lastChat === a.id || (a.who && a.heard)) return false;
+    const lines = a.who ? local[a.who] : visitors[(day * 7 + serial++) % visitors.length];
+    if (!lines) return false;
+    a.lastChat = b.id;
+    b.lastChat = a.id;
+    if (a.who) a.heard = true;
+    start(a, b, lines);
+    return true;
+  }
+  // Greetings and asides share the same space. Keep a pair's reply with
+  // its opening line. A later answer replaces a stale complaint.
+  function aside(c, text, greeting = false) {
+    if (!text) return;
+    if (!(turn > 0) || (speaker === c && single && !reply)) return show(c, text, false);
+    const queued = waiting.findIndex((a) => a.c === c && !a.greeting);
+    if (queued >= 0) waiting.splice(queued, 1);
+    if (greeting || waiting.length < 1) waiting.push({ c, text, greeting });
+  }
+  function helper(b, id, name, text, off) {
+    aside({ b, look: id, helperName: name, off }, text);
+  }
+  function clear() {
+    if (box) box.hidden = true;
+    waiting.length = 0;
+    speaker = null;
+    reply = where = null;
+    turn = gap = serial = 0;
+  }
+  function tick(dt) {
+    if (!(turn > 0)) {
+      while (waiting.length) {
+        const { c, text, greeting } = waiting.shift();
+        if (!greeting && (c.gone || c.st === 'leave' || (c.helperName && !!c.b.off !== c.off))) continue;
+        show(c, text, false);
+        return true;
+      }
+      return false;
+    }
+    // A toast, a modal paper or an unusually crowded frame never costs reading time.
+    if (box.style.visibility === 'hidden') {
+      if ((gap += dt) > 8) box.hidden = true, turn = 0, reply = null;
+      return true;
+    }
+    gap = 0;
+    if ((turn -= dt) > 0) return true;
+    if (reply) {
+      show(...reply, true);
+      reply = null;
+    } else box.hidden = true, speaker = null;
+    return true;
+  }
+  // Prefer the beach strip above the kitchen. Use the foot of the room or a free
+  // side when dials, messages or a short screen leave too little space.
+  function place(tags, large, paused) {
+    if (!(turn > 0)) return;
+    const w = World.w, h = World.h, toast = document.getElementById('toast').classList.contains('on'),
+      tray = !document.getElementById('crave').hidden;
+    if (paused) {
+      box.style.visibility = 'hidden';
+      return;
+    }
+    if (!measured || w !== measured.w || h !== measured.h || large !== measured.large || toast !== measured.toast || tray !== measured.tray) {
+      const hud = document.getElementById('hud'), top = Math.ceil(Math.max(hud.getBoundingClientRect().bottom, document.getElementById('dayBtn').getBoundingClientRect().bottom)) + 6,
+        bottom = tray ? document.getElementById('crave').offsetTop - 5 : document.getElementById('main').getBoundingClientRect().top - 8;
+      measured = { w, h, top, bottom, toast, tray, large, width: box.offsetWidth, height: box.offsetHeight };
+      where = null;
+    }
+    const { width, height, top, bottom } = measured;
+    const fits = (x, y) => {
+      if (y < top || (toast && y < top + 95 && x + width > w * 0.1 && x < w * 0.9) || y + height > bottom) return false;
+      for (const e of tags.values()) {
+        const r = e.classList.contains('bub') ? 37 : 28;
+        if (e.tx > x - r && e.tx < x + width + r && e.ty > y - r && e.ty < y + height + r) return false;
+      }
+      return true;
+    };
+    if (where && fits(...where)) {
+      if (box.style.visibility) box.style.visibility = '';
+      return;
+    }
+    const mid = Math.round((w - width) / 2), low = Math.floor(bottom - height);
+    where = [[mid, top], [mid, low], [10, top], [w - width - 10, top], [10, low], [w - width - 10, low], [mid, top + 95], [10, top + 95], [w - width - 10, top + 95]].find((q) => fits(...q));
+    if (where) {
+      box.style.translate = where[0] + 'px ' + where[1] + 'px';
+      box.style.visibility = '';
+    } else box.style.visibility = 'hidden';
+  }
+  return { start, visit, tick, place, clear, aside, helper, local, visitors, speaking: (b) => turn > 0 && speaker?.b === b };
 })();

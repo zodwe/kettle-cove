@@ -432,22 +432,25 @@ const Cafe = (() => {
         y = floor(x, z) ?? LOW;
       if (!p.id) {
         const from = seats.b.lit?.p.length || 0;
-        dry.push(x, y, z);
-        seats.push(x, y, z);
+        const yaw = (p.r || 0) * Math.PI / 2;
+        dry.push(x, y, z, yaw);
+        seats.push(x, y, z, yaw);
         Furnish.table(dry, { set, chair, season, n: p.n, seat: seats });
         seats.pop();
         dry.pop();
         chairs.push([from, seats.b.lit.p.length, x, y, z]);
-        halo.push([x - 0.4, y + 0.92, z - 0.28]);
+        const [lx, lz] = Room.offset(x, z, p.n > 1 ? 0 : -0.4, -0.28, p.r);
+        halo.push([lx, y + 0.92, lz]);
         feet.push([x, z, (p.n || 1) > 1 ? 1 : 0.6]);
       } else {
-        dry.push(x, y, z, ((p.r || 0) * Math.PI) / 2);
+        const height = y + (Fittings.tableTop(p) ? 0.824 : 0);
+        dry.push(x, height, z, ((p.r || 0) * Math.PI) / 2);
         Decor.MAKE[p.id](dry, season);
         dry.pop();
         if (Decor.LIVE[p.id]) {
           // the parts that move indoors, standing still
           const still = new THREE.Group();
-          still.position.set(x, y, z);
+          still.position.set(x, height, z);
           still.rotation.y = ((p.r || 0) * Math.PI) / 2;
           Decor.alive(p.id, still, []);
           g.add(still);
@@ -505,7 +508,8 @@ const Cafe = (() => {
     ];
     W.blocks.push(...W.cafeBlocks);
     api.door = k.doors[0]; // for doors.js
-    return { g, at: chairs.map(([, , x, , z], i) => [x, z, out.filter((p) => !p.id)[i].n || 1]) };
+    const tables = out.filter((p) => !p.id);
+    return { g, at: chairs.map(([, , x, , z], i) => [x, z, tables[i].n || 1, tables[i].r]) };
   }
   // Closing time: 0 every chair on the floor, 1 all of them upside down on their tables, hopping up one after another.
   function stack(p) {

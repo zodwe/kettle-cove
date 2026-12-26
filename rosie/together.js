@@ -99,7 +99,7 @@ const Together = (() => {
   /* ---------- who, and is there room? ---------- */
   const rivals = (a, b) => RIVALS.some((p) => p.includes(a) && p.includes(b)),
     waiting = (c) => c.who && c.b.sit && !c.sad && !c.nap && !c.banter && !c.fuss && ['order', 'cook'].includes(c.st) && c.t > 0.5 && !c.b.act?.startsWith('g-') && !MOVED[Room.SEAT[c.tb]?.t],
-    single = (c) => Room.SEAT[c.tb].n === 1 && Room.SEAT[c.tb].z < Room.d && !Shove.S[Room.SEAT[c.tb].t]?.v,
+    single = (c) => !Room.SEAT[c.tb].r && Room.SEAT[c.tb].n === 1 && Room.SEAT[c.tb].z < Room.d && !Shove.S[Room.SEAT[c.tb].t]?.v,
     // no belly has moved this table
     lone = (c) => {
       const S = Shove.S[Room.SEAT[c.tb].t];
@@ -124,7 +124,7 @@ const Together = (() => {
   // the free seats at a single table right beside this one
   const beside = (tb, free) => {
     const s = Room.SEAT[tb];
-    return s.n > 1 || s.z >= Room.d ? [] : free.filter((i) => ((o) => o.n === 1 && o.z < Room.d && abs(o.tx - s.tx) > 1.6 && abs(o.tx - s.tx) <= REACH && abs(o.tz - s.tz) <= 0.6)(Room.SEAT[i]));
+    return s.n > 1 || s.r || s.z >= Room.d ? [] : free.filter((i) => ((o) => !o.r && o.n === 1 && o.z < Room.d && abs(o.tx - s.tx) > 1.6 && abs(o.tx - s.tx) <= REACH && abs(o.tz - s.tz) <= 0.6)(Room.SEAT[i]));
   };
   const around = (s, dx, dz) => [min(s.tx, s.tx + dx) - 0.75, max(s.tx, s.tx + dx) + 0.75, min(s.tz, s.tz + dz) - 1.25, max(s.tz, s.tz + dz) + 0.75];
   function push(a, b, all) {

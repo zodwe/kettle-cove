@@ -1,0 +1,452 @@
+// Decorating a café. The game still owns purchases and money. Only furniture
+// positions, the worktop and its paint are in this undo history.
+const Arrange = (() => {
+  const $ = (id) => document.getElementById(id);
+  const paths = {
+    book: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+    undo: 'M10 4 4 10l6 6M5 10h10a5 5 0 0 1 0 10h-2',
+    redo: 'M14 4l6 6-6 6m5-6H9a5 5 0 0 0 0 10h2',
+    turn: 'M4 10a8 8 0 1 1 1 7M3 4v7h7',
+    angle: 'M3 20h18M3 20 18 5M14 20a11 11 0 0 0-3-8',
+    grid: 'M4 4h16v16H4zM4 12h16M12 4v16',
+    step: 'M3 17h18M6 13v8m6-11v11m6-8v8M4 5h16',
+    reset: 'M4 4l16 16M20 4 4 20',
+    restore: 'M4 9a9 9 0 1 1 0 6M3 3v7h7M12 7v5l3 2',
+    swap: 'M3 7h17l-4-4M21 17H4l4 4',
+    nudge: 'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3',
+    box: 'M3 5h18v5H3zM5 10v10h14V10m-9 4h4',
+    copy: 'M9 9h11v12H9zM5 15H3V3h11v2',
+    left: 'M21 12H3m7-7-7 7 7 7',
+    right: 'M3 12h18m-7-7 7 7-7 7',
+    up: 'M12 21V3m-7 7 7-7 7 7',
+    down: 'M12 3v18m-7-7 7 7 7-7',
+    find: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
+    more: 'M12 4v16M4 12h16',
+    check: 'M4 12l5 5L20 6',
+  };
+  const icon = (key) => '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="' + paths[key] + '"/></svg>';
+  const button = (key, word, glyph = key, text = true, hint = word) => '<button data-plan="' + key + '" aria-label="' + hint + '" title="' + hint + '">' + icon(glyph) + (text ? '<span>' + word + '</span>' : '') + '</button>';
+  const keyOf = (p) => !p ? '' : p.id || '@' + p.table;
+  const nameOf = (p) => p.id ? Decor.BY[p.id].name : (p.n > 1 ? 'Table for ' + p.n : 'Round table') + ' · ' + (p.table + 1);
+  const precision = ['Snap', 'Fine', 'Free'];
+  const delta = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+
+  function create(G, H) {
+    let list = [], index = -1, original, restoring = false, trouble = null,
+      stock = '', showGrid = false, step = 0, mode = '', last = '', lastNote = '',
+      chosen = '', lastActions = '', draw = [], group = null, filter = 'all', collapsed = false;
+    const basis = () => Room.parts.map((p) => ({ id: keyOf(p), ...Fittings.spot(p) }));
+    const snapshot = () => JSON.stringify({ p: basis(), bar: G.bar.list, tint: G.bar.tint });
+    function record() {
+      if (restoring) return;
+      const q = snapshot();
+      if (q === list[index]) return;
+      list.length = ++index;
+      list.push(q);
+      if (list.length > 64) list.shift(), index--;
+      if (original === undefined) original = q;
+    }
+    function restore(s) {
+      const data = JSON.parse(s);
+      restoring = true;
+      const before = keyOf(H.selected());
+      for (const p of [...H.things()]) if (Room.parts.includes(p) && !data.p.some((q) => q.id === p.id)) H.remove(p);
+      for (const { id, ...where } of data.p) {
+        const p = Room.parts.find((o) => id === keyOf(o)) || (id[0] !== '@' && H.add(id, where));
+        if (p) {
+          delete p.land;
+          delete p.pop;
+          p.hover = null;
+          p.g.scale.setScalar(1);
+          delete p.s;
+          delete p.i;
+          Object.assign(p, where);
+        }
+      }
+      // Restoring a stored piece puts it back in the same selection and save order.
+      const order = new Map(data.p.map((o, i) => [o.id, i]));
+      Room.parts.sort((a, b) => order.get(keyOf(a)) - order.get(keyOf(b)));
+      G.bar.list.splice(0, G.bar.list.length, ...data.bar);
+      for (const k in G.bar.tint) if (!(k in data.tint)) delete G.bar.tint[k];
+      Object.assign(G.bar.tint, data.tint);
+      Room.kits(G.bar.list, G.bar.tint);
+      mode = '';
+      H.select(Room.parts.find((p) => keyOf(p) === before) || null);
+      H.keep();
+      G.bar.save();
+      restoring = false;
+      last = '';
+    }
+    function fresh() {
+      if (!Room.parts.length) return;
+      // Some purchases rebuild the room. An extra table or a change to
+      // kitchen capacity is a new layout. Never undo the purchase itself.
+      const inventory = G.bar.list.filter(Boolean).concat(G.bar.spare().map((q) => q.id)).sort().join();
+      const prev = index < 0 ? null : JSON.parse(list[index]);
+      if (prev && (prev.p.filter((p) => p.id[0] === '@').length !== H.tables().length || prev.bar.length !== G.bar.list.length || stock !== inventory)) {
+        index = -1;
+        list = [];
+        original = undefined;
+      }
+      stock = inventory;
+      trouble = null;
+      record();
+      last = lastActions = '';
+    }
+    function trial(p) {
+      return Room.issue(p, Room.parts);
+    }
+    function validate(sel) {
+      const parts = Room.parts;
+      let bad = sel && trial(sel);
+      if (!bad) for (const p of parts) if ((bad = trial(p))) break;
+      if (bad) return bad;
+      const T = H.tables(), L = H.things();
+      Room.stand(T, L);
+      if (Room.open()) return null;
+      const cut = Room.cut()[0];
+      if (cut < 4) return { p: sel, reason: 'Leave a way around the counter' };
+      const i = cut - 4, s = Room.SEAT[i], table = T[s.t];
+      return { p: sel || table, other: table, b: [s.x - Room.OX, s.z, 0.43, 0.43, 0.43], reason: 'Leave room to reach this seat' };
+    }
+    // Keep an unfinished arrangement on the floor so another piece can be
+    // moved. Save only layouts that can actually serve guests.
+    function accept(p) {
+      trouble = validate(p);
+      record();
+      return !trouble;
+    }
+    function focus() {
+      if (!trouble) return true;
+      const p = trouble.p || trouble.other;
+      if (p && Room.parts.includes(p)) H.select(p, true);
+      Sound.play('no');
+      return false;
+    }
+    function fit() {
+      if (!trouble) return;
+      const p = trouble.p || trouble.other;
+      if (!p) return;
+      const q = Room.nearest(p, Room.parts.filter((o) => o !== p), Room.base, (o) => H.clear(o, p));
+      if (!q) {
+        H.keep();
+        return G.toast('Try moving a nearby piece first', 'icon:sofa');
+      }
+      Object.assign(p, Fittings.spot(q));
+      H.select(p, true);
+      H.settle(p);
+    }
+    const otherCopy = (p) => p.id && Decor.BY[p.id]?.n && H.boxed().find((d) => d.n && d.name === Decor.BY[p.id].name);
+    function swapWith(q) {
+      const p = H.selected();
+      if (!p || mode !== 'swap') return false;
+      mode = '';
+      if (p === q) return true;
+      if (!q || !Room.solidOn(p) || !Room.solidOn(q)) {
+        G.toast('Choose another piece of furniture', 'icon:sofa');
+        return true;
+      }
+      [p.x, q.x] = [q.x, p.x];
+      [p.z, q.z] = [q.z, p.z];
+      H.settle(p);
+      return true;
+    }
+    function nudge(p, d) {
+      const [dx, dz] = delta[d], amount = step === 2 ? 0.02 : 0.05;
+      if (Room.onWall(p)) {
+        if (p.r) p.z += (dz || dx) * amount;
+        else p.x += (dx || dz) * amount;
+      } else {
+        p.x += dx * amount;
+        p.z += dz * amount;
+      }
+      p.x = +clamp(p.x, -Room.w / 2, Room.w / 2).toFixed(3);
+      p.z = +clamp(p.z, 0, Math.max(Room.d + 0.7, Room.far || 0)).toFixed(3);
+      H.keep();
+    }
+    const snap = (v) => {
+      const scale = [4, 20, 100][step];
+      return Math.round(v * scale) / scale;
+    };
+
+    // The floor outlines follow the collision pieces, even when a neighbour,
+    // not the object in hand, is blocking a chair.
+    function tint(shapes, colour, alpha) {
+      for (const [x, z, w, d, r] of shapes) {
+        const circle = r && r >= Math.min(w, d) - 0.005 && Math.abs(w - d) < 0.01;
+        let o = draw.find((q) => !q.visible && !!q.userData.round === !!circle);
+        if (!o) {
+          o = new THREE.Mesh(circle ? new THREE.CircleGeometry(0.5, 32) : new THREE.PlaneGeometry(1, 1),
+            new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false }));
+          o.userData.round = !!circle;
+          o.rotation.x = -Math.PI / 2;
+          o.renderOrder = 4;
+          Room.group.add(o);
+          draw.push(o);
+        }
+        o.visible = true;
+        o.scale.set(w * 2 + 0.08, d * 2 + 0.08, 1);
+        o.position.set(x, 0.065, z);
+        o.material.color.set(colour);
+        o.material.opacity = alpha;
+      }
+    }
+    function outlines(p, problem, moving) {
+      if (Room.group !== group) group = Room.group, draw = [];
+      for (const m of draw) m.visible = false;
+      if (p && !Room.onWall(p) && !Fittings.on(p)) tint(Room.shapes(p), problem ? '#ff9771' : moving ? '#6ee2ac' : '#ffda74', 0.58);
+      if (problem?.b) tint([problem.b], '#f7454e', 0.8);
+      if (problem?.a) tint([problem.a], '#ff4d45', 0.6);
+    }
+    // The box, the shop and the café book share one small drawer. Opening
+    // a shop preview never moves anything or spends money.
+    const pane = document.createElement('section');
+    pane.id = 'arrange';
+    pane.innerHTML = '<div class="editTop" role="group" aria-label="Layout controls">' +
+      button('undo', 'Undo') + button('redo', 'Redo') + button('step', 'Snap', 'step', true, 'Change snap spacing') +
+      button('grid', 'Grid') + button('reset', 'Reset', 'restore', true, 'Restore the starting layout') +
+      button('book', 'Book', 'book', true, 'Café book and rewards') +
+      '</div><div class="editNote" hidden><span role="status"></span><button data-plan="fit">Find space</button></div>' +
+      '<section class="pieceList" role="dialog" aria-label="Café furniture" hidden>' +
+      '<header><input type="search" autocomplete="off" placeholder="Find furniture" aria-label="Search by name or style">' +
+      '<strong></strong>' + button('close', 'Close', 'reset', false) + '</header><nav>' +
+      '<button data-plan="all">Owned</button><button data-plan="used">Placed</button><button data-plan="stored">In box</button><button data-plan="shop">Shop</button></nav><div></div></section>';
+    $('tray').before(pane);
+    const note = pane.querySelector('.editNote'), drawer = pane.querySelector('.pieceList'),
+      search = drawer.querySelector('input'), top = pane.querySelector('.editTop'), inner = drawer.querySelector('div');
+    let limit = 12, backAt = 0;
+    function heading(title) {
+      drawer.classList.toggle('detail', !!title);
+      drawer.querySelector('strong').textContent = title;
+      inner.scrollTop = 0;
+    }
+    const space = (d) => {
+      if (d.on === 'shelf') return 'Table or shelf';
+      if (d.on === 'wall') return 'Wall · ' + d.w + ' wide';
+      return (d.on === 'rug' ? 'Rug' : 'Floor') + ' · ' + d.w + ' × ' + d.d;
+    };
+    function wishList() {
+      heading('The café book');
+      const S = G.book(), s = GuestBook.current(S), fresh = GuestBook.ready(S);
+      const count = GuestBook.wishes.filter(([id]) => GuestBook.achieved(S,id)).length;
+      const mood = '<section class="comfort"><b>Patience +' + s.comfort + 's</b><b>Meals +' + s.atmosphere + '%</b></section>';
+      inner.innerHTML = mood + '<p>Mix styles and surfaces. A guest with a favourite piece may leave an extra tip.</p>' +
+        '<h3>Little wishes · ' + count + ' of ' + GuestBook.wishes.length + '</h3>' +
+        (trouble ? '<p>Finish your layout to update this page.</p>' : '') +
+        [...GuestBook.wishes].sort(([a],[b]) => +GuestBook.achieved(S,a) - GuestBook.achieved(S,b)).map(([id,title,how,,prize]) => {
+          const done = GuestBook.achieved(S,id), next = !trouble && fresh.some((q) => q[0] === id);
+          return '<article class="' + (done ? 'fulfilled' : next ? 'almost' : '') + '"><span>' +
+            (GuestBook.themes[prize] ? '<i data-guest="' + prize + '"></i>' : '<i data-i="decor:' + prize + ':53"></i>') +
+            '</span><section><b>' + title + '</b><br>' + how + '<br><small>' +
+            (done ? '✓ ' : next ? 'Tap Done · ' : '') + GuestBook.reward(prize) + '</small></section></article>';
+        }).join('');
+      inner.querySelectorAll('[data-guest]').forEach((e) => e.replaceWith(G.portrait(GuestBook.themes[e.dataset.guest].look)));
+      G.icons(inner);
+    }
+    function preview(id) {
+      const d = Decor.BY[id], S = G.book(), bought = S.things[id];
+      heading(bought ? 'In your box' : 'Shop preview');
+      const buy = bought ? '<button class="order" data-piece="' + id + '">Place in café</button>' :
+        '<button class="order" data-order="' + id + '"' + (!G.canPay(d.cost) || trouble ? ' disabled' : '') + '>Buy ' + G.priceTag(d.cost) + '</button>';
+      inner.innerHTML = '<article class="sample"><i data-i="decor:' + id + ':96"></i>' +
+        '<section><b>' + d.name + '</b><br>' + space(d) + '<br><small>' + GuestBook.describe(S,d) + '</small>' +
+        (d.charm ? '<br>+' + Math.round(d.charm * 100) + '% coins for owning it' : '') +
+        '</section></article><p>' + (bought ? 'It’s yours, even if you reset the layout.' : trouble ? 'Give guests a clear path before buying.' :
+          'You have ' + S.coins.toLocaleString() + ' coins' + (G.canPay(d.cost) ? '' : ' · Save up a little more')) + '</p>' +
+        '<footer><button data-plan="back">Back</button>' + buy + '</footer>';
+      G.icons(inner);
+    }
+    function catalog() {
+      heading('');
+      const term = search.value.trim().toLowerCase(), shop = filter === 'shop', S = G.book();
+      const shown = (shop ? G.catalogue().map((d) => ({ k: d.id, name: d.name })) :
+        Room.parts.map((p) => ({ k: keyOf(p), name: nameOf(p), placed: true, p }))
+          .concat(H.boxed().map((d) => ({ k: d.id, name: d.name }))))
+        .filter(({k,name,placed}) => {
+          if (!shop && filter !== 'all' && !!placed !== (filter === 'used')) return false;
+          const d = Decor.BY[k];
+          return !term || (name + (d ? ' ' + space(d) + ' ' + GuestBook.themes[GuestBook.theme(d)].title : '')).toLowerCase().includes(term);
+        });
+      drawer.querySelectorAll('nav button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.plan === filter)));
+      search.placeholder = shop ? 'Search the shop' : 'Find my furniture';
+      inner.innerHTML = (shop && !term ? '<button class="shopLink" data-plan="town">Visit the décor shop ' + icon('right') + '</button>' : '') +
+        (shown.length ? shown.slice(0, shop ? limit : undefined).map(({ k, name, placed, p }) => {
+          const d = Decor.BY[k], info = d ? (placed ? space(d) : GuestBook.describe(S,d) || space(d)) : p.n > 1 ? 'Turn 90°' : 'Turn 45° or 90°';
+          const hint = shop ? G.priceTag(d.cost) : placed ? 'Select' : 'Place';
+          return '<button data-' + (shop ? 'preview' : 'piece') + '="' + k + '"><i data-i="' + (d ? 'decor:' + k : G.seatArt(p.n)) +
+            ':42"></i><span>' + name + '<small>' + info + '</small></span><small>' + hint + '</small></button>';
+        }).join('') : '<p>' + (term ? 'No matches here' : shop ? 'New pieces arrive as you level up' : 'Nothing here yet') + '</p>') +
+        (shop && shown.length > limit ? '<button class="shopLink" data-plan="next">Show more</button>' : '');
+      G.icons(inner);
+    }
+    search.oninput = () => { limit = 12; catalog(); };
+    const close = () => { search.blur(); drawer.hidden = true; };
+    function browse(tab) {
+      search.value = '';
+      filter = tab;
+      limit = 12;
+      drawer.hidden = false;
+      if (tab === 'book') wishList();
+      else catalog();
+    }
+    const action = (e) => {
+      const b = e.target.closest('button');
+      if (!b || b.disabled || H.busy()) return;
+      const k = b.dataset.plan, id = b.dataset.piece, p = H.selected();
+      if (b.dataset.preview) {
+        backAt = inner.scrollTop;
+        search.blur();
+        preview(b.dataset.preview);
+        return;
+      }
+      if (b.dataset.order) {
+        if (!trouble && G.order(b.dataset.order)) preview(b.dataset.order);
+        return;
+      }
+      if (id) {
+        close();
+        const item = Room.parts.find((o) => keyOf(o) === id);
+        if (item) H.select(item, true);
+        else if (H.boxed().some((q) => q.id === id)) H.take(id);
+        return;
+      }
+      if (!k) return;
+      if (k === 'find') browse('all');
+      else if (k === 'book') browse(k);
+      else if (k === 'close') close();
+      else if (k === 'town') { close(); if (focus()) G.more(); }
+      else if (k === 'back') { catalog(); inner.scrollTop = backAt; }
+      else if (k === 'next') { const y = inner.scrollTop; limit += 12; catalog(); inner.scrollTop = y; }
+      else if (['all', 'used', 'stored', 'shop'].includes(k)) filter = k, limit = 12, catalog();
+      else if (k === 'undo' && index > 0) restore(list[--index]);
+      else if (k === 'redo' && index + 1 < list.length) restore(list[++index]);
+      else if (k === 'reset' && original) {
+        restore(original);
+        H.select(null);
+        record();
+        G.toast('Layout restored. You can undo this.', 'icon:sofa', 1.8);
+      } else if (k === 'step') {
+        step = (step + 1) % 3;
+        G.toast(['Snaps to a quarter square', 'Fine steps for tight spaces', 'Slide freely'][step], 'icon:sofa', 1.3);
+      } else if (k === 'grid') showGrid = !showGrid;
+      else if (k === 'fit') fit();
+      else if (k === 'fold') collapsed = !collapsed;
+      else if (k === 'clear') H.select(null);
+      else if (p) {
+        if (k === 'spot') {
+          const spots = Fittings.places(Room.parts, Room, p), at = spots.findIndex((q) => p.s === q.s && p.i === q.i);
+          if (spots.length < 2) return G.toast('Add a shelf or clear another spot', 'decor:' + p.id);
+          const next = spots[(at + 1) % spots.length];
+          p.s = next.s;
+          p.i = next.i;
+          H.settle(p);
+          H.select(p, true);
+        } else if (k === 'turn') H.turn();
+        else if (k === 'angle' && !p.id && p.n === 1) H.turn(0.5);
+        else if (k === 'box') H.box();
+        else if (k === 'copy') {
+          const other = otherCopy(p);
+          if (other) H.take(other.id);
+        } else if (k === 'nudge' || k === 'swap') mode = mode === k ? '' : k;
+        else if (delta[k]) nudge(p, k);
+      }
+      last = '';
+    };
+    pane.addEventListener('click', action);
+    $('tray').addEventListener('click', action);
+    function controls() {
+      const e = $('tray');
+      if (e.querySelector('.pickTools')) return;
+      e.insertAdjacentHTML('afterbegin', '<section class="pickTools" hidden></section><section class="boxTools">' +
+        button('find', 'Find') + button('fold', 'Hide', 'down', true, 'Hide or show the box') + '</section>');
+      e.classList.add('planning');
+      last = lastActions = '';
+    }
+    function toolRow(p) {
+      const e = $('tray'), tools = e.querySelector('.pickTools');
+      if (!tools) return;
+      const signature = [keyOf(p), mode, collapsed, p?.r, p?.s, index].join('|');
+      if (signature === lastActions) return;
+      lastActions = signature;
+      tools.hidden = !p;
+      e.classList.toggle('picking', !!p);
+      e.classList.toggle('folded', collapsed && !p);
+      const fold = e.querySelector('[data-plan=fold]');
+      fold.innerHTML = icon(collapsed ? 'up' : 'down') + '<span>' + (collapsed ? 'Box' : 'Hide') + '</span>';
+      if (!p) return;
+      const small = Fittings.on(p), wall = Room.onWall(p), [,,w,d] = Room.foot(p),
+        fmt = (n) => +n.toFixed(2),
+        info = small ? Fittings.tableTop(p) ? 'Table ' + (+p.s.slice(1) + 1) : 'Shelf' : wall ? 'Wall · ' + fmt(2 * w) : fmt(w * 2) + ' × ' + fmt(d * 2),
+        buttons = [];
+      if (mode === 'nudge') {
+        for (const k of (wall ? p.r ? ['up', 'down'] : ['left', 'right'] : ['left', 'up', 'down', 'right'])) buttons.push(button(k, 'Move ' + k, k, false));
+        buttons.push(button('nudge', 'Finish nudging', 'check', false));
+      } else if (mode === 'swap') buttons.push('<span>Tap the other piece</span>', button('swap', 'Cancel', 'reset', false));
+      else {
+        if (small) buttons.push(button('spot', 'Next spot', 'right'));
+        if (!small) buttons.push(button('turn', wall ? 'Wall' : 'Turn'), button('nudge', 'Nudge'));
+        if (!p.id && p.n === 1) buttons.push(button('angle', '45°', 'angle', true, 'Turn the chair 45 degrees'));
+        if (Room.solidOn(p)) buttons.push(button('swap', 'Swap'));
+        if (otherCopy(p)) buttons.push(button('copy', 'Copy'));
+        if (p.id) buttons.push(button('box', 'Store'));
+      }
+      tools.innerHTML = '<header><span>' + nameOf(p) + '</span><small>' + info + '</small>' +
+        button('clear', 'Back to the box', 'reset', false) + '</header><section>' + buttons.join('') + '</section>';
+    }
+    function update(p, h, slide) {
+      controls();
+      const holding = h?.far && !h.out, sel = H.selected(), active = keyOf(sel);
+      if (!h && active !== chosen) chosen = active, mode = '';
+      const problem = holding ? h.issue : h?.far ? null : trouble;
+      const sig = [index, list.length, step, showGrid, !!h?.far, !!slide?.far, active].join(':');
+      if (sig !== last) {
+        last = sig;
+        top.querySelector('[data-plan=book]').classList.toggle('pending', !trouble && GuestBook.ready(G.book()).length > 0);
+        top.querySelector('[data-plan=undo]').disabled = index < 1;
+        top.querySelector('[data-plan=redo]').disabled = index + 1 >= list.length;
+        top.querySelector('[data-plan=reset]').disabled = list[index] === original;
+        top.querySelector('[data-plan=step] span').textContent = precision[step];
+        top.querySelector('[data-plan=grid]').setAttribute('aria-pressed', String(showGrid));
+        top.classList.toggle('dragging', !!h?.far || !!slide?.far);
+      }
+      const message = h?.far && h.out ? h.p.id ? 'Release to store' : 'Release to put it back' : problem?.reason || '';
+      const status = [message, holding, !!problem].join('|');
+      if (status !== lastNote) {
+        lastNote = status;
+        note.hidden = !message;
+        note.classList.toggle('warning', !!problem);
+        note.querySelector('span').textContent = message;
+        note.querySelector('button').hidden = !!holding || !problem || !problem.p;
+      }
+      // Changing the tray height during a drag would move the camera under the finger.
+      if (!h && !slide) toolRow(sel);
+      outlines(p, problem, holding);
+    }
+    function destroy() {
+      $('tray').removeEventListener('click', action);
+      $('tray').classList.remove('picking', 'planning', 'folded');
+      pane.remove();
+      for (const o of draw) {
+        o.removeFromParent();
+        o.geometry.dispose();
+        o.material.dispose();
+      }
+      draw = [];
+    }
+    return { accept, record, fresh, focus, browse, snap, update, destroy, swapWith, close, get browsing() { return !drawer.hidden; },
+      get warning() { return trouble; }, get grid() { return showGrid; }, get precise() { return step > 0; },
+      get undo() { return index > 0; }, get redo() { return index + 1 < list.length; },
+      key(e) {
+        if (!drawer.hidden) { if (e.key === 'Escape') close(); return true; }
+        if ((e.metaKey || e.ctrlKey) && ['z', 'y'].includes(e.key.toLowerCase())) {
+          e.preventDefault();
+          const name = e.shiftKey || e.key.toLowerCase() === 'y' ? 'redo' : 'undo';
+          top.querySelector('[data-plan=' + name + ']').click();
+          return true;
+        }
+        return false;
+      },
+    };
+  }
+  return { create };
+})();

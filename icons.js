@@ -420,7 +420,7 @@ const Pics = {
   },
   // little portraits of the 3D models, rendered once each and kept
   c: {},
-  key: (kind, id) => kind + id + (kind === 'wear' ? LOOK.me : id === 'you' ? Object.values(LOOK).join() : kind === 'decor' ? LOOK.season || 0 : ''),
+  key: (kind, id) => kind + (kind === 'diner' ? [id.sp, id.col, id.acc, id.ac].join('/') : id) + (kind === 'wear' ? LOOK.me : id === 'you' ? Object.values(LOOK).join() : kind === 'decor' ? LOOK.season || 0 : ''),
   // at once, however long it takes
   get(kind, id) {
     const key = this.key(kind, id);

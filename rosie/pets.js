@@ -14,6 +14,12 @@ const Pets = (() => {
       k.c(c, [x, -h / 2, z], r, h, 0.95);
       k.s(paw, [x, -h + r * 0.55, z + r * 0.35], [r * 1.12, r * 0.62, r * 1.35]);
     },
+    FUR = '#e59a4f', BACK = '#b8682f', EAR = '#cf8038', MILK = '#fff6e6', // the puppy's
+    paw = (k, y, z) => {
+      k.s(MILK, [0, y, z], [0.06, 0.034, 0.075]);
+      for (const x of [-0.032, 0, 0.032]) k.e(MILK, [x, y - 0.004, z + 0.056 - Math.abs(x) * 0.35], [0.021, 0.024, 0.026]);
+      for (const x of [-0.016, 0.016]) k.e('#d9b48c', [x, y + 0.006, z + 0.074], [0.004, 0.013, 0.009], undefined, undefined, 0);
+    },
     // hip: how high the legs hang from. neck: where the head sits. rump: where the tail starts. sit: how far the body leans back to sit
     MAKE = {
       duck: {
@@ -44,35 +50,84 @@ const Pets = (() => {
           k.s('#ff9a3d', [s * 0.09, -0.115, 0.06], [0.06, 0.016, 0.075]);
         },
       },
+      // Biscuit: big paws to grow into, one ear that stands half up and one that never does, a patch over one eye and a biscuit on the collar.
+      // The ears, the eyes, the brows and the jaw are pieces of their own, so that a face can beg.
       pup: {
-        hip: 0.19, neck: [0, 0.44, 0.24], rump: [0, 0.4, -0.29], sit: 0.62, tall: 0.95,
+        hip: 0.19, neck: [0, 0.45, 0.22], rump: [0, 0.37, -0.27], sit: 0.62, tall: 1,
+        ears: [0.165, 0.285, -0.015], eyes: [0, 0.165, 0.185], brows: [0.095, 0.262, 0.163], chin: [0, 0.062, 0.12],
         body(k) {
-          k.s('#e59a4f', [0, 0.31, -0.02], [0.18, 0.17, 0.32]);
-          k.s('#fff6e6', [0, 0.27, 0.16], [0.15, 0.16, 0.16]);
-          k.s('#fff6e6', [0, 0.22, -0.05], [0.12, 0.1, 0.24]);
-          k.s('#e59a4f', [0, 0.33, -0.2], [0.185, 0.165, 0.15]);
-          k.t('#e8566f', [0, 0.41, 0.19], 0.125, 0.2, TAU, [1.0, 0, 0]);
-          k.e('#ffd24d', [0, 0.32, 0.315], [0.035, 0.04, 0.02]);
+          k.s(FUR, [0, 0.315, -0.02], [0.17, 0.165, 0.29]);
+          k.s(FUR, [0, 0.3, -0.17], [0.19, 0.175, 0.165]); // a round behind
+          k.s(BACK, [0.02, 0.37, -0.09], [0.14, 0.125, 0.2]); // a saddle of darker fur
+          k.s(MILK, [0, 0.245, 0.03], [0.135, 0.12, 0.25]);
+          k.s(MILK, [0, 0.31, 0.17], [0.145, 0.165, 0.125]);
+          // the ruff: soft tufts, one row over the other
+          for (const [x, y, z, r, a] of [[0, 0.205, 0.235, 0.062, 0], [-0.062, 0.24, 0.232, 0.06, -0.3], [0.062, 0.24, 0.232, 0.06, 0.3], [-0.098, 0.3, 0.198, 0.06, -0.5], [0.098, 0.3, 0.198, 0.06, 0.5], [0, 0.28, 0.25, 0.07, 0]]) k.s(MILK, [x, y, z], [r, r * 1.35, r * 0.7], [-0.35, 0, a]);
+          k.t('#e8566f', [0, 0.398, 0.19], 0.136, 0.2, TAU, [Math.PI / 2 + 0.42, 0, 0]);
+          // a biscuit with a bite out of it
+          k.s('#ffd24d', [0, 0.3, 0.338], [0.046, 0.046, 0.017], [-0.2, 0, 0]);
+          for (const [x, y] of [[-0.016, 0.31], [0.015, 0.315], [0, 0.286]]) k.e('#a8702c', [x, y, 0.3545], [0.007, 0.007, 0.004], undefined, undefined, 0);
         },
         head(k) {
-          k.s('#e59a4f', [0, 0.15, 0], [0.215, 0.19, 0.19]);
-          k.s('#fff6e6', [0, 0.08, 0.12], [0.125, 0.095, 0.13]);
-          k.s('#fff6e6', [0, 0.2, 0.13], [0.04, 0.11, 0.07], [-0.35, 0, 0]);
-          k.s(DARK, [0, 0.125, 0.245], [0.036, 0.026, 0.022]);
-          k.s('#ff8f9c', [0.015, 0.02, 0.215], [0.035, 0.045, 0.018], [0.5, 0, 0]);
-          face(k, 0.105, 0.17, 0.16, 0.036);
+          k.s(FUR, [0, 0.165, -0.005], [0.225, 0.2, 0.195]);
           for (const s of [-1, 1]) {
-            k.k('#d5853c', [s * 0.145, 0.36, -0.02], 0.085, 0.21, [-0.1, 0, s * -0.3]);
-            k.k('#ffc2b8', [s * 0.14, 0.345, 0.022], 0.05, 0.14, [-0.1, 0, s * -0.3]);
+            k.s(FUR, [s * 0.13, 0.1, 0.03], [0.1, 0.095, 0.12]); // cheeks
+            k.s(FUR, [s * 0.19, 0.075, 0.0], [0.06, 0.034, 0.06], [0, 0, s * -0.7]); // and the fluff on them
+            k.s(MILK, [s * 0.052, 0.082, 0.165], [0.075, 0.06, 0.075]); // the two sides of the muzzle
+            k.e('#ff9f9f', [s * 0.158, 0.105, 0.13], [0.036, 0.022, 0.014], [0, s * 0.75, 0], undefined, 0);
+            for (const [x, y] of [[0.07, 0.085], [0.088, 0.068]]) k.e('#d9b48c', [s * x, y, 0.232 - x * 0.25], 0.0062, undefined, undefined, 0); // where whiskers grow
+          }
+          k.s(MILK, [0, 0.225, 0.135], [0.036, 0.115, 0.06], [-0.42, 0, 0]); // the blaze
+          k.s(BACK, [0.1, 0.185, 0.095], [0.098, 0.1, 0.095]); // the patch
+          k.s(MILK, [0, 0.112, 0.18], [0.045, 0.04, 0.06]);
+          k.s(DARK, [0, 0.128, 0.24], [0.041, 0.03, 0.026], undefined, undefined, 0);
+          k.e('#ffffff', [0.012, 0.142, 0.26], [0.012, 0.007, 0.006], undefined, undefined, 0);
+          // a cow-lick
+          for (const [x, y, z, a, h] of [[-0.03, 0.36, 0.045, 0.6, 0.045], [0.006, 0.372, 0.05, 0.1, 0.056], [0.036, 0.36, 0.045, -0.45, 0.042]]) k.s(FUR, [x, y, z], [0.022, h, 0.026], [0.75, 0, a]);
+        },
+        // s 1: the one with the patch, always down. s -1: half up, and the tip falls over
+        ear(k, s) {
+          if (s > 0) {
+            k.s(BACK, [0.035, -0.012, 0], [0.066, 0.052, 0.05], [0, 0, -0.5]);
+            k.s(BACK, [0.075, -0.1, 0.012], [0.066, 0.125, 0.036], [0.05, 0.25, 0.16]);
+            k.s('#f2b7a4', [0.052, -0.1, 0.002], [0.05, 0.1, 0.03], [0.05, 0.25, 0.16]);
+          } else {
+            k.s(EAR, [-0.022, 0.05, -0.005], [0.068, 0.092, 0.042], [0.1, 0, 0.3]);
+            k.s('#f2b7a4', [-0.018, 0.052, 0.016], [0.044, 0.068, 0.03], [0.1, 0, 0.3]);
+            k.s(EAR, [-0.052, 0.1, 0.035], [0.062, 0.036, 0.062], [0.75, 0, 0.45]);
+            k.s(EAR, [-0.063, 0.068, 0.072], [0.048, 0.056, 0.022], [0.12, -0.2, 0.3]);
           }
         },
-        tail(k) {
-          k.s('#e59a4f', [0, 0.06, -0.03], [0.055, 0.09, 0.055], [-0.5, 0, 0]);
-          k.s('#fff6e6', [0, 0.13, -0.05], [0.045, 0.055, 0.045]);
+        eye(k) {
+          for (const s of [-1, 1]) {
+            k.s('#2b2430', [s * 0.095, 0, 0], [0.04, 0.05, 0.022], [0, s * 0.3, 0], undefined, 0);
+            k.s('#7a4a2e', [s * 0.095, -0.016, 0.0085], [0.029, 0.026, 0.0165], [0, s * 0.3, 0], undefined, 0);
+            k.e('#ffffff', [s * 0.095 + 0.012, 0.02, 0.0205], 0.0145, undefined, undefined, 0);
+            k.e('#ffffff', [s * 0.095 - 0.014, -0.014, 0.0225], 0.007, undefined, undefined, 0);
+          }
         },
-        four: [[0.1, 0.17], [0.1, -0.2]], // where the fore and the hind legs hang: x, z
-        fore: (k) => leg(k, 0, 0, 0.19, 0.052, '#fff6e6'),
-        hind: (k, s) => leg(k, 0, 0, 0.19, 0.055, '#e59a4f', '#fff6e6'),
+        brow: (k, s) => k.s(s > 0 ? '#f6d3a0' : BACK, [0, 0, 0], [0.032, 0.0155, 0.016], [0, s * 0.4, 0], undefined, 0),
+        jaw(k) {
+          k.s('#8a3f48', [0, -0.002, 0.04], [0.048, 0.016, 0.055], undefined, undefined, 0);
+          k.s(MILK, [0, -0.018, 0.035], [0.056, 0.026, 0.064]);
+          k.s('#ff8f9c', [0, 0.004, 0.066], [0.031, 0.012, 0.056], [0.32, 0, 0], undefined, 0);
+          k.s('#f07787', [0, 0.013, 0.072], [0.004, 0.007, 0.046], [0.32, 0, 0], undefined, 0);
+        },
+        tail(k) {
+          // a plume that curls over the back
+          for (const [y, z, r, c, a] of [[0.02, -0.02, 0.056, FUR, -0.5], [0.075, -0.05, 0.072, FUR, -0.35], [0.14, -0.062, 0.082, FUR, 0], [0.2, -0.045, 0.078, MILK, 0.5], [0.24, -0.005, 0.06, MILK, 1], [0.255, 0.035, 0.036, MILK, 1.3]]) k.s(c, [0, y, z], [r * 0.82, r * 1.12, r], [a, 0, 0]);
+        },
+        four: [[0.092, 0.16], [0.1, -0.18]], // where the fore and the hind legs hang: x, z
+        fore(k) {
+          k.c(FUR, [0, -0.045, 0], 0.056, 0.11, 0.95);
+          k.c(MILK, [0, -0.125, 0], 0.05, 0.09, 1.1);
+          paw(k, -0.16, 0.022);
+        },
+        hind(k, s) {
+          k.s(FUR, [s * 0.022, -0.015, 0.012], [0.074, 0.105, 0.105]); // the thigh
+          k.c(MILK, [0, -0.12, 0], 0.048, 0.1, 1.05);
+          paw(k, -0.16, 0.026);
+        },
       },
       kitten: {
         hip: 0.2, neck: [0, 0.42, 0.21], rump: [0, 0.36, -0.24], sit: 0.75, tall: 0.95,
@@ -266,12 +321,61 @@ const Pets = (() => {
     const o = { id, m, g, all, body: hang('body', [0, 0, 0]), head: hang('head', m.neck), tail: hang('tail', m.rump), legs: [] };
     if (m.four) for (const [i, n] of ['fore', 'hind'].entries()) for (const s of [1, -1]) o.legs.push(hang(n, [0, m.hip, 0], s));
     else o.legs.push(hang('legs', [0, m.hip, 0], 1), hang('legs', [0, m.hip, 0], -1));
-    skin(id, all, [o.body, o.head, o.tail, ...o.legs]);
+    // a face of many pieces: they hang on the head and move with it
+    const more = [],
+      onHead = (name, at, arg) => {
+        const p = part(id, name, arg);
+        p.position.set(...at);
+        o.head.add(p);
+        more.push(p);
+        return p;
+      },
+      both = (name, [x, y, z]) => [1, -1].map((s) => onHead(name, [s * x, y, z], s));
+    if (m.ears) Object.assign(o, { ears: both('ear', m.ears), eyes: onHead('eye', m.eyes), brows: both('brow', m.brows), jaw: onHead('jaw', m.chin), ef: [0, 0, 0, 0] });
+    skin(id, all, [o.body, o.head, o.tail, ...o.legs, ...more]);
     o.R = { g, tall: m.tall }; // what bubbles need to know
     return o;
   }
 
   /* ---------- how they move ---------- */
+  // The face. The ears are heavy: they lag behind the head, fly up when it falls and slap down again. ef: how far they are off (up, sideways) and how fast
+  function mien(o, t) {
+    const N = PetWays.N,
+      dt = clamp(t - (o.faceT ?? t), 0, 0.05),
+      y = o.all.position.y + o.head.position.y + o.g.position.y,
+      z = o.head.rotation.z + o.all.rotation.z,
+      f = o.ef,
+      still = PetWays.still || !dt;
+    if (!still && o.wasY !== undefined) {
+      const vy = clamp((y - o.wasY) / dt, -3, 3),
+        vz = clamp((z - o.wasZ) / dt, -6, 6);
+      f[1] += ((-vy * 0.42 - f[0]) * 190 - f[1] * 11) * dt;
+      f[3] += ((-vz * 0.09 - f[2]) * 190 - f[3] * 11) * dt;
+      f[0] = clamp(f[0] + f[1] * dt, -0.5, 1.5);
+      f[2] = clamp(f[2] + f[3] * dt, -0.6, 0.6);
+    }
+    o.faceT = t;
+    o.wasY = y;
+    o.wasZ = z;
+    o.ears.forEach((e, i) => {
+      const s = i ? -1 : 1;
+      e.rotation.set(-N.ear * 0.35 + f[0] * 0.2, N.ear * -0.3 * s, s * ((i ? -0.35 : 1) * f[0] + (i ? 0.45 : 0.3) * N.perk + (i ? -0.75 : -0.12) * N.ear) + f[2] * (i ? 0.7 : 1));
+    });
+    const B = (t + o.n) % 4.3,
+      lid = Math.max(o.nap > 0.5 ? 1 : 0, N.lid, B < 0.13 || (B > 0.27 && B < 0.38) ? 1 : 0);
+    o.eyes.scale.set(1 + 0.1 * N.big, Math.max(0.1, (1 + 0.16 * N.big) * (1 - lid)), 1);
+    o.brows.forEach((e, i) => {
+      const s = i ? -1 : 1;
+      e.position.y = o.m.brows[1] + 0.024 * N.brow;
+      e.position.z = o.m.brows[2] - 0.022 * Math.max(0, N.brow); // the forehead slopes
+      e.rotation.z = -s * 0.62 * Math.max(0, N.brow);
+    });
+    // out of breath after a run, and when it is happy
+    const pant = Math.max(N.pant, o.mv > 2.6 || o.glad > 0 ? 1 : 0) * (1 - o.nap);
+    o.pant = (o.pant || 0) + (pant - (o.pant || 0)) * Math.min(1, dt * 7);
+    o.jaw.rotation.x = Math.max(N.jaw, o.pant * (0.36 + Math.sin(t * 17) * 0.1));
+    o.jaw.position.y = o.m.chin[1] - o.jaw.rotation.x * 0.012;
+  }
   // o: x, y, z, ry, mv (metres a second), sit 0..1, nap 0..1, hop (seconds left), look (turn of the head)
   function pose(o, t) {
     const m = o.m,
@@ -327,6 +431,7 @@ const Pets = (() => {
     o.tail.scale.setScalar(1 + N.along);
     o.head.position.y -= flat * (m.float ? 0 : Math.max(0, m.neck[1] - 0.2 - m.hip) * 0.75);
     o.head.rotation.set(Math.sin(t * 0.9 + o.n) * 0.05 + flat * 0.16 - up * 0.25 + s * s * 0.05 * w + N.hx, o.look * (1 - nap) + N.hy, Math.sin(t * 0.55 + o.n * 2) * 0.09 * (1 - w) * (1 - N.flat) + flat * 0.12 + N.hz);
+    if (o.ears) mien(o, t);
     const wag = (o.glad > 0 ? 16 : w ? 9 : 2.2) * PetWays.WAG[o.id];
     o.tail.rotation.set(lean * 0.5 + N.ax, Math.sin(t * wag) * (o.glad > 0 ? 0.55 : 0.25) * (1 - nap) + N.ay, 0);
     const k = 0.62 * w + run * 0.25,

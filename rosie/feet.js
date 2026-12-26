@@ -1,7 +1,7 @@
 // Where feet may go in one room: a grid of small squares, laid anew whenever something in there is moved.
 // OX: the middle of the room in the world, shut(x, z, r): is there something in the way, size(): [width, depth, where it begins at the back].
 const Feet = (OX, shut, size) => {
-  const CELL = 0.27;
+  let CELL = 0.27;
   let W = 0,
     D = 0,
     Z = 0; // where the room begins at the back
@@ -12,7 +12,8 @@ const Feet = (OX, shut, size) => {
     cellZ = (z) => Math.round((z - Z) / CELL),
     atX = (i) => OX - W / 2 + i * CELL,
     atZ = (j) => Z + j * CELL;
-  function lay() {
+  function lay(cell = 0.27) {
+    CELL = cell;
     [W, D, Z = 0] = size();
     GW = Math.ceil(W / CELL) + 1;
     GH = Math.ceil((D + 5 - Z) / CELL) + 1;

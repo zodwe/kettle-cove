@@ -107,10 +107,10 @@ const Shove = (() => {
   const of = (t) => (S[t] ||= { t, at: 0, from: 0, to: 0, u: 9, how: 'quiet', v: 0, rocks: [], need: new Map() });
   function wants(c) {
     const s = seat(c);
-    if (s.ry) return 0; // at the ends of a long table there is room enough
+    if (s.end) return 0; // at the ends of a long table there is room enough
     const P = Furnish.PLAN(s.n),
       k = key(c),
-      gap = Room.SEAT[c.tb].home - s.z - P.d;
+      gap = (s.r ? Math.hypot(s.x - Room.TB[c.tb][0], s.z - Room.TB[c.tb][1]) : s.home - s.z) - P.d;
     return max(0, BELLY[k] - gap + 0.03) + (big(c) ? MORE : 0);
   }
   // Where the table has to be for this body as it is now: only what is between the lower and the upper side of the top counts.
@@ -163,7 +163,8 @@ const Shove = (() => {
   function sit(c) {
     const s = seat(c);
     for (const q of Room.SEAT) q.home ??= q.tz;
-    if (!big(c)) return fit(c, wants(c));
+    // For a turned table, lean back in the chair. The forward shove is along the room’s z axis.
+    if (!big(c) || s.r) return fit(c, wants(c));
     const q = of(s.t),
       w = wants(c),
       d = room(s.t, w);

@@ -83,36 +83,68 @@ const Room = (() => {
     for (const [a, b, w, d] of boxes) if (Math.max(0, Math.abs(x - a) - w) ** 2 + Math.max(0, Math.abs(z - b) - d) ** 2 < r * r) return true;
     return false;
   };
-  let way = null; // what can be reached from the door, asked anew whenever something was moved
+  let coarse = false, way = null; // what can be reached from the door, asked anew whenever something was moved
   const { lay, path, collide, flood } = Feet(OX, shut, () => [W, D, -BACK]);
   /* where people stand: a guest sits behind the table and faces us */
   const seat = (i) => [SEAT[i].x, SEAT[i].z],
     face = (i) => SEAT[i].ry,
-    // next to the chair, on the side away from the table's middle
-    aside = (i) => {
-      const { x, z, ry, tx, n } = SEAT[i];
-      if (ry) return [[x + Math.sign(x - tx) * 0.72, z], [x, z + 0.8], [x, z - 0.8]];
-      const s = Math.sign(x - tx) || 1,
-        far = n > 1 ? 1.12 : 1.12;
-      return n > 1 ? [[x + s * far, z + 0.04], [x + s * 0.2, z - 0.66], [x, z - 0.7]] : [[x + far, z + 0.07], [x - far, z + 0.07]];
+    // All approaches are in the furniture's local space. A place on the
+    // other side of a chair or just behind it often saves a small corner.
+    turn = (x, z, r) => {
+      if (!r) return [x, z];
+      if (r === 1) return [z, -x];
+      if (r === 2) return [-x, -z];
+      if (r === 3) return [-z, x];
+      const a = r * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
+      return [x * c + z * s, z * c - x * s];
     },
-    // can somebody who came in at the door get here? (A gap between two pieces may be free and still shut in.)
+    offset = (x, z, u, v, r) => {
+      const [dx, dz] = turn(u, v, r);
+      return [x + dx, z + dz];
+    },
+    aside = (i) => {
+      const { x, z, r, end, side: s, n } = SEAT[i],
+        at = (u, v) => offset(x, z, u, v, r);
+      if (end) return [at(s * 0.72, 0), at(0, 0.8), at(0, -0.8), at(s * 0.55, 0.5), at(s * 0.55, -0.5)];
+      const a = n > 1 ? [at(s * 1.12, 0.04), at(s * 0.2, -0.66), at(0, -0.7)] : [at(1.12, 0.07), at(-1.12, 0.07)];
+      for (const k of n > 1 ? [s] : [1, -1]) a.push(at(k * 0.73, 0), at(k * 0.68, -0.36), at(k * 0.42, -0.56));
+      if (n === 1) a.push(at(0, -0.73));
+      return a;
+    },
+    // A free place must also be connected to the door.
     got = (p) => !shut(...p, 0.2) && (way ||= flood(...gate()))(...p),
-    beside = (i) => aside(i).find(got) || aside(i).find((p) => !shut(...p, 0.2)) || collide(...aside(i)[0]),
-    // where somebody can set a plate down or wipe
+    // In a tight corner, fan out behind the chair. Only use a diagonal if
+    // the whole final step up to the cushion clears the other furniture.
+    approach = (i) => {
+      const s = SEAT[i], usual = aside(i).find(got);
+      if (usual || s.end) return usual;
+      for (const length of [0.86, 1, 1.15]) {
+        for (let deg = 10; deg < 90; deg += 10) for (const side of [-1, 1]) {
+          const a = deg * Math.PI / 180,
+            [dx, dz] = turn(side * length * Math.sin(a), -length * Math.cos(a), s.r),
+            at = [s.x + dx, s.z + dz];
+          if (!got(at)) continue;
+          let clear = true;
+          for (let f = 0.49 / length; f < 1; f += 0.075) if (shut(s.x + dx * f, s.z + dz * f, 0.18)) { clear = false; break; }
+          if (clear) return at;
+        }
+      }
+    },
+    beside = (i) => approach(i) || aside(i).find((p) => !shut(...p, 0.2)) || collide(...aside(i)[0]),
+    // Where to set a plate down, wipe a spill or tuck someone in.
     round = (i) => {
       const [a, b] = TB[i],
-        { tz, tx, n, ry } = SEAT[i],
-        P = Furnish.PLAN(n);
-      if (n < 2) return [[a + 1.08, b + 0.1], [a - 1.08, b + 0.1], [a, b + 1.05]];
-      return [[a, tz + P.d + 0.42], [a + (tx - a) * 0.5, tz + P.d + 0.42], ...(ry ? [] : [[tx + Math.sign(a - tx) * (P.w + (n > 2 ? 0.9 : 0.42)), tz + 0.1]])];
-    },
-    // with the table right against a wall: from its other end, or from behind the chair
-    over = (i) => {
-      const { x, z, tx, tz, n, ry } = SEAT[i],
+        { tz, tx, n, r, end, side } = SEAT[i],
         P = Furnish.PLAN(n),
-        s = Math.sign(tx - TB[i][0]) || 1;
-      return n < 2 ? [] : [...(ry ? [] : [[tx + s * (P.w + 0.42), tz + 0.1]]), [x, z - 0.72], [x + 0.72, z - 0.3], [x - 0.72, z - 0.3]];
+        at = (x, z) => offset(a, b, x, z, r);
+      if (n < 2) return [at(1.08, 0.1), at(-1.08, 0.1), at(0, 1.05), at(-0.76, 0.76), at(0.76, 0.76), at(1, -0.27), at(-1, -0.27), at(1, 0.25), at(-1, 0.25), at(0.96, 0), at(-0.96, 0)];
+      const to = (x, z) => offset(tx, tz, x, z, r), u = end ? 1.22 : 0.62;
+      return [to(side * u, P.d + 0.42), to(side * u * 0.5, P.d + 0.42), ...(end ? [] : [to(side * (P.w + (n > 2 ? 0.9 : 0.42)), 0.1)])];
+    },
+    over = (i) => {
+      const { x, z, tx, tz, n, r, end, side } = SEAT[i],
+        P = Furnish.PLAN(n);
+      return n < 2 ? [] : [...(end ? [] : [offset(tx, tz, -side * (P.w + 0.42), 0.1, r)]), offset(x, z, 0, -0.72, r), offset(x, z, 0.72, -0.3, r), offset(x, z, -0.72, -0.3, r)];
     },
     sides = (i) => {
       const L = round(i).filter(got);
@@ -158,8 +190,15 @@ const Room = (() => {
     snap = (v) => Math.round(v / STEP) * STEP,
     foot = (p) => {
       if (!p.id) {
+        if (p.r % 1) {
+          // The bounds of a round top and a chair set on a diagonal.
+          const [a, b] = shapes(p), x = Math.min(a[0] - a[2], b[0] - b[2]), X = Math.max(a[0] + a[2], b[0] + b[2]),
+            z = Math.min(a[1] - a[3], b[1] - b[3]), Z = Math.max(a[1] + a[3], b[1] + b[3]);
+          return [(x + X) / 2, (z + Z) / 2, (X - x) / 2, (Z - z) / 2];
+        }
         const [w, z, d] = Furnish.PLAN(p.n).foot;
-        return [p.x, p.z + z, w, d];
+        const [x0, z0] = offset(p.x, p.z, 0, z, p.r);
+        return p.r % 2 ? [x0, z0, d, w] : [x0, z0, w, d];
       }
       const { w, d } = Decor.BY[p.id];
       return p.r % 2 ? [p.x, p.z, d / 2, w / 2] : [p.x, p.z, w / 2, d / 2];
@@ -178,10 +217,10 @@ const Room = (() => {
       own, size: big, w, d, step: 1, yard: !!own.terrace, far: own.terrace ? d + YARD.to : d,
       solid: [...(own.hearth ? [[-w / 2 + 0.98, 0.72 - BACK, 0.62]] : []), [-1.72, d - 0.55, 0.28], ...(own.gram ? [[-w / 2 + 0.62, 3.6, 0.35]] : []), ...(own.tower ? [5.3, 4.3, 3.5].map((z) => [w / 2 - 0.62, z, 0.55]) : [])],
       keep: [
-        [0, 1.65, WIDE(big) + 0.85, 1.65], // the kitchen and the way round it
+        [0, 1.32, (grown(own) ? WIDE(big) : 2.45) + 0.03, 1.34], // actual kitchen. The path check keeps its sides open.
         [0, (0.6 - BACK) / 2, w / 2, (0.6 + BACK) / 2], // the bench along the wall
         [0, d - 0.4, 1.05, 0.5], // the door
-        [-1.72, d - 0.55, 0.34, 0.36], // the bin
+        [-1.72, d - 0.55, 0.31, 0.31, 0.31], // the bin
         [0, d + 2.4, 0.75, 2.4], // the way in over the terrace
         ...(own.gram ? [[-w / 2 + 0.62, 3.6, 0.36, 0.36]] : []),
         ...(own.tower ? [[w / 2 - 0.62, 4.6, 0.56, 1.35]] : []),
@@ -225,23 +264,64 @@ const Room = (() => {
   // A doormat may also lie outside before the step.
   const STEP_Z = 0.62,
     onStep = (p, B = base) => p.id && Decor.BY[p.id].mat && p.x === 0 && Math.abs(p.z - B.d - STEP_Z) < 0.02;
-  function fits(p, L, B = base) {
-    if (Fittings.on(p)) return Fittings.free(p, L);
+  // [centre x, centre z, half width, half depth, corner radius]. A round
+  // tabletop and its chair are separate discs, not the rectangle around them.
+  const roundPieces = new Set(['fern', 'lamp', 'monstera', 'tree', 'palm', 'cactus', 'globe', 'moonlamp', 'fountain', 'olivetree', 'carousel', 'lanterntree', 'rugdaisy', 'rugmoon', 'tiderug']);
+  function shapes(p) {
+    if (p.id) {
+      const f = foot(p);
+      return [[...f, roundPieces.has(p.id) ? Math.min(f[2], f[3]) : 0]];
+    }
+    const { x, z, r, n = 1 } = p, a = Furnish.PLAN(n),
+      top = r % 2 ? [x, z, a.d, a.w] : [x, z, a.w, a.d];
+    return [[...top, n === 1 ? a.w : 0.09], ...a.seats.map(({ chair }) => [...offset(x, z, ...chair, r), 0.345, 0.345, 0.345])];
+  }
+  function crosses(a, b) {
+    const dx = Math.abs(a[0] - b[0]) - a[2] - b[2], dz = Math.abs(a[1] - b[1]) - a[3] - b[3];
+    if (dx >= -0.001 || dz >= -0.001) return false;
+    const r = (a[4] || 0) + (b[4] || 0);
+    // Keep the tolerance on older square-edged pieces and rugs.
+    if (!r) return dx < -0.04 && dz < -0.04;
+    return Math.max(0, dx + r) ** 2 + Math.max(0, dz + r) ** 2 < (r - 0.001) ** 2;
+  }
+  const label = (p) => p.id ? Decor.BY[p.id].name : p.n > 1 ? 'table for ' + p.n : 'round table';
+  function issue(p, L, B = base) {
+    const why = (reason, other, a, b) => ({ p, reason, other, a, b });
+    if (Fittings.on(p)) return Fittings.free(p, L) ? null : why('Choose a free spot on a table or shelf');
     if (onWall(p)) {
       const h = Decor.BY[p.id].w / 2,
         c = p.r ? p.z : p.x;
-      if (![0, 1, 3].includes(p.r) || (p.r ? c - h < 0 : Math.abs(c) + h > B.w / 2) || !hang(p, B)) return false;
-      if (B.hung[p.r].some(([a, b]) => c + h > a + 0.02 && c - h < b - 0.02)) return false;
-      return !L.some((o) => o !== p && onWall(o) && o.r === p.r && Math.abs((o.r ? o.z : o.x) - c) < h + Decor.BY[o.id].w / 2 + 0.05);
+      if (![0, 1, 3].includes(p.r) || (p.r ? c - h < 0 : Math.abs(c) + h > B.w / 2) || !hang(p, B)) return why('Try a taller stretch of wall');
+      if (B.hung[p.r].some(([a, b]) => c + h > a + 0.02 && c - h < b - 0.02)) return why('There’s a fitting on this wall');
+      const other = L.find((o) => o !== p && onWall(o) && o.r === p.r && Math.abs((o.r ? o.z : o.x) - c) < h + Decor.BY[o.id].w / 2 + 0.05);
+      return other ? why('Overlaps ' + label(other), other) : null;
     }
-    const f = foot(p);
-    if (onStep(p, B) && B.step) return !L.some((o) => o !== p && onRug(o) && meet(f, foot(o)));
-    if (B.yard && f[1] > B.d) {
-      if (Math.abs(f[0]) + f[2] > YARD.w || f[1] - f[3] < B.d + YARD.from || f[1] + f[3] > B.far) return false;
-    } else if (Math.abs(f[0]) + f[2] > B.w / 2 - 0.05 || f[1] - f[3] < 0.05 || f[1] + f[3] > B.d - 0.12) return false;
-    if (onRug(p)) return f[1] - f[3] > (B.rugs ?? 2.75) && !L.some((o) => o !== p && onRug(o) && meet(f, foot(o)));
-    return !B.keep.some((k) => meet(f, k)) && !L.some((o) => o !== p && solidOn(o) && meet(f, foot(o)));
+    const f = foot(p), rug = onRug(p);
+    if (onStep(p, B) && B.step) {
+      const other = L.find((o) => o !== p && onRug(o) && meet(f, foot(o)));
+      return other ? why('Overlaps ' + label(other), other) : null;
+    }
+    const parts = shapes(p);
+    for (const a of parts) {
+      if (B.yard && f[1] > B.d) {
+        if (Math.abs(a[0]) + a[2] > YARD.w + 0.001 || a[1] - a[3] < B.d + YARD.from - 0.001 || a[1] + a[3] > B.far + 0.001) return why('Keep it on the terrace boards', null, a);
+      } else if (Math.abs(a[0]) + a[2] > B.w / 2 - 0.049 || a[1] - a[3] < 0.049 || a[1] + a[3] > B.d - 0.119) return why(a === parts[0] ? 'Keep it inside the room' : 'The chair is outside the room', null, a);
+    }
+    if (rug && f[1] - f[3] <= (B.rugs ?? 2.64)) return why('Move the rug clear of the counter');
+    if (!rug) for (let i = 0; i < B.keep.length; i++) {
+      const k = B.keep[i];
+      for (const a of parts) if (crosses(a, k)) return why(B.step ? ['Keep the kitchen clear', 'Keep the worktop clear', 'Leave the doorway open', 'The bin is here', 'Leave a path to the door'][i] || 'This spot is already in use' : 'Leave a path to the door or shelf', null, a, k);
+    }
+    for (const o of L) {
+      if (o === p || !(rug ? onRug(o) : solidOn(o))) continue;
+      const g = foot(o);
+      if (Math.abs(f[0] - g[0]) >= f[2] + g[2] || Math.abs(f[1] - g[1]) >= f[3] + g[3]) continue;
+      const other = shapes(o);
+      for (const a of parts) for (const b of other) if (crosses(a, b)) return why((a === parts[0] ? 'Overlaps ' : 'Chair overlaps ') + (b === other[0] ? label(o) : 'another chair'), o, a, b);
+    }
+    return null;
   }
+  const fits = (p, L, B = base) => !issue(p, L, B);
   // the closest place where it fits; good: a second opinion
   function nearest(p, L, B = base, good = () => true) {
     if (Fittings.on(p)) return Fittings.nearest(p, L);
@@ -261,37 +341,59 @@ const Room = (() => {
     return null;
   }
   // feet learn where everything stands
-  function stand(T, L) {
+  function stand(T, L, spacing) {
     TB.length = 0;
     solid = [...base.solid];
     boxes = [];
     SEAT.length = 0;
-    T.forEach(({ x, z, n = 1 }, t) => {
+    T.forEach(({ x, z, n = 1, r = 0 }, t) => {
       const P = Furnish.PLAN(n);
-      if (n > 1) boxes.push([x, z, P.w, P.d]);
-      else solid.push([x, z, 0.72]);
+      if (n > 1) boxes.push(r % 2 ? [x, z, P.d, P.w] : [x, z, P.w, P.d]);
+      else solid.push([x, z, 0.7]);
       for (const { at, chair, ry } of P.seats) {
-        TB.push([OX + x + at[0], z + at[1]]);
-        SEAT.push({ x: OX + x + chair[0], z: z + chair[1], ry, t, tx: OX + x, tz: z, n });
-        solid.push([x + chair[0], z + chair[1], 0.3]);
+        const [a, b] = offset(x, z, ...chair, r);
+        TB.push(offset(OX + x, z, ...at, r));
+        SEAT.push({ x: OX + a, z: b, ry: ry + r * Math.PI / 2, t, tx: OX + x, tz: z, n, r, end: !!ry, side: Math.sign(chair[0]) || 1 });
+        solid.push([a, b, 0.3]);
       }
     });
-    for (const p of L) if (solidOn(p)) boxes.push(foot(p));
-    lay();
+    for (const p of L) if (solidOn(p)) {
+      const f = foot(p);
+      if (roundPieces.has(p.id) && f[2] === f[3]) solid.push(f);
+      else boxes.push(f);
+    }
+    coarse = !spacing;
+    lay(spacing);
     way = null;
   }
   // Friends have pushed their tables together (together.js): feet, plates and chairs follow, what you arranged stays as it is.
   // off: table number: [dx, dz]
-  const nudge = (off) => stand(now.T.map((p, i) => (off[i] ? { ...p, x: p.x + off[i][0], z: p.z + off[i][1] } : p)), now.decor);
+  // Final layouts must use the same path grid that passed validation.
+  // Rebuilding just the coarse grid can close a narrow aisle after a reload.
+  function ready(T, L) {
+    stand(T, L);
+    open();
+  }
+  const nudge = (off) => ready(now.T.map((p, i) => (off[i] ? { ...p, x: p.x + off[i][0], z: p.z + off[i][1] } : p)), now.decor);
   // What can be reached from the door: the hob, the plates, where staff wait, every chair, every table.
   function reached() {
     const can = (way ||= flood(...gate()));
-    return [Array.from({ length: BENCH.n }, (_, i) => i).every((i) => can(...toRing(i))), can(...toPass(0, 0, 9)), can(...HOME.run, 0.8), can(...HOME.clean, 0.8), ...TB.map((_, i) => SEAT[i].z > D /* the terrace is open all round: nobody's garden is ever cleared for this */ || can(...beside(i)) && sides(i).length > 0)];
+    return [Array.from({ length: BENCH.n }, (_, i) => i).every((i) => can(...toRing(i))), can(...toPass(0, 0, 9)), can(...HOME.run, 0.8), can(...HOME.clean, 0.8), ...TB.map((_, i) => SEAT[i].z > D /* the terrace is open all round: nobody's garden is ever cleared for this */ || !!approach(i) && sides(i).length > 0)];
   }
   // nothing may be cut off that can be reached in the bare room (with a stair in the smallest room, not everything can)
   // for tests: which of them cannot be reached now
-  const cut = () => reached().map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
-  const open = () => reached().every((v, i) => v || base.bare[i] === false);
+  const cut = () => (open(), reached()).map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+  // When an aisle is narrower than a grid cell, a perfectly usable passage
+  // can disappear between samples. Only retry those rooms at finer spacing.
+  function open() {
+    const ok = () => reached().every((v, i) => v || base.bare[i] === false);
+    if (ok()) return true;
+    if (!coarse) return false;
+    coarse = false;
+    lay(0.135);
+    way = null;
+    return ok();
+  }
 
   // A place for a table that has none, because garden tables took numbers of their own: one inside that is free, or else the terrace
   function spare(places) {
@@ -328,10 +430,11 @@ const Room = (() => {
         if (!!places[i] !== early) continue;
         const [x, z] = places[i] || PLACES[i] || (seats[i] > 1 ? [0, D - 2.5] : spare(places)),
           rest = [...T.filter(Boolean), ...L];
-        let p = { x, z, n: seats[i] || 1 };
+        const r = places[i]?.[2];
+        let p = { x, z, n: seats[i] || 1, ...(r > 0 && r < 4 && Number.isInteger(r * (seats[i] > 1 ? 1 : 2)) ? { r } : {}) };
         if (!fits(p, rest)) {
           p = nearest(p, rest) || nearest(p, T.filter(Boolean)) || p;
-          mine[i] = [p.x, p.z];
+          mine[i] = p.r ? [p.x, p.z, p.r] : [p.x, p.z];
         }
         T[i] = p;
         if (!mine[i] && !PLACES[i]) mine[i] = [p.x, p.z];
@@ -355,18 +458,19 @@ const Room = (() => {
         P = off.length ? places : stuck !== key && setOut(own, count, seats);
       if (P) {
         const bare = settle(own, count, P, [], seats);
-        if (open()) return { ...bare, decor: fill(bare.T, decor) };
+        if (open()) return { ...bare, decor: Fittings.sync(fill(bare.T, decor), api, bare.T) };
       }
       if (!off.length) stuck = key; // looked for in vain: not again at every repaint
       stand(T, L);
     }
     // only what is in the way goes back into its box; all the rest stays
-    L = Fittings.sync(fill(T, off, L), api);
+    L = Fittings.sync(fill(T, off, L), api, T);
     return { T, places: mine, decor: L };
   }
   let stuck = '';
   // puts back what fits and leaves the way open, piece by piece
   function fill(T, more, L = []) {
+    if (!more.length) { open(); return L; }
     let asks = 40; // looking whether the way is open takes long: in a very full room the last pieces go into their box
     for (const p of more) {
       if (!Decor.BY[p.id] || L.some((q) => q.id === p.id)) continue;
@@ -375,7 +479,7 @@ const Room = (() => {
         q = fits(p, [...T, ...L]) && way(p) ? p : asks > 0 && nearest(p, [...T, ...L], base, (q) => asks-- > 0 && way(q));
       if (q) L.push({ ...q });
     }
-    stand(T, L);
+    ready(T, L);
     return L;
   }
   // Would all the tables find room if these seated that many? (What else stands about can go back into its box.)
@@ -403,7 +507,7 @@ const Room = (() => {
       const rest = T.filter((_, i) => i !== j),
         q = nearest({ x: T[j].x, z: T[j].z, n }, [...rest, ...L], base, (q) => q.z < D && (stand([...rest, q], L), open())),
         o = q && nearest(T[j], [...rest, q, ...L], base, (o) => o.z < D && (stand([...rest, q, o], L), open()));
-      if (o) P = { ...places, [j]: [o.x, o.z], [count]: [q.x, q.z] };
+      if (o) P = { ...places, [j]: o.r ? [o.x, o.z, o.r] : [o.x, o.z], [count]: [q.x, q.z] };
     }
     if (base) settle(...was);
     return P;
@@ -460,8 +564,8 @@ const Room = (() => {
           if (v < best) (best = v), (q = c);
         }
     }
-    if (q) now.decor.push(q), Fittings.sync(now.decor, api);
-    stand(now.T, now.decor);
+    if (q) now.decor.push(q), Fittings.sync(now.decor, api, now.T);
+    ready(now.T, now.decor);
     return q;
   }
 
@@ -791,7 +895,7 @@ const Room = (() => {
     if (loose) for (const p of parts) (L.length = 0), L.push(...(p.id ? thing(p) : under(p.n))), L.length && p.g.add(RoomLight.shade(L));
     L.length = 0;
     if (!loose) {
-      for (const { x, z, n = 1 } of now.T) for (const [a, b, ...q] of under(n)) L.push([x + a, z + b, ...q]);
+      for (const { x, z, n = 1, r } of now.T) for (const [a, b, w, d, ...q] of under(n)) L.push([...offset(x, z, a, b, r), ...(r % 2 ? [d, w] : [w, d]), ...q]);
       for (const p of now.decor)
         for (const [, , a, b, ...q] of thing(p)) L.push([p.x, p.z, ...(p.r % 2 ? [b, a] : [a, b]), ...q]);
     }
@@ -820,7 +924,7 @@ const Room = (() => {
     // what burns: candles, lanterns, the lamps over the tables and the bench, the iron stove
     const hot = -W / 2 + 0.98;
     // a round of warm light about every table, and before the stove
-    const warm = (loose ? [] : now.T).map((p) => [p.x, p.z + 0.15, 1.75, 1.5, 0.16, 0.62, 0.02]);
+    const warm = (loose ? [] : now.T).map((p) => [...offset(p.x, p.z, 0, 0.15, p.r), ...(p.r % 2 ? [1.5, 1.75] : [1.75, 1.5]), 0.16, 0.62, 0.02]);
     if (own.hearth) warm.push([hot + 0.05, 1.75 - K, 1.25, 1.1, 0.22, 0.85, 0.12]);
     if (warm.length) g.add(RoomLight.pools(warm));
     g.add(RoomLight.halos([...(own.hearth ? [[hot, 0.52, 1.24 - K, 1.3, 0.35]] : []), ...lamps.filter((p) => p[1] < 2.6).map(([x, y, z]) => [x, y, z, y < 1 ? 0.62 : 0.8])]));
@@ -843,7 +947,7 @@ const Room = (() => {
     lamps = [];
     live = [];
     parts = [];
-    const tops = [],
+    const tops = [], ornaments = [],
       legs = []; // the chairs of each table
     const g = new THREE.Group(),
       k = new Kit();
@@ -865,13 +969,25 @@ const Room = (() => {
     }
     // while decorating everything gets a mesh of its own, otherwise it all melts into the room
     for (let i = 0; i < n; i++) {
-      const { x, z, n: many } = T[i],
+      const { x, z, n: many, r = 0 } = T[i],
         own = o.loose ? new Kit() : k;
-      own.push(o.loose ? 0 : x, 0, o.loose ? 0 : z);
+      own.push(o.loose ? 0 : x, 0, o.loose ? 0 : z, o.loose ? 0 : r * Math.PI / 2);
       const count = () => Object.fromEntries(Object.entries(own.b).map(([q, B]) => [q, B.p.length / 3])),
         from = count();
       let to;
-      Furnish.table(own, { set: o.set, chair: o.chair, n: many, season, mark: () => (to = count()) });
+      const ornament = !o.loose && mine.find((p) => p.s === '@' + i && Fittings.on(p));
+      Furnish.table(own, { set: o.set, chair: o.chair, n: many, season, mark() {
+        // Include the centrepiece in the very same vertex range as the tabletop.
+        // It moves with friends or a nudge, without another draw call.
+        if (ornament) {
+          const at = Fittings.slots(T[i])[0], start = own.b.lit.p.length / 3;
+          own.push(...at);
+          Decor.MAKE[ornament.id](own, season);
+          own.pop();
+          if (Decor.LIVE[ornament.id]) ornaments.push({ ornament, start });
+        }
+        to = count();
+      } });
       if (!o.loose) tops.push(Object.keys(to).filter((q) => to[q] > (from[q] || 0)).map((q) => ({ mesh: q, n: from[q] || 0, end: to[q] })));
       const all = count();
       if (!o.loose) legs.push(Object.keys(all).filter((q) => all[q] > (to[q] || 0)).map((q) => ({ mesh: q, n: to[q] || 0, end: all[q] })));
@@ -879,11 +995,13 @@ const Room = (() => {
       if (o.loose) {
         const m = new THREE.Group();
         m.add(own.mesh('dry'));
-        parts.push({ table: i, x, z, n: many, g: m });
+        parts.push({ table: i, x, z, r, n: many, g: m });
       }
-      lamps.push([x - (many > 1 ? 0 : 0.4), 0.92, z - 0.28]);
+      const [lx, lz] = offset(x, z, many > 1 ? 0 : -0.4, -0.28, r);
+      lamps.push([lx, 0.92, lz]);
     }
     for (const p of mine) {
+      if (!o.loose && Fittings.tableTop(p)) continue;
       const m = new THREE.Group();
       if (o.loose) {
         m.add(Decor.model(p.id, season, live));
@@ -914,6 +1032,18 @@ const Room = (() => {
     const whole = k.mesh('dry'),
       names = Object.keys(k.b);
     for (const L of [...tops, ...legs]) for (const q of L) q.mesh = whole.children[names.indexOf(q.mesh)];
+    // A moving detail (a tiny paw, the fish in a bowl) follows a vertex
+    // on its own base, even while the joined tables slide.
+    for (const { ornament, start } of ornaments) {
+      const attr = whole.children[names.indexOf('lit')].geometry.attributes.position;
+      const m = new THREE.Group(), at = Fittings.spotOf(ornament, T, api);
+      m.position.set(at[0], at[1], at[2]);
+      m.rotation.y = at[3];
+      const delta = m.position.clone().sub(new THREE.Vector3().fromBufferAttribute(attr, start));
+      live.push([m, (node) => node.position.fromBufferAttribute(attr, start).add(delta)]);
+      Decor.alive(ornament.id, m, live);
+      g.add(m);
+    }
     g.add(green, whole);
     g.position.x = OX;
     scene.add(g);
@@ -1182,7 +1312,7 @@ const Room = (() => {
     get size() { return size; },
     get group() { return all; },
     w: W, d: D, far: D,
-    fits, nearest, stand, open, cut, settle, auto, place, hang, lean, slope, snap, onWall, onRug, bigRug, solidOn, onStep, foot, meet, STEP: STEP_Z,
+    fits, issue, shapes, crosses, label, turn, offset, got, nearest, stand, open, cut, settle, auto, place, hang, lean, slope, snap, onWall, onRug, bigRug, solidOn, onStep, foot, meet, STEP: STEP_Z,
     get parts() { return parts; },
     get base() { return base; },
     get now() { return now; },
