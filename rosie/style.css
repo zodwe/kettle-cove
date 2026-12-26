@@ -7086,3 +7086,24 @@ body:has(#sheet:not([hidden]), #card:not([hidden]), #talk:not([hidden]), #arrang
   #sea-trip .trip-top { top: calc(5px + var(--st)); }
   .trip-note { left: auto; right: calc(9px + var(--sr)); width: 28%; bottom: calc(8px + var(--sb)); font-size: 15px; padding: 8px; }
 }
+
+/* Leave the morning controls reachable above the scrollable special. */
+@media (orientation: landscape) and (max-height: 540px) {
+  #card:has(#stroll) {
+    bottom: calc(6px + var(--sb));
+    max-height: calc(100% - 92px - var(--st) - var(--sb));
+    max-width: calc(100% - 20px - var(--sl) - var(--sr));
+    padding-block: 8px;
+    gap: 5px;
+  }
+}
+@media (min-width: 540px) and (max-height: 370px) {
+  #card:has(#stroll) {
+    grid-template-columns: 32% minmax(0, 1fr);
+    padding-top: 13px;
+  }
+  #card:has(#stroll) > * { grid-column: 1 / -1; }
+  #card:has(#stroll) > .top { grid-column: 1; grid-row: 1; }
+  #card:has(#stroll) > .top > canvas { display: none; }
+  #card:has(#stroll) > .pick { grid-column: 2; grid-row: 1; }
+}
