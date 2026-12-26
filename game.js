@@ -4054,7 +4054,7 @@ let n = 0;
     const id = b.id,
       my = b.duty,
       sk = S.staff[id],
-      sp = 3.2 + sk * 0.5;
+      sp = (3.2 + sk * 0.5) * SERVICE_PACE;
     my.c = null;
     my.k = -1;
     if ((b.hold = (b.hold || 0) - dt) > 0) return;
@@ -4152,7 +4152,7 @@ let n = 0;
   function serving(b, dt) {
     const my = b.duty,
       sk = S.staff[b.id],
-      sp = 2.5 + sk * 0.65,
+      sp = (2.5 + sk * 0.65) * SERVICE_PACE,
       cap = sk > 3 ? 2 : 1,
       wants = (p) => folk.find((c) => c === p.c && fits(c, [p])) || folk.find((c) => fits(c, [p]) && spare(b, 'c', c)),
       way = (o, x, z) => Math.hypot(x - o.x, z - o.z);
@@ -4204,7 +4204,7 @@ let n = 0;
   function cleaning(b, dt) {
     const my = b.duty,
       sk = S.staff[b.id],
-      sp = 2.3 + sk * 0.6,
+      sp = (2.3 + sk * 0.6) * SERVICE_PACE,
       busy = jobs[0]?.k === 'clean' ? jobs[0].o : null;
     // the bin: a full one at once, a fairly full one before the next stain, half a one when there is nothing else to do, and what is left at closing
     const scrubbing = b.act === 'scrub' && !b.tug,
@@ -4505,7 +4505,7 @@ let n = 0;
     if ((savedT += dt) > 20 && ['morning', 'open', 'evening'].includes(phase) && !busy()) (savedT = 0), save(); // a tablet that runs out of memory gives no warning
     if (sheetOn || talkOn || busy() || !$('card').hidden || !['morning', 'open', 'evening'].includes(phase)) return;
     const was = clock;
-    clock += dt * (phase === 'evening' ? 0.6 : 1); // evenings are long
+    clock += dt * (phase === 'evening' ? EVENING_RATE : 1); // evenings are long
     if (phase !== 'evening') clock = Math.min(clock, Math.max(was, 0.85 * DAY_LEN)); // however slow the last guests are, or the fish, there is an evening left
     if (phase === 'morning' && canReopen(was) && !canReopen()) nav();
     if (phase === 'evening' && canWalk() && !Fish.on) drowse();
@@ -8946,7 +8946,7 @@ let n = 0;
     // a second of steady walking turns into a run by itself
     y.on = L && push > 0.7 ? (y.on || 0) + dt : 0;
     y.run = clamp((y.run || 0) + (y.on > 1 && left > 2.5 ? dt * 2.2 : -dt * 4), 0, 1);
-    const sp = L ? (4.5 + 2.7 * y.run) * (0.3 + 0.7 * push) * Math.min(1, 0.35 + left * 0.8) : 0,
+    const sp = L ? (phase === 'open' ? SERVICE_PACE : 1) * (4.5 + 2.7 * y.run) * (0.3 + 0.7 * push) * Math.min(1, 0.35 + left * 0.8) : 0,
       k = 1 - Math.exp(-(L ? 11 : 16) * dt),
       ox = y.x,
       oz = y.z;

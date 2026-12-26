@@ -46,8 +46,11 @@ const SEASONS = [
   },
 ];
 const DAYS_PER_SEASON = 28, // four weeks; the last night is the festival
-  DAY_LEN = 240, // seconds from morning to bedtime; the clock runs in town and in the cafe alike
   CLOSE = 0.8, // the part of the day when the cafe has to shut
+  EVENING_RATE = 0.6,
+  // Eight active minutes including the slower walk home. Saves store a fraction of the day.
+  DAY_LEN = 8 * 60 / (CLOSE + (1 - CLOSE) / EVENING_RATE),
+  SERVICE_PACE = 1.1,
   NIGHT_AT = 0.62;
 
 const WEATHER = {
