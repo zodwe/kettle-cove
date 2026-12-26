@@ -7107,6 +7107,14 @@ body:has(#sheet:not([hidden]), #card:not([hidden]), #talk:not([hidden]), #arrang
   #card:has(#stroll) > .top > canvas { display: none; }
   #card:has(#stroll) > .pick { grid-column: 2; grid-row: 1; }
 }
+#sheet[data-p='staff'] .dailyPay { color: #124e41; background: #d7efe1; border-radius: 9px; font-size: 16px; padding: 4px 6px; line-height: 1.15; }
+#sheet[data-p='staff'] .none { font-size: 15px; line-height: 1.2; }
+@media (max-height: 690px) {
+  #sheet[data-p='staff'] .tile { gap: 2px; padding: 6px; }
+  #sheet[data-p='staff'] .tile > canvas { width: 54px !important; height: 54px !important; }
+  #sheet[data-p='staff'] .tile .does { font-size: 14px; line-height: 1.16; }
+  #sheet[data-p='staff'] .tile .star { font-size: 14px; }
+}
 
 /* Reading at your own pace */
 #readLine {
@@ -7136,3 +7144,8 @@ body:has(#sheet:not([hidden]), #card:not([hidden]), #talk:not([hidden]), #arrang
 
 body:has(#readLine[open], #memory:not([hidden]), #movein:not([hidden]), #gig:not([hidden]), #hint.cap:not([hidden]), #season:not([hidden])) :is(#act, #nav, #main, #bag, #sweep, #snap, #deco, #cafeBtn, #catch, #tag, #guide, #toast, #hud, #standTogether, #care, #crave, #tags) { visibility: hidden; }
 body:has(#readLine[open]) #movein div { visibility: hidden; }
+#sheet .staffGuide { margin: 8px auto; background: #fff9ea; border-radius: 16px; color: var(--ink); text-align: left; padding: 0 15px; }
+#sheet .staffGuide summary { padding: 12px 0; color: #216157; font-size: 17px; cursor: pointer; }
+#sheet .staffGuide p { margin: 0; padding: 0 0 12px; font-size: 16px; line-height: 1.35; }
+#night .settled { margin: 4px 0; text-align: center; color: #215d53; font-size: 17px; }
+#night .settled small { display: block; }

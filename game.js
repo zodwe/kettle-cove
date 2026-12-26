@@ -80,8 +80,9 @@
     decor: [...Fittings.windows(0), Fittings.step(0)], // and where it stands: { id, x, z, r: quarter turns, or which wall }, on a shelf also s: which, i: which place
     winAt: 0, // the size of the cafe when its first windows were put there
     now: 0, // how much of today has gone
-    till: 0, // what the cafe took today, for the look back at bedtime; the coins themselves are in your purse
-    owe: 0, // wages the purse could not pay last night: the next coins go there first
+    till: 0, // gross café earnings today
+    paidTill: 0, // part already in the purse when resuming an older day
+    owe: 0,
     mid: 0, // saved while the cafe was open: whoever closes the game then left guests sitting
     lent: [-1, 0], // Finlo's rod: which day, and how many casts it had
     dawn: { pts: {}, got: {}, served: 0, crew: {}, shone: 0, n: 0, glad: 0, just: 0 }, // how things stood this morning, what you gathered since, and who worked; shone: a clean cafe has been paid for today; guests seen off today, how happy all together, and how many perfect plates
@@ -220,7 +221,9 @@
   };
   const merge = (o) => {
     const f = fresh();
-    if (o.owe === undefined && o.till > 0) o.coins = (o.coins || 0) + o.till; // a day's takings used to wait for bedtime
+    // Saves before the wage system held the till. The next version paid instantly.
+    if (o.paidTill === undefined) o.paidTill = o.owe === undefined ? 0 : Math.max(0, o.till || 0);
+    o.owe = 0;
     if (o.extra === undefined && o.seats) o.owed = Object.values(o.seats).filter((n) => n > 1).length;
     // a day or a date that was lost is worked out from what is left of the calendar: a cafe never begins again by itself
     const is = (k) => Number.isFinite(o[k]),
@@ -798,11 +801,10 @@
     awayPay = (h) => Math.round((avg() * AWAY * (1 - Math.exp(-h / 2.5)) * Math.min(3, 1 + 0.35 * onShift('keep').reduce((n, id) => n + S.staff[id], 0))) / (1 - Math.exp(-8 / 2.5)));
   function earn(n) {
     n = Math.round(n);
-    if (phase === 'open') (run.coins += n), (S.till += n); // what the cafe took today, looked back on at bedtime
-    // yours at once; only what the helpers still get from last night goes to them first
-    const back = Math.min(S.owe, Math.max(0, n));
-    S.owe -= back;
-    S.coins += n - back;
+    if (phase === 'open') {
+      run.coins += n;
+      S.till += n;
+    } else S.coins += n;
     hud();
     const c = $('coins');
     c.classList.remove('pop');
@@ -4686,7 +4688,7 @@ let n = 0;
       add('Other earnings', run.coins - d.dishSales - tips - clean);
     }
     add('Sparkling clean', clean);
-    row('Earned today', amount(run.coins), 'sum');
+    row('Café till', amount(run.coins), 'sum');
     if (S.best > 0) row('Previous best', amount(S.best));
     if (due) row('Wages at bedtime', amount(due));
     return `<details class="bill"><summary>Stars and earnings</summary><p>Serve at least one guest. Earn a star for each goal.</p>
@@ -4709,6 +4711,7 @@ let n = 0;
       from = up ? 0 : clamp((run.xp - XP_TO[coveLevel()]) / LEVEL_XP(coveLevel()), 0, 1);
     card(`<div class="rate" aria-label="${good} of 3 stars">${['Happy guests', 'Good cooking', 'Clean cafe'].map((t, i) => `<div class="${won3[i] ? 'on' : ''}"><span class="${won3[i] ? 'on' : ''}" style="--i:${i}"><i data-i="icon:star:62"></i></span><b>${t}</b>${i === 1 && fed ? `<small>Just right: ${D1.just} of ${fed}</small>` : ''}</div>`).join('')}</div><p class="justs">${next}</p>
   <div class="stats"><div><i data-i="icon:coin:34"></i><b data-n="${run.coins}">${num(run.coins)}</b></div><div><i data-i="icon:tray:34"></i><b data-n="${run.served}">${run.served}</b></div><div><i data-i="icon:heart:34"></i><b data-n="${run.hearts}">${run.hearts}</b></div></div>
+  <p class="resumeLine">At bedtime · +${exact(payday(D1.crew).net)} Cove Coins after wages</p>
   ${dayDetails(D1, fed)}${run.chats?.length ? '<details class="chats"><summary>Overheard in the cafe</summary>' + run.chats.map(conversation).join('') + '</details>' : ''}${tipLine()}${D1.decorTips ? '<p class="decorTips">' + D1.admirers + (D1.admirers === 1 ? ' guest loved' : ' guests loved') + ' your décor · ' + num(D1.decorTips) + ' extra in tips</p>' : ''}<div class="lvl ${up ? 'up' : ''}"><b>${coveLevel()}</b>${`<div class="bar big"><i style="--from:${from * 100}%;width:${levelPart() * 100}%"></i></div>`}</div>
   ${canReopen() ? '<p class="resumeLine">You can reopen today. Your totals carry over.</p>' : ''}
   ${winCard(won)}${S.boxes + S.gold ? boxBtn('id="box"') : ''}
@@ -4802,7 +4805,12 @@ let n = 0;
       id, n: Math.round(wageOf(STF[id]) * Math.min(1, shifts[id] || 0)),
     })).filter(line => line.n);
   }
-  // the day is looked back on; what it brought is in your purse already
+  // Settle once at lights out. A quiet shift never uses savings or creates debt.
+  function payday(shifts) {
+    const crew = wageLines(shifts), wages = crew.reduce((n, c) => n + c.n, 0);
+    const credited = clamp(S.paidTill || 0, 0, S.till), available = S.till - credited;
+    return { crew, wages, credited, net: Math.max(0, available - wages), covered: Math.max(0, wages - available) };
+  }
   function takings() {
     const { pts, got, served, crew = {} } = S.dawn,
       till = S.till,
@@ -4814,20 +4822,16 @@ let n = 0;
       sum = {
         title: `${SEASONS[S.season].name} ${S.dayIn + 1}`,
         till,
-        had: S.coins, // the takings are in there
+        had: S.coins,
         served: S.served - served,
         best: till > S.best && S.best > 0,
         got: Object.entries(got).filter(([, n]) => n > 0).map(([k, n]) => ['icon:' + itemPic(k, S.season), n]),
         pals: L.sort((a, b) => Math.abs(b.n) - Math.abs(a.n)).slice(0, 3).map(({ r, n }) => ({ id: r.id, name: r.name, n, from: part(r.id, pts[r.id] || 0), to: part(r.id, S.pts[r.id] || 0) })),
         more: Math.max(0, L.length - 3),
       };
-    // wages come out of the purse. What it cannot pay comes first out of what you earn next, so spending early saves nothing,
-    // but never more than one evening's wages: nobody starts the day deep in debt
-    sum.crew = wageLines(crew);
-    const due = sum.crew.reduce((n, line) => n + line.n, 0), left = S.coins - due;
-    S.owe = Math.min(due, S.owe + Math.max(0, -left));
-    S.coins = Math.max(0, left);
-    sum.owe = S.owe;
+    Object.assign(sum, payday(crew));
+    S.coins += sum.net;
+    S.paidTill = S.owe = 0;
     sum.mess = S.dawn.mess || 0;
     Object.assign(sum, bedtime());
     S.best = Math.max(S.best, till);
@@ -5212,17 +5216,16 @@ let n = 0;
   }
   let goalWas = '';
   function hud() {
-    const k = [S.coins, S.owe, S.xp | 0, S.season, S.dayIn, S.year, S.paintSeason, S.special, phase, ...Object.values(S.bag), S.task.cafe?.v, S.task.town?.v, S.finlo, S.letter?.to, Gran.at, Study.done(S.study), S.contest?.mine, S.pet, fedNow(), sipNow(), gigOn(), eclDay() && clock < NOON * DAY_LEN].join(); // and all that can put a goal on the strip
+    const k = [S.coins, S.till, S.xp | 0, S.season, S.dayIn, S.year, S.paintSeason, S.special, phase, ...Object.values(S.bag), S.task.cafe?.v, S.task.town?.v, S.finlo, S.letter?.to, Gran.at, Study.done(S.study), S.contest?.mine, S.pet, fedNow(), sipNow(), gigOn(), eclDay() && clock < NOON * DAY_LEN].join(); // and all that can put a goal on the strip
     tellTime();
     if (k === hudWas) return;
     hudWas = k;
     document.body.classList.toggle('serving', phase === 'open');
-    $('coins').lastChild.textContent = num(S.coins);
-    $('till').hidden = !S.owe;
-    $('till').lastChild.textContent = '−' + num(S.owe);
+    $('coins').lastChild.textContent = phase === 'open' ? 'Till ' + num(S.till) : num(S.coins);
+    $('till').hidden = true;
     $('level').textContent = coveLevel();
     $('level').style.setProperty('--p', levelPart() * 100 + '%');
-    $('purse').setAttribute('aria-label', `Cove level ${coveLevel()}, ${num(S.coins)} coins${S.owe ? `, and ${num(S.owe)} still to pay in wages` : ''}`);
+    $('purse').setAttribute('aria-label', `Cove level ${coveLevel()}, ${num(S.coins)} Cove Coins in your purse, ${num(S.till)} in today’s till`);
     const se = S.paintSeason ?? S.season,
       d = $('dayBtn');
     if (d.dataset.s !== '' + se) {
@@ -5855,6 +5858,20 @@ let n = 0;
     $('toast').classList.remove('on');
     Sound.play('tap');
   }
+  const STAFF_HELP = {
+    run: 'Finish a dish and leave it on the counter. Your server takes it to the right table. You can carry another plate.',
+    cook: 'Your cook chooses for undecided guests and starts orders. Watch the counter and deliver the food yourself or let a server take it.',
+    clean: 'Leave a used table for your cleaner. They clear it for the next guest and empty the bin. You can help when it gets busy.',
+    keep: 'Keep them on shift to earn more while you’re away. A full day’s wage applies if they’re working at bedtime.',
+  };
+  function staffGuide(first) {
+    const roles = Object.keys(STAFF_HELP).filter(k => STAFF.some(s => s.role === k && S.staff[s.id]));
+    if (!roles.length) return '';
+    const hire = first && STAFF.find(s => s.role === first && S.staff[s.id]);
+    return `<details class="staffGuide" ${first ? 'open' : ''}><summary>${first ? 'Meet your ' + ROLES[first][0].toLowerCase() : 'How staff work'}</summary>
+      ${hire ? `<p><b>${hire.name} · ${exact(wageOf(hire))} Cove Coins a day</b></p><p>${STAFF_HELP[first]}</p>` : roles.map(k => `<p><b>${ROLES[k][0]}</b> · ${STAFF_HELP[k]}</p>`).join('')}
+      <p>Day off ends a shift. Train improves skills and raises daily pay.</p></details>`;
+  }
   function staffCards() {
     const cards = soon(STAFF, 2, s => S.staff[s.id]);
     staffOrder ||= cards.map(s => s.id);
@@ -5966,17 +5983,17 @@ let n = 0;
           part('Beds', PET_BEDS.filter((x) => c.beds[x.id]).map(GOODS.care('beds')), 'three'),
       ];
     },
-    staff: () => [
+    staff: (arg) => [
       'Staff',
-      `${staffUp() ? shiftLine() : '<p class="none">Help wanted! Hire your first helper at level 5.</p>'}<div class="tiles">${staffCards()
+      `${staffUp() ? staffGuide(arg?.role) + shiftLine() + `<p class="none">Hire free · Wages come from the till at bedtime.<br>${Object.keys(S.staff).length ? `Wages so far · <b>${exact(payday(S.dawn.crew).wages)} Cove Coins</b><br>Shorter café shifts cost less. Your savings are safe.` : 'Choose a helper to start their shift.'}</p>` : '<p class="none">Hire for free at level 5. Pay comes out at bedtime.</p>'}<div class="tiles">${staffCards()
         .map((s) => {
           const k = S.staff[s.id],
             on = !!k && working(s.id);
           return tile(
             `staff:${s.id}:104`,
             s.name,
-            k || open(s) ? `<small>${ROLES[s.role][0]}, ${num(wageOf(s))} a day</small><p class="does">${ROLES[s.role][1]}${on && k < 5 ? ` <em>Training: ${ROLES[s.role][2]}${s.role === 'keep' ? '' : ', fewer breaks'}.</em>` : ''}</p>${s.role === 'keep' ? '' : `<small>${['3 breaks', '2 breaks', '2 breaks', '1 break', 'Hardly any breaks'][(k || s.skill) - 1]}</small>`}${starRow(k || s.skill, 'skill')}` : '',
-            !k ? offer(s, `data-hire="${s.id}"`, 'Hire') : !on ? useBtn(`data-shift="${s.id}"`, 'Work today') : (k < 5 ? buyBtn(trainCost(s), `data-train="${s.id}"`, 'Train ') : '') + useBtn(`data-rest="${s.id}"`, 'Day off'),
+            k || open(s) ? `<small>${ROLES[s.role][0]}${k ? on ? ' · On shift' : ' · Off duty' : ''}</small><b class="dailyPay">${exact(wageOf(s))} coins a day</b><p class="does">${ROLES[s.role][1]}${on && k < 5 ? ` <em>Training: ${ROLES[s.role][2]}${s.role === 'keep' ? '' : ', fewer breaks'}.</em>` : ''}</p>${s.role === 'keep' ? '' : `<small>${['3 breaks', '2 breaks', '2 breaks', '1 break', 'Hardly any breaks'][(k || s.skill) - 1]}</small>`}${starRow(k || s.skill, 'skill')}` : '',
+            !k ? offer(s, `data-hire="${s.id}"`, Object.keys(s.cost).length ? 'Hire ' : 'Hire free') : !on ? useBtn(`data-shift="${s.id}"`, 'Work today') : (k < 5 ? buyBtn(trainCost(s), `data-train="${s.id}"`, 'Train ') : '') + useBtn(`data-rest="${s.id}"`, 'Day off'),
             on ? 'on' : k || open(s) ? '' : 'locked',
           );
         })
@@ -6692,9 +6709,10 @@ let n = 0;
       const s = STF[d.hire];
       if (S.staff[s.id] || !pay(s.cost)) return;
       xpPart(XP_PART.buy);
+      if (!STAFF.some(x => x.role === s.role && S.staff[x.id])) won = { role: s.role };
       S.staff[s.id] = s.skill;
       comeToWork(s.id);
-      toast(`${s.name} joined!`, 'staff:' + s.id);
+      if (!won) toast(`${s.name} joined! ${exact(wageOf(s))} coins a day.`, 'staff:' + s.id);
       staffIn();
     } else if (d.shift) {
       comeToWork(d.shift);
