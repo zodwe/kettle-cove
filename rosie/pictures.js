@@ -339,7 +339,7 @@
   const MAPPED = { lamps: [-4, 1.4], lens: [32, -22.5], harbour: [18.6, -24.6], bridge: [-9.2, 8], garden: [19, -5.2], bandstand: [6.6, 11.6], stage: [38.4, 6.4] };
   // where a place in the world is on the map, 0..1 each way
   window.onMap = (x, z) => [(x - X0) / (X1 - X0), (z - Z0) / (Z1 - Z0)];
-  window.drawMap = (c, S, folk, you) => {
+  window.drawMap = (c, S, folk, you, points) => {
     const g = c.getContext('2d'),
       w = c.width,
       h = c.height,
@@ -608,19 +608,20 @@
     }
     // faces: who is where today
     const head = (id, x, z, r, col) => {
-      const M = g.getTransform(),
+      const point = points?.get(id), cx = point ? point[0]*w : X(x), cy = point ? point[1]*h : Y(z),
+        M = g.getTransform(),
         face = (pic, late) => {
           g.save();
           g.setTransform(M);
           late || lift(3, 6);
-          el(g, X(x), Y(z), r, r, col);
+          el(g, cx, cy, r, r, col);
           flat();
           g.beginPath();
-          g.arc(X(x), Y(z), r - 4, 0, TAU);
+          g.arc(cx, cy, r - 4, 0, TAU);
           g.fillStyle = '#fffdf6';
           g.fill();
           g.clip();
-          if (pic) g.drawImage(pic, X(x) - r * 1.15, Y(z) - r * 1.1, r * 2.3, r * 2.3);
+          if (pic) g.drawImage(pic, cx - r * 1.15, cy - r * 1.1, r * 2.3, r * 2.3);
           g.restore();
         };
       face(null); // the portrait may come a moment later

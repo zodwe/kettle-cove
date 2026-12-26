@@ -374,34 +374,54 @@ const Gossip = {
   fresh: () => ({ visits: {}, told: {}, open: [], last: {} }),
   // a newcomer has been here often enough to think of moving
   ready: (G, id) => !GUESTS[id]?.hint || (G.visits[id] || 0) >= GUESTS[id].hint.length,
+  // Both friends can look back at the last exchange. A pair of indices
+  // selects the same authored lines, without storing the dialogue in a save.
+  // A negative tale number is their later conversation about the first one.
+  read(G, id) {
+    const m = G.last[id];
+    if (!m || !Number.isInteger(m.tale) || !Number.isInteger(m.line)) return null;
+    const [a, b] = m.second ? [m.to, id] : [id, m.to];
+    if (m.tale < 0) {
+      const t = GUESTS[b]?.tales?.[-1 - m.tale], question = GUESTS[a]?.ask?.[m.line];
+      if (t && question) return [[a, question.replace('{n}', t[1])], [b, t[2]]];
+    } else {
+      const t = GUESTS[a]?.tales?.[m.tale], answer = GUESTS[b]?.hear?.[m.line];
+      if (t && answer) return [[a, t[0]], [b, answer]];
+    }
+    return null;
+  },
   // Two at neighbouring tables: gives [[who, line], [who, line]], or null when they have talked today already.
   talk(G, x, y, day) {
     const both = (o) => (o.a === x && o.b === y) || (o.a === y && o.b === x);
     if (G.last[x]?.day === day || G.last[y]?.day === day) return null;
     const i = G.open.findIndex((o) => both(o) && o.day < day);
-    let L, topic;
+    let first, second, topic, tale, line;
     if (i >= 0) {
       // last time one of them had news: how did it go on?
       const o = G.open.splice(i, 1)[0],
         t = GUESTS[o.a].tales[o.i],
         ask = GUESTS[o.b].ask;
       topic = t[1];
-      L = [[o.b, ask[(o.day + o.i) % ask.length].replace('{n}', t[1])], [o.a, t[2]]];
+      first = o.b;
+      second = o.a;
+      tale = -1 - o.i;
+      line = (o.day + o.i) % ask.length;
     } else {
       const [a, b] = (G.told[x] || 0) <= (G.told[y] || 0) ? [x, y] : [y, x],
-        n = G.told[a] || 0,
-        tale = n % GUESTS[a].tales.length,
-        t = GUESTS[a].tales[tale];
+        n = G.told[a] || 0;
+      first = a;
+      second = b;
+      tale = n % GUESTS[a].tales.length;
+      line = n % GUESTS[b].hear.length;
+      const t = GUESTS[a].tales[tale];
       G.told[a] = n + 1;
       G.open.push({ a, b, i: tale, day });
       if (G.open.length > 40) G.open.shift();
       topic = t[1];
-      L = [[a, t[0]], [b, GUESTS[b].hear[n % GUESTS[b].hear.length]]];
     }
-    const [a, b] = [L[0][0], L[1][0]];
-    G.last[a] = { to: b, day };
-    G.last[b] = { to: a, day };
-    return Object.assign(L, { topic });
+    G.last[first] = { to: second, day, tale, line };
+    G.last[second] = { to: first, day, tale, line, second: true };
+    return Object.assign(Gossip.read(G, first), { topic });
   },
   // the hour of the day as people say it; the cafe is open from seven in the morning
   hour: (id) => GUESTS[id].hour,

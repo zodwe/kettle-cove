@@ -89,6 +89,7 @@
     lent: [-1, 0], // Finlo's rod: which day, and how many casts it had
     dawn: { pts: {}, got: {}, served: 0, crew: {}, shone: 0, n: 0, glad: 0, just: 0 }, // how things stood this morning, what you gathered since, and who worked; shone: a clean cafe has been paid for today; guests seen off today, how happy all together, and how many perfect plates
     best: 0, // the best day so far
+    bestHand: 0, bestStreak: 0, // personal records from here on, separate from the rush bonus
     pace: 1,
     met: {},
     told: {},
@@ -470,12 +471,18 @@
       }
     },
   };
+  function copyLabel(c) {
+    let coins;
+    try { coins = JSON.parse(c.save).coins; } catch {}
+    const d = new Date(c.at), time = Number.isFinite(+d) ? d.toTimeString().slice(0, 8) : '';
+    return [c.own ? 'Manual' : 'Auto', ago(c.at), time, Number.isFinite(coins) ? coins.toLocaleString('en') + ' coins' : ''].filter(Boolean).join(' · ');
+  }
   const ago = (t) => {
     const h = (Date.now() - t) / 36e5;
     return h < 1 ? 'Just now' : h < 24 ? `${Math.floor(h)} ${h < 2 ? 'hour' : 'hours'} ago` : `${Math.floor(h / 24)} ${h < 48 ? 'day' : 'days'} ago`;
   };
   // how you like it, on this device: bigger letters, less battery
-  const Look = { big: 0, thrift: 0, hush: 0, full: 0 }; // hush: no sound while an iPhone is in silent mode
+  const Look = { big: 0, thrift: 0, hush: 0, full: 0, easy: 0 }; // hush: no sound while an iPhone is in silent mode
   try {
     Object.assign(Look, JSON.parse(localStorage.getItem(KEY + '-look')));
   } catch {}
@@ -504,13 +511,78 @@
       } catch {}
     },
   };
-  const optOn = (k) => (k === 'full' ? Full.on : !!Look[k] !== (k === 'hush'));
+  const optOn = (k) => (k === 'mute' ? !Sound.on : k === 'full' ? Full.on : !!Look[k] !== (k === 'hush'));
+  // The title and the clock share device preferences. A visit before Play
+  // neither starts the audio context nor reads or writes a player's cafe.
+  function preferences() {
+    const toggle = (k, name, pic, note = '') => `<button class="aim" data-opt="${k}" aria-pressed="${optOn(k)}"><i data-i="icon:${pic}:40"></i><span><h3>${name}</h3>${note ? '<small>' + note + '</small>' : ''}</span><b>${optOn(k) ? 'On' : 'Off'}</b></button>`;
+    return `<section class="prefs">${toggle('mute', 'Mute all', 'sound')}${[['music', 'Music', 'emo-note'], ['fx', 'Sounds', 'sound']].map(([k, n, i]) =>
+      `<label class="aim"><i data-i="icon:${i}:40"></i><span><h3>${n}<output>${Math.round(Sound[k] * 100)}%</output></h3><input type="range" data-vol="${k}" min="0" max="10" value="${Math.round(Sound[k] * 10)}" aria-label="How loud: ${n}"></span></label>`,
+    ).join('')}
+      ${toggle('big', 'Bigger text', 'emo-star')}
+      ${toggle('easy', 'Extra time', 'tray', 'Longer to cook and collect food. Guests wait longer and song cues slow down.')}
+      ${toggle('thrift', 'Save battery', 'moon', 'Up to 30 frames a second, softer detail and smaller shadows.')}
+      ${Full.can ? toggle('full', 'Full screen', 'full') : ''}
+      ${Sound.apple ? toggle('hush', 'Sound in silent mode', 'sound') : ''}
+    </section>`;
+  }
+  function updateSound(root) {
+    const b = root.querySelector('[data-opt="mute"]');
+    if (b) {
+      b.setAttribute('aria-pressed', !Sound.on);
+      b.querySelector('b').textContent = Sound.on ? 'Off' : 'On';
+    }
+    $('quick').classList.toggle('muted', !Sound.on);
+    $('quick').setAttribute('aria-label', Sound.on ? 'Settings' : 'Settings, sound muted');
+  }
+  function volumeInput(e) {
+    const k = e.target.dataset.vol;
+    if (!k) return;
+    Sound.volume(k, e.target.value / 10, phase !== 'title');
+    e.target.closest('label').querySelector('output').textContent = Math.round(Sound[k] * 100) + '%';
+    updateSound(e.currentTarget);
+    if (k === 'fx' && phase !== 'title') Sound.play('tink', 3);
+  }
+  function changePref(k) {
+    if (k === 'full') return Full.go(!Full.on);
+    if (k === 'mute') {
+      const muted = !Sound.on;
+      if (!muted) Look.levels = [Sound.music, Sound.fx];
+      const [m, f] = Look.levels || [1, 1];
+      Sound.volume('music', muted ? m : 0, false);
+      Sound.volume('fx', muted ? f : 0, phase !== 'title');
+      updateSound($('quickPanel'));
+      look();
+    } else look(k);
+  }
+  function quickSettings(k) {
+    const d = $('quickPanel'), pane = d.querySelector('main');
+    const y = pane.scrollTop;
+    pane.innerHTML = preferences();
+    icons(pane);
+    if (!d.open) d.showModal();
+    pane.scrollTop = y;
+    if (k) pane.querySelector('[data-opt="' + k + '"]')?.focus({ preventScroll: true });
+  }
+  $('quickPanel').oninput = volumeInput;
+  $('quickPanel').onclick = (e) => {
+    const d = $('quickPanel'), b = e.target.closest('[data-opt]');
+    if (b) {
+      const k = b.dataset.opt;
+      changePref(k);
+      if (k !== 'full') quickSettings(k);
+    } else if (e.target.closest('.go') || e.target === d) d.close();
+  };
+  $('quickPanel').onclose = () => { if (!$('quickPanel').open) $('quickPanel').querySelector('main').replaceChildren(); };
+  $('quick').onclick = () => quickSettings();
+  updateSound($('quickPanel'));
   const fullNow = () => {
     $('full').hidden = !Full.can || Full.on;
     if (!document.hidden && !!Look.full !== Full.on) {
       Look.full = Full.on ? 1 : 0;
       look();
     }
+    if ($('quickPanel').open) quickSettings('full');
     if (sheetOn && page === 'opt') sheet(page);
   };
   $('full').hidden = !Full.can;
@@ -652,14 +724,15 @@
   const weather = () => WEATHER_BY_SEASON[S.season][S.dayIn];
   const nowIs = () => [clock / DAY_LEN, S.season, weather()]; // for fitsNow and timely
   const popular = (d) => d.season === S.season || WEATHER[weather()].likes === d.kind;
+  const withOffers = (id, p) => {
+    if (popular(D[id])) p *= 1.5;
+    if (S.special === id) p *= 1.4;
+    return p;
+  };
   const price = (id, full = true) => {
     const d = D[id];
-    let p = SP[id] ? avg() * SPECIAL * (1 + STAR_PRICE * stars(id)) : d.base * (1 + STAR_PRICE * stars(id)) * charm() * setBonus() * (1 + GuestBook.current(S).atmosphere * 0.01) * (S.year ? 1.25 : 1);
-    if (full) {
-      if (popular(d)) p *= 1.5;
-      if (S.special === id) p *= 1.4;
-    }
-    return p;
+    const p = SP[id] ? avg() * SPECIAL * (1 + STAR_PRICE * stars(id)) : d.base * (1 + STAR_PRICE * stars(id)) * charm() * setBonus() * (1 + GuestBook.current(S).atmosphere * 0.01) * (S.year ? 1.25 : 1);
+    return full ? withOffers(id, p) : p;
   };
   const owned = () => [...DISHES, ...GRANS].filter((d) => S.dish[d.id]),
     MENU_MAX = 4,
@@ -771,7 +844,7 @@
   const matName = (k) => ({ fruit: 'fruit', ground: 'wild finds', shell: 'shells', wood: 'wood', fish: 'fish', honey: 'honeycombs' })[k];
   const costHtml = (cost) =>
     `<span class="cost${dealNow() && parts(cost).some(([k]) => k === 'coins') ? ' deal' : ''}">${parts(cost)
-      .map(([k, n]) => `<b class="${have(k) < n ? 'short' : ''}"><i data-i="icon:${k === 'coins' ? 'coin' : k}:20"></i>${num(n)}</b>`)
+      .map(([k, n]) => `<b class="${have(k) < n ? 'short' : ''}"><i data-i="icon:${k === 'coins' ? 'coin' : itemPic(k, S.season)}:20"></i>${num(n)}</b>`)
       .join('')}</span>`;
   // what the step after level n is called
   const toolName = (id, n) => TOOLS[id].names?.[n - TOOLS[id].from] || (n ? `Better ${TOOLS[id].name.toLowerCase()}` : TOOLS[id].name),
@@ -873,7 +946,7 @@
     if (now === was) return;
     parcelFor('food:' + id, `${D[id].name}: ${now} star${now > 1 ? 's' : ''}`);
     xpPart(XP_PART.star);
-    toast(pips(now), 'food:' + id);
+    toast(D[id].name + ' · ' + pips(now), 'food:' + id);
     Sound.play('star');
   }
 
@@ -970,18 +1043,23 @@
       why = open && !ok ? readWhy(s) : '',
       reading = open && jobs.some((j) => j.k === 'read'),
       read = open && !ok && !why,
-      left = ok ? '' : `<div class="bar"><i data-part style="width:${Study.part(s) * 100}%"></i></div><b data-left>${Study.words(Study.left(s))}</b><small>${open || !Study.readable(s) ? '' : 'Read in the cafe · '}${s.read || 0} of ${Study.PAGES} pages</small>`,
-      help = s.fed < Study.FED ? `<button class="buy alt" data-help="1" ${n ? '' : 'disabled'} aria-label="Add one from your bag to make it quicker"><i data-i="icon:${itemPic(d.uses, S.season)}:28"></i>${n ? `Add one <small>${n}</small>` : 'None left'}</button>` : '';
-    return `<h3 class="sec">${ok ? 'It’s ready!' : 'Recipe research'}</h3><div class="study ${ok ? 'ok' : ''}"><i data-i="${ok ? 'icon:tray' : 'food:' + d.id}:92"></i><span><h3>${ok ? 'What’s under the lid?' : d.name}</h3>${left}</span>
+      left = ok ? '' : `<div class="bar"><i data-part style="width:${Study.part(s) * 100}%"></i></div><b data-left>${Study.countdown(Study.left(s))}</b><small>${open || !Study.readable(s) ? '' : 'Read in the cafe · '}${s.read || 0} of ${Study.PAGES} pages</small>`,
+      help = s.fed < Study.FED ? `<button class="buy alt" data-help="1" ${n ? '' : 'disabled'} aria-label="${n ? `${Study.boost(s)} with one from your bag. ${n} left.` : 'None left'}"><i data-i="icon:${itemPic(d.uses, S.season)}:28"></i>${n ? `Use 1 · <span data-saved>${Study.boost(s)}</span>` : 'None left'}</button>` : '';
+    return `<h3 class="sec">${ok ? 'It’s ready!' : 'Recipe research'}</h3><div class="study ${ok ? 'ok' : ''}"><i data-i="${ok ? 'icon:tray' : 'food:' + d.id}:92"></i><span><h3>${ok ? 'Finished researching' : d.name}</h3>${left}</span>
       ${why ? `<small data-studyreason>${why}</small>` : ''}
       ${read ? `<button class="buy" data-read="1"><i data-i="icon:book:26"></i>${reading ? 'Keep reading' : 'Read to speed it up'}</button>` : ''}
-      ${ok ? '<button class="buy" data-lid="1">Lift the lid</button>' : help}</div>`;
+      ${ok ? '<button class="buy" data-lid="1">See my recipe</button>' : help}</div>`;
   }
   setInterval(() => {
     const e = sheetOn && page === 'menu' && S.study && $('sheet').querySelector('[data-left]');
     if (!e) return;
     if (Study.done(S.study)) return sheet('menu');
-    e.textContent = Study.words(Study.left(S.study));
+    e.textContent = Study.countdown(Study.left(S.study));
+    const saved = $('sheet').querySelector('[data-saved]');
+    if (saved && saved.textContent !== Study.boost(S.study)) {
+      saved.textContent = Study.boost(S.study);
+      saved.closest('button').setAttribute('aria-label', 'Use one from your bag to finish now');
+    }
     $('sheet').querySelector('[data-part]').style.width = Study.part(S.study) * 100 + '%';
   }, 1000);
 
@@ -1095,6 +1173,7 @@
     careOff();
     delete $('care').dataset.song;
     $('memo').hidden = true;
+    memoLeft = 0;
     wearNow(S);
     if (!S.now) {
       // a new day: everything has grown back and washed ashore
@@ -1611,8 +1690,26 @@
   // Who waits for whom: a card, a page, a scene or a working day comes first, then a banner, then a line of news. A card that opens sends the banner away (card()).
   const stageFree = () => $('card').hidden && $('catch').hidden && $('memo').hidden && !sheetOn && !talkOn && !Night.on && Bond.on?.k !== 'sit' && !['open', 'decor', 'me'].includes(phase) && !busy();
   const gemQ = [];
-  let gemWait = 0;
+  let gemWait = 0, showingGem;
   function nextGem(dt) {
+    // Let the words of an active conversation take the space first. Do
+    // not lose the award, or bring it back after another card replaced it.
+    const talking = !!cared?.r || Bond.on?.k === 'song';
+    if (showingGem) {
+      const panel = $('catch');
+      if (panel.firstElementChild !== showingGem.node || panel.hidden) {
+        panel.style.visibility = '';
+        showingGem = null;
+      } else if (talking) panel.style.visibility = 'hidden';
+      else {
+        if (panel.style.visibility) panel.style.visibility = '';
+        if ((showingGem.left -= dt) <= 0) {
+          panel.hidden = true;
+          showingGem = null;
+        }
+      }
+    }
+    if (talking) return;
     gemWait -= dt;
     if (!gemQ.length || gemWait > 0 || news.length || performance.now() - toastAt < toastFor || !stageFree()) return;
     const { t, id, first, n, grew } = gemQ.shift(),
@@ -1629,7 +1726,7 @@
     e.className = 'new';
     e.hidden = false;
     clearTimeout(gemT);
-    gemT = setTimeout(() => (e.hidden = true), 5800);
+    showingGem = { node: e.firstElementChild, left: 5.8 };
     gemWait = 4.8;
     if (n === of) later(2.4, () => toast('You found the whole set! +5% coins', 'icon:star'));
     else if (grew) later(2.4, () => toast('Your treasure shelf got bigger!', 'icon:gem'));
@@ -2029,7 +2126,6 @@
     Sound.play('tap');
     sidestep = s;
     sheet('shelf', id);
-    $('sheet').querySelector('main').scrollTop = 0;
   }
   function stepAside(dt) {
     const y = Town.you,
@@ -2473,7 +2569,7 @@ let n = 0;
         got = have(d.takes),
         ok = left > 0 || got >= d.n,
         pic = `<i data-i="icon:${itemPic(d.takes, S.season)}:24"></i>`;
-      return `<button data-sp="${d.id}" aria-pressed="${d.id === S.special}" ${ok ? '' : 'disabled'} aria-label="${d.name}"><i data-i="food:${d.id}:58"></i><span><b>${d.name}</b><small>${left ? `${left} ${left > 1 ? 'plates' : 'plate'} left` : `${pic}${d.n} ${d.n > 1 ? 'make' : 'makes'} ${d.plates} plates`}</small></span><em>${ok ? `<i data-i="icon:coin:20"></i>${num(price(d.id, false) * (popular(d) ? 1.5 : 1))}` : `${pic}${got}/${d.n}`}</em></button>`;
+      return `<button data-sp="${d.id}" aria-pressed="${d.id === S.special}" ${ok ? '' : 'disabled'} aria-label="${d.name}"><i data-i="food:${d.id}:58"></i><span><b>${d.name}</b><small>${left ? `${left} ${left > 1 ? 'plates' : 'plate'} left` : `${pic}${d.n} ${d.n > 1 ? 'make' : 'makes'} ${d.plates} plates`}</small></span><em>${ok ? `<i data-i="icon:coin:20"></i>${num(Math.round(price(d.id)))}` : `${pic}${got}/${d.n}`}</em></button>`;
     }).join('')}</div>`;
   }
   // what the chosen special takes comes out of the bag when the door opens
@@ -2492,16 +2588,18 @@ let n = 0;
   // before opening: pick the special by its picture, and go
   function morningCard() {
     const why = (d) => (d.season === S.season ? 's-' + S.season : 'w-' + weather());
-    card(`<div class="top"><i data-i="icon:w-${weather()}:52"></i><div><h2>Today’s special</h2>${S.dayIn === DAYS_PER_SEASON - 1 ? `<small>${SEASONS[S.season].fest} tonight!</small>` : ''}</div></div>
+    card(`<div class="top"><i data-i="icon:w-${weather()}:52"></i><div><h2>Today’s special</h2><small class="offerNote">${esc(D[S.special]?.name || 'Pick a dish')} · +40%</small>${S.dayIn === DAYS_PER_SEASON - 1 ? `<small>${SEASONS[S.season].fest} tonight!</small>` : ''}</div></div>
+  ${S.finlo === 1 ? '<p class="resumeLine">Open the cafe to serve Finlo. After his meal, meet him at the quay.</p>' : ''}
   <div class="pick four">${onMenu()
     .sort((a, b) => popular(b) - popular(a) || b.base - a.base)
     .map(
       (d) =>
-        `<button data-sp="${d.id}" aria-pressed="${d.id === S.special}" aria-label="${d.name}${popular(d) ? ', popular today' : ''}"><i data-i="food:${d.id}:62"></i>${popular(d) ? `<em><i data-i="icon:${why(d)}:26"></i></em>` : ''}<span><i data-i="icon:coin:18"></i>${num(price(d.id, false) * (popular(d) ? 1.5 : 1))}</span></button>`,
+        `<button data-sp="${d.id}" aria-pressed="${d.id === S.special}" aria-label="${d.name}${popular(d) ? ', popular today' : ''}"><i data-i="food:${d.id}:62"></i>${popular(d) ? `<em class="popular"><i data-i="icon:${why(d)}:19"></i>+50%</em>` : ''}<span><i data-i="icon:coin:18"></i>${num(Math.round(price(d.id)))}</span></button>`,
     )
     .join('')}</div>${seasonal()}
+  ${S.dawn?.openXp != null ? `<p class="resumeLine">Today so far · ${Math.max(0, S.served - S.dawn.served)} served · ${num(S.till)} coins</p>` : ''}
   ${S.total ? `<div class="desk">${[['menu', 'Recipes', 'icon:book'], ['staff', 'Staff', 'staff:pip']].map(([k, n, i]) => (k === 'staff' && !staffUp() ? '' : `<button data-page="${k}"${navDot[k] ? ' class="dot"' : ''}><i data-i="${i}:34"></i>${n}</button>`)).join('')}<button id="decorate"><i data-i="icon:sofa:34"></i>Decorate</button></div>` : ''}
-  <div class="two"><button class="side" id="stroll" aria-label="Not yet"><i data-i="icon:close:34"></i></button><button class="go" id="open">Open</button></div>`);
+  <div class="two"><button class="side" id="stroll" aria-label="Not yet"><i data-i="icon:close:34"></i></button><button class="go" id="open">${S.dawn?.openXp != null ? 'Resume' : 'Open'}</button></div>`);
     $('card').onclick = (e) => {
       const b = e.target.closest('[data-sp]');
       if (b) {
@@ -2535,6 +2633,7 @@ let n = 0;
     const was = run?.day === S.total ? run : null;
     // The day survives a reload. Only restore counters, never replay earnings or guest actions.
     const d = S.dawn;
+    if (d.openXp == null && !S.till) d.dishSales = 0;
     d.openXp ??= S.xp;
     d.openLevel ??= coveLevel();
     run = {
@@ -2586,6 +2685,10 @@ let n = 0;
   }
   // moving the furniture, in the closed cafe or in your own house: decorate.js. The clock stands still (passTime knows no such phase).
   let leaveDecor = () => {};
+  function decorTip(s, i) {
+    toast(s, i, 1);
+    $('toast').dataset.placing = 1;
+  }
   // a table you have just bought: into the cafe to choose its place, and when that is done back to where you were
   function placeTable(i, then) {
     const y = Town.you,
@@ -2600,7 +2703,7 @@ let n = 0;
         },
         then,
       });
-      if (phase === 'decor') toast('Drag it to where you’d like it!', 'icon:u-table2');
+      if (phase === 'decor') decorTip('Drag it to where you’d like it!', 'icon:u-table2');
     });
   }
   // the same for something for the counter: it stands in the best free place, and you may move it along or paint it
@@ -2621,9 +2724,9 @@ let n = 0;
           Object.assign(y, at, { path: [] });
           y.R.g.position.set(y.x, y.y, y.z);
         },
-        then: () => fresh && !onMenu().some((d) => kitOf(d.id) === kind) && later(0.6, () => toast(`New recipe: ${fresh.name}!`, 'food:' + fresh.id)),
+        then: () => fresh && !onMenu().some((d) => kitOf(d.id) === kind) && later(0.6, () => toast(`Ready to research · ${fresh.name}`, 'food:' + fresh.id)),
       });
-      if (phase === 'decor') toast(swap >= 0 ? 'Slide it along, or change its colour!' : 'It’s in your cupboard for now', 'kit:' + id);
+      if (phase === 'decor') decorTip(swap >= 0 ? 'Slide it along, or change its colour!' : 'It’s in your cupboard for now', 'kit:' + id);
     });
   }
   const yours = () => [...FIXED, ...DECOR.filter((x) => S.things[x.id]), ...GuestBook.gifts.filter((x) => S.things[x.id])]; // for the cafe or the house
@@ -2642,7 +2745,7 @@ let n = 0;
     else Town.toCounter();
     const spot = [Town.you.x, Town.you.z];
     Decorate.open({
-      room: home ? Nest : Room, toast, icons, calm, table: o.table, kit: o.kit,
+      room: home ? Nest : Room, toast: decorTip, icons, calm, table: o.table, kit: o.kit,
       seatArt: (n) => 'seats:' + n + '.' + S.tset + '.' + S.cset,
       book: () => S,
       portrait: (look) => icon('diner',look,53),
@@ -2683,6 +2786,10 @@ let n = 0;
       done: (leaveDecor = () => {
         closeAll();
         Decorate.close();
+        if ($('toast').dataset.placing) {
+          $('toast').classList.remove('on');
+          toastAt = -1e4;
+        }
         phase = was;
         repaint();
         if (home) {
@@ -2717,7 +2824,8 @@ let n = 0;
     else world();
     camera(1);
     dawn();
-    if (!S.hints.decor) toast('Drag to move', 'icon:sofa'), (S.hints.decor = 1);
+    if (!S.hints.decor && o.table == null && !o.kit) decorTip('Drag to move', 'icon:sofa');
+    S.hints.decor = 1;
   }
   // back in the street in front of the door
   function outdoors() {
@@ -2792,7 +2900,7 @@ let n = 0;
     c.b = Town.body(c.look, ...Room.leave(Math.random() < 0.5));
     c.b.path = Room.comeIn(c.tb);
     c.gate = c.b.path.length;
-    if (mate) (c.pal = host), (host.pal = c);
+    if (mate) (c.pal = host), (host.pal = c), (host.held = 0);
     folk.push(c);
     return true;
   }
@@ -2928,8 +3036,18 @@ let n = 0;
     const perfect = plate.q === 2,
       quick = c.w < 17 ? 1 : c.w < 34 ? 0.6 : 0.15;
     if (!staff) flow = perfect ? Math.min(15, flow + 1) : flow >> 1;
-    let p = price(c.dish) * [1, 1.35, 1.9][plate.q] * plate.m * FAIR * (1 + 0.03 * flow) * (c.lucky ? 5 : 1);
-    p = Math.max(1, Math.round(p));
+    // Keep one itemised example, with the price as it was before mastery
+    // increased. Round cumulative amounts so that every line adds up.
+    const menuPrice = price(c.dish, false), base = Math.floor(menuPrice),
+      today = withOffers(c.dish, menuPrice),
+      food = today * [1, 1.35, 1.9][plate.q] * plate.m * FAIR,
+      p = Math.max(1, Math.round(food * (1 + 0.03 * flow) * (c.lucky ? 5 : 1)));
+    c.bill = {
+      id: c.dish, base, popular: popular(D[c.dish]), special: S.special === c.dish,
+      today: Math.round(today), food: Math.round(food), q: plate.q, chef: plate.m > 1, lucky: !!c.lucky,
+    };
+    if (S.dawn.n === (S.dawn.lost || 0)) S.dawn.byHand = 0;
+    if (!staff && Number.isInteger(S.dawn.byHand)) S.dawn.byHand++;
     c.st = 'eat';
     c.t = 0;
     c.happy = true;
@@ -2942,6 +3060,11 @@ let n = 0;
     S.dawn.n++;
     S.dawn.glad += c.visit;
     if (perfect) S.dawn.just++;
+    if (!staff) {
+      S.dawn.streak = perfect ? (S.dawn.streak || 0) + 1 : 0;
+      S.bestHand = Math.max(S.bestHand || 0, S.dawn.byHand || 0);
+      S.bestStreak = Math.max(S.bestStreak || 0, S.dawn.streak);
+    }
     served(c.dish);
     addXp(XP.serve + (perfect ? XP.perfect : 0));
     bump('serve');
@@ -3296,7 +3419,10 @@ let n = 0;
     c.pay = 0;
     if (filthy()) S.dawn.mess = (S.dawn.mess || 0) + Math.round(p * 0.12);
     run.tips = (run.tips || 0) + tip;
-    earn(p + (tip ? share(tip) : 0));
+    const mine = tip ? share(tip) : 0;
+    if (c.bill) S.dawn.lastBill = { ...c.bill, price: p, tip, mine };
+    if (Number.isFinite(S.dawn.dishSales)) S.dawn.dishSales += p;
+    earn(p + mine);
     leftCoins(c.b, p, tip, c.lucky, c.just);
     if (!c.at) return;
     Service.pay(...c.at, c.lucky ? 9 : c.gold ? 5 : 3, Service.tink);
@@ -3421,7 +3547,7 @@ let n = 0;
           }
         }
       } else if (['order', 'talk', 'cook'].includes(c.st)) {
-        c.w += dt;
+        c.w += dt * (Look.easy && !last ? 0.65 : 1);
         // Give the player first choice. A staffed cafe can take the order without a guessing bonus.
         if (c.st === 'talk' && c.w >= 15 && (Town.has('run') || Town.has('cook'))) {
           c.dish = SP[c.fav] && !S.batch[c.fav] ? onMenu()[0].id : c.fav;
@@ -3473,7 +3599,10 @@ let n = 0;
     for (const p of pans)
       if (p) {
         const was = panState(p);
-        p.t += dt;
+        // Give hand-played dishes a wider tap window. No extra wait
+        // after turning, and no change to the crew's cooking rhythm.
+        const extra = Look.easy && !p.chef && (was === 'cue' || was === 'gold' || was === 'brown');
+        p.t += extra ? dt * 0.45 : dt;
         if (p.flip !== undefined) p.flip += dt;
         const now = panState(p);
         if (now === was || p.chef) continue;
@@ -3626,8 +3755,24 @@ let n = 0;
     float(x + 30, y + 6, '♥ −' + n, '#cfd9e2', 20);
   }
   let hush = 0; // until somebody may speak up again
+  function rememberPair(exchange) {
+    (run.chats ||= []).push(exchange);
+    if (run.chats.length > 4) run.chats.shift();
+  }
+  const conversation = lines => '<section class="exchange">' + lines.map(([name, line]) =>
+    '<p><strong>' + esc(name) + '</strong> ' + esc(line) + '</p>').join('') + '</section>';
+  function friendChat(id) {
+    const past = S.guest.last[id];
+    if (!past || !Object.prototype.hasOwnProperty.call(GUESTS, past.to)) return '';
+    const title = '<i data-i="folk:' + past.to + ':40"></i>Last chatted with ' + esc(whoIs(past.to));
+    const pair = Gossip.read(S.guest, id);
+    if (!pair) return '<p>' + title + '</p>';
+    return '<details class="chats"><summary>' + title + '</summary>' +
+      conversation(pair.map(([who, line]) => [whoIs(who), line])) + '</details>';
+  }
   function gossip(dt) {
     if (S.total < 1 || run.shut) return;
+    Together.waitForPairs(dt, folk);
     hush -= dt;
     if (TableTalk.tick(dt)) return;
     if (hush > 0) return;
@@ -3650,7 +3795,7 @@ let n = 0;
         const talk = Gossip.talk(S.guest, p.who, q.who, S.total);
         if (!talk) continue;
         const [one, two] = talk[0][0] === p.who ? [p, q] : [q, p];
-        TableTalk.start(one, two, [talk[0][1], talk[1][1]]);
+        rememberPair(TableTalk.start(one, two, [talk[0][1], talk[1][1]]));
         hush = 16;
         return;
       }
@@ -3658,7 +3803,9 @@ let n = 0;
     const waiting = L.filter((c) => !c.sad && ['order', 'cook'].includes(c.st) && !Together.busy(c) && !c.pal);
     for (const a of waiting) for (const b of waiting) {
       if (a.id >= b.id || (a.who && b.who) || !Banter.near(a, b)) continue;
-      if (TableTalk.visit(a, b, S.total)) {
+      const exchange = TableTalk.visit(a, b, S.total);
+      if (exchange) {
+        rememberPair(exchange);
         hush = 21;
         return;
       }
@@ -3974,6 +4121,7 @@ let n = 0;
         // everything shines after a real day's work: a little extra, once a day
         const n = Math.round(avg() * 2);
         S.dawn.shone = 1;
+        S.dawn.cleanBonus = n;
         earn(n);
         toast(`Sparkling clean! +${num(n)}`, 'icon:star');
       }
@@ -4009,6 +4157,12 @@ let n = 0;
   const later = (secs, fn) => queue.push({ t: secs, fn });
   function tickSoon(dt) {
     nextGem(dt);
+    if (memoLeft > 0) {
+      const held = !!(sheetOn || talkOn || !$('card').hidden || phase === 'decor' || Photo.on || Bond.on?.k === 'song');
+      if (!held) memoLeft -= dt;
+      const hide = held || memoLeft <= 0;
+      if ($('memo').hidden !== hide) $('memo').hidden = hide;
+    }
     if (!queue.length) return;
     for (const l of queue) l.t -= dt;
     const due = queue.filter((l) => l.t <= 0);
@@ -4117,16 +4271,13 @@ let n = 0;
       nav();
     });
   }
-  let memoT = 0;
+  let memoLeft = 0;
   function memento(m, r) {
     const e = $('memo');
     e.innerHTML = `<i data-i="icon:m-${m.pic}:72"></i><p><b>From ${r.name}</b>${esc(m.memo)}</p>`;
     icons(e);
-    e.hidden = false;
-    const id = ++memoT;
-    later(Math.max(5, READ(m.memo) + 1.2), () => {
-      if (id === memoT) e.hidden = true;
-    });
+    memoLeft = Math.max(5, READ(m.memo) + 1.2);
+    e.hidden = !!(sheetOn || talkOn || !$('card').hidden || phase === 'decor' || Photo.on || Bond.on?.k === 'song');
   }
 
   /* ---------- end of day, festivals ---------- */
@@ -4165,7 +4316,8 @@ let n = 0;
     $('main').classList.toggle('call', k > 1);
     if (k <= drowsy) return;
     drowsy = k;
-    toast(SLEEPY[k - 1][1], 'icon:moon', 1);
+    const msg = bench && k === 2 ? 'Stand up when you’re ready for bed.' : SLEEPY[k - 1][1];
+    toast(msg, 'icon:moon', 1);
     emote(Town.you, 'sleep', 2.4);
   }
   const nightfall = () => (S.dayIn === DAYS_PER_SEASON - 1 && S.feast !== S.total ? festival() : evening());
@@ -4298,6 +4450,39 @@ let n = 0;
     const d = S.dawn, fed = d.n - (d.lost || 0);
     return [fed > 0 && d.glad / d.n >= 0.7, fed > 0 && d.just >= fed * 0.5, fed > 0 && !soil.length];
   }
+  function dayDetails(d, fed) {
+    const b = d.lastBill, rows = [],
+      amount = n => Math.round(n).toLocaleString('en'),
+      row = (label, n, cls = '') => rows.push(`<div class="${cls}"><span>${label}</span><b>${n}</b></div>`),
+      add = (label, n) => n && row(label, (n > 0 ? '+' : '') + amount(n));
+    if (b && D[b.id]) {
+      rows.push(`<h3>Last order · ${esc(D[b.id].name)}</h3>`);
+      row('Menu price', amount(b.base));
+      add([b.popular && 'Popular today', b.special && 'Daily special'].filter(Boolean).join(' + ') || 'Rounding', b.today - b.base);
+      add(['Service', b.q === 2 ? 'Just right' : b.q && 'Cooking', b.chef && 'Chef skill'].filter(Boolean).join(' + '), b.food - b.today);
+      add(b.lucky ? 'Lucky visit and streak' : 'Serving streak', b.price - b.food);
+      row('Dish', amount(b.price), 'sum');
+      if (b.tip) row(b.tip === b.mine ? 'Tip' : 'Your share of ' + amount(b.tip) + ' in tips', '+' + amount(b.mine));
+      row('You earned', amount(b.price + b.mine), 'sum');
+    }
+    const due = wageLines(d.crew).reduce((n, line) => n + line.n, 0);
+    rows.push('<h3>Today’s shift</h3>');
+    if (fed && Number.isInteger(d.byHand)) row('Served by you', `${d.byHand || 0} of ${fed}`);
+    if (S.bestHand && d.byHand === S.bestHand) row('Personal best · served by you', amount(S.bestHand));
+    if (S.bestStreak) row('Best “Just right” streak', amount(S.bestStreak));
+    const tips = d.tips?.you || 0, clean = d.cleanBonus || 0;
+    if (Number.isFinite(d.dishSales)) {
+      row('Dishes sold', amount(d.dishSales));
+      add('Your tips', tips);
+      add('Other earnings', run.coins - d.dishSales - tips - clean);
+    }
+    add('Sparkling clean', clean);
+    row('Earned today', amount(run.coins), 'sum');
+    if (S.best > 0) row('Previous best', amount(S.best));
+    if (due) row('Wages at bedtime', amount(due));
+    return `<details class="bill"><summary>Stars and earnings</summary><p>Serve at least one guest. Earn a star for each goal.</p>
+      <ul><li>Keep guests at least 70% happy on average.</li><li>Get “Just right” on half the dishes or more.</li><li>Leave the tables and floor clean.</li></ul>${rows.join('')}</details>`;
+  }
   function shutCard(won) {
     const D1 = S.dawn,
       fed = D1.n - (D1.lost || 0),
@@ -4306,13 +4491,14 @@ let n = 0;
       next = !fed
         ? 'Serve a guest to earn stars'
         : good > 2
-          ? 'A perfect day!'
+          ? D1.just === fed && !D1.lost ? 'A perfect day!' : 'Three stars! Well done!'
           : ['Next time: serve a little sooner', 'For “Just right”, tap blue, then gold.', 'Next time: wipe before you close'][won3.indexOf(false)],
       up = coveLevel() > (run.lv || 1),
       from = up ? 0 : clamp((run.xp - XP_TO[coveLevel()]) / LEVEL_XP(coveLevel()), 0, 1);
     card(`<div class="rate" aria-label="${good} of 3 stars">${['Happy guests', 'Good cooking', 'Clean cafe'].map((t, i) => `<div class="${won3[i] ? 'on' : ''}"><span class="${won3[i] ? 'on' : ''}" style="--i:${i}"><i data-i="icon:star:62"></i></span><b>${t}</b>${i === 1 && fed ? `<small>Just right: ${D1.just} of ${fed}</small>` : ''}</div>`).join('')}</div><p class="justs">${next}</p>
   <div class="stats"><div><i data-i="icon:coin:34"></i><b data-n="${run.coins}">${num(run.coins)}</b></div><div><i data-i="icon:tray:34"></i><b data-n="${run.served}">${run.served}</b></div><div><i data-i="icon:heart:34"></i><b data-n="${run.hearts}">${run.hearts}</b></div></div>
-  ${tipLine()}${D1.decorTips ? '<p class="decorTips">' + D1.admirers + (D1.admirers === 1 ? ' guest loved' : ' guests loved') + ' your décor · ' + num(D1.decorTips) + ' extra in tips</p>' : ''}<div class="lvl ${up ? 'up' : ''}"><b>${coveLevel()}</b>${`<div class="bar big"><i style="--from:${from * 100}%;width:${levelPart() * 100}%"></i></div>`}</div>
+  ${dayDetails(D1, fed)}${run.chats?.length ? '<details class="chats"><summary>Overheard in the cafe</summary>' + run.chats.map(conversation).join('') + '</details>' : ''}${tipLine()}${D1.decorTips ? '<p class="decorTips">' + D1.admirers + (D1.admirers === 1 ? ' guest loved' : ' guests loved') + ' your décor · ' + num(D1.decorTips) + ' extra in tips</p>' : ''}<div class="lvl ${up ? 'up' : ''}"><b>${coveLevel()}</b>${`<div class="bar big"><i style="--from:${from * 100}%;width:${levelPart() * 100}%"></i></div>`}</div>
+  ${clock < CLOSE * DAY_LEN ? '<p class="resumeLine">You can reopen today. Your totals carry over.</p>' : ''}
   ${winCard(won)}${S.boxes + S.gold ? boxBtn('id="box"') : ''}
   <button class="go" id="next">${clock < CLOSE * DAY_LEN ? 'Back to town' : 'Done'}</button>`);
     if (won) $('card').scrollTop = 1e4; // the next parcel lies under what the last one held: both are in sight
@@ -4396,6 +4582,14 @@ let n = 0;
     if (away || Nest.here(Town.you.x)) return go();
     doorway(1, 'home', go);
   }
+  // The estimate on closing and the payment at bedtime use the same shifts.
+  function wageLines(crew) {
+    const shifts = { ...crew };
+    for (const id of onShift('keep')) shifts[id] = 1;
+    return Object.keys(shifts).filter(id => S.staff[id] && STF[id]).map(id => ({
+      id, n: Math.round(wageOf(STF[id]) * Math.min(1, shifts[id] || 0)),
+    })).filter(line => line.n);
+  }
   // the day is looked back on; what it brought is in your purse already
   function takings() {
     const { pts, got, served, crew = {} } = S.dawn,
@@ -4417,15 +4611,8 @@ let n = 0;
       };
     // wages come out of the purse. What it cannot pay comes first out of what you earn next, so spending early saves nothing,
     // but never more than one evening's wages: nobody starts the day deep in debt
-    for (const id of onShift('keep')) crew[id] = 1;
-    let left = S.coins,
-      due = 0;
-    sum.crew = Object.keys(crew).filter((id) => S.staff[id]).map((id) => {
-      const n = Math.round(wageOf(STF[id]) * Math.min(1, crew[id] || 0));
-      due += n;
-      left -= n;
-      return { id, n };
-    }).filter((x) => x.n);
+    sum.crew = wageLines(crew);
+    const due = sum.crew.reduce((n, line) => n + line.n, 0), left = S.coins - due;
     S.owe = Math.min(due, S.owe + Math.max(0, -left));
     S.coins = Math.max(0, left);
     sum.owe = S.owe;
@@ -4464,7 +4651,7 @@ let n = 0;
   };
   const whoIs = (id) => (REG[id] || KEEPERS.find((k) => k.id === id)).name;
   const PAY = 0.5, // half of what data.js says: at full pay a cafe with helpers earned a quarter less than one without
-    wageOf = (s) => Math.round((PAY * s.wage * 1.25 ** Math.max(0, (S.staff[s.id] || s.skill) - s.skill)) / 5) * 5;
+    wageOf = (s, level = S.staff[s.id] || s.skill) => Math.round((PAY * s.wage * 1.25 ** Math.max(0, level - s.skill)) / 5) * 5;
   const newDayToast = () => toast(S.dayIn === DAYS_PER_SEASON - 1 ? `${SEASONS[S.season].fest} tonight!` : `${SEASONS[S.season].name} ${S.dayIn + 1}`, 'icon:' + (S.dayIn ? 'w-' + weather() : 's-' + S.season));
   // the same without the pictures, for tests
   function nextDay() {
@@ -4593,18 +4780,18 @@ let n = 0;
       ...(early && phase === 'morning' && mover() === 'burl' ? [{ t: 'Somebody’s outside!', i: 'icon:house', r: 'Look!', v: 0, now: 1, call: 1 }] : []),
       ...(first?.done ? [first] : []),
       ...(c ? [{ t: 'Fishing contest', i: 'icon:t-rod', r: c.mine ? `${c.mine} cm` : 'Today', v: Math.min(1, c.mine / c.R[0][1]), page: 'bait', now: 1 }] : []),
-      ...(S.pet && phase !== 'open' && !(fedNow() && sipNow()) ? [{ t: fedNow() ? `Water for ${pet().name}` : `Feed ${pet().name}`, i: 'pet:' + S.pet, r: 'Now', v: 0, now: 1, tend: 1 }] : []),
+      ...(S.pet && phase !== 'open' && !(fedNow() && sipNow()) ? [{ t: fedNow() ? `Water for ${pet().name}` : `Feed ${pet().name}`, i: 'pet:' + S.pet, r: fedNow() ? 'Water' : 'Feed', v: 0, now: 1, tend: 1 }] : []),
       ...(S.letter ? [{ t: `Letter for ${(REG[S.letter.to] || KEEPERS.find((k) => k.id === S.letter.to))?.name}`, i: 'gift:letter', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
-      ...(Study.done(S.study) ? [{ t: 'Something’s under the lid', i: 'icon:tray', r: 'Look!', v: 1, now: 1, page: 'menu' }] : []),
+      ...(Study.done(S.study) ? [{ t: 'Something’s under the lid', i: 'icon:tray', r: 'Ready', v: 1, now: 1, page: 'menu' }] : []),
       ...(first && !first.done ? [first] : []),
       ...(eclDay() && clock < NOON * DAY_LEN ? [{ t: 'Eclipse', i: 'icon:eclipse', r: 'Noon', v: 0, now: 1, page: 'set' }] : []),
       ...(stirs() ? [{ t: 'Something stirs in the bay', i: 'icon:shell', r: 'Look!', v: 0, now: 1, page: 'map' }] : []),
       ...(gigOn() ? [{ t: 'Rory’s concert', i: 'folk:rory', r: 'Now', v: 0, now: 1, page: 'map' }] : []),
       ...(Gran.at ? [{ t: 'Uncle Zak’s recipe', i: 'folk:gran', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
-      ...(S.finlo === 1 ? [{ t: 'Cook for Finlo', i: 'folk:finlo', r: 'New', v: 0, now: 1, cook: 1 }] : S.finlo === 2 && S.here.finlo ? [{ t: 'Meet Finlo by the quay', i: 'folk:finlo', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
+      ...(S.finlo === 1 ? [{ t: 'Cook for Finlo', i: 'folk:finlo', r: 'Serve', v: 0, now: 1, cook: 1 }] : S.finlo === 2 && S.here.finlo ? [{ t: 'Meet Finlo by the quay', i: 'folk:finlo', r: 'Quay', v: 0, now: 1, page: 'map' }] : []),
       { t: TASKS.find((x) => x.id === k.id).t, i: k.id === 'special' ? `food:${S.special}` : `icon:${JOB[k.id] || 'star'}`, v: k.v / k.n, r: `${k.v}/${k.n}` },
       ...((!b && masteryGoal().v >= 1) || (first && b?.id === 'table2') ? [] : [!b ? masteryGoal() : open(b) ? { ...buy(b.t, b.cost, b.page, b.i), shop: b.shop, id: b.id } : lvl(b.lv, b.t, b.i)]), // done is done
-      ...(!s && !b && coveLevel() === LEVEL_MAX ? [] : [!s ? (coveLevel() < LEVEL_MAX ? lvl(LEVEL_MAX, 'A cove in full bloom', 'icon:s-2') : masteryGoal()) : open(s.p) ? { ...buy(`${s.p.name} ${s.n + 1}/3`, s.cost, 'town', `icon:p-${s.p.id}`), id: s.p.id } : lvl(s.p.lv, s.p.name, `icon:p-${s.p.id}`)]), // the same line never twice
+      ...(!s && !b && coveLevel() === LEVEL_MAX ? [] : [!s ? (coveLevel() < LEVEL_MAX ? lvl(LEVEL_MAX, 'A cove in full bloom', 'icon:s-2') : masteryGoal()) : open(s.p) ? { ...buy(`${s.p.name} · stage ${s.n + 1}`, s.cost, 'town', `icon:p-${s.p.id}`), id: s.p.id } : lvl(s.p.lv, s.p.name, `icon:p-${s.p.id}`)]), // the same line never twice
     ];
   }
   function masteryGoal() {
@@ -4623,7 +4810,8 @@ let n = 0;
       q = t.getBoundingClientRect(),
       r = m.getBoundingClientRect();
     t.classList.add('sought');
-    if (q.bottom > r.bottom - 8) m.scrollTop += q.top - r.top - (r.height - q.height) / 2;
+    if (q.bottom > r.bottom - 8 || q.top < r.top)
+      m.scrollTop += Math.max(b.getBoundingClientRect().bottom - r.bottom + 12, q.top - r.top - (r.height - q.height) / 2);
   }
   // the one goal on the strip: something ready to buy, otherwise the job at hand
   const goalNow = () => {
@@ -4659,6 +4847,7 @@ let n = 0;
   function card(h) {
     const c = $('card');
     c.hidden = !h;
+    syncBehind();
     c.className = '';
     if (!h) c.innerHTML = '';
     else {
@@ -4727,10 +4916,10 @@ let n = 0;
       { id: 'out', text: 'Somebody’s outside!', when: () => free() && phase === 'morning' && S.total > 0 && mover() === 'burl' && Nest.here(Town.you.x), at: () => (near?.word === 'Go out' ? $('act') : World.project(Nest.OX, 0.3, Nest.D - 0.2)), done: () => !!S.here.burl },
       { id: 'shop', text: 'Burl’s workshop', when: () => free() && S.here.burl && S.total > 0 && !S.own.table2 && canPay(UPGRADES[0].cost) && !inside(Town.you.x), at: () => (near?.word === 'Workshop' ? $('act') : around({ x: World.PLACES.work[0], z: World.PLACES.work[1] + 1.6, y: World.y(World.PLACES.work[0], World.PLACES.work[1] + 2) }, 1) || [innerWidth / 2, innerHeight + 300]) /* behind you */, secs: 40, done: () => !!S.own.table2 },
       { id: 'stand', text: 'Tap the tables', when: () => free() && !sheetOn && !S.own.table2 && canPay(UPGRADES[0].cost) && Shops.here(Town.you.x) && Shops.id === 'work', at: () => { const s = Shops.stands.find((s) => s.id === 'tables'); return World.project(Shops.OX + s.x, 0.8, s.z); }, done: () => sheetOn && page === 'shelf' },
-      { id: 'table', text: 'Your second table', when: () => sheetOn && $('sheet').querySelector('[data-up=table2]:not(.no)'), at: () => $('sheet').querySelector('[data-up=table2]'), done: () => !!S.own.table2 },
+      { id: 'table', text: 'Your second table', when: () => sheetOn && !quote && $('sheet').querySelector('[data-up=table2]:not(.no)'), at: () => $('sheet').querySelector('[data-up=table2]'), done: () => !!S.own.table2 },
       { id: 'again', text: 'Open your cafe', when: () => free() && S.total === 1 && phase === 'morning' && S.own.table2, at: () => $('main'), done: () => phase === 'open' && S.total > 0 },
       { id: 'bed', text: 'Time for bed', when: () => free() && phase === 'evening' && !S.total, at: () => $('main'), done: () => !!Night.on || S.total > 0 },
-      { id: 'buy', text: () => (sheetOn ? '' : 'Something new!'), when: () => (free() || sheetOn) && phase !== 'open' && S.total > 0 && S.own.table2 && goalNow().done && (sheetOn || !$('toast').classList.contains('on')) && (!sheetOn || $('sheet').querySelector('main .buy:not(.no)')), at: () => (sheetOn ? $('sheet').querySelector('main .buy:not(.no)') : $('goal')), done: bought },
+      { id: 'buy', text: () => (sheetOn ? '' : 'Something new!'), when: () => !quote && (free() || sheetOn) && phase !== 'open' && S.total > 0 && S.own.table2 && goalNow().done && (sheetOn || !$('toast').classList.contains('on')) && (!sheetOn || $('sheet').querySelector('main .buy:not(.no)')), at: () => (sheetOn ? $('sheet').querySelector('main .buy:not(.no)') : $('goal')), done: bought },
       { id: 'meet', text: 'Say hello', secs: 14, when: () => free() && S.total > 0 && pal(), at: () => around(pal(), 1.2), done: () => S.chatted.length > 0 },
       { id: 'tree', text: 'Tap to shake', secs: 8, when: () => free() && near?.word === 'Shake', at: () => $('act') },
       { id: 'log', text: 'Tap to chop', secs: 8, when: () => free() && near?.word === 'Chop', at: () => $('act') },
@@ -4759,7 +4948,7 @@ let n = 0;
   function nextNews() {
     clearTimeout(newsT);
     if (!news.length) return;
-    if (phase === 'me' || Bond.on?.k === 'sit') return void (newsT = setTimeout(nextNews, 500)); // leave the mirror and time together clear
+    if (quote || phase === 'me' || Bond.on?.k === 'sit') return void (newsT = setTimeout(nextNews, 500)); // leave the mirror and time together clear
     const wait = Math.max(toastFor - (performance.now() - toastAt), $('memo').hidden && ($('catch').hidden || $('catch').className !== 'new') ? 0 : 500); // a friend's note is read first, too
     if (wait > 0) return void (newsT = setTimeout(nextNews, wait));
     toast(...news.shift());
@@ -4767,11 +4956,12 @@ let n = 0;
   }
   function toast(s, i, now) {
     const e = $('toast');
-    if (i && !now && !atOnce && (Bond.on?.k === 'sit' || performance.now() - toastAt < toastFor || !$('memo').hidden || (!$('catch').hidden && $('catch').className === 'new'))) {
+    if (i && !now && !atOnce && (quote || Bond.on?.k === 'sit' || performance.now() - toastAt < toastFor || !$('memo').hidden || (!$('catch').hidden && $('catch').className === 'new'))) {
       if (!news.some((n) => n[0] === s)) news.push([s, i]);
       if (news.length > 3) news.shift();
       return nextNews();
     }
+    delete e.dataset.placing;
     toastAt = performance.now();
     e.innerHTML = (i ? `<i data-i="${i}:34"></i>` : '') + `<span>${esc(s)}</span>`;
     icons(e);
@@ -4841,7 +5031,10 @@ let n = 0;
       e.innerHTML = `<i data-i="${o.i}:32"></i><span></span><b><u></u></b>`;
       icons(e);
     }
-    e.querySelector('span').textContent = o.r;
+    const word = o.done ? (o.page === 'menu' ? ({ tea: 'Tea', shell: 'Cakes', toast: 'Toast' })[o.id] || 'Dish' :
+      o.shop === 'work.tables' ? 'Table' : o.shop === 'work.stoves' ? (/^toaster/.test(o.id) ? 'Toast' : 'Kit') :
+      o.page === 'staff' ? 'Hire' : o.page === 'town' || o.shop === 'work.build' ? 'Build' : o.page === 'pets' ? 'Pets' : 'Shop') : o.r;
+    e.querySelector('span').textContent = word;
     e.querySelector('u').style.width = clamp(o.v, 0, 1) * 100 + '%';
   }
   function showFlow() {
@@ -4854,6 +5047,24 @@ let n = 0;
     icons(e);
   }
   // the bag: four pages and nothing else, each from the day it is of use. Recipes and staff belong to the Cafe button.
+  function almanac(i) {
+    // On festival night the save can already point to tomorrow.
+    const se = S.paintSeason ?? S.season,
+      now = S.paintSeason == null ? S.dayIn : (S.dayIn || DAYS_PER_SEASON) - 1,
+      season = SEASONS[se], day = i ?? now,
+      fest = day === DAYS_PER_SEASON - 1,
+      fishing = day === CONTEST_DAY && S.finlo > 2,
+      concert = gigDay(day), eclipse = Eclipse.day(se, day),
+      sky = day >= now && day < now + 7 ? WEATHER_BY_SEASON[se][day] : null,
+      events = [fest && season.fest, fishing && 'Fishing contest', concert && 'Concert night', eclipse && 'Solar eclipse at noon'].filter(Boolean),
+      pic = fest ? 'star' : fishing ? 'fish' : eclipse ? 'eclipse' : concert ? 'emo-note' : sky && 'w-' + sky,
+      headline = [season.name + ' ' + (day + 1), day === now && 'Today', ...events].filter(Boolean).join(' · '),
+      plan = day < now ? '' : [fest && 'Join the celebration after closing.', fishing && 'Cast a line at the quay. Your longest catch counts.', concert && 'Visit the garden stage in the evening.', eclipse && 'Watch the sky outside.'].filter(Boolean).join(' '),
+      detail = (sky ? WEATHER[sky].name + '. ' + WEATHER[sky].tip + ' ' : '') + (plan || (sky ? '' : day < now ? 'Earlier this season' : 'The forecast covers the next seven days.')),
+      note = '<b>' + headline + '</b><small>' + detail + '</small>';
+    return { se, now, day, season, fest, events, pic, headline, note };
+  }
+
   const BAG = [['map', 'Map', 'icon:map'], ['town', 'Projects', 'icon:t-axe'], ['pals', 'Friends', 'icon:emo-heart'], ['set', 'Calendar', 'icon:cal']],
     // everything else is where it belongs: at your cafe's door, and in your house
     inBagNow = () => BAG.filter(([k]) => S.vet || k === 'map' || (k === 'town' ? coveLevel() > 3 : S.total > 0)),
@@ -4874,6 +5085,7 @@ let n = 0;
   };
   // in the evening the big button is for bed; the pages of the cafe stay one tap away beside it
   $('cafeBtn').onclick = () => {
+    if (serviceCard()) return;
     Sound.play('tap');
     if (bench) stand();
     sheet(lastCafe);
@@ -4908,10 +5120,10 @@ let n = 0;
       word = phase === 'evening' ? 'Bed' : phase === 'open' ? 'Close' : 'Cafe',
       news = !!dot.menu || (!!dot.staff && staffUp());
     m.classList.toggle('dot', word === 'Cafe' && S.total > 0 && news);
-    $('cafeBtn').hidden = word === 'Cafe';
+    $('cafeBtn').hidden = word === 'Cafe' || serviceCard();
     $('cafeBtn').classList.toggle('corner', word === 'Close');
     $('cafeBtn').classList.toggle('dot', news);
-    m.hidden = Eclipse.on ? true : phase === 'open' ? !!run.closing : $('nav').hidden;
+    m.hidden = Eclipse.on ? true : phase === 'open' ? !!run.closing || serviceCard() : $('nav').hidden;
     $('deco').hidden = $('nav').hidden || phase === 'open' || !Town.you || !Nest.here(Town.you.x);
     $('deco').classList.toggle('dot', !S.saw.deco);
     $('sweep').hidden = !S.metal.got || $('nav').hidden || phase === 'open' || phase === 'decor' || !Town.you || inside(Town.you.x);
@@ -5240,10 +5452,10 @@ let n = 0;
     return jumps(L) + L.map(([t, , T]) => `<h3 class="sec" id="to-${t}">${t}</h3>${box(T, 'three')}`).join('') + toShop('cot2', 'Paint shop', 'wall:rose');
   };
   // four dishes at most are served: put one on, take one off, or swap
-  let swapIn = null;
-  const recipeTiles = (t, L, f) => (L.length ? `<h3 class="sec">${t}</h3><div class="tiles">${L.map(f).join('')}</div>` : '');
+  let swapIn = null, inspecting = null;
+  const recipeTiles = (t, L, f) => (L.length ? `<h3 class="sec" ${t === 'Your recipes' ? 'data-mine' : ''}>${t}${t === 'New recipes' ? '<button class="mineLink" data-my-recipes>Your recipes ↓</button>' : ''}</h3><div class="tiles">${L.map(f).join('')}</div>` : '');
   // a recipe that nothing of yours could make: where to find what does
-  const kitFirst = (d) => `<small>Made with ${/^[aeio]/.test(kitWord(d.id)) ? 'an' : 'a'} ${kitWord(d.id)}</small>` + (shown2('cafe') ? useBtn('data-shop="work.stoves"', 'See the shop') : '<span class="lock">Soon in the shop</span>');
+  const kitFirst = (d) => `<small>Made with ${/^[aeio]/.test(kitWord(d.id)) ? 'an' : 'a'} ${kitWord(d.id)}</small>` + (shown2('cafe') ? useBtn(`data-shop="work.stoves" data-seek="${nextKits().find(u => u.kit === kitOf(d.id))?.id || ''}"`, 'See the shop') : '<span class="lock">Soon in the shop</span>');
   // on the recipe page: this season's specials with what they take, then everything you have gathered and what it is good for
   function specialTiles() {
     if (S.total < 2) return '';
@@ -5311,6 +5523,118 @@ let n = 0;
       s = inside(y.x) && STOPS.find((s) => s.id === (Nest.here(y.x) ? 'home' : Shops.id));
     return s ? { x: s.at[0], z: s.at[1] } : y;
   };
+  function levelBook() {
+    const l = coveLevel(), exact = n => Math.floor(n || 0).toLocaleString('en'),
+      next = l === LEVEL_MAX ? 'Top level' : `${exact(Math.ceil(XP_TO[l + 1] - S.xp))} points to level ${l + 1}`,
+      found = Object.keys(S.finds).length,
+      count = S.boxes + S.gold,
+      record = (label, n) => `<li><span>${label}</span><b>${n}</b></li>`;
+    return `<details class="ledger"><summary><i data-i="icon:coin:24"></i><b>${exact(S.coins)}</b><span>${next}</span></summary>
+      <p>Earn ${XP.serve} points per dish, plus ${XP.perfect} for “Just right”. Collecting, making friends and finishing goals all count.</p>
+      <ul>${record('Guests served', exact(S.served))}${record('Your “Just right” dishes', exact(S.perfect))}
+        ${S.best ? record('Best day', exact(S.best) + ' coins') : ''}
+        ${S.bestHand ? record('Most served by you in a day', exact(S.bestHand)) : ''}
+        ${S.bestStreak ? record('Your longest streak', exact(S.bestStreak)) : ''}
+        ${record('Recipes', owned().length)}
+        ${found ? record('Seasonal finds', found + ' / ' + FINDS.length) : ''}
+        ${Object.keys(S.fish).length ? record('Fish caught', Object.keys(S.fish).length + ' kinds') : ''}
+        ${Object.keys(S.gems).length ? record('Treasures', Object.keys(S.gems).length) : ''}
+      </ul></details>
+      ${count > 0 ? `<button class="getParcels" data-page="today"><i data-i="icon:parcel:32"></i>${count} unopened ${count===1?'parcel':'parcels'} <b aria-hidden="true">›</b></button>` : ''}`;
+  }
+  function cookingHelp() {
+    return `<details class="cookHelp"><summary><span>Menu · base prices</span><b>How to cook</b></summary>
+      <div><i data-i="food:coffee:42"></i><p><b>Start</b> Tap the dish above your guest.</p></div>
+      <div><b class="blue">↻</b><p><b>Tap blue</b> Tap the hand or the curved arrow over the pan.</p></div>
+      <div><b class="gold">↑</b><p><b>Lift on gold</b> Tap the up arrow, then your guest. Blue and gold together earn “Just right”.</p></div>
+      <div><i data-i="icon:sponge:40"></i><p><b>Make room</b> Tap the sponge to clean up.</p></div>
+      <button class="aim" data-opt="easy" data-coach aria-pressed="${optOn('easy')}"><i data-i="icon:tray:38"></i><span><h3>Extra time</h3></span><b>${Look.easy ? 'On' : 'Off'}</b></button>
+    </details>`;
+  }
+  const taleWords = lines => lines.map(l => '<p>' + esc(l) + '</p>').join('');
+  function storyShelf() {
+    const read = Object.values(Tomorrow.BY).filter(q => S.next?.heard?.[q.who]);
+    if (!read.length) return '';
+    return `<details class="letterBox"><summary><i data-i="gift:letter:36"></i>Bedtime letters · ${read.length}</summary>
+      ${read.map(q => `<details class="readStory"><summary><i data-i="folk:${q.who}:48"></i><span>${esc(q.name)}<small>${esc(whoIs(q.who))}</small></span></summary>${taleWords([...q.tell,...q.end])}</details>`).join('')}</details>`;
+  }
+
+  // Keep the actual button and the scroll position behind a short quote.
+  // Only a second, deliberate press passes through the normal payment path.
+  let quote = null, staffOrder = null;
+  const exact = n => Math.round(n).toLocaleString('en');
+  const effectOf = p => {
+    const pct = Number((100 * p.each).toFixed(1));
+    return ({
+      coins: '+' + pct + '% meal bonus', guests: pct + '% less base time between arrivals',
+      xp: '+' + pct + '% level points', easy: '+' + (p.each * 2).toFixed(2) + ' seconds to collect a perfect dish',
+      lucky: '+' + pct + ' percentage points for lucky guests'
+    })[p.bonus] || 'About one extra ' + ({ ground: 'wild find', fruit: 'fruit', fish: 'fish' })[p.bonus] + ' every three times';
+  };
+  function previewOf(b) {
+    const { train, build, up, seat } = b.dataset;
+    if (seat) {
+      const x = SEATS.find(x => x.n === +seat), m = x && biggerNow(x);
+      if (!m || m.i !== +b.dataset.nth) return;
+      return { title: x.name, pic: 'seats:' + seat + '.' + S.tset + '.' + S.cset + ':116', cost: m.cost, action: 'Buy',
+        note: seat + ' seats for your cafe', detail: 'You keep the table even if you undo a move.' };
+    }
+    if (train) {
+      const s = STF[train], n = S.staff[train];
+      if (!n || n >= 5 || !working(train)) return;
+      const change = ROLES[s.role][2], rest = s.role !== 'keep' && (n === 1 || n > 2) ? ' · fewer breaks' : '';
+      return { title: 'Train ' + s.name, pic: 'staff:' + train + ':100', cost: trainCost(s), action: 'Train',
+        note: 'Skill ' + n + ' → ' + (n + 1) + ' · ' + change + rest, detail: 'Daily pay ' + exact(wageOf(s)) + ' → ' + exact(wageOf(s, n + 1)) + ' coins' };
+    }
+    if (build && page !== 'site') {
+      const p = PROJECT[build], n = S.town[build] || 0;
+      if (n >= 3) return;
+      return { title: p.name, pic: 'site:' + p.id + (n + 1) + ':190', cost: p.stages[n], action: 'Build',
+        note: 'Stage ' + (n + 1) + ' of 3', detail: effectOf(p) };
+    }
+    if (up && !S.own[up]) {
+      const u = UPGRADES.find(x => x.id === up);
+      if (!u) return;
+      return { title: u.name, pic: u.table ? 'seats:1.' + S.tset + '.' + S.cset + ':116' : 'icon:u-' + up + ':104', cost: u.cost, action: 'Buy',
+        note: u.table ? (u.out ? 'A table for the terrace' : 'One more table in your cafe') : u.note || 'Cafe upgrade',
+        detail: u.table ? 'You keep the table even if you undo a move.' : u.kit ? 'Recipes are researched separately.' : '' };
+    }
+  }
+  function clearQuote(focus = false) {
+    if (!quote) return;
+    const { box, panel, target } = quote;
+    quote = null;
+    box.remove();
+    panel.inert = false;
+    if (focus && target.isConnected) target.focus({ preventScroll: true });
+  }
+  function checkCost(target, info) {
+    const e = $('sheet'), panel = e.firstElementChild, box = document.createElement('section');
+    box.id = 'checkCost';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-labelledby', 'billTitle');
+    const price = parts(info.cost).find(([k]) => k === 'coins')?.[1] || 0;
+    box.innerHTML = `<article><h2 id="billTitle">${esc(info.title)}</h2><i data-i="${info.pic}"></i>
+      <p>${esc(info.note)}</p>${info.detail ? '<b>' + esc(info.detail) + '</b>' : ''}
+      <p class="balance">Purse · ${exact(S.coins)} → ${exact(S.coins - price)} coins</p>
+      <div>${useBtn('data-back', 'Back')}${buyBtn(info.cost, 'data-accept', info.action + ' ')}</div></article>`;
+    panel.inert = true;
+    e.append(box);
+    icons(box);
+    quote = { target, panel, box, at: performance.now(), key: JSON.stringify([info, parts(info.cost)]) };
+    box.onkeydown = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); clearQuote(true); } };
+    box.querySelector('[data-back]').focus({ preventScroll: true });
+    $('guide').hidden = true;
+    $('toast').classList.remove('on');
+    Sound.play('tap');
+  }
+  function staffCards() {
+    const cards = soon(STAFF, 2, s => S.staff[s.id]);
+    staffOrder ||= cards.map(s => s.id);
+    for (const s of cards) if (!staffOrder.includes(s.id)) staffOrder.push(s.id);
+    return cards.sort((a,b) => staffOrder.indexOf(a.id) - staffOrder.indexOf(b.id));
+  }
   const PAGES = {
     map: () => [
       'Town',
@@ -5321,11 +5645,14 @@ let n = 0;
       }).join('')}${faces().map((q) => {
         const [x, y] = onMap(...q.at);
         return `<button data-face="${q.id}" class="face${q.pic ? ' glint' : ''}${q.big ? ' big' : ''}" aria-label="${q.name}" style="left:${x * 100}%;top:${q.up ? `calc(${y * 100}% - 26px)` : y * 100 + '%'}">${q.pic ? `<i data-i="${q.pic}"></i>` : ''}${q.big ? `<span>${q.name}</span>` : ''}</button>`;
+      }).join('')}${[['beach', -7, -33, 'Island · visit the beach'], ['quay', 6, -33.5, 'Boat · visit the quay']].map(([id,x,z,label]) => {
+        const [u, v] = onMap(x,z);
+        return `<button data-water="${id}" aria-label="${label}" style="left:${u * 100}%;top:${v * 100}%"></button>`;
       }).join('')}</div>`,
     ],
     goals: () => [
       `Cove level ${coveLevel()}`,
-      barOf(levelPart(), 'big') +
+      barOf(levelPart(), 'big') + levelBook() +
         goals()
           .map((o) => `<button class="aim ${o.done ? 'done' : ''}" ${o.tend ? 'data-tend' : o.cook && phase === 'morning' ? 'data-cook' : o.shop ? `data-shop="${o.shop}"` : o.page ? `data-page="${o.page}"` : 'data-shut'}${o.id ? ` data-seek="${o.id}"` : ''}><i data-i="${o.i}:52"></i><span><h3>${o.t}</h3>${barOf(o.v)}</span><b>${o.r}</b></button>`)
           .join('') +
@@ -5345,14 +5672,14 @@ let n = 0;
     site: (id) => {
       const p = PROJECTS.find((p) => p.id === id),
         n = Math.min(2, S.town[id] || 0);
-      return [p.name, `<i data-i="site:${id}${n + 1}:300"></i>${dots(n, 3)}<small>${PERK[p.bonus]}</small>${buyBtn(p.stages[n], `data-build="${id}"`, canPay(p.stages[n]) ? 'Build ' : '')}`];
+      return [p.name, `<i data-i="site:${id}${n + 1}:300"></i>${dots(n, 3)}<small>Stage ${n + 1} of 3 · ${effectOf(p)}</small>${buyBtn(p.stages[n], `data-build="${id}"`, canPay(p.stages[n]) ? 'Build ' : '')}`];
     },
     menu: () => [
       'Recipes',
-      `<h3 class="sec">${swapIn ? `Swap which one for ${D[swapIn].name}?` : 'Today’s menu'}</h3><div class="pick four menu${swapIn ? ' swap' : ''}">${Array.from({ length: MENU_MAX }, (_, i) => {
+      `${swapIn ? `<h3 class="sec">Swap which one for ${D[swapIn].name}?<button class="mineLink" data-stop-swap>Cancel</button></h3>` : cookingHelp()}<div class="pick four menu${swapIn ? ' swap' : ''}">${Array.from({ length: MENU_MAX }, (_, i) => {
         const d = D[S.menu[i]];
-        return d ? `<button data-unserve="${d.id}" aria-label="${swapIn ? 'Swap' : 'Take off'}: ${d.name}"><i data-i="food:${d.id}:66"></i><span><i data-i="icon:coin:18"></i>${num(price(d.id, false))}</span></button>` : `<button ${swapIn ? 'disabled' : 'data-fill'} aria-label="Add a dish"><b>+</b></button>`;
-      }).join('')}</div>${studyRow()}${recipeTiles('New recipes', soon(DISHES.filter((d) => !S.dish[d.id] && d.id !== S.study?.id && (knows(d) || S.here[d.need])), 2), (d) => tile(`food:${d.id}:100`, d.name, open(d) ? `<span class="worth"><small>Sells for</small><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${!S.study && hasKit(d.id) ? `<small class="clock">Takes ${Study.words(Study.ms(S.studied))}</small>` : ''}` : '', open(d) && !hasKit(d.id) ? kitFirst(d) : S.study && open(d) ? '<span class="lock">One at a time</span>' : offer(d, `data-learn="${d.id}"`), open(d) ? '' : 'locked'))}${recipeTiles(
+        return d ? `<button data-unserve="${d.id}" ${swapIn ? '' : `aria-expanded="${inspecting === d.id}"`} aria-label="${swapIn ? 'Swap' : 'Details'}: ${d.name}"><i data-i="food:${d.id}:66"></i><span><i data-i="icon:coin:18"></i>${num(price(d.id, false))}</span></button>` : `<button ${swapIn ? 'disabled' : 'data-fill'} aria-label="Add a dish"><b>+</b></button>`;
+      }).join('')}</div>${inspecting && S.menu.includes(inspecting) && !swapIn ? `<div class="inspectDish"><span><b>${esc(D[inspecting].name)}</b><small>${num(Math.round(price(inspecting)))} coins today</small></span>${S.menu.length > 1 ? `<button data-remove-dish="${inspecting}">Take off</button>` : '<small>Keep one dish on</small>'}</div>` : ''}${studyRow()}${recipeTiles('New recipes', soon(DISHES.filter((d) => !S.dish[d.id] && d.id !== S.study?.id && (knows(d) || S.here[d.need])), 2), (d) => tile(`food:${d.id}:100`, d.name, open(d) ? `<span class="worth"><small>Base price</small><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${!S.study && hasKit(d.id) ? `<small class="clock">Takes ${Study.words(Study.ms(S.studied))}</small>` : ''}` : '', open(d) && !hasKit(d.id) ? kitFirst(d) : S.study && open(d) ? '<span class="lock">One at a time</span>' : offer(d, `data-learn="${d.id}"`), open(d) ? '' : 'locked'))}${recipeTiles(
         'Your recipes',
         DISHES.filter((d) => S.dish[d.id]).reverse(),
         (d) => {
@@ -5378,7 +5705,7 @@ let n = 0;
     // your own house: what is on the shelves, walls and floors (whatever you own for the cafe is yours here too)
     home: () => [
       'Your home',
-      `${Nest.here(Town.you?.x) ? '' : '<button class="go" data-go="home">Go home</button>'}<h3 class="sec"><i data-i="icon:gem:26"></i>Treasures <em>${Object.keys(S.gems).length}</em></h3>${Nest.here(Town.you?.x) ? `<p class="none">${KEEP}.</p>` : ''}${Object.keys(S.gems).length ? box(Object.keys(S.gems).filter((id) => Treasure.BY[id]).reverse().map((id) => tile(`gem:${id}:84`, Treasure.BY[id].name, '')), 'three') : '<p class="none">Nothing yet. They turn up where you least expect them.</p>'}<h3 class="sec">Places to look</h3>${TREASURE_SETS.map((s) => `<div class="aim set"><i data-i="${s.pic}:40"></i><span><h3>${s.how}</h3></span>${haveOf(s.id) === gemsOf(s.id).length ? '<b>All found!</b>' : ''}</div>`).join('')}${roomBtn}`,
+      `${Nest.here(Town.you?.x) ? '' : '<button class="go" data-go="home">Go home</button>'}${storyShelf()}<h3 class="sec"><i data-i="icon:gem:26"></i>Treasures <em>${Object.keys(S.gems).length}</em></h3>${Nest.here(Town.you?.x) ? `<p class="none">${KEEP}.</p>` : ''}${Object.keys(S.gems).length ? box(Object.keys(S.gems).filter((id) => Treasure.BY[id]).reverse().map((id) => tile(`gem:${id}:84`, Treasure.BY[id].name, '')), 'three') : '<p class="none">Nothing yet. They turn up where you least expect them.</p>'}<h3 class="sec">Places to look</h3>${TREASURE_SETS.map((s) => `<div class="aim set"><i data-i="${s.pic}:40"></i><span><h3>${s.how}</h3></span>${haveOf(s.id) === gemsOf(s.id).length ? '<b>All found!</b>' : ''}</div>`).join('')}${roomBtn}`,
     ],
     // decorating at home: what can still be had, and what the walls and the floor may look like
     house: () => ['For your house', `<div class="row">${toShop('work.house', 'Furniture', 'decor:hbed')}${toShop('cot2', 'Decor shop', 'decor:armchair')}</div>` + groups(SORTS.all, [...HOMEWARE.filter((x) => !x.lv || S.things[x.id]), ...DECOR.filter((x) => S.things[x.id])], (x) => tile(`decor:${x.id}:84`, x.name, S.decor.some((p) => p.id === x.id) ? '<small>In the cafe</small>' : ''), 'three')],
@@ -5398,8 +5725,12 @@ let n = 0;
     ],
     pets: () => ['Pets', toShop('cot1.pets', 'Pet shop', 'pet:pup') + (S.pet ? box(PETS.filter((p) => S.pets[p.id]).map(GOODS.pet)) : '<p class="none">No pets yet</p>')],
     // what your pets have: food, toys, clothes and beds
-    petshop: () => {
+    petshop: (arg) => {
       const c = S.care;
+      if (arg === 'dress') return [
+        'Pet clothes',
+        `<div data-wardrobe>${toShop('cot1.hats', 'Pet clothes', 'care:pbow')}${part(PETS.find(p => p.id === S.pet)?.name || 'Clothes', PET_WEAR.filter(x => c.wear[x.id]).map(GOODS.care('wear')), 'three')}</div>`,
+      ];
       return [
         'Pet things',
         toShop('cot1.food', 'Pet shop', 'care:kib') +
@@ -5411,7 +5742,7 @@ let n = 0;
     },
     staff: () => [
       'Staff',
-      `${shiftLine()}<div class="tiles">${soon(STAFF, 2, (s) => S.staff[s.id])
+      `${staffUp() ? shiftLine() : '<p class="none">Help wanted! Hire your first helper at level 5.</p>'}<div class="tiles">${staffCards()
         .map((s) => {
           const k = S.staff[s.id],
             on = !!k && working(s.id);
@@ -5432,8 +5763,8 @@ let n = 0;
         const k = S.told[id] || 0;
         return [
           r.name,
-          `<div class="pal"><i data-i="folk:${id}:128"></i><div><h2>${r.name}</h2><small>${r.role}</small><span class="fav"><i data-i="icon:heart:26"></i><i data-i="food:${r.fav}:52"></i></span></div></div><div class="facts"><p><i data-i="${BONDS[id].item ? 'icon:' + itemPic(BONDS[id].item, S.season) : w0(BONDS[id])}:40"></i>${BONDS[id].tip}</p><p><i data-i="icon:star:40"></i>${PERK[BONDS[id].bonus]}, stronger with every heart</p>${S.met[id] ? `<p><i data-i="icon:cup:40"></i>Often comes in at about ${hourOf(id)}</p>${S.guest.last[id] ? `<p><i data-i="folk:${S.guest.last[id].to}:40"></i>Last chatted with ${esc(whoIs(S.guest.last[id].to))}</p>` : ''}` : ''}${Object.keys(bondOf(id).knows).length ? `<p class="knows">${PRESENTS.filter((g) => g.id in S.bond[id].knows).map((g) => `<span><i data-i="gift:${g.id}:44"></i>${tasteOf(S.bond[id].knows[g.id])}</span>`).join('')}</p>` : ''}</div><div class="tiles">${r.ch
-            .map((c, i) => (i < k ? `<div class="tile"><i data-i="icon:m-${c.pic}:76"></i><p>${esc(c.memo)}</p></div>` : `<div class="tile empty"><i data-i="icon:heart:34"></i>${i === k ? barOf((S.pts[id] || 0) / STEPS[k]) + (storyDue(r) ? '<small class="due">Go and say hi!</small>' : '') : ''}</div>`))
+          `<div class="pal"><i data-i="folk:${id}:128"></i><div><h2>${r.name}</h2><small>${r.role}</small><span class="fav"><i data-i="icon:heart:26"></i><i data-i="food:${r.fav}:52"></i></span></div></div><div class="facts"><p><i data-i="${BONDS[id].item ? 'icon:' + itemPic(BONDS[id].item, S.season) : w0(BONDS[id])}:40"></i>${BONDS[id].tip}</p><p><i data-i="icon:star:40"></i>${PERK[BONDS[id].bonus]}, stronger with every heart</p>${S.met[id] ? `<p><i data-i="icon:cup:40"></i>Often comes in at about ${hourOf(id)}</p>${friendChat(id)}` : ''}${Object.keys(bondOf(id).knows).length ? `<p class="knows">${PRESENTS.filter((g) => g.id in S.bond[id].knows).map((g) => `<span><i data-i="gift:${g.id}:44"></i>${tasteOf(S.bond[id].knows[g.id])}</span>`).join('')}</p>` : ''}</div><div class="tiles">${r.ch
+            .map((c, i) => (i < k ? `<div class="tile"><i data-i="icon:m-${c.pic}:76"></i><p>${esc(c.memo)}</p></div>` : `<div class="tile empty"><i data-i="icon:heart:34"></i>${i === k ? barOf((S.pts[id] || 0) / STEPS[k]) + (storyDue(r) ? `<button class="buy" data-face="${id}">Say hi!</button>` : '') : ''}</div>`))
             .join('')}</div>`,
         ];
       }
@@ -5468,35 +5799,30 @@ let n = 0;
         face = (g) => `icon:${g.k === 'coins' ? 'coin' : g.k === 'find' ? 'star' : 'parcel'}`;
       return [
         'Gifts',
-        `${winCard(won)}<div class="tiles">${tile('icon:parcel:92', 'Parcels', '', box ? `<button class="buy" data-box>Open ${box}</button>` : '<span class="lock">None left</span>', S.gold ? 'on' : '')}${tile(face(GIFTS[n]) + ':92', 'Tide gift', '', due ? '<button class="buy" data-gift>Collect</button>' : '<span class="lock">Tomorrow</span>')}</div>${box && whyList() ? `<h3 class="sec">What you earned them for</h3><ul class="why">${whyList()}</ul>` : ''}
+        `${winCard(won)}<div class="tiles">${tile('icon:parcel:92', 'Parcels', '', box ? `<button class="buy" data-box>Open ${box}</button>` : '<span class="lock">None left</span>', S.gold ? 'on' : '')}${tile(face(GIFTS[n]) + ':92', 'Tide gift', '', due ? '<button class="buy" data-gift>Collect</button>' : '<span class="lock">Next real day</span>')}</div>${box && whyList() ? `<h3 class="sec">What you earned them for</h3><ul class="why">${whyList()}</ul>` : ''}
         <div class="gift">${GIFTS.map((g, i) => `<div class="${i < n ? 'got' : i === n && due ? 'now' : ''}"><i data-i="${face(g)}:${i === 6 ? 32 : 26}"></i>${i + 1}</div>`).join('')}</div>${far()}`,
       ];
     },
-    set: () => [
-      SEASONS[S.paintSeason ?? S.season].name,
-      `<div class="cal"><div class="days">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((c) => `<b>${c}</b>`).join('')}</div><div class="grid">${Array.from({ length: DAYS_PER_SEASON }, (_, i) => {
-        const now = S.paintSeason != null ? (S.dayIn || DAYS_PER_SEASON) - 1 : S.dayIn,
-          k = i < now ? 'past' : i === now ? 'today' : '',
-          fest = i === DAYS_PER_SEASON - 1,
-          comp = i === CONTEST_DAY && S.finlo > 2,
-          song = gigDay(i),
-          ecl = Eclipse.day(S.paintSeason ?? S.season, i);
-        return `<div class="${k}${fest ? ' fest' : comp || song || ecl ? ' comp' : ''}" aria-label="Day ${i + 1}${i === now ? ', today' : ''}${fest ? ', ' + SEASONS[S.season].fest : ''}"><span>${i + 1}</span>${fest ? '<i data-i="icon:star:30"></i>' : comp ? '<i data-i="icon:fish:30"></i>' : ecl ? '<i data-i="icon:eclipse:30"></i>' : song ? '<i data-i="icon:emo-note:30"></i>' : i >= now && i < now + 7 ? `<i data-i="icon:w-${WEATHER_BY_SEASON[S.paintSeason ?? S.season][i]}:28"></i>` : ''}</div>`;
-      }).join('')}</div><p><i data-i="icon:star:24"></i>${SEASONS[S.paintSeason ?? S.season].fest}<em>Year ${S.year + 1}</em></p>${S.finlo > 2 ? '<p><i data-i="icon:fish:24"></i>Fishing contest</p>' : ''}${gigDay(GIG_DAY) ? '<p><i data-i="icon:emo-note:24"></i>Concert night</p>' : ''}${Eclipse.day(S.paintSeason ?? S.season, Eclipse.DAY) ? '<p><i data-i="icon:eclipse:24"></i>Solar eclipse, at noon</p>' : ''}</div>
-      <button class="aim" data-page="opt"><i data-i="icon:cog:44"></i><span><h3>Settings</h3></span><b>Sound, text, copies</b></button>`,
-    ],
+    set: () => {
+      const { se, season, now, note } = almanac(), next = SEASONS[(se + 1) % SEASONS.length],
+        year = S.year + 1 - (S.paintSeason === SEASONS.length - 1 && S.season === 0 ? 1 : 0);
+      return [season.name,
+        `<div class="cal"><div class="dayInfo" role="status">${note}</div><div class="days">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((c) => '<b>' + c + '</b>').join('')}</div><div class="grid">${Array.from({ length: DAYS_PER_SEASON }, (_, i) => {
+          const { fest, events, pic, headline } = almanac(i);
+          return `<button data-date="${i}" class="${i < now ? 'past' : i === now ? 'today' : ''}${fest ? ' fest' : events.length ? ' comp' : ''}" aria-label="${esc(headline)}" aria-pressed="${i === now}"><span>${i + 1}</span>${pic ? '<i data-i="icon:' + pic + ':28"></i>' : ''}</button>`;
+        }).join('')}</div><p><i data-i="icon:star:24"></i>${season.fest} · ${season.name} ${DAYS_PER_SEASON}</p><p><i data-i="icon:s-${(se + 1) % SEASONS.length}:24"></i>${next.name} starts after ${season.name} ${DAYS_PER_SEASON}.<em>Year ${year}</em></p>
+        ${S.finlo > 2 ? '<p><i data-i="icon:fish:24"></i>Fishing contest</p>' : ''}${gigDay(GIG_DAY) ? '<p><i data-i="icon:emo-note:24"></i>Concert night</p>' : ''}${Eclipse.day(se, Eclipse.DAY) ? '<p><i data-i="icon:eclipse:24"></i>Solar eclipse at noon</p>' : ''}</div>`,
+      ];
+    },
     opt: () => [
       'Settings',
-      `<div class="opts">${[['music', 'Music', 'icon:emo-note'], ['fx', 'Sounds', 'icon:sound']]
-        .map(([k, n, i]) => `<label class="aim"><i data-i="${i}:44"></i><span><h3>${n}</h3><input type="range" data-vol="${k}" min="0" max="10" value="${Math.round(Sound[k] * 10)}" aria-label="How loud: ${n}"></span></label>`)
-        .join('')}
-      ${[['big', 'Bigger text', 'icon:emo-star'], ['thrift', 'Save battery', 'icon:moon'], ...(Full.can ? [['full', 'Full screen', 'icon:full']] : []), ...(Sound.apple ? [['hush', 'Sound in silent mode', 'icon:sound']] : [])].map(([k, n, i]) => `<button class="aim" data-opt="${k}" aria-pressed="${optOn(k)}"><i data-i="${i}:44"></i><span><h3>${n}</h3></span><b>${optOn(k) ? 'On' : 'Off'}</b></button>`).join('')}
+      `<div class="opts">${preferences()}
       ${Pace.rate() ? `<p class="none">Pictures a second: ${Pace.rate()}${Pace.why() ? `. ${Pace.why()}.` : ''}</p>` : ''}
       <h3 class="sec">Your cafe</h3><label for="nm">Cafe name</label><div class="named"><input id="nm" maxlength="20" autocomplete="off" value="${esc(S.name)}"><button class="buy alt" data-name>Save</button></div>
       <h3 class="sec">Save code</h3><p class="none">Carry your cafe to another phone or browser.</p>
       <button class="buy" data-copy>Copy my save code</button><button class="buy alt" data-paste>Use a save code</button>
       <h3 class="sec">Copies to go back to</h3><p class="none">${cloudReady ? 'Your game also saves to your Claude account.' : Code.forgets() ? 'This browser can forget your cafe when you close it.' : 'Your game saves on this device.'}</p>
-      ${Copies.list().map((c, i) => `<div class="copy"><span><b>${esc(c.name)}, day ${c.day}</b><small>${ago(c.at)}</small></span><button class="buy alt" data-back="${i}">Go back</button></div>`).join('')}
+      ${Copies.list().map((c, i) => `<div class="copy"><span><b>${esc(c.name)}, day ${c.day}</b><small>${copyLabel(c)}</small></span><button class="buy alt" data-back="${i}">Go back</button></div>`).join('')}
       <button class="buy" data-keep>Keep a copy now</button>
       <claude-share></claude-share><button class="plain" data-reset>Start over</button></div>`,
     ],
@@ -5505,6 +5831,8 @@ let n = 0;
     sheetAt = 0,
     scrolls = {};
   function sheet(id, arg) {
+    clearQuote();
+    if (id !== 'staff' || page !== 'staff') staffOrder = null;
     const e = $('sheet'),
       old = page === id && !e.hidden ? e.querySelector('main')?.scrollTop : null,
       inBag = BAG.some((g) => g[0] === id),
@@ -5514,7 +5842,7 @@ let n = 0;
       $('toast').classList.remove('on'); // old news must not lie over the page
       Sound.play('open');
     }
-    if (id !== 'menu') swapIn = null; // looked elsewhere: the swap is off
+    if (id !== 'menu') swapIn = inspecting = null; // looked elsewhere: the swap is off
     page = id;
     sheetOn = true;
     e.inert = false;
@@ -5522,8 +5850,10 @@ let n = 0;
     $('guide').hidden = true;
     if (OWN.includes(id)) nav(), seen(payable[id] || []);
     if (inBag) lastPage = id;
-    if (ROOMS[0][id]) lastCafe = id;
+    if (ROOMS[0][id] && (id !== 'staff' || staffUp())) lastCafe = id;
     if (id === 'opt') Code.make();
+    // Keep the selected pet's wardrobe open after changing an outfit.
+    if (id === 'petshop' && arg == null && old != null && e.querySelector('[data-wardrobe]')) arg = 'dress';
     const [t, h] = PAGES[id](arg);
     if (!trying()) tryNone();
     const bag = inBagNow();
@@ -5551,9 +5881,10 @@ let n = 0;
       '<u></u>' +
       (group && !(id === 'pals' && REG[arg]) && !(id === 'menu' && !staffUp() && (phase === 'open' || !S.total))
         ? `<div class="tabs">${Object.entries(group)
-            .filter(([k]) => shown2(k) && (k !== 'staff' || staffUp()))
+            .filter(([k]) => shown2(k) && (k !== 'staff' || id === 'staff' || staffUp()))
             .map(([k, n]) => `<button data-page="${k}" aria-pressed="${k === id}"${k !== id && OWN.includes(k) && navDot[k] ? ' class="dot"' : ''}>${n}</button>`)
             .join('')}${id in ROOMS[0] && phase !== 'open' && S.total ? '<button data-decorate="cafe">Decorate</button>' : ''}</div>`
+        : id === 'set' ? `<div class="almanacHead"><h2>${t}</h2><button data-page="opt"><i data-i="icon:cog:27"></i>Settings</button></div>`
         : REG[arg] ? '<div class="tabs"><button data-page="pals"><b aria-hidden="true">‹</b> Friends</button></div>' 
         : `<h2>${t}</h2>`) +
       (inBag ? '<button class="x" aria-label="Close"><i data-i="icon:close:30"></i></button>' : '') +
@@ -5573,38 +5904,86 @@ let n = 0;
         r = c.getBoundingClientRect();
       c.width = Math.round(r.width * 2.2);
       c.height = Math.round(r.height * 2.2);
-      drawMap(c, S, Town.pals, phase === 'open' ? null : mapAt());
+      const viewer = phase === 'open' ? null : mapAt();
       for (const b of m.querySelectorAll('[data-go]')) {
         // names near the edge move in
         const q = b.lastChild.getBoundingClientRect(),
           by = Math.max(0, r.left + 6 - q.left) + Math.min(0, r.right - 6 - q.right);
         if (by) b.lastChild.style.translate = by + 'px 0';
       }
-      // and no name lies on another: whoever comes second steps aside
+      // Leave space around the visible portraits and quest markers. The
+      // larger invisible hit circles do not get to cover a printed name.
+      const portraits = [...m.querySelectorAll('[data-face]')].map(f => {
+        const q = f.getBoundingClientRect(), x = q.x + q.width / 2, y = q.y + q.height / 2,
+          a = f.classList.contains('glint') ? 18 : 13;
+        return { left: x - a, top: y - a, right: x + a, bottom: y + a };
+      });
       const laid = [];
+      if (viewer) {
+        const [x,y] = onMap(viewer.x, viewer.z), a = r.left + x*r.width, b = r.top + y*r.height;
+        laid.push({ left: a-14, top: b-14, right: a+14, bottom: b+14 });
+      }
       for (const e of [...m.querySelectorAll('[data-go] > span')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)) {
         const q = e.getBoundingClientRect(),
           x0 = parseFloat(e.style.translate) || 0,
-          hits = (d) => laid.some((o) => q.left < o.right + 3 && q.right > o.left - 3 && q.top + d < o.bottom + 2 && q.bottom + d > o.top - 2);
-        let d = 0;
-        for (const t of [0, 8, -8, 16, -16, 24, -24, 32, 40]) if (!hits((d = t))) break;
-        if (d) e.style.translate = `${x0}px ${d}px`;
-        laid.push({ left: q.left, right: q.right, top: q.top + d, bottom: q.bottom + d });
+          hits = (set, x, y) => set.some(o => q.left + x < o.right + 3 && q.right + x > o.left - 3 && q.top + y < o.bottom + 2 && q.bottom + y > o.top - 2);
+        let dx = 0, dy = 0, score = Infinity;
+        for (const x of [0, 12, -12, 24, -24, 36, -36]) {
+          if (q.left + x < r.left || q.right + x > r.right) continue;
+          for (const y of [0, 8, -8, 16, -16, 24, -24, 32, 40, -32, 48]) {
+            if (q.top + y < r.top || q.bottom + y > r.bottom) continue;
+            const cost = x*x + y*y + (y < -12 ? 80 : 0) + (hits(portraits,x,y) ? 2600 : 0) + (hits(laid,x,y) ? 10000 : 0);
+            if (cost < score) { score = cost; dx = x; dy = y; }
+          }
+          if (!score) break;
+        }
+        if (dx || dy) e.style.translate = `${x0 + dx}px ${dy}px`;
+        laid.push({ left: q.left + dx, right: q.right + dx, top: q.top + dy, bottom: q.bottom + dy });
       }
+      // At a busy stop even a careful tap used to find two faces. Move
+      // their painted pictures and their touch centres together by a few pixels.
+      const markers = [...m.querySelectorAll('[data-face]')].map(f => [f, f.getBoundingClientRect()]);
+      const points = new Map(), centres = [];
+      for (const [f, q] of markers) {
+        const x = q.left + q.width / 2, y = q.top + q.height / 2;
+        const radius = f.classList.contains('glint') ? 17 : 13;
+        let at = [x,y], best = Infinity;
+        for (let d=0; d<=54 && best>=d*d; d+=6) {
+          const n = d ? Math.max(8, d/2) : 1;
+          for (let j=0;j<n;j++) {
+            const a=x+d*Math.cos(j*TAU/n), b=y+d*Math.sin(j*TAU/n);
+            if (a-radius<r.left || a+radius>r.right || b-radius<r.top || b+radius>r.bottom) continue;
+            let cost=d*d;
+            if (laid.some(o=>a+radius>o.left && a-radius<o.right && b+radius>o.top && b-radius<o.bottom)) cost+=7000;
+            for (const [i,k,t] of centres) cost+=Math.max(0,radius+t+1-Math.hypot(a-i,b-k))*550;
+            if (cost < best) { best=cost; at=[a,b]; }
+          }
+        }
+        centres.push([...at,radius]);
+        const u=(at[0]-r.left)/r.width, v=(at[1]-r.top)/r.height;
+        f.style.left = u*100+'%'; f.style.top = v*100+'%';
+        points.set(f.dataset.face,[u,v]);
+      }
+      drawMap(c, S, Town.pals, viewer, points);
     }
-    m.scrollTop = typeof arg === 'object' ? 0 : (old ?? 0);
+    m.scrollTop = (id === 'shelf' && typeof arg === 'string') || typeof arg === 'object' || (id === 'pals' && REG[arg]) ? 0 : (old ?? 0);
     if (id === 'menu' && arg === 'research') {
       const r = m.querySelector('.study');
       if (r) m.scrollTop = Math.max(0, r.getBoundingClientRect().top - m.getBoundingClientRect().top - 42);
     }
     showSought(m);
+    if (id === 'shelf' && (!old || arg) && !m.querySelector('.sought') && (shelfOn === 'tables' || shelfOn === 'stoves')) {
+      const price = m.querySelector('[data-up],[data-seat]')?.getBoundingClientRect();
+      if (price) m.scrollTop += Math.max(0, price.bottom - m.getBoundingClientRect().bottom + 14);
+    }
     if (id === 'map') m.scrollLeft = onMap(S.letter ? postTo()[0] : stirs() ? -6.4 : Gran.at && !gigOn() ? Gran.at[0] : (wanted()[0] || (phase === 'open' ? { x: 0 } : mapAt())).x, 0)[0] * $('mapBox').offsetWidth - m.clientWidth / 2;
   }
   function closeSheet() {
+    clearQuote();
     if (!$('sheet').hidden) Sound.play('close');
     sheetOn = false;
     syncBehind();
-    page = swapIn = null;
+    page = swapIn = inspecting = null;
     tryNone();
     $('sheet').hidden = true;
     if (glee) hug();
@@ -5669,16 +6048,13 @@ let n = 0;
     card();
     hint();
   }
-  $('sheet').oninput = (e) => {
-    const k = e.target.dataset.vol;
-    if (!k) return;
-    Sound.volume(k, e.target.value / 10);
-    if (k === 'fx') Sound.play('tink', 3);
-  };
+  $('sheet').oninput = volumeInput;
   let downT = 0; // when the last finger went down
   addEventListener('pointerdown', () => (downT = performance.now()), true);
   $('sheet').onclick = (e) => {
     if (e.detail && (downT < sheetAt || performance.now() - sheetAt < 350)) return; // the tail of the tap that opened it
+    if (quote && !e.target.closest('#checkCost')) return;
+    if (quote && (e.target === quote.box || e.target.closest('[data-back]'))) return clearQuote(true);
     // beside the paper: another stand opens, anything else puts the paper away
     const g = e.target === $('sheet') && page === 'shelf' && Shops.at(e.clientX, e.clientY)?.stand;
     if (g && standsNow().includes(g) && g.id !== shelfOn) return toSection(g.id);
@@ -5687,17 +6063,31 @@ let n = 0;
       return closeSheet();
     }
     let b = e.target.closest('button');
+    // A picture can open a preview, never spend coins on its own.
+    if (!b && !quote) b = e.target.closest('.tile')?.querySelector('[data-up],[data-seat],[data-build]');
     if (!b) return;
-    if (e.detail && b.parentNode.id === 'mapBox') {
+    if (quote) {
+      if (!b.hasAttribute('data-accept') || (e.detail && (performance.now() - quote.at < 450 || downT < quote.at))) return;
+      b = quote.target;
+      const current = previewOf(b);
+      const valid = b.isConnected && current && JSON.stringify([current, parts(current.cost)]) === quote.key;
+      clearQuote();
+      if (!valid) return;
+    } else if ((b.dataset.train || b.dataset.up || b.dataset.seat || b.dataset.build) && !b.classList.contains('no')) {
+      if (e.detail && performance.now() - paidAt < 600) return;
+      const info = previewOf(b);
+      if (info) return checkCost(b, info);
+    }
+    if (e.detail && b.parentNode.id === 'mapBox' && !b.dataset.water) {
       // the places on the map lie over each other: the name under the finger counts, or else the nearest picture
       const far = (q) => {
         const r = q.getBoundingClientRect(),
           f = q.dataset.face !== undefined && Math.hypot((r.left + r.right) / 2 - e.clientX, (r.top + r.bottom) / 2 - e.clientY);
-        if (f !== false) return f < 24 ? f - 100 : 1e4 + f; // a face is small and lies on top: right on it counts before any name
+        if (f !== false) return f < 24 ? f - 100 : 1e4 + f; // a visible face before an unlabelled building
         const
           n = q.lastElementChild.getBoundingClientRect(),
           on = e.clientX >= n.left && e.clientX <= n.right && e.clientY >= n.top && e.clientY <= n.bottom;
-        return on ? -1 : Math.hypot((r.left + r.right) / 2 - e.clientX, (r.top + r.bottom) / 2 - e.clientY);
+        return on ? -200 : Math.hypot((r.left + r.right) / 2 - e.clientX, (r.top + r.bottom) / 2 - e.clientY);
       };
       if (!e.target.closest('.big')) b = [...b.parentNode.querySelectorAll('[data-go], [data-face]')].reduce((p, q) => (far(q) < far(p) ? q : p), b);
     }
@@ -5733,9 +6123,19 @@ let n = 0;
     if (d.seek) seek(d.seek);
     if ('cook' in d) return closeSheet(), $('main').click();
     if (d.shop) return Sound.play('tap'), goShop(d.shop);
+    if (d.date !== undefined) {
+      const root = b.closest('.cal');
+      root.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+      b.setAttribute('aria-pressed', 'true');
+      root.querySelector('.dayInfo').innerHTML = almanac(+d.date).note;
+      const main = root.closest('main');
+      if (main.scrollTop > 0 && innerHeight >= 480) main.scrollTop = 0;
+      Sound.play('tap');
+      return;
+    }
     if (d.page || d.pal) {
       Sound.play('tap');
-      return d.pal ? sheet('pals', d.pal) : sheet(d.page);
+      return d.pal ? sheet('pals', d.pal) : sheet(d.page, d.page === 'petshop' ? 'all' : undefined);
     }
     if (d.slot) {
       Sound.play('tap');
@@ -5748,17 +6148,21 @@ let n = 0;
     }
     if (d.face) {
       const q = faces().find((q) => q.id === d.face);
-      if (!q) return;
+      if (!q) {
+        const r = REG[d.face];
+        if (r) toast(phase === 'open' ? 'Visit after closing.' : `Look for ${r.name} in town later.`, 'folk:' + r.id, 1);
+        return;
+      }
       Sound.play('tap');
       closeSheet();
       return meet(q);
     }
-    if (d.go) {
+    if (d.go || d.water) {
       if (phase === 'open' || phase === 'decor') return toast('After closing!', 'icon:cup');
       closeSheet();
       if (d.go === 'home') return doorway(1);
       if (Shops.THEMES[d.go]) return goShop(d.go);
-      return Town.travel(STOPS.find((p) => p.id === d.go));
+      return Town.travel(STOPS.find((p) => p.id === (d.go || d.water)));
     }
     if (d.putin || d.takeout) {
       const B = S.bank,
@@ -5805,6 +6209,26 @@ let n = 0;
       return sheet(page);
     }
     // an empty place on the menu: down to what could stand there
+    if ('coach' in d) {
+      look('easy');
+      b.setAttribute('aria-pressed', !!Look.easy);
+      b.querySelector('b').textContent = Look.easy ? 'On' : 'Off';
+      Sound.play('tap');
+      return;
+    }
+    if ('myRecipes' in d) {
+      $('sheet').querySelector('[data-mine]')?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+      return;
+    }
+    if ('stopSwap' in d) {
+      inspecting = swapIn = null;
+      return sheet('menu');
+    }
+    if (d.unserve && !swapIn) {
+      inspecting = inspecting === d.unserve ? null : d.unserve;
+      Sound.play('tap');
+      return sheet('menu');
+    }
     if (d.fill !== undefined) {
       const m = $('sheet').querySelector('main'),
         to = m.querySelector('[data-serve]') || m.querySelector('[data-learn]') || m.querySelector('.study');
@@ -5816,9 +6240,11 @@ let n = 0;
       for (const b of m.querySelectorAll('[data-serve]')) b.closest('.tile').classList.add('pickme');
       return;
     }
-    if (d.serve || d.unserve) {
+    if (d.serve || d.unserve || d.removeDish) {
       const M = S.menu,
-        at = M.indexOf(d.unserve);
+        at = M.indexOf(d.removeDish || d.unserve);
+      if (d.serve ? M.includes(d.serve) || !S.dish[d.serve] : at < 0) return;
+      inspecting = null;
       if (d.serve && M.length >= MENU_MAX) {
         swapIn = d.serve; // the menu is full: which one makes room?
         Sound.play('tap');
@@ -5835,7 +6261,9 @@ let n = 0;
       Sound.play('tink', 3);
       save();
       nav();
-      return sheet(page);
+      sheet(page);
+      if (d.serve) $('sheet').querySelector('main').scrollTop = 0;
+      return;
     }
     if (d.hook) {
       S.baitOn = +d.hook;
@@ -5868,6 +6296,7 @@ let n = 0;
       const p = PROJECTS.find((p) => p.id === d.build),
         n = S.town[p.id] || 0;
       if (n > 2 || !pay(p.stages[n])) return;
+      if (page === 'site') page = 'town';
       S.town[p.id] = n + 1;
       if (p.id === 'lamps' && !n) S.lamps = { ...S.lamps, day: S.total, by: [], said: -1 };
       parcelFor('icon:p-' + p.id, `${p.name}: ${n + 1} of 3 built`);
@@ -6030,7 +6459,7 @@ let n = 0;
       Town.dress();
     } else if (d.hire) {
       const s = STF[d.hire];
-      if (!pay(s.cost)) return;
+      if (S.staff[s.id] || !pay(s.cost)) return;
       xpPart(XP_PART.buy);
       S.staff[s.id] = s.skill;
       comeToWork(s.id);
@@ -6044,7 +6473,7 @@ let n = 0;
       staffIn();
     } else if (d.train) {
       const id = d.train;
-      if (!pay(trainCost(STF[id]))) return;
+      if (!S.staff[id] || S.staff[id] >= 5 || !working(id) || !pay(trainCost(STF[id]))) return;
       xpPart(XP_PART.buy / 2);
       S.staff[id]++;
       toast(`${STF[id].name}: ${S.staff[id]} stars`, 'staff:' + id);
@@ -6084,8 +6513,8 @@ let n = 0;
       repaint();
       toast('Fresh paint!');
     } else if ('opt' in d) {
-      if (d.opt === 'full') return Full.go(!Full.on); // the page follows when it has happened
-      look(d.opt);
+      changePref(d.opt);
+      if (d.opt === 'full') return;
     } else if ('copy' in d) {
       return copyCode();
     } else if ('paste' in d) {
@@ -6095,7 +6524,7 @@ let n = 0;
     } else if ('back' in d) {
       const c = Copies.list()[d.back];
       if (!c) return;
-      return ask('Go back?', `${c.name}, day ${c.day}. A copy of the cafe you have now is kept.`, 'Go back', () => {
+      return ask('Go back?', `${c.name}, day ${c.day}. ${copyLabel(c)}. A copy of your current cafe will be kept.`, 'Go back', () => {
         const x = readSave(c.save);
         if (!x) return toast('That copy cannot be read.');
         Copies.before();
@@ -6978,6 +7407,33 @@ let n = 0;
     v[key] = to + (off + j) * q;
     v[speed] = (v[speed] - w * j) * q;
   }
+  // Pick a clear side once when a friend stops with you. A wall beside
+  // their face can hide them while the path to the player is completely clear.
+  function pairAngle(y, friend, d, tilt) {
+    const near = Town.pals.filter(p => p !== friend && p.R.g.visible && Math.hypot(p.x-y.x, p.z-y.z) < 3.6);
+    const c = {}, upper = y.y + 1 + d * Math.sin(tilt), radius = d * Math.cos(tilt);
+    let best = Infinity, turn = 0;
+    for (const angle of [0, .42, -.42, .8, -.8, 1.14, -1.14, 1.48, -1.48, 1.88, -1.88, 2.33, -2.33, Math.PI]) {
+      const sin = Math.sin(angle), cos = Math.cos(angle);
+      const across = (p, q) => Math.abs((p.x-q.x)*cos - (p.z-q.z)*sin);
+      let score = Math.abs(angle) * .42 + 5 * Math.max(0, 1.19 - across(y,friend));
+      if (score >= best) continue;
+      c.x = y.x + sin*radius; c.z = y.z + cos*radius; c.y = upper;
+      if (eyeBlocked(c.x,c.y,c.z)) score += 4;
+      for (const person of [y, friend]) {
+        for (const dx of [0, -.34, .34]) {
+          if (Peek.blocked(person.x+cos*dx, person.y+1.18, person.z-sin*dx, c)) score += dx ? 3 : 9;
+        }
+        for (const q of near) {
+          const forward = (q.x-person.x)*sin + (q.z-person.z)*cos;
+          if (forward > 0 && forward < 2.4) score += Math.max(0, 1.05 - across(q,person)) * 5;
+        }
+      }
+      if (score < best) { turn = angle; best = score; }
+      if (!best) break;
+    }
+    return turn;
+  }
   function follow(y, a, snap, dt) {
     const v = view,
       still = calm || snap;
@@ -7023,12 +7479,20 @@ let n = 0;
     else glide(v, 'd', 'vd', d, 4.4, dt), glide(v, 'e', 've', v.up, 4.4, dt);
     const up = v.e - 0.08; // tips the view up so that you stand at about 58% of the height, clear of the thumb
     // Look past the shoulder when the speaker is directly behind the player's head.
-    const speaker = Bubbles.list.find(q => q.kind === 'say' && q.body !== y && Town.pals.includes(q.body) &&
-      y.z > q.body.z && y.z - q.body.z < 2.6 && Math.abs(y.x - q.body.x) < 1.1)?.body;
+    const partner = Bond.on?.k === 'song' ? Bond.on.b : cared?.r ? cared : null,
+      behind = b => y.z > b.z && y.z - b.z < 2.6 && Math.abs(y.x - b.x) < 1.1;
+    const pair = !y.mv && partner && Math.hypot(y.x-partner.x, y.z-partner.z) < 2.9 ? partner : null;
+    if (pair && (pair !== v.partner || v.pairMap !== Peek.ready || Math.abs(y.x-v.px)+Math.abs(y.z-v.pz) > .45)) {
+      v.px = y.x; v.pz = y.z;
+      v.pairMap = Peek.ready;
+      v.pairAngle = pairAngle(y, pair, d, e);
+    }
+    v.partner = pair;
+    const speaker = !pair && Bubbles.list.find(q => q.kind === 'say' && q.body !== y && Town.pals.includes(q.body) && behind(q.body))?.body;
     if (speaker && v.speaker !== speaker) v.side = speaker.x > y.x ? 1 : -1;
     v.speaker = speaker;
-    const angle = speaker && !y.mv && v.e < 0.85 && !calm ? v.side * Math.min(1.05, 1.1 - Math.abs(y.x - speaker.x)) : 0;
-    if (still) (v.turn = angle), (v.spin = 0);
+    const angle = pair ? v.pairAngle : speaker && !y.mv && v.e < 0.85 && !calm ? v.side * Math.min(1.05, 1.1 - Math.abs(y.x - speaker.x)) : 0;
+    if (still || calm) (v.turn = angle), (v.spin = 0);
     else glide(v, 'turn', 'spin', angle, 7, dt);
     const sx = Math.sin(v.turn), sz = Math.cos(v.turn);
     eye[0] = v.x + sx * v.d * Math.cos(v.e);
@@ -8392,7 +8856,7 @@ let n = 0;
       c = S.care,
       p = PETS.find((p) => p.id === o.id);
     cared = o;
-    e.innerHTML = `<div class="who2"><b>${p.name}</b><span aria-label="${hearts5(o.id)} of 5 hearts">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < hearts5(o.id) ? 'on' : ''}">♥</i>`).join('')}</span></div><div class="row"><button data-c="feed" class="${fedNow() ? 'ok' : ''}"><i data-i="care:${f?.id || 'kib'}:52"></i>${fedNow() ? 'Full' : f ? 'Feed' : 'Buy food'}<em>${f ? c.food[f.id] : 0}</em></button><button data-c="sip" class="${sipNow() ? 'ok' : ''}"><i data-i="care:water:52"></i>${sipNow() ? 'Fresh' : 'Water'}</button><button data-c="play"><i data-i="care:${c.toy || 'ball'}:52"></i>${c.toy ? 'Play' : 'Buy a toy'}</button><button data-c="dress"><i data-i="care:pbow:52"></i>Dress</button></div>`;
+    e.innerHTML = `<div class="who2"><b>${p.name}</b><span aria-label="${hearts5(o.id)} of 5 hearts">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < hearts5(o.id) ? 'on' : ''}">♥</i>`).join('')}</span></div><div class="row"><button data-c="feed" class="${fedNow() ? 'ok' : ''}"><i data-i="care:${f?.id || 'kib'}:52"></i>${fedNow() ? 'Full' : f ? 'Feed' : 'Buy food'}<em>${f ? c.food[f.id] : 0}</em></button><button data-c="sip" class="${sipNow() ? 'ok' : ''}"><i data-i="care:water:52"></i>${sipNow() ? 'Fresh' : 'Water'}</button><button data-c="play"><i data-i="care:${c.toy || 'ball'}:52"></i>${c.toy ? 'Play' : 'Buy a toy'}</button><button data-c="dress"><i data-i="care:pbow:52"></i>${PET_WEAR.some(x => c.wear[x.id]) ? 'Dress' : 'Clothes'}</button></div>`;
     icons(e);
     e.hidden = false;
     fixedT = 0;
@@ -8415,7 +8879,7 @@ let n = 0;
       late = B.night && phase !== 'evening',
       post = S.letter?.by === id;
     cared = b;
-    e.innerHTML = `<div class="who2"><b>${b.r.name}</b>${heartsOf(id)}</div><div class="row two"><button data-c="way" class="${did ? 'ok' : ''}"><i data-i="${B.item ? 'icon:' + itemPic(B.item, S.season) : w.pic}:52"></i>${did ? 'Done today' : late ? 'Tonight' : post ? 'Carrying' : w.word}${B.item && !did ? `<em>${Math.min(S.bag[B.item] || 0, B.n)}/${B.n}</em>` : ''}</button>${S.here.truffle || S.arms.length ? `<button data-c="gift" class="${o.gave === S.total ? 'ok' : ''}"><i data-i="icon:parcel:52"></i>${o.gave === S.total ? 'Given' : 'Present'}</button>` : ''}</div>`;
+    e.innerHTML = `<div class="who2"><b>${b.r.name}</b>${heartsOf(id)}</div><div class="row two"><button data-c="way" class="${did ? 'ok' : ''}"><i data-i="${B.item ? 'icon:' + itemPic(B.item, S.season) : w.pic}:52"></i>${did ? B.way === 'song' ? 'Sing again' : 'Done today' : late ? 'Tonight' : post ? 'Carrying' : w.word}${B.item && !did ? `<em>${Math.min(S.bag[B.item] || 0, B.n)}/${B.n}</em>` : ''}</button>${S.here.truffle || S.arms.length ? `<button data-c="gift" class="${o.gave === S.total ? 'ok' : ''}"><i data-i="icon:parcel:52"></i>${o.gave === S.total ? 'Given' : 'Present'}</button>` : ''}</div>`;
     icons(e);
     e.hidden = false;
     fixedT = 0;
@@ -8464,7 +8928,8 @@ let n = 0;
       B = BONDS[r.id],
       o = bondOf(r.id),
       y = Town.you;
-    if (o.did === S.total) return say(b, rnd(TALK[r.id].again));
+    const practice = B.way === 'song' && o.did === S.total;
+    if (o.did === S.total && !practice) return say(b, rnd(TALK[r.id].again));
     if (B.night && phase !== 'evening') return say(b, TALK[r.id].night);
     if (b.host && B.night) {
       // too little room between the shelves: both of you step outside
@@ -8532,6 +8997,7 @@ let n = 0;
       },
       people: () => [...Town.pals, ...Pets.all],
       show: songKeys,
+      extraTime: Look.easy,
       right: () => (gesture(b, 'cheer', 0.9), Sound.play('star')),
       wrong: () => (emote(b, 'question', 1.2), Sound.play('thud')),
       over(n, b) {
@@ -8542,7 +9008,7 @@ let n = 0;
         say(b, Array.isArray(end) ? end[n > 3 ? 1 : 0] : end);
         b.wait = 5;
         songKeys(null);
-        fonder(r, n, b);
+        if (!practice) fonder(r, n, b);
         nav();
       },
     });
@@ -8609,25 +9075,32 @@ let n = 0;
   }
   $('skyOut').onclick = () => (Sound.play('close'), Stars.end());
   for (const [ev, fn] of [['pointerdown', Stars.down], ['pointermove', Stars.move], ['pointerup', Stars.up], ['pointercancel', Stars.up]]) $('sky').addEventListener(ev, fn);
-  // Marlo's three notes: they light up as he sings, then it is your turn. null: away with them
+  // Rory and Marlo. Each key has a word and position as well as its colour.
   function songKeys(i) {
-    const e = $('care');
-    if (i === null) {
+    const e = $('care'), d = Bond.on;
+    if (i === null || d?.k !== 'song') {
       if (e.dataset.song) careOff();
       return delete e.dataset.song;
     }
-    if (i < 0) {
+    const names = ['Low', 'Mid', 'High'];
+    if (!e.dataset.song) {
       e.dataset.song = 1;
-      e.innerHTML = `<div class="who2"><b>${i === -1 ? 'Your turn!' : 'Listen...'}</b></div><div class="row notes">${['Low', 'Mid', 'High'].map((n, j) => `<button data-n="${j}" aria-label="${n}"><i data-i="icon:emo-note:44"></i></button>`).join('')}</div>`;
+      e.innerHTML = '<div class="who2"><b aria-live="polite"></b><button data-replay>Replay</button></div>' +
+        '<div class="row notes">' + names.map((name, j) =>
+          '<button data-n="' + j + '" aria-label="' + name + '"><i data-i="icon:emo-note:' + (30 + 5 * j) + '"></i>' + name + '</button>').join('') + '</div>';
       icons(e);
       e.hidden = false;
-      return;
     }
-    if (e.querySelector('b').textContent !== 'Listen...') e.querySelector('b').textContent = 'Listen...';
-    const k = e.querySelector(`[data-n="${i}"]`);
-    k.className = '';
-    void k.offsetWidth;
-    k.className = 'lit';
+    const mine = i === -1, lit = i >= 0;
+    e.querySelector('b').textContent = (mine ? 'Your turn' : lit ? names[i] : 'Watch') + ' · ' +
+      (mine ? d.mine + 1 : lit ? d.i + 1 : 1) + '/' + d.n;
+    e.querySelector('[data-replay]').disabled = !mine;
+    const keys = e.querySelectorAll('[data-n]');
+    for (const key of keys) key.className = '';
+    if (lit) {
+      void keys[i].offsetWidth;
+      keys[i].className = 'lit';
+    }
   }
   // a letter reaches the right hands
   function delivered(b) {
@@ -8896,6 +9369,7 @@ let n = 0;
   $('care').onclick = (e) => {
     const n = e.target.closest('[data-n]');
     if (n) return Bond.sing(+n.dataset.n);
+    if (e.target.closest('[data-replay]')) return Bond.replay();
     const b = e.target.closest('[data-c], [data-g]')?.dataset.c || e.target.closest('[data-g]');
     if (!b) return;
     Sound.start();
@@ -8911,7 +9385,8 @@ let n = 0;
     if (b === 'dress') {
       // clothes go on whoever's card this is
       if (cared && !cared.r && cared !== Pets.mate) (S.pet = cared.id), petsNow(), save();
-      sheet('petshop');
+      if (!PET_WEAR.some(x => S.care.wear[x.id])) return goShop('cot1.hats');
+      sheet('petshop', 'dress');
     }
   };
   // from the goal: over to your pet, where food and water are
@@ -9161,7 +9636,7 @@ let n = 0;
   }
   cv.addEventListener('pointerdown', (e) => {
     Sound.start();
-    if (sheetOn || talkOn || phase === 'title' || phase === 'me' || Xmas.on) return;
+    if (sheetOn || talkOn || serviceCard() || phase === 'title' || phase === 'me' || Xmas.on) return;
     if (phase === 'fest') return hintFn?.();
     if (phase === 'arrive') return skipIntro();
     if (phase === 'season') return seasonDone();
@@ -9326,13 +9801,14 @@ let n = 0;
     { passive: false },
   );
   $('main').onclick = () => {
+    if (serviceCard() || sheetOn || talkOn) return;
     Sound.play('tap');
     if (bench) stand();
     else if (Doors.busy || (phase !== 'open' && !walk)) return;
     else if (phase === 'open') {
       run.closing = 1;
       nav();
-      toast('Last orders!', 'icon:moon');
+      toast(clock < CLOSE * DAY_LEN ? 'Last orders! You can reopen today.' : 'Last orders!', 'icon:moon', 1);
     } else if (phase === 'evening') sleep();
     else if (phase !== 'morning') return;
     else {
@@ -9463,12 +9939,13 @@ let n = 0;
       const got = payIn();
       row('icon:pig' + S.bank.pig, 'Your piggy bank grew!', `+${num(got)} <i data-i="icon:coin:24"></i> from Penny’s bank`);
     }
+    if (day && S.boxes + S.gold > 0) row('icon:parcel', S.boxes + S.gold === 1 ? 'One parcel waiting' : (S.boxes + S.gold) + ' parcels waiting', 'Tap your coins to open them.');
     if (h >= 0.08 && Study.done(S.study)) (rang = S.study.id), row('icon:tray', 'Your new recipe is ready!', 'It’s waiting under its lid.');
     if (n < 1 && !L.length) return;
     if (n > 0) (S.last = Date.now()), (S.coins += n); // yours at once, seen after the tap
     save();
     talk(
-      `${L.join('')}${n > 0 ? `<p class="jar"><i data-i="icon:coin:34"></i>${num(n)} that guests left while you were away</p>` : ''}<button class="go">${end ? 'Read the letter' : 'Lovely'}</button>`,
+      `<div class="returnRows">${L.join('')}${n > 0 ? `<p class="jar"><i data-i="icon:coin:34"></i>${num(n)} coins from guests while you were away</p>` : ''}</div><button class="go">${end ? 'Read the letter' : 'Lovely'}</button>`,
       onShift('keep')[0] ? 'staff-' + onShift('keep')[0] : 'you',
       'Welcome back!',
     );
@@ -9482,7 +9959,7 @@ let n = 0;
     };
   }
   function letter(q) {
-    talk(`<div class="tale"><h2>${q.name}</h2>${q.end.map((l) => `<p>${l}</p>`).join('')}</div><button class="go">What a story!</button>`, q.who, whoIs(q.who));
+    talk(`<div class="tale returnRows"><h2>${esc(q.name)}</h2><details class="readStory"><summary>How it began</summary>${taleWords(q.tell)}</details>${taleWords(q.end)}<small>Saved in Bedtime letters at home</small></div><button class="go">What a story!</button>`, q.who, whoIs(q.who));
     Sound.play('open');
     $('talk').onclick = (e) => e.target.closest('.go') && (endTalk(), Sound.play('heart'));
   }
@@ -9549,16 +10026,22 @@ let n = 0;
   let behind = false;
   // A second tap can arrive before the next animation frame. Change input
   // ownership with the panel itself so the first tap back reaches its button.
+  // The recipe reveal is a card, not a sheet. It owns the screen through
+  // both taps, including the part of the reward button over Last orders.
+  function serviceCard() {
+    return phase === 'open' && !$('card').hidden;
+  }
   function syncBehind() {
-    if (behind === (sheetOn || talkOn)) return;
-    behind = sheetOn || talkOn;
+    const blocked = sheetOn || talkOn || serviceCard();
+    if (behind === blocked) return;
+    behind = blocked;
     for (const id of BEHIND) $(id).inert = behind;
   }
   function tick(dt) {
     if (waits && !elsewise()) away();
     if (Bond.on && (busy() || !['morning', 'evening'].includes(phase) || inside(Town.you.x))) apart();
     passTime(dt);
-    if (!sheetOn && !talkOn) step(dt);
+    if (!sheetOn && !talkOn && !serviceCard()) step(dt);
     move(dt);
     Doors.tick(dt);
     Bubbles.tick(dt);

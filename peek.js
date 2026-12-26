@@ -168,6 +168,8 @@ const Peek = (() => {
       open = clamp(open + (hid ? dt : -dt) * 4.5, 0, 1);
       return smooth(0, 1, open);
     },
+    blocked: (x, y, z, camera) => !!map && blocked(x, y, z, camera),
+    get ready() { return !!map; },
     finish: () => work(1e9), // for tests
     get hidden() { return hid; },
     top: (x, z) => map?.[Math.floor((z - Z0) * M) * W + Math.floor((x - X0) * M)],

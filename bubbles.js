@@ -127,7 +127,10 @@ const Bubbles = {
       // a feeling pops above the words
       const words = b.kind !== 'say' && this.list.find((q) => q.body === o && (q.kind === 'say' || (b.kind === 'feel' && q.kind === 'paid')));
       const lift = words ? (words.h ||= words.i.offsetHeight + 4) : 0;
-      const at = `translate(${px.toFixed(1)}px,${(y - lift).toFixed(1)}px)`;
+      // On the first shift the receipt travels with the departing guest.
+      // Keep its lower edge above the cafe menu and the closing button.
+      const ty = (y - lift).toFixed(1) + 'px';
+      const at = 'translate(' + px.toFixed(1) + 'px,' + (b.kind === 'paid' ? 'min(' + ty + ',calc(100vh - 84px - var(--sb)))' : ty) + ')';
       if (b.at !== at) b.e.style.transform = b.at = at;
       if (b.kind !== 'say') continue;
       const tail = (x - px).toFixed(1) + 'px';

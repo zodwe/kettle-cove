@@ -19,7 +19,8 @@ const Study = (() => {
     done = (s) => !!s && left(s) <= 0,
     part = (s) => (s ? 1 - left(s) / s.ms : 0),
     // the right ingredient from your bag takes off a twentieth
-    feed = (s) => (s.fed++, (s.cut += s.ms * 0.05)),
+    saving = (s) => s.ms * 0.05,
+    feed = (s) => (s.fed++, (s.cut += saving(s))),
     readable = (s) => !!s && !done(s) && (s.read || 0) < PAGES,
     // a page takes off a hundredth, two seconds at least; says how much
     turn = (s) => {
@@ -34,6 +35,14 @@ const Study = (() => {
       h = Math.floor(m / 60);
     return s < 60 ? `${s} second${s === 1 ? '' : 's'}` : m < 60 ? `${m} minute${m > 1 ? 's' : ''}` : m % 60 && h < 5 ? `${h} h ${m % 60} min` : `${h} hour${h > 1 ? 's' : ''}`;
   };
+
+  // On a running timer show the six seconds an early ingredient earns.
+  // Long recipes keep the shorter hours-and-minutes format.
+  const countdown = (t) => {
+    const s = Math.ceil(t / 1000);
+    return s >= 3600 ? words(t) : s >= 60 ? Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + (s % 60) + ' s' : '') : s + ' s';
+  };
+  const boost = (s) => left(s) <= saving(s) ? 'Finish now' : 'Save ' + countdown(saving(s));
 
   /* ---------- on the bench ---------- */
   let g = null,
@@ -124,6 +133,6 @@ const Study = (() => {
     }
   }
   // eye: how many seconds you have been on this page, or null when nobody reads
-  const api = { clock: () => Date.now(), eye: null, MINS, FED, PAGES, PAGE, AT, ms, begin, left, done, part, feed, readable, turn, words, draw };
+  const api = { clock: () => Date.now(), eye: null, MINS, FED, PAGES, PAGE, AT, ms, begin, left, done, part, feed, readable, turn, words, countdown, boost, draw };
   return api;
 })();

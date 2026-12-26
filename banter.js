@@ -340,7 +340,11 @@ const TableTalk = (() => {
   ];
   let box, turn, reply, speaker, single, gap = 0, where, measured, serial = 0;
   const waiting = [];
-  function show(c, text, back) {
+  const speakerName = c => {
+    const name = c.helperName || GuestBook.themes[c.specialVisit]?.guest || c.reg?.name || KEEPERS.find((k) => k.id === c.who)?.name || c.look.sp || c.who;
+    return name[0].toUpperCase() + name.slice(1);
+  };
+  function show(c, text, back, caption) {
     if (!box) {
       box = document.createElement('div');
       box.id = 'tableTalk';
@@ -349,9 +353,8 @@ const TableTalk = (() => {
     }
     speaker = c;
     single = !back;
-    const name = c.helperName || GuestBook.themes[c.specialVisit]?.guest || c.reg?.name || KEEPERS.find((k) => k.id === c.who)?.name || c.look.sp || c.who;
     const who = document.createElement('strong'), words = document.createElement('span');
-    who.textContent = name[0].toUpperCase() + name.slice(1);
+    who.textContent = caption || speakerName(c);
     words.append(who, document.createTextNode(' ' + text));
     box.className = back ? 'reply' : '';
     box.replaceChildren(icon(c.helperName ? 'staff' : c.who ? 'folk' : 'diner', c.look, 42), words);
@@ -362,9 +365,18 @@ const TableTalk = (() => {
     turn = Math.max(4.4, READ(text) + 0.4);
   }
   function start(a, b, lines) {
-    show(a, lines[0], false);
-    reply = [b, lines[1]];
+    let first = speakerName(a), second = speakerName(b);
+    if (first === second) {
+      const dx = a.b.x - b.b.x, dz = a.b.z - b.b.z;
+      const across = Math.abs(dx) >= Math.abs(dz), near = across ? dx < 0 : dz < 0;
+      const side = across ? [' on the left', ' on the right'] : [' by the counter', ' by the door'];
+      first += side[near ? 0 : 1];
+      second += side[near ? 1 : 0];
+    }
+    show(a, lines[0], false, first);
+    reply = [b, lines[1], second];
     Banter.words(a, b, turn);
+    return [[first, lines[0]], [second, lines[1]]];
   }
   function visit(a, b, day) {
     if (b.who) [a, b] = [b, a];
@@ -374,8 +386,7 @@ const TableTalk = (() => {
     a.lastChat = b.id;
     b.lastChat = a.id;
     if (a.who) a.heard = true;
-    start(a, b, lines);
-    return true;
+    return start(a, b, lines);
   }
   // Greetings and asides share the same space. Keep a pair's reply with
   // its opening line. A later answer replaces a stale complaint.
@@ -414,7 +425,7 @@ const TableTalk = (() => {
     gap = 0;
     if ((turn -= dt) > 0) return true;
     if (reply) {
-      show(...reply, true);
+      show(reply[0], reply[1], true, reply[2]);
       reply = null;
     } else box.hidden = true, speaker = null;
     return true;

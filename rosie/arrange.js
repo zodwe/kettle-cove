@@ -211,6 +211,11 @@ const Arrange = (() => {
       '<header><input type="search" autocomplete="off" placeholder="Find furniture" aria-label="Search by name or style">' +
       '<strong></strong>' + button('close', 'Close', 'reset', false) + '</header><nav>' +
       '<button data-plan="all">Owned</button><button data-plan="used">Placed</button><button data-plan="stored">In box</button><button data-plan="shop">Shop</button></nav><div></div></section>';
+    const pin = document.createElement('i');
+    pin.className = 'spotMark';
+    pin.setAttribute('aria-hidden', 'true');
+    pin.hidden = true;
+    pane.append(pin);
     $('tray').before(pane);
     const note = pane.querySelector('.editNote'), drawer = pane.querySelector('.pieceList'),
       search = drawer.querySelector('input'), top = pane.querySelector('.editTop'), inner = drawer.querySelector('div');
@@ -220,10 +225,11 @@ const Arrange = (() => {
       drawer.querySelector('strong').textContent = title;
       inner.scrollTop = 0;
     }
+    const fmt = (n) => +n.toFixed(2);
     const space = (d) => {
       if (d.on === 'shelf') return 'Table or shelf';
-      if (d.on === 'wall') return 'Wall · ' + d.w + ' wide';
-      return (d.on === 'rug' ? 'Rug' : 'Floor') + ' · ' + d.w + ' × ' + d.d;
+      if (d.on === 'wall') return 'Wall · ' + fmt(d.w) + ' wide';
+      return (d.on === 'rug' ? 'Rug' : 'Floor') + ' · ' + fmt(d.w) + ' × ' + fmt(d.d);
     };
     function wishList() {
       heading('The café book');
@@ -375,7 +381,6 @@ const Arrange = (() => {
       fold.innerHTML = icon(collapsed ? 'up' : 'down') + '<span>' + (collapsed ? 'Box' : 'Hide') + '</span>';
       if (!p) return;
       const small = Fittings.on(p), wall = Room.onWall(p), [,,w,d] = Room.foot(p),
-        fmt = (n) => +n.toFixed(2),
         info = small ? Fittings.tableTop(p) ? 'Table ' + (+p.s.slice(1) + 1) : 'Shelf' : wall ? 'Wall · ' + fmt(2 * w) : fmt(w * 2) + ' × ' + fmt(d * 2),
         buttons = [];
       if (mode === 'nudge') {
@@ -421,6 +426,16 @@ const Arrange = (() => {
       // Changing the tray height during a drag would move the camera under the finger.
       if (!h && !slide) toolRow(sel);
       outlines(p, problem, holding);
+      // A trinket can be smaller than a fingertip. Follow its actual shelf
+      // position through camera moves, including switches with Next spot.
+      const mark = !!p && Fittings.on(p) && drawer.hidden && !h?.out && !slide?.far;
+      if (mark) {
+        const o = p.g.position;
+        const [x, y, shown] = World.project(Room.OX + o.x, o.y + 0.18, o.z);
+        const pos = Math.round(x) + 'px ' + Math.round(y) + 'px';
+        if (pos !== pin.style.translate) pin.style.translate = pos;
+        if (pin.hidden !== (shown === false)) pin.hidden = shown === false;
+      } else if (!pin.hidden) pin.hidden = true;
     }
     function destroy() {
       $('tray').removeEventListener('click', action);

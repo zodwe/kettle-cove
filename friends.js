@@ -284,6 +284,7 @@ const Bond = (() => {
     D.t = -0.7;
     D.mine = 0; // how many you have sung back
     D.turn = 0;
+    if (D.n > 3) D.api.show(-2);
     return true;
   }
   const getUp = document.getElementById('standTogether');
@@ -321,6 +322,13 @@ const Bond = (() => {
     stop();
     api.over(n, b);
   };
+  function replay() {
+    if (D?.k !== 'song' || !D.turn) return;
+    D.i = -1;
+    D.t = -0.35;
+    D.turn = 0;
+    D.api.show(-2);
+  }
   // one of the three notes, by you
   function sing(i) {
     if (!D || D.k !== 'song') return;
@@ -335,7 +343,7 @@ const Bond = (() => {
       return end(D.n - 2);
     }
     emote(D.y, 'note', 0.6);
-    if (++D.mine < D.n) return;
+    if (++D.mine < D.n) return D.api.show(-1);
     if (++D.n > 5) return end(4);
     D.api.right();
     compose();
@@ -359,8 +367,12 @@ const Bond = (() => {
         api.splash(...D.at);
         if (++D.n > 2 || !next()) end(4);
       } else if (D.t > 45) end(2);
-    } else if (k === 'song' && !D.turn) {
-      const i = Math.floor(D.t / 0.55);
+    } else if (k === 'song') {
+      const yaw = Math.atan2(b.x - y.x, b.z - y.z), ease = still ? 1 : 1 - Math.exp(-11 * dt);
+      if (!y.mv) y.ry = angle(y.ry, yaw, ease);
+      b.ry = angle(b.ry, yaw + Math.PI, ease);
+      if (D.turn) return;
+      const i = Math.floor(D.t / (api.extraTime ? 0.98 : 0.55));
       if (i > D.i && i >= 0) {
         D.i = i;
         if (i < D.n) {
@@ -382,5 +394,5 @@ const Bond = (() => {
     const [cx, cz] = point(D.seat, 0.75 + (still ? 0 : Math.sin(D.t * 0.16) * 0.38), R * 0.94);
     return [[cx, y + R * 0.34, cz], [x, y + 0.16, z], [x, y - 0.9, z]];
   }
-  return { MAKE, mesh, pic, taste, start, stop, tick, sing, view, get on() { return D; }, get close() { return D?.k === 'sit' && D.st !== 'walk'; } };
+  return { MAKE, mesh, pic, taste, start, stop, tick, sing, replay, view, get on() { return D; }, get close() { return D?.k === 'sit' && D.st !== 'walk'; } };
 })();

@@ -19,7 +19,7 @@
       media="print"
       href="https://fonts.googleapis.com/css2?family=Yusei+Magic&display=swap"
     />
-    <link rel="stylesheet" href="style.css?v=afb78ba" />
+    <link rel="stylesheet" href="style.css?v=1bcc897" />
   </head>
   <body>
     <canvas
@@ -73,6 +73,9 @@
     <div id="toast" role="status"></div>
     <div id="me" hidden></div>
     <div id="intro" hidden aria-hidden="true"></div>
+    <dialog id="quickPanel" aria-label="Settings">
+      <div><h2>Settings</h2><main></main><button type="button" class="go">Done</button></div>
+    </dialog>
     <section id="title">
       <svg id="cove" viewBox="0 0 390 780" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         <defs>
@@ -102,6 +105,7 @@
         <g fill="#5d9e63"><path d="M-6 690c-4-40 20-60 36-56 10-26 50-22 52 8 22 4 26 34 8 48z"/><path d="M330 676c-6-30 18-44 30-38 10-18 40-10 40 8v36z"/></g>
         <g fill="#ffd24d"><circle cx="128" cy="700" r="4"/><circle cx="286" cy="706" r="4"/><circle cx="230" cy="690" r="3.500"/></g><g fill="#ff9fbd"><circle cx="146" cy="712" r="4"/><circle cx="262" cy="694" r="4"/><circle cx="312" cy="716" r="3.500"/></g>
       </svg>
+      <button type="button" id="quick" aria-label="Settings" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg><span>Settings</span></button>
       <button type="button" id="full" hidden><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V3h5M14 3h5v5M19 14v5h-5M8 19H3v-5"/></svg>Full screen</button>
       <h1>Kettle Cove</h1>
       <p id="sub"></p>
@@ -115,122 +119,122 @@
         <button type="button" id="hasCode" hidden>I have a save code</button>
       </form>
     </section>
-    <script src="start.js?v=afb78ba"></script>
-    <script src="three.min.js?v=afb78ba"></script>
-    <script src="swift.js?v=afb78ba"></script>
-    <script src="data.js?v=afb78ba"></script>
-    <script src="audio.js?v=afb78ba"></script>
-    <script src="kit.js?v=afb78ba"></script>
-    <script src="slim.js?v=afb78ba"></script>
-    <script src="paint.js?v=afb78ba"></script>
-    <script src="floors.js?v=afb78ba"></script>
-    <script src="icons.js?v=afb78ba"></script>
-    <script src="clothes.js?v=afb78ba"></script>
-    <script src="models.js?v=afb78ba"></script>
-    <script src="gaits.js?v=afb78ba"></script>
-    <script src="outdoors.js?v=afb78ba"></script>
-    <script src="habits.js?v=afb78ba"></script>
-    <script src="hair.js?v=afb78ba"></script>
-    <script src="mirror.js?v=afb78ba"></script>
-    <script src="food.js?v=afb78ba"></script>
-    <script src="recipes.js?v=afb78ba"></script>
-    <script src="houses.js?v=afb78ba"></script>
-    <script src="furnish.js?v=afb78ba"></script>
-    <script src="outlook.js?v=afb78ba"></script>
-    <script src="cafe.js?v=afb78ba"></script>
-    <script src="decor.js?v=afb78ba"></script>
-    <script src="bigdecor.js?v=afb78ba"></script>
-    <script src="nooks.js?v=afb78ba"></script>
-    <script src="seasidedecor.js?v=afb78ba"></script>
-    <script src="walldecor.js?v=afb78ba"></script>
-    <script src="treasures.js?v=afb78ba"></script>
-    <script src="homeware.js?v=afb78ba"></script>
-    <script src="fittings.js?v=afb78ba"></script>
-    <script src="evenings.js?v=afb78ba"></script>
-    <script src="feet.js?v=afb78ba"></script>
-    <script src="cooking.js?v=afb78ba"></script>
-    <script src="specials.js?v=afb78ba"></script>
-    <script src="hobs.js?v=afb78ba"></script>
-    <script src="counters.js?v=afb78ba"></script>
-    <script src="kitchen.js?v=afb78ba"></script>
-    <script src="bakes.js?v=afb78ba"></script>
-    <script src="brews.js?v=afb78ba"></script>
-    <script src="shakes.js?v=afb78ba"></script>
-    <script src="tarts.js?v=afb78ba"></script>
-    <script src="ices.js?v=afb78ba"></script>
-    <script src="sweets.js?v=afb78ba"></script>
-    <script src="suppers.js?v=afb78ba"></script>
-    <script src="mugs.js?v=afb78ba"></script>
-    <script src="toasties.js?v=afb78ba"></script>
-    <script src="papers.js?v=afb78ba"></script>
-    <script src="roomlight.js?v=afb78ba"></script>
-    <script src="room.js?v=afb78ba"></script>
-    <script src="care.js?v=afb78ba"></script>
-    <script src="presents.js?v=afb78ba"></script>
-    <script src="friends.js?v=afb78ba"></script>
-    <script src="stars.js?v=afb78ba"></script>
-    <script src="nest.js?v=afb78ba"></script>
-    <script src="shops.js?v=afb78ba"></script>
-    <script src="sea.js?v=afb78ba"></script>
-    <script src="plants.js?v=afb78ba"></script>
-    <script src="projects.js?v=afb78ba"></script>
-    <script src="world.js?v=afb78ba"></script>
-    <script src="drips.js?v=afb78ba"></script>
-    <script src="town.js?v=afb78ba"></script>
-    <script src="talk.js?v=afb78ba"></script>
-    <script src="walk.js?v=afb78ba"></script>
-    <script src="bubbles.js?v=afb78ba"></script>
-    <script src="moments.js?v=afb78ba"></script>
-    <script src="gather.js?v=afb78ba"></script>
-    <script src="catches.js?v=afb78ba"></script>
-    <script src="fish.js?v=afb78ba"></script>
-    <script src="pictures.js?v=afb78ba"></script>
-    <script src="detect.js?v=afb78ba"></script>
-    <script src="photo.js?v=afb78ba"></script>
-    <script src="music.js?v=afb78ba"></script>
-    <script src="eclipse.js?v=afb78ba"></script>
-    <script src="owners.js?v=afb78ba"></script>
-    <script src="wild.js?v=afb78ba"></script>
-    <script src="life.js?v=afb78ba"></script>
-    <script src="snow.js?v=afb78ba"></script>
-    <script src="petways.js?v=afb78ba"></script>
-    <script src="greetings.js?v=afb78ba"></script>
-    <script src="pets.js?v=afb78ba"></script>
-    <script src="rest.js?v=afb78ba"></script>
-    <script src="wish.js?v=afb78ba"></script>
-    <script src="pace.js?v=afb78ba"></script>
-    <script src="study.js?v=afb78ba"></script>
-    <script src="manners.js?v=afb78ba"></script>
-    <script src="sips.js?v=afb78ba"></script>
-    <script src="chores.js?v=afb78ba"></script>
-    <script src="visits.js?v=afb78ba"></script>
-    <script src="crew.js?v=afb78ba"></script>
-    <script src="banter.js?v=afb78ba"></script>
-    <script src="service.js?v=afb78ba"></script>
-    <script src="begging.js?v=afb78ba"></script>
-    <script src="curls.js?v=afb78ba"></script>
-    <script src="together.js?v=afb78ba"></script>
-    <script src="naps.js?v=afb78ba"></script>
-    <script src="waves.js?v=afb78ba"></script>
-    <script src="shove.js?v=afb78ba"></script>
-    <script src="movein.js?v=afb78ba"></script>
-    <script src="guests.js?v=afb78ba"></script>
-    <script src="tomorrow.js?v=afb78ba"></script>
-    <script src="gran.js?v=afb78ba"></script>
-    <script src="oom.js?v=afb78ba"></script>
-    <script src="sights.js?v=afb78ba"></script>
-    <script src="homeways.js?v=afb78ba"></script>
-    <script src="night.js?v=afb78ba"></script>
-    <script src="curtain.js?v=afb78ba"></script>
-    <script src="guide.js?v=afb78ba"></script>
-    <script src="joys.js?v=afb78ba"></script>
-    <script src="moods.js?v=afb78ba"></script>
-    <script src="guestbook.js?v=afb78ba"></script>
-    <script src="arrange.js?v=afb78ba"></script>
-    <script src="decorate.js?v=afb78ba"></script>
-    <script src="peek.js?v=afb78ba"></script>
-    <script src="noses.js?v=afb78ba"></script>
-    <script src="doors.js?v=afb78ba"></script>
-    <script src="game.js?v=afb78ba"></script>
+    <script src="start.js?v=1bcc897"></script>
+    <script src="three.min.js?v=1bcc897"></script>
+    <script src="swift.js?v=1bcc897"></script>
+    <script src="data.js?v=1bcc897"></script>
+    <script src="audio.js?v=1bcc897"></script>
+    <script src="kit.js?v=1bcc897"></script>
+    <script src="slim.js?v=1bcc897"></script>
+    <script src="paint.js?v=1bcc897"></script>
+    <script src="floors.js?v=1bcc897"></script>
+    <script src="icons.js?v=1bcc897"></script>
+    <script src="clothes.js?v=1bcc897"></script>
+    <script src="models.js?v=1bcc897"></script>
+    <script src="gaits.js?v=1bcc897"></script>
+    <script src="outdoors.js?v=1bcc897"></script>
+    <script src="habits.js?v=1bcc897"></script>
+    <script src="hair.js?v=1bcc897"></script>
+    <script src="mirror.js?v=1bcc897"></script>
+    <script src="food.js?v=1bcc897"></script>
+    <script src="recipes.js?v=1bcc897"></script>
+    <script src="houses.js?v=1bcc897"></script>
+    <script src="furnish.js?v=1bcc897"></script>
+    <script src="outlook.js?v=1bcc897"></script>
+    <script src="cafe.js?v=1bcc897"></script>
+    <script src="decor.js?v=1bcc897"></script>
+    <script src="bigdecor.js?v=1bcc897"></script>
+    <script src="nooks.js?v=1bcc897"></script>
+    <script src="seasidedecor.js?v=1bcc897"></script>
+    <script src="walldecor.js?v=1bcc897"></script>
+    <script src="treasures.js?v=1bcc897"></script>
+    <script src="homeware.js?v=1bcc897"></script>
+    <script src="fittings.js?v=1bcc897"></script>
+    <script src="evenings.js?v=1bcc897"></script>
+    <script src="feet.js?v=1bcc897"></script>
+    <script src="cooking.js?v=1bcc897"></script>
+    <script src="specials.js?v=1bcc897"></script>
+    <script src="hobs.js?v=1bcc897"></script>
+    <script src="counters.js?v=1bcc897"></script>
+    <script src="kitchen.js?v=1bcc897"></script>
+    <script src="bakes.js?v=1bcc897"></script>
+    <script src="brews.js?v=1bcc897"></script>
+    <script src="shakes.js?v=1bcc897"></script>
+    <script src="tarts.js?v=1bcc897"></script>
+    <script src="ices.js?v=1bcc897"></script>
+    <script src="sweets.js?v=1bcc897"></script>
+    <script src="suppers.js?v=1bcc897"></script>
+    <script src="mugs.js?v=1bcc897"></script>
+    <script src="toasties.js?v=1bcc897"></script>
+    <script src="papers.js?v=1bcc897"></script>
+    <script src="roomlight.js?v=1bcc897"></script>
+    <script src="room.js?v=1bcc897"></script>
+    <script src="care.js?v=1bcc897"></script>
+    <script src="presents.js?v=1bcc897"></script>
+    <script src="friends.js?v=1bcc897"></script>
+    <script src="stars.js?v=1bcc897"></script>
+    <script src="nest.js?v=1bcc897"></script>
+    <script src="shops.js?v=1bcc897"></script>
+    <script src="sea.js?v=1bcc897"></script>
+    <script src="plants.js?v=1bcc897"></script>
+    <script src="projects.js?v=1bcc897"></script>
+    <script src="world.js?v=1bcc897"></script>
+    <script src="drips.js?v=1bcc897"></script>
+    <script src="town.js?v=1bcc897"></script>
+    <script src="talk.js?v=1bcc897"></script>
+    <script src="walk.js?v=1bcc897"></script>
+    <script src="bubbles.js?v=1bcc897"></script>
+    <script src="moments.js?v=1bcc897"></script>
+    <script src="gather.js?v=1bcc897"></script>
+    <script src="catches.js?v=1bcc897"></script>
+    <script src="fish.js?v=1bcc897"></script>
+    <script src="pictures.js?v=1bcc897"></script>
+    <script src="detect.js?v=1bcc897"></script>
+    <script src="photo.js?v=1bcc897"></script>
+    <script src="music.js?v=1bcc897"></script>
+    <script src="eclipse.js?v=1bcc897"></script>
+    <script src="owners.js?v=1bcc897"></script>
+    <script src="wild.js?v=1bcc897"></script>
+    <script src="life.js?v=1bcc897"></script>
+    <script src="snow.js?v=1bcc897"></script>
+    <script src="petways.js?v=1bcc897"></script>
+    <script src="greetings.js?v=1bcc897"></script>
+    <script src="pets.js?v=1bcc897"></script>
+    <script src="rest.js?v=1bcc897"></script>
+    <script src="wish.js?v=1bcc897"></script>
+    <script src="pace.js?v=1bcc897"></script>
+    <script src="study.js?v=1bcc897"></script>
+    <script src="manners.js?v=1bcc897"></script>
+    <script src="sips.js?v=1bcc897"></script>
+    <script src="chores.js?v=1bcc897"></script>
+    <script src="visits.js?v=1bcc897"></script>
+    <script src="crew.js?v=1bcc897"></script>
+    <script src="banter.js?v=1bcc897"></script>
+    <script src="service.js?v=1bcc897"></script>
+    <script src="begging.js?v=1bcc897"></script>
+    <script src="curls.js?v=1bcc897"></script>
+    <script src="together.js?v=1bcc897"></script>
+    <script src="naps.js?v=1bcc897"></script>
+    <script src="waves.js?v=1bcc897"></script>
+    <script src="shove.js?v=1bcc897"></script>
+    <script src="movein.js?v=1bcc897"></script>
+    <script src="guests.js?v=1bcc897"></script>
+    <script src="tomorrow.js?v=1bcc897"></script>
+    <script src="gran.js?v=1bcc897"></script>
+    <script src="oom.js?v=1bcc897"></script>
+    <script src="sights.js?v=1bcc897"></script>
+    <script src="homeways.js?v=1bcc897"></script>
+    <script src="night.js?v=1bcc897"></script>
+    <script src="curtain.js?v=1bcc897"></script>
+    <script src="guide.js?v=1bcc897"></script>
+    <script src="joys.js?v=1bcc897"></script>
+    <script src="moods.js?v=1bcc897"></script>
+    <script src="guestbook.js?v=1bcc897"></script>
+    <script src="arrange.js?v=1bcc897"></script>
+    <script src="decorate.js?v=1bcc897"></script>
+    <script src="peek.js?v=1bcc897"></script>
+    <script src="noses.js?v=1bcc897"></script>
+    <script src="doors.js?v=1bcc897"></script>
+    <script src="game.js?v=1bcc897"></script>
   </body>
 </html>

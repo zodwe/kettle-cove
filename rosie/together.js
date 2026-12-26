@@ -181,15 +181,23 @@ const Together = (() => {
     return true;
   }
 
-  // the friend this one came with sits beside them, or will in a moment: no other chat before the tables have moved
-  const FOOD = ['ready', 'eat', 'leave'],
-    soon = (c) => {
+  // Give friends time to join their tables. Measure service seconds, never
+  // the number of times a caption or an animation checks their status.
+  const FOOD = ['ready', 'eat', 'leave'], soon = c => !!c.pal;
+  function waitForPairs(dt, folk) {
+    for (const c of folk) {
       const o = c.pal;
-      if (!o) return false;
-      if (o.pal === c && !FOOD.includes(c.st) && !FOOD.includes(o.st) && (c.held = (c.held || 0) + 1 / 60) < 14) return true;
-      c.pal = o.pal = null;
-      return false;
-    };
+      if (!o) continue;
+      c.held = (c.held || 0) + dt;
+      const seated = c.b.sit && o.b.sit;
+      // They cannot push while waiting for a favourite to be guessed.
+      // Let them chat instead. Chairs can still move later, after the line.
+      const limit = !seated ? 14 : c.st === 'talk' || o.st === 'talk' ? 2.5 : 5;
+      if (!calm && o.pal === c && !FOOD.includes(c.st) && !FOOD.includes(o.st) && c.held < limit && folk.includes(o)) continue;
+      c.pal = null;
+      if (o.pal === c) o.pal = null;
+    }
+  }
 
   // somebody gets up
   function part(c, all) {
@@ -301,6 +309,7 @@ const Together = (() => {
     part,
     beside,
     soon,
+    waitForPairs,
     done: (day) => Object.values(did).includes(day),
     tick,
     rivals,

@@ -1748,7 +1748,7 @@ const Sound = (() => {
     },
     // which: music, fx, or both when left out
     // which: 'music' or 'fx', v: how loud, 0..1
-    volume(which, v) {
+    volume(which, v, wake = true) {
       O[which] = clamp(v, 0, 1);
       O.on = !!(O.music || O.fx);
       try {
@@ -1760,7 +1760,7 @@ const Sound = (() => {
         for (const g of [fxOut.gain, placeOut.gain]) g.setTargetAtTime(O.fx ** 2 * (g === fxOut.gain ? 0.82 : 1), t, 0.1);
         if (!O.on) setTimeout(() => !O.on && (c.suspend?.(), keepOpen(false)), 700);
       }
-      O.start();
+      if (wake) O.start();
       return O.on;
     },
     // for the tools: what is going on
