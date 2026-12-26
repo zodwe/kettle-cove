@@ -1258,7 +1258,30 @@ gl_FragColor=vec4(vC*(.9+.12*s)*dim*(1.-.22*smoothstep(.05,.02,abs(p.y))*(1.-max
     scene.add(drop);
 
     /* a single tree for Oom's head, in the same leaves */
-    const lone = new THREE.InstancedMesh(borrow(KINDS.cherry.geo), mats.tree, 1);
+    // The tree on the little island leans into the sea breeze. Leave sky
+    // between the side branches. Two roots turn back into the turf.
+    const littoral = crown({
+      ...KINDS.cherry, size: .407, cards: 158, seed: 57,
+      blobs: [
+        [-1.34, 2.69, .14, .935, .7], [-1.89, 2.56, -.06, .56, .74],
+        [1.35, 2.83, .13, .93, .77], [1.87, 2.62, -.13, .54, .68],
+        [.19, 3.83, -.10, 1.05, .76], [-.55, 3.54, .07, .82, .72],
+      ],
+      trunk: [
+        [[[0, -.17, 0], [.05, .47, 0], [-.12, 1.17, 0], [.08, 1.96, -.08], [-.19, 2.86, -.04], [.12, 3.67, -.14]], .221, .058],
+        [[[-.04, 1.07, 0], [-.52, 1.73, .02], [-1.21, 2.03, .11], [-1.43, 2.66, .16]], .153, .057],
+        [[[.02, 1.51, -.03], [.55, 1.9, .12], [1.2, 2.12, .13], [1.43, 2.72, .035]], .145, .05],
+        [[[-.15, 2.43, -.06], [-.51, 2.95, .13], [-.78, 3.52, .16]], .102, .051],
+        [[[.03, .4, 0], [-.31, .148, .13], [-.63, .09, .17], [-.96, -.083, .33]], .135, .061],
+        [[[.021, .32, .04], [.39, .14, .25], [.69, .07, .53], [.97, -.148, .79]], .12, .056],
+      ],
+    });
+    const { position, color, aK } = littoral.attributes;
+    for (let i = 0; i < position.count; i++) if (aK.getX(i) > .5) {
+      const light = smooth(2.27, 4.43, position.getY(i) - .32 * position.getX(i));
+      color.setXYZ(i, color.getX(i) * (.88 + .29 * light), color.getY(i) * (.76 + .98 * light), color.getZ(i) * (.82 + .35 * light));
+    }
+    const lone = new THREE.InstancedMesh(littoral, mats.tree, 1);
     lone.setMatrixAt(0, new THREE.Matrix4());
     lone.setColorAt(0, col('#fff'));
     lone.frustumCulled = false;

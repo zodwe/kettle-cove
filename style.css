@@ -6573,3 +6573,200 @@ body:has(#sheet:not([hidden]), #card:not([hidden]), #talk:not([hidden]), #arrang
   #care .two button { width: 100px; min-height: 54px; grid-template-columns: 30px auto; gap: 2px; align-items: center; }
   #care .two canvas { max-width: 30px; max-height: 30px; }
 }
+
+/* The scrapbook. The cover is always within reach, the two leaves scroll together. */
+#sheet button.book-link {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 12px auto;
+  width: 100%;
+  min-height: 65px;
+  padding: 7px 15px 7px 10px;
+  color: var(--paper);
+  text-align: left;
+  background: #246269;
+  border: 4px double #cae0c1;
+  border-radius: 8px 18px 18px 8px;
+  box-shadow: inset 6px 0 #164856, 0 3px #c8b789;
+}
+#sheet .book-link span { flex: 1; font-size: 17px; }
+#sheet .book-link small { display: block; color: #f5dfaf; font-size: 14px; }
+#sheet .book-link b { font: bold 28px/1 sans-serif; }
+#scrap {
+  width: min(854px, calc(100% - 14px - var(--sl) - var(--sr)));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #263f50;
+  overflow: visible;
+  font-size: 17px;
+  line-height: 1.38;
+}
+#scrap::backdrop { background: #0e384f93; }
+#scrap .binding {
+  max-height: calc(100vh - 18px - var(--st) - var(--sb));
+  max-height: calc(100dvh - 18px - var(--st) - var(--sb));
+  background: var(--grain), #215b65;
+  padding: 4px 11px 9px;
+  border: 3px solid #1a4550;
+  border-radius: 21px 24px 20px 22px;
+  box-shadow: inset 0 0 0 2px #abc9b969, 0 7px 0 #183d47, 0 12px 40px #1026387d;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+#scrap header, #scrap footer, #scrap .letterhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+}
+#scrap button {
+  min-height: 44px;
+  min-width: 44px;
+  color: #fff9e9;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  font: inherit;
+  border-radius: 15px;
+  padding: 4px 7px;
+  cursor: pointer;
+}
+#scrap button:focus-visible { outline: 3px dashed #efaf38; outline-offset: -2px; }
+#scrap button:disabled { opacity: .38; cursor: default; }
+#scrap .book-close, #scrap [data-turn] {
+  color: #234857;
+  background: #fff1d0;
+  font: 700 29px/1 sans-serif;
+  box-shadow: 0 3px #bd9d68;
+  border-radius: 50%;
+}
+#scrap .book-close { color: #fff; background: #ad354a; box-shadow: 0 3px #682438; }
+#scrap header { padding: 2px 0 9px; }
+#scrap .contents { text-align: left; font-size: clamp(16px, 4.8vw, 21px); }
+#scrap .spread {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--grain), #fff9e7;
+  border-radius: 10px 14px 15px 11px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 3px #e2cb9c, 0 5px #928569;
+  touch-action: pan-y;
+  scrollbar-color: #d9c99b transparent;
+}
+#scrap article {
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.4;
+  background: linear-gradient(90deg, #ecddb44d, transparent 12%, transparent 90%, #806a4d36 100%);
+  padding: 26px 24px;
+  min-height: min(47vh, 380px);
+}
+#scrap article + article {
+  border-left: 1px solid #b8a07e70;
+  background: linear-gradient(90deg, #715b3938, transparent 8%, transparent 92%, #ecddb43b);
+}
+#scrap article > * { flex: none; }
+#scrap .book-hand {
+  font: bold clamp(22px, 6vw, 29px)/1.17 'Bradley Hand', 'Segoe Print', 'Chalkboard SE', 'Yusei Magic', cursive;
+  color: var(--ink);
+  transform: rotate(-1.7deg);
+}
+#scrap .letterhead { flex-direction: row-reverse; gap: 9px; }
+#scrap .stamp { border: 2px dashed #ad8553; border-radius: 5px; padding: 3px; transform: rotate(7deg); }
+#scrap .stamp canvas { display:block; }
+#scrap h2 { margin: 7px 0; line-height: 1.15; font-size: 23px; color: var(--ink); }
+#scrap p { margin: 7px 0; max-width: 33ch; }
+#scrap .letterhead ~ p { align-self: flex-start; text-align: left; }
+#scrap .signed { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 8px; }
+#scrap .book-dish { margin: 8px auto 0; }
+#scrap .book-dish canvas, #scrap .portrait canvas { display: block; filter: drop-shadow(1px 4px 2px #95662730); }
+#scrap .portrait canvas { border: 5px solid white; outline: 1px solid #d3bd98; border-radius: 50%; transform: rotate(3deg); }
+#scrap .portrait { padding-bottom: 15px; }
+#scrap .pencil { padding: 5px 6px; max-width: 29ch; font-size: 18px; }
+#scrap .book-sub { color: #645336; font-size: 15px; padding-left: 18px; }
+#scrap .keepsake {
+  position: relative;
+  transform: rotate(2deg);
+  margin: 8px 5px 16px;
+  padding: 9px 9px 7px;
+  background: #fffef6;
+  color: #534639;
+  box-shadow: 0 4px 10px #75593147, 0 0 0 1px #d8cba7;
+}
+#scrap .keepsake::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: 29%;
+  width: 43%;
+  height: 21px;
+  z-index: 1;
+  background: repeating-linear-gradient(-50deg,#da875490 0 8px,#ffd698ba 8px 14px);
+  transform: rotate(-3deg);
+}
+#scrap .keepsake img, #scrap .keepsake canvas {
+  display: block;
+  width: clamp(128px, 22vw, 228px) !important;
+  height: auto !important;
+  margin: auto;
+  background: #f2dbc0;
+  filter: sepia(.48) saturate(.86) contrast(.94);
+}
+#scrap figcaption { margin-top: 5px; font-size: 15px; }
+#scrap .pressed {
+  flex: none;
+  width: 38px;
+  height: 54px;
+  margin: 0 8px;
+  transform: rotate(-23deg);
+}
+#scrap p.book-sub { display: flex; align-items: center; gap: 3px; margin: 0 auto; }
+#scrap p.book-sub .pressed { width: 30px; height: 39px; }
+#scrap .empty-print { border: 2px dashed #c7b688; border-radius: 12px; padding: 18px 33px; margin-bottom: 16px; }
+#scrap .waterSketch { width: min(76%, 228px); height: auto; margin: 0 auto 9px; transform: rotate(2deg); }
+#scrap .book-index { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; margin: 9px 0; }
+#scrap .book-index button { color: #2a4650; background: #f7e8c2; border: 1px solid #d8c087; padding: 4px 12px; font-size: 16px; }
+#scrap .book-index [aria-pressed="true"] { color: #fff; background: var(--ink); }
+#scrap footer { margin-top: 11px; gap: 5px; }
+#scrap footer div { flex: 1; text-align: center; }
+#scrap footer small { display: block; font-size: 14px; color: var(--paper); }
+#scrap [data-remember] { margin: 2px 0 3px; background: #ffda83; color: #183e4f; box-shadow: 0 3px #ab7642; font-size: 16px; }
+@media(max-width: 635px) {
+  #scrap .spread { display: block; }
+  #scrap article { min-height: 0; padding: 15px 20px 13px; background: none; }
+  #scrap article + article { border-left: 0; border-top: 1px dashed #c6a974; background: linear-gradient(#a07d4810,transparent 35px); }
+  #scrap .pressed { width: 30px; height: 43px; }
+  #scrap .keepsake img, #scrap .keepsake canvas { width: min(41vw, 155px) !important; }
+  #scrap .book-dish canvas { height: 100px !important; width: 100px !important; }
+  #scrap .portrait canvas { height: 98px !important; width: 98px !important; }
+  #scrap .binding { padding: 4px 7px 8px; }
+  #scrap p { margin: 6px auto; }
+  #scrap h2 { font-size: 22px; }
+}
+@media(max-height: 470px) {
+  #scrap header { padding: 0 0 5px; }
+  #scrap article { padding: 9px 17px; }
+  #scrap p { margin-block: 4px; }
+  #scrap .waterSketch { max-height: 102px; }
+  #scrap .keepsake img, #scrap .keepsake canvas, #scrap .book-dish canvas, #scrap .portrait canvas { width: 108px !important; height: 108px !important; }
+  #scrap .pressed { width: 27px; height: 36px; }
+  #scrap footer div { display: flex; align-items: center; justify-content: space-evenly; }
+}
+@media(prefers-reduced-motion: no-preference) {
+  #scrap article { animation: book-open .24s ease-out; }
+  @keyframes book-open { from { opacity: .5; transform: translateY(4px); } }
+}

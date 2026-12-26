@@ -380,7 +380,7 @@
       wrote = s;
       saveFail = false;
     } catch {
-      if (Photo.thin() || Copies.thin()) return save(now); // full: the oldest photo makes room for the cafe, then the oldest copy
+      if (Scrapbook.thin() || Photo.thin() || Copies.thin()) return save(now); // disposable prints first, then the oldest photo, then the oldest copy
       if (!saveFail && !cloudReady && phase !== 'title') toast('This browser forgets. Keep the page open.');
       saveFail = true;
     }
@@ -1384,10 +1384,34 @@
     });
   }
   // hello from the beach; the first one of a day, Oom blows something ashore
+  const shoreStep = { x: Oom.SHORE[0], z: Oom.SHORE[1] };
+  let sailAt = 0;
+  const mayVisit = () => S.oom.n >= Oom.WAKE.length && S.oom.hi === S.total && T >= sailAt && World.night < .59;
+  function visitOom() {
+    if (!mayVisit() || !canWalk() || busy() || Fish.on || bench || Bond.on || homing || !onBeach()) return;
+    const y = Town.you, facing = y.ry;
+    walk = false;
+    dest = near = null;
+    hint();
+    veil(() => {
+      offstage();
+      Oom.visit(() => {
+        y.R.g.position.set(y.x, y.y, y.z);
+        y.R.g.rotation.y = y.ry = facing;
+        y.act = null;
+        walk = true;
+        $('hud').hidden = false;
+        hudWas = '';
+        nav();
+      });
+    });
+  }
   function hiOom() {
-    Oom.hello(S.oom.n, World.night || 0);
+    halt(Town.you);
+    Oom.hello(S.oom.n, World.night || 0, S.oom.hi !== S.total && S.total % 3 === 0);
     if (S.oom.n < 2 || S.oom.hi === S.total) return;
     S.oom.hi = S.total;
+    sailAt = T + 1.95;
     later(1.6, () => {
       const [k, n] = gainNeeded(2 + (S.oom.n >> 1));
       toast(`Oom found you something: +${n}`, 'icon:' + k);
@@ -1552,9 +1576,35 @@
     calm || location.hash === '#test' ? go() : setTimeout(go, 260);
   }
   let homing = false; // a scene of hers is about to begin
-  function granScene(i, then) {
+  const hasBook = () => S.gran.clue >= 0 || GRANS.some((_, i) => S.gran.found[i]);
+  function bookLink() {
+    if (!hasBook()) return '';
+    return `<button data-book class="book-link"><i data-i="food:crumble:49"></i><span>${Gran.by}’s scrapbook<small>${GRANS.filter((_, i) => S.gran.found[i]).length} of 4 recipes</small></span><b>›</b></button>`;
+  }
+  function readBook(id) {
+    if (!hasBook() || Scrapbook.on) return;
+    const back = sheetOn ? page : null, previous = $('sheet').querySelector('main')?.scrollTop || 0;
+    const playable = () => walk && ['morning','evening'].includes(phase) && !busy() && !Fish.on &&
+      !talkOn && !bench && !homing && !Bond.on && !Doors.busy && $('card').hidden;
+    Scrapbook.show({
+      name: Gran.by, icons, g: S.gran, count: S.oom.n,
+      playable,
+      replay(i, again) {
+        if (!playable() || !(i === 4 ? S.gran.home : S.gran.found[i])) return again();
+        homing = true;
+        granScene(i, () => {
+          if (back) {
+            sheet(back);
+            $('sheet').querySelector('main').scrollTop = previous;
+          }
+          again();
+        }, true);
+      },
+    }, id);
+  }
+  function granScene(i, then, replay = false) {
     const y = Town.you,
-      back = [y.x, y.z];
+      back = [y.x, y.z, y.ry, y.y];
     if (sheetOn) closeSheet();
     walk = false;
     dest = null;
@@ -1565,10 +1615,11 @@
       Town.showPals(false);
       y.R.g.visible = false;
       offstage();
+      Scrapbook.prepare(S.gran, i);
       Gran.start(i, () => {
         homing = false;
-        [y.x, y.z] = back;
-        y.y = World.y(y.x, y.z);
+        [y.x, y.z, y.ry, y.y] = back;
+        y.R.g.rotation.y = y.ry;
         Town.showPals(true);
         y.R.g.visible = true;
         walk = true;
@@ -1577,7 +1628,7 @@
         then();
         save();
         nav();
-      });
+      }, replay);
       // you go along, unseen: from inside your house or a shop the camera would stay in there
       [y.x, y.z] = Gran.on.at;
       y.y = World.y(y.x, y.z);
@@ -1602,7 +1653,8 @@
         xpPart(XP_PART.story);
         granShow();
         repaint();
-        card(`<div class="post recipe"><i data-i="food:${d.id}:170"></i><h2>${d.name}</h2><p>${Gran.PAGES[i].note}</p><em>Gran May</em><small>Recipe ${Object.keys(S.gran.found).length} of 4. You can cook it now!</small></div><button class="go">${on ? 'I’ll make it!' : 'Put it on the menu'}</button>`);
+        const firstPage = on && GRANS.filter((_, j) => S.gran.found[j]).length === 1;
+        card(`<div class="post recipe"><i data-i="food:${d.id}:170"></i><h2>${d.name}</h2><p>${Gran.PAGES[i].note}</p><em>${Gran.by}</em><small>Recipe ${Object.keys(S.gran.found).length} of 4. You can cook it now!</small></div><button class="go">${firstPage ? 'Add to scrapbook' : on ? 'I’ll make it!' : 'Put it on the menu'}</button>`);
         nav();
         Sound.play('level');
         buzz(30);
@@ -1611,7 +1663,8 @@
           Sound.play('tap');
           card();
           nav();
-          if (!on) (swapIn = d.id), sheet('menu'); // full: which one makes room?
+          if (firstPage) readBook('day' + i);
+          else if (!on) (swapIn = d.id), sheet('menu'); // full: which one makes room?
         };
       }),
     );
@@ -5694,7 +5747,7 @@ let n = 0;
             from = STAR_AT[n - 1] || 0;
           return tile(`food:${d.id}:100`, d.name, starRow(n) + (n < 5 ? barOf(((S.made[d.id] || 0) - from) / (STAR_AT[n] - from)) : ''), `<span class="worth"><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${menuBtn(d.id)}`, S.menu.includes(d.id) ? 'on' : '');
         },
-      )}${specialTiles()}${S.gran.clue < 0 ? '' : `<h3 class="sec">Gran’s recipes</h3><div class="tiles">${GRANS.map((d, i) => (S.gran.found[i] ? tile(`food:${d.id}:100`, d.name, `<small>${Gran.PAGES[i].note}</small>${starRow(stars(d.id))}`, `<span class="worth"><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${menuBtn(d.id)}`, S.menu.includes(d.id) ? 'on' : '') : tile(`icon:s-${d.season}:84`, 'Still hidden', i === S.gran.clue ? `<small>${Gran.PAGES[i].where}</small>` : '', '', 'locked'))).join('')}</div>`}`,
+      )}${specialTiles()}${bookLink()}${S.gran.clue < 0 ? '' : `<h3 class="sec">Gran’s recipes</h3><div class="tiles">${GRANS.map((d, i) => (S.gran.found[i] ? tile(`food:${d.id}:100`, d.name, `<small>${Gran.PAGES[i].note}</small>${starRow(stars(d.id))}`, `<span class="worth"><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${menuBtn(d.id)}`, S.menu.includes(d.id) ? 'on' : '') : tile(`icon:s-${d.season}:84`, 'Still hidden', i === S.gran.clue ? `<small>${Gran.PAGES[i].where}</small>` : '', '', 'locked'))).join('')}</div>`}`,
     ],
     // one stand of a shop, beside the room
     shelf: (id) => {
@@ -5712,7 +5765,7 @@ let n = 0;
     // your own house: what is on the shelves, walls and floors (whatever you own for the cafe is yours here too)
     home: () => [
       'Your home',
-      `${Nest.here(Town.you?.x) ? '' : '<button class="go" data-go="home">Go home</button>'}${storyShelf()}<h3 class="sec"><i data-i="icon:gem:26"></i>Treasures <em>${Object.keys(S.gems).length}</em></h3>${Nest.here(Town.you?.x) ? `<p class="none">${KEEP}.</p>` : ''}${Object.keys(S.gems).length ? box(Object.keys(S.gems).filter((id) => Treasure.BY[id]).reverse().map((id) => tile(`gem:${id}:84`, Treasure.BY[id].name, '')), 'three') : '<p class="none">Nothing yet. They turn up where you least expect them.</p>'}<h3 class="sec">Places to look</h3>${TREASURE_SETS.map((s) => `<div class="aim set"><i data-i="${s.pic}:40"></i><span><h3>${s.how}</h3></span>${haveOf(s.id) === gemsOf(s.id).length ? '<b>All found!</b>' : ''}</div>`).join('')}${roomBtn}`,
+      `${Nest.here(Town.you?.x) ? '' : '<button class="go" data-go="home">Go home</button>'}${bookLink()}${storyShelf()}<h3 class="sec"><i data-i="icon:gem:26"></i>Treasures <em>${Object.keys(S.gems).length}</em></h3>${Nest.here(Town.you?.x) ? `<p class="none">${KEEP}.</p>` : ''}${Object.keys(S.gems).length ? box(Object.keys(S.gems).filter((id) => Treasure.BY[id]).reverse().map((id) => tile(`gem:${id}:84`, Treasure.BY[id].name, '')), 'three') : '<p class="none">Nothing yet. They turn up where you least expect them.</p>'}<h3 class="sec">Places to look</h3>${TREASURE_SETS.map((s) => `<div class="aim set"><i data-i="${s.pic}:40"></i><span><h3>${s.how}</h3></span>${haveOf(s.id) === gemsOf(s.id).length ? '<b>All found!</b>' : ''}</div>`).join('')}${roomBtn}`,
     ],
     // decorating at home: what can still be had, and what the walls and the floor may look like
     house: () => ['For your house', `<div class="row">${toShop('work.house', 'Furniture', 'decor:hbed')}${toShop('cot2', 'Decor shop', 'decor:armchair')}</div>` + groups(SORTS.all, [...HOMEWARE.filter((x) => !x.lv || S.things[x.id]), ...DECOR.filter((x) => S.things[x.id])], (x) => tile(`decor:${x.id}:84`, x.name, S.decor.some((p) => p.id === x.id) ? '<small>In the cafe</small>' : ''), 'three')],
@@ -6099,6 +6152,7 @@ let n = 0;
       if (!e.target.closest('.big')) b = [...b.parentNode.querySelectorAll('[data-go], [data-face]')].reduce((p, q) => (far(q) < far(p) ? q : p), b);
     }
     const d = b.dataset;
+    if (d.book !== undefined) return readBook();
     let won;
     // what is bought makes room for the next thing on the shelf: the second tap of a quick pair must not buy that too
     if (e.detail && b.querySelector('.cost') && performance.now() - paidAt < 600) return;
@@ -7296,6 +7350,7 @@ let n = 0;
         see(Math.hypot(Shops.OX - o.x, Shops.D - 0.5 - o.z), 1.0, 'Go out', () => doorway(0, Shops.id), Shops, 'door', 0.6);
         return best || { word: 'Go out', fn: goOut, pic: 'door' };
       }
+      if (mayVisit() && !Bond.on && !Fish.on && !homing && onBeach()) see(Math.hypot(shoreStep.x - o.x, shoreStep.z - o.z) - 1.3, .35, 'Visit Oom', visitOom, shoreStep, 'star', .81);
       if (Gran.at) see(Math.hypot(Gran.at[0] - o.x, Gran.at[1] - o.z) - 0.4, 2, 'Look', granTin, (Gran.at.spot ||= { x: Gran.at[0], z: Gran.at[1] }), 'pick', 0.6);
       if (Dig.at) see(Math.hypot(Dig.at[0] - o.x, Dig.at[1] - o.z) - 0.4, 1.8, 'Dig', dig, (Dig.at.spot ||= { x: Dig.at[0], z: Dig.at[1] }), 'pick', 0.8);
       if (Detect.at) see(Math.hypot(Detect.at[0] - o.x, Detect.at[1] - o.z) - 0.8, 2.2, 'Dig', metalDig, (Detect.at.spot ||= { x: Detect.at[0], z: Detect.at[1] }), 'pick', 0.8);
@@ -7621,7 +7676,17 @@ let n = 0;
     if (Music.on) return World.aim(...Music.view(a), snap ? 1 : 1 - Math.exp(-3 * dt));
     if (Movein.on) return World.aim(...Movein.view(a), snap ? 1 : 1 - Math.exp(-5 * dt));
     if (Sights.on) return (view.t = 0), World.aim(...Sights.view(a), snap ? 1 : 1 - Math.exp(-2.6 * dt));
-    if (Oom.on) return World.aim(...Oom.view(a), snap ? 1 : 1 - Math.exp(-5 * dt));
+    if (Oom.on) {
+      view.t = 0;
+      return World.aim(...Oom.view(a), snap ? 1 : 1 - Math.exp(-5 * dt));
+    }
+    if (Oom.greetingOn && walk && !bench && !busy() && !Fish.on && !sheetOn && !talkOn) {
+      const picture = Oom.greeting(a);
+      if (picture) {
+        view.t = 0;
+        return World.aim(...picture, snap ? 1 : 1 - Math.exp(-3.15 * dt));
+      }
+    }
     if (Gran.on) return World.aim(...Gran.view(a), snap ? 1 : 1 - Math.exp(-5 * dt));
     if (Fish.on || Projects.busy) {
       view.t = 0;
@@ -7700,13 +7765,16 @@ let n = 0;
   };
   const world = () => inOneGo(worldly());
   function* worldly() {
-    const s = (LOOK.season = S.paintSeason ?? S.season),
-      t = dayT(),
-      wt = phase === 'title' && !S.started ? 'sun' : S.paintSeason != null ? 'sun' : weather(),
+    // A memory can play in another season without changing the day or the save.
+    const memory = Gran.on && !Gran.on.now ? GRANS[Gran.on.i] : null,
+      s = (LOOK.season = memory?.season ?? S.paintSeason ?? S.season),
+      t = memory ? (s === 3 ? .674 : .225) : dayT(),
+      wt = memory ? (s === 1 ? 'snow' : 'sun') : phase === 'title' && !S.started ? 'sun' : S.paintSeason != null ? 'sun' : weather(),
       key = [s, wt, Math.round(t * 160), World.ecl ? [Math.round(World.ecl.k * 50), World.ecl.on && (World.ecl.x + (World.ecl.gem || 0) + World.ecl.tot).toFixed(2)] : ''].join();
     sky = wt === 'rain' ? 1 : wt === 'snow' ? 2 : 0;
     const grown = s * 10 + Cafe.stageOf(S.own); // flowers follow the season, the house follows the room inside
-    if (dirty || grown !== World.grown) {
+    // Replays change the light and leaves, never the saved room or fittings.
+    if (!memory && (dirty || grown !== World.grown)) {
       dirty = false;
       World.grown = grown;
       S.bar = fill(S.bar, plated() ? { ...S, menu: [...S.menu, S.special] } : S, pans); // a bigger room has a longer counter
@@ -7996,7 +8064,7 @@ let n = 0;
       if (Math.abs(you.x) > 8 || you.z < -9 || you.z > 2) U.uCutZ.value = you.z + 1; // on the cafe deck there is nothing below to look through
     } else {
       cut.set(-9, -9, 1.5, 0);
-      U.uCutY.value = Photo.on ? 99 : Night.on ? 9 : 3; // in bed the camera is close, and the wall stays whole
+      U.uCutY.value = Photo.on || Oom.on?.visit ? 99 : Night.on ? 9 : 3; // in bed the camera is close, and the wall stays whole
       if (phase === 'fest') {
         // the cafe must not stand between you and everyone on the sand
         const q = World.project(-4.6, 1.2, -13.6),
@@ -8019,6 +8087,7 @@ let n = 0;
     World.inside(Room.here(you.x) || (inside(you.x) && !outThere())); // the special is picked with the cafe in view, wherever you are
     World.you(you.x, you.z);
     World.render(t);
+    if (Gran.on) Scrapbook.expose(Gran.on);
     Bubbles.place();
     /* bubbles over heads */
     if (phase === 'open') {
@@ -8797,7 +8866,14 @@ let n = 0;
       if (l.on && l.what !== 'tree') see(l.x, l.z, 0.3, 0.65, { x: l.x, z: l.z, r: l.r > 1 ? l.r : 0.4, fn: () => Town.use(l) });
     for (const s of canFish() ? Fish.spots : []) if (!s.own || S.own[s.own]) see(s.x, s.z, 0.3, 0.8, { x: s.x, z: s.z, r: 0.6, fn: () => goFish(s) });
     if (Gran.at) see(Gran.at[0], Gran.at[1], 0.35, 0.9, { x: Gran.at[0], z: Gran.at[1], r: 0.7, fn: granTin });
-    see(-7, -28.6, 0.8 + World.oom.p * 1.6, 1.9 + World.oom.p, { x: Oom.SHORE[0], z: Oom.SHORE[1], r: 0.9, look: [-7, -30], fn: hiOom });
+    // Project from sea level, not the seabed. On a tall phone that used to put
+    // the hit area below his smile. Follow the eyes as he lifts out of the bay.
+    const lift = World.oom.p, meet = { ...shoreStep, r: .5, look: [-6.3, -28], fn: hiOom };
+    see(-7, -28.6, .62 + lift * 1.52 - World.y(-7, -28.6), 2.45 + lift, meet);
+    if (lift > .4) {
+      const z = -28.6 + smooth(.46, 1.25, lift) * 5.2;
+      for (const x of [-7.75, -5.55]) see(x, z, lift * 6.4 - 3 - World.y(x, z), 2.5, meet);
+    }
     if (Dig.at) see(Dig.at[0], Dig.at[1], 0.35, 0.8, { x: Dig.at[0], z: Dig.at[1], r: 0.7, fn: dig });
     if (Detect.at) see(Detect.at[0], Detect.at[1], 0.3, 0.9, { x: Detect.at[0], z: Detect.at[1], r: 0.8, fn: metalDig });
     for (const p of scopes()) see(p.x, p.z, 1, 0.8, { x: p.x, z: p.z, r: 1.1, fn: Stargaze });
@@ -9844,6 +9920,7 @@ let n = 0;
     if (/input/i.test(e.target.tagName)) return;
     // Ctrl, Alt and Cmd belong to the browser; and while Cmd is down a Mac never says that a letter was lifted
     if (e.ctrlKey || e.altKey || e.metaKey) return letGo();
+    if (e.key === 'Escape' && Oom.on?.visit) return Oom.leave();
     if (e.key === 'Escape' && sheetOn) return closeSheet();
     if (!sheetOn && !e.repeat && e.target.tagName !== 'BUTTON' && (talkOn || !$('card').hidden)) {
       // a paper with one big button: Enter presses it, Escape is "not yet"
@@ -10052,6 +10129,7 @@ let n = 0;
   }
   function tick(dt) {
     if (waits && !elsewise()) away();
+    if (Scrapbook.on) return;
     if (Bond.on && (busy() || !['morning', 'evening'].includes(phase) || inside(Town.you.x))) apart();
     passTime(dt);
     if (!sheetOn && !talkOn && !serviceCard()) step(dt);
@@ -10159,6 +10237,7 @@ let n = 0;
   }
   function aside() {
     elsewhere = true;
+    Scrapbook.close();
     loop();
     Sound.rest(true);
     curtain('Your cafe is open in another tab.', 'Play here');
@@ -10293,6 +10372,7 @@ let n = 0;
       kill: (b) => Town.kill(b),
       pose: (b, t, dt) => Town.pose(b, t, dt),
     });
+    Scrapbook.init(KEY);
     Gran.init({
       calm, emote, veil,
       body: (look, x, z) => Town.body(look, x, z),

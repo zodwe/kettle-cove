@@ -271,9 +271,9 @@ const Gran = (() => {
     e.querySelector('i').innerHTML = L.map((_, i) => `<b class="${i <= on.beat ? 'on' : ''}"></b>`).join('');
   }
   // i: which page, or 4 for the day he comes home
-  function start(i, then) {
+  function start(i, then, replay = false) {
     const now = i > 3;
-    on = { i, now, at: now ? [0.2, 1.3] : api.at || Walk.near(...PAGES[i].at), t: 0, beat: 0, props: [], more: [], then, lines: now ? HOME : PAGES[i].lines };
+    on = { i, now, at: now ? [0.2, 1.3] : (!replay && api.at) || Walk.near(...PAGES[i].at), t: 0, beat: 0, props: [], more: [], then, lines: now ? HOME : PAGES[i].lines };
     on.g = G.body('gran', ...on.at);
     on.g.R.g.scale.setScalar(1.08);
     on.k = G.body('you', ...on.at);
@@ -360,6 +360,6 @@ const Gran = (() => {
     const [side, far] = on.now ? [0.62, 0.66] : [0, 0.9];
     return [[x + s + D * side, y + 1.3 + D * 0.4, z + D * far], [x, y + (a < 1 ? 0.55 : 0.75), z], [x, y, z]];
   }
-  const api = { PAGES, HELLO, init: (g) => (G = g), show, move, start, tick, view, folk, at: null, get on() { return on; } };
+  const api = { PAGES, HELLO, HOME, by: 'Uncle Zak', init: (g) => (G = g), show, move, start, tick, view, folk, at: null, get on() { return on; } };
   return api;
 })();

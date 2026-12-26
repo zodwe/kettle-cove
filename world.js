@@ -818,6 +818,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       b: { value: col('#fbeede') },
       sunC: { value: col('#fff2c0') },
       sunD: { value: new THREE.Vector3(-0.3, 0.3, -1).normalize() },
+      dawn: { value: 0 },
       disc: { value: 1 },
       stars: { value: 0 },
       ecl: { value: new THREE.Vector4() }, // an eclipse: the moon beside the sun in sun widths, how large they are drawn, how much corona
@@ -835,11 +836,16 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
         uniforms: u,
         vertexShader:
           'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.99999;}',
-        fragmentShader: `uniform sampler2D uPaint;uniform vec3 a,m,b,sunC,sunD;uniform float disc,stars,uTime,gem,star;uniform vec4 ecl,air;varying vec3 v;
+        fragmentShader: `uniform sampler2D uPaint;uniform vec3 a,m,b,sunC,sunD;uniform float disc,stars,uTime,gem,star,dawn;uniform vec4 ecl,air;varying vec3 v;
     float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
     void main(){vec3 n=normalize(v);vec2 q=n.xy/(abs(n.z)+.25);
     float br=texture2D(uPaint,q*vec2(.45,1.5)).r-.5,b2=texture2D(uPaint,q*vec2(1.3,.6)+.37).r-.5;
     float t=n.y+br*.05+b2*.02;vec3 c=mix(b,m,smoothstep(-.24,-.06,t));c=mix(c,a,smoothstep(-.09,.26,t));c*=1.+br*.07;
+    // A warm bank of morning light below the blue. Keep the upper sky clear.
+    float edge=1.-smoothstep(-.06,.35,t);
+    c=mix(c,vec3(1.,.683,.489),dawn*edge*edge*.79);
+    float wisp=abs(t-.087+.031*sin(n.x*10.)+.04*b2);
+    c+=vec3(.178,.157,.116)*dawn*(1.-smoothstep(.002,.026,wisp))*smoothstep(.12,.33,abs(n.x));
     float d=max(dot(n,sunD),0.),ang=length(n-sunD);c+=sunC*(pow(d,60.)*.3+pow(d,7.)*.14)*(1.-stars*.55)+sunC*pow(d,900.)*.4*stars*disc*air.z;
     if(air.y>.01){ // a low ceiling of rain cloud, and grey curtains of rain far out at sea
       float w=texture2D(uPaint,n.xy*vec2(1.1,3.2)/(1.25+n.y)+vec2(uTime*.0035,0.)).r+br*.6,lo=smoothstep(-.2,-.02,n.y);
@@ -1993,6 +1999,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     }
     W.ku.ecl.value.set(E?.x || 0, E?.y || 0, E?.on || 0, E?.tot || 0);
     W.ku.gem.value = E?.gem || 0;
+    W.ku.dawn.value = (1 - smooth(.14, .32, t)) * (1 - wet) * (1 - dim);
     W.ku.a.value.copy(high);
     W.ku.m.value.copy(mid);
     W.ku.b.value.copy(hz);
