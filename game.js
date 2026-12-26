@@ -1025,10 +1025,9 @@
       dirty = true;
     };
   }
-  // Reading is optional. The counter button always opens the same research
-  // progress, even when the player's hands are full or all pages are read.
+  // Tap once to read. Tap again for progress and optional ingredients.
   function readWhy(s) {
-    if (!Study.readable(s)) return 'Every page read. The recipe will finish on its own.';
+    if (!Study.readable(s)) return 'Your recipe is ready.';
     if (run?.shut) return 'The cafe is closing. You can read again tomorrow.';
     if (held.length) return 'Serve the food you’re carrying before you read.';
     if (jobs.length > 5) return 'Finish a job first. Your list is full.';
@@ -1044,8 +1043,8 @@
       why = open && !ok ? readWhy(s) : '',
       reading = open && jobs.some((j) => j.k === 'read'),
       read = open && !ok && !why,
-      left = ok ? '' : `<div class="bar"><i data-part style="width:${Study.part(s) * 100}%"></i></div><b data-left>${Study.countdown(Study.left(s))}</b><small>${open || !Study.readable(s) ? '' : 'Read in the cafe · '}${s.read || 0} of ${Study.PAGES} pages</small>`,
-      help = s.fed < Study.FED ? `<button class="buy alt" data-help="1" ${n ? '' : 'disabled'} aria-label="${n ? `${Study.boost(s)} with one from your bag. ${n} left.` : 'None left'}"><i data-i="icon:${itemPic(d.uses, S.season)}:28"></i>${n ? `Use 1 · <span data-saved>${Study.boost(s)}</span>` : 'None left'}</button>` : '';
+      left = ok ? '' : `<div class="bar"><i data-part style="width:${Study.part(s) * 100}%"></i></div><b data-left>${Study.countdown(Study.left(s))}</b><small>${open || !Study.readable(s) ? '' : 'Read in the cafe · '}${s.read || 0} ${s.read === 1 ? 'page' : 'pages'} read</small>`,
+      help = !ok ? `<button class="buy alt" data-help="1" ${n ? '' : 'disabled'} aria-label="${n ? `${Study.boost(s)} with one from your bag. ${n} left.` : 'None left'}"><i data-i="icon:${itemPic(d.uses, S.season)}:28"></i>${n ? `Use 1 · <span data-saved>${Study.boost(s)}</span>` : 'None left'}</button>` : '';
     return `<h3 class="sec">${ok ? 'It’s ready!' : 'Recipe research'}</h3><div class="study ${ok ? 'ok' : ''}"><i data-i="${ok ? 'icon:tray' : 'food:' + d.id}:92"></i><span><h3>${ok ? 'Finished researching' : d.name}</h3>${left}</span>
       ${why ? `<small data-studyreason>${why}</small>` : ''}
       ${read ? `<button class="buy" data-read="1"><i data-i="icon:book:26"></i>${reading ? 'Keep reading' : 'Read to speed it up'}</button>` : ''}
@@ -3245,6 +3244,13 @@ let n = 0;
     if (key === 'jobs') toast('One thing after the other!', 'icon:tray', 1);
   };
   const nope = {};
+  // The four serving positions are shared by the player and kitchen staff.
+  const passFull = () => ready.length >= 4;
+  function fullPass() {
+    if (nope.pass > T) return;
+    refuse('pass');
+    toast('Counter full (4/4). Tap a guest to serve.', 'icon:tray', 1);
+  }
   // j: { k: what, o: with which guest, plate or dirt, i: which ring }
   function todo(j, first, at = jobs[0]?.on ? 1 : 0) {
     if (jobs.some((q) => q.k === j.k && q.o === j.o && q.i === j.i)) return;
@@ -3291,10 +3297,7 @@ let n = 0;
     Bubbles.add('paid', y, 1.7, 'paid page', e);
     Sound.play('paper');
     buzz(5);
-    if (Study.readable(s) || Study.done(s)) return;
-    emote(y, 'spark');
-    toast(`Every page read! Ready in ${Study.words(Study.left(s))}`, 'food:' + s.id);
-    save();
+    if (Study.done(s) || s.read % 5 === 0) save();
   }
   const plantAt = (p) => [Room.OX + p.x, Room.onWall(p) ? 1.6 : 0.5, p.z];
   const WALKS = 5.2,
@@ -3373,7 +3376,12 @@ let n = 0;
       save();
       return;
     }
-    if (j.k === 'drop' && ready.length > 3 && jobs.length < 2) return; // no room yet: wait there
+    if (j.k === 'drop' && passFull()) {
+      // A runner can still collect a plate. Never trap a manual drop in the queue.
+      if (j.wait && jobs.length === 1) return;
+      jobs.shift();
+      return fullPass();
+    }
     jobs.shift();
     if (j.k === 'go') return;
     if (j.k === 'lid') return liftLid();
@@ -3388,6 +3396,9 @@ let n = 0;
     } else if (j.k === 'ring') atRing(j.i);
     else if (j.k === 'drop') putDown(y, held);
     else if (j.k === 'pick') {
+      // Recheck on arrival. Only a specific delivery can exchange two full loads.
+      if (j.deliver && (!folk.includes(j.deliver) || !fits(j.deliver, [j.o]))) return;
+      if (!j.deliver && passFull() && held.length >= hands3()) return fullPass();
       // hands full: the two change places
       if (held.length >= hands3()) ready[ready.indexOf(j.o)] = held.shift();
       else ready.splice(ready.indexOf(j.o), 1);
@@ -3422,7 +3433,7 @@ let n = 0;
     else {
       if (st !== 'burnt' && held.length >= hands3()) {
         // hands full: first put that down, then come back for this one
-        if (ready.length > 3) return refuse('r' + i);
+        if (passFull()) return fullPass();
         // (a drop that waits further back would come too late: it moves to the front)
         jobs = jobs.filter((j) => j.k !== 'drop');
         jobs.unshift({ k: 'drop' }, { k: 'ring', i });
@@ -3437,16 +3448,17 @@ let n = 0;
       hands(y, held);
       plate.q === 2 ? gesture(y, 'star-' + kitOf(p.dish), 1.4) : gesture(y, 'off-' + kitOf(p.dish), 0.8);
       // somebody else carries it to the table: you only take it as far as the slate
-      if (Town.has('run') && !fetching(plate)) todo({ k: 'drop' }, held.length >= hands3());
+      if (Town.has('run') && !fetching(plate)) todo({ k: 'drop', wait: true }, held.length >= hands3());
     }
   }
   const fetching = (p) => jobs.some((j) => j.k === 'serve' && j.o.dish === p.dish);
   // what is in these hands goes on the slate, as much as there is room for
   function putDown(b, L) {
     b.ry = b.z > Room.COUNTER.z ? Math.PI : 0;
-    if (ready.length > 3) return false;
+    if (passFull()) return false;
     while (L.length && ready.length < 4) ready.push(L.shift());
     hands(b, L);
+    if (b === Town.you && passFull()) toast(L.length ? 'Counter full (4/4). Still carrying ' + L.length + '.' : 'Counter full (4/4)', 'icon:tray', 1);
     gesture(b, 'pick', 0.4);
     Sound.play('clink');
     return true;
@@ -3697,8 +3709,9 @@ let n = 0;
         }
       } else if (['order', 'talk', 'cook'].includes(c.st)) {
         c.w += dt * (Look.easy && !last ? 0.65 : 1);
-        // Give the player first choice. A staffed cafe can take the order without a guessing bonus.
-        if (c.st === 'talk' && c.w >= 15 && (Town.has('run') || Town.has('cook'))) {
+        // A chef joining mid-service can take a pending mystery order too.
+        if (c.st === 'talk' && Town.has('cook')) chefOrder(c);
+        else if (c.st === 'talk' && c.w >= 15 && Town.has('run')) {
           c.dish = SP[c.fav] && !S.batch[c.fav] ? onMenu()[0].id : c.fav;
           c.st = 'order';
           c.t = c.w = 0;
@@ -4359,6 +4372,14 @@ let n = 0;
       if (r.id === 'poppy' && hi === r.hi[0]) spill(c.b.x, c.b.z + 0.9); // there they are, the muddy boots
     }
     if (S.total < 2 || o.length < 2) (c.dish = fav), (c.right = true), (c.st = 'order'); // guessing what somebody fancies starts on day three
+    else if (Town.has('cook')) chefOrder(c);
+  }
+  function chefOrder(c) {
+    c.dish = SP[c.fav] && !S.batch[c.fav] ? onMenu()[0].id : c.fav;
+    c.right = c.dish === c.fav;
+    c.st = 'order';
+    c.w = c.t = 0;
+    if (c.right) emote(c.b, 'heart', 1.1);
   }
   let craver = null;
   function crave() {
@@ -4381,7 +4402,7 @@ let n = 0;
   $('crave').onclick = (e) => {
     const b = e.target.closest('[data-d]'),
       c = craver;
-    if (!b || !c) return;
+    if (!b || !c || c.st !== 'talk') return;
     c.dish = b.dataset.d;
     c.right = c.dish === c.fav;
     run.guessed = 1;
@@ -6497,11 +6518,15 @@ let n = 0;
       S.study = Study.begin(d.learn, S.studied);
       rang = '';
       Sound.play('paper');
+      if (phase === 'open' && !readWhy(S.study)) {
+        hud(); save(); closeSheet();
+        return hitStudy();
+      }
       toast(`Ready in ${Study.words(Study.left(S.study))}`, 'food:' + d.learn);
       $('sheet').querySelector('main').scrollTop = 0; // it lies at the top
     } else if (d.help) {
       const k = D[S.study?.id]?.uses;
-      if (!k || S.bag[k] < 1 || S.study.fed >= Study.FED || Study.done(S.study)) return Sound.play('no');
+      if (!k || !(S.bag[k] >= 1) || Study.done(S.study)) return Sound.play('no');
       S.bag[k]--;
       Study.feed(S.study);
       Sound.play('plop');
@@ -8334,7 +8359,7 @@ let n = 0;
         const [x, y, slot] = studySpot(),
           ok = Study.done(S.study);
         tag('study', x, y, 'mop study' + (ok ? ' ok' : '') + (jobs.some((j) => j.k === 'lid' || j.k === 'read') ? ' up' : ''), `<i data-i="${ok ? 'icon:tray' : 'food:' + S.study.id}:36"></i>${ok ? '' : '<span><i data-i="icon:book:18"></i></span>'}`, openStudy, (Study.part(S.study) * 100).toFixed(1) + '%');
-        const label = ok ? 'Lift the lid' : 'Research ' + D[S.study.id].name;
+        const label = ok ? 'Lift the lid' : (readWhy(S.study) || jobs.some(j => j.k === 'read') ? 'Research progress for ' : 'Read to research ') + D[S.study.id].name;
         const button = tags.get('study');
         button.slot = slot;
         if (button.title !== label) button.setAttribute('aria-label', (button.title = label));
@@ -9767,6 +9792,7 @@ let n = 0;
       if (!S.study) return sheet('menu');
       if (run.shut) return toast('The cafe is closing. Research continues overnight.', 'icon:book', 1);
       if (Study.done(S.study)) return hitStudy();
+      if (!readWhy(S.study) && !jobs.some(j => j.k === 'read')) return hitStudy();
       sheet('menu', 'research');
     },
     hitStudy = () => {
@@ -9799,6 +9825,7 @@ let n = 0;
       if (deliver) queued.deliver = deliver;
       return;
     }
+    if (!deliver && !jobs.length && passFull() && held.length >= hands3()) return fullPass();
     if (jobs.filter((j) => j.k === 'pick').length >= hands3()) return refuse('p');
     todo({ k: 'pick', o: p, deliver });
   }

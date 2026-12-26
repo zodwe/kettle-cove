@@ -1,11 +1,9 @@
 // Finding out how something new is made. It takes real time, one recipe after the other, and goes on while you are away.
 // On the bench behind the counter lie a book and a bowl that stirs itself; when it is done, a covered dish waits there for as long as you like.
-// When the cafe is quiet you can stand at the book and read: every page takes a little off, until you have read them all.
+// When the cafe is quiet you can stand at the book and read: every page takes a little off, until the recipe is ready.
 // What is going on is in the save: S.study = { id, at: when it began, ms: how long it takes, cut: what help has taken off, fed: how often it was helped, read: pages read }.
 const Study = (() => {
   const MINS = [2, 8, 8, 45, 90, 150, 210, 300], // the first is ready before you have closed up, the later ones overnight; with fifty recipes longer ones pile up
-    FED = 5, // something from the bag helps this often
-    PAGES = 20, // so many pages in the book for each recipe
     PAGE = 4, // seconds to read one
     G = 'gloss',
     O = [0, 0, 0],
@@ -20,11 +18,12 @@ const Study = (() => {
     part = (s) => (s ? 1 - left(s) / s.ms : 0),
     // the right ingredient from your bag takes off a twentieth
     saving = (s) => s.ms * 0.05,
-    feed = (s) => (s.fed++, (s.cut += saving(s))),
-    readable = (s) => !!s && !done(s) && (s.read || 0) < PAGES,
+    feed = (s) => { if (s && !done(s)) { s.fed = (s.fed || 0) + 1; s.cut += Math.min(left(s), saving(s)); } },
+    readable = (s) => !!s && !done(s),
     // a page takes off a hundredth, two seconds at least; says how much
     turn = (s) => {
-      const k = Math.max(s.ms * 0.01, 2000);
+      if (!readable(s)) return 0;
+      const k = Math.min(left(s), Math.max(s.ms * 0.01, 2000));
       s.read = (s.read || 0) + 1;
       s.cut += k;
       return k;
@@ -133,6 +132,6 @@ const Study = (() => {
     }
   }
   // eye: how many seconds you have been on this page, or null when nobody reads
-  const api = { clock: () => Date.now(), eye: null, MINS, FED, PAGES, PAGE, AT, ms, begin, left, done, part, feed, readable, turn, words, countdown, boost, draw };
+  const api = { clock: () => Date.now(), eye: null, MINS, PAGE, AT, ms, begin, left, done, part, feed, readable, turn, words, countdown, boost, draw };
   return api;
 })();
