@@ -485,7 +485,7 @@ const Decorate = (() => {
     if (small) {
       // it jumps to the closest free place on any shelf; anywhere else it hangs in the air
       let best = null,
-        bd = 74;
+        bd = plan ? Infinity : 74;
       for (const c of Fittings.places(R.parts, R, p)) {
         const [x, y] = World.project(c.at[0] + R.OX, c.at[1] + 0.12, c.at[2]),
           d = Math.hypot(x - px, y - py + (held.touch ? 26 : 0));
@@ -540,8 +540,19 @@ const Decorate = (() => {
     if (!far) return (sel = p), Sound.play('tap');
     if (plan && !out && !Fittings.on(p)) {
       sel = p;
-      // Keep an unfinished move visible. Done checks every piece and path.
-      return ok ? settled(p) : (Sound.play('no'), keep());
+      if (ok && clearWay(p, p)) return settled(p);
+      const target = plan.landing(p);
+      if (target) {
+        Object.assign(p, target);
+        return settled(p);
+      }
+      // No usable landing. Restore the previous piece or inventory, including
+      // the path grid touched by the last candidate. Do not record a bad drop.
+      if (fresh) { remove(p); sel = null; }
+      else Object.assign(p, at);
+      keep();
+      Sound.play('no');
+      return G.toast('No room here. Try moving another piece first.', 'icon:sofa');
     }
     if (out && stays(p)) (Object.assign(p, at), (sel = p), Sound.play('no'), keep());
     else if (p.id && (out || (fresh && (cancel || !ok)))) {

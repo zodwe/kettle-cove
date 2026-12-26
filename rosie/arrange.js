@@ -123,6 +123,62 @@ const Arrange = (() => {
       Sound.play('no');
       return false;
     }
+    // Search around the release point, never around the old position. Check
+    // room geometry before building the more expensive walking grid.
+    function landing(p) {
+      const B = Room.base, rest = Room.parts.filter(o => o !== p);
+      const scale = step ? 20 : 4, wall = Room.onWall(p);
+      const half = B.w / 2, depth = B.far || B.d;
+      const side = r => r === 1 ? -half : half;
+      const x = wall && p.r ? side(p.r) : p.x, z = p.z;
+      const choices = [];
+      const add = (u, v, r = p.r || 0) => {
+        const dx = (wall && r ? side(r) : u) - x, dz = v - z;
+        choices.push({ d: dx * dx + dz * dz, x: u, z: v, r });
+      };
+      if (wall) {
+        for (const r of new Set([p.r, 0, 1, 3])) {
+          if (r) for (let j = 0; j <= B.d * scale; j++) add(0, j / scale, r);
+          else for (let i = -Math.floor(half * scale); i <= half * scale; i++) add(i / scale, 0, r);
+        }
+      }
+      const q = { ...p };
+      const test = c => {
+        q.x = c.x; q.z = c.z; q.r = c.r;
+        return Room.fits(q, rest) && H.clear(q, p);
+      };
+      // Expanding disks keep fine mode local, even on the largest terrace.
+      for (let inner = -1, radius = 0.5; ; inner = radius, radius *= 2) {
+        if (!wall) {
+          if (p.id && B.step && Decor.BY[p.id].mat) {
+            const d = Math.hypot(x, B.d + Room.STEP - z);
+            if (d > inner && d <= radius) add(0, B.d + Room.STEP, 0);
+          }
+          const left = Math.ceil(Math.max(-half, x - radius) * scale);
+          const right = Math.min(half, x + radius) * scale;
+          for (let j = Math.ceil(Math.max(0, z-radius)*scale); j <= Math.min(depth,z+radius)*scale; j++)
+            for (let i = left; i <= right; i++) {
+              const d = (i/scale-x)**2 + (j/scale-z)**2;
+              if (d <= radius*radius && (inner < 0 || d > inner*inner)) add(i/scale, j/scale);
+            }
+        }
+        choices.sort((a,b) => a.d - b.d);
+        for (const c of choices) {
+          if (!test(c)) continue;
+          if (step !== 2 || Room.onStep(q)) return Fittings.spot(q);
+          // Free placement keeps hundredths on the final approach.
+          choices.length = 0;
+          for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) {
+            if (wall && (c.r ? i : j)) continue;
+            add(+(c.x+i/100).toFixed(2), +(c.z+j/100).toFixed(2), c.r);
+          }
+          const fine = choices.sort((a,b) => a.d-b.d).find(test);
+          return Fittings.spot(fine || c);
+        }
+        if (wall || radius >= Math.hypot(B.w, depth + 1)) return null;
+        choices.length = 0;
+      }
+    }
     function fit() {
       if (!trouble) return;
       const p = trouble.p || trouble.other;
@@ -414,7 +470,7 @@ const Arrange = (() => {
         top.querySelector('[data-plan=grid]').setAttribute('aria-pressed', String(showGrid));
         top.classList.toggle('dragging', !!h?.far || !!slide?.far);
       }
-      const message = h?.far && h.out ? h.p.id ? 'Release to store' : 'Release to put it back' : problem?.reason || '';
+      const message = holding && problem ? problem.reason + ' · Release to snap nearby' : h?.far && h.out ? h.p.id ? 'Release to store' : 'Release to put it back' : problem?.reason || '';
       const status = [message, holding, !!problem].join('|');
       if (status !== lastNote) {
         lastNote = status;
@@ -448,7 +504,7 @@ const Arrange = (() => {
       }
       draw = [];
     }
-    return { accept, record, fresh, focus, browse, snap, update, destroy, swapWith, close, get browsing() { return !drawer.hidden; },
+    return { landing, accept, record, fresh, focus, browse, snap, update, destroy, swapWith, close, get browsing() { return !drawer.hidden; },
       get warning() { return trouble; }, get grid() { return showGrid; }, get precise() { return step > 0; },
       get undo() { return index > 0; }, get redo() { return index + 1 < list.length; },
       key(e) {
