@@ -525,6 +525,9 @@ const Decorate = (() => {
   const planIssue = (p) => R.issue(p, R.parts);
   function drop(cancel) {
     const { p, at, ok, far, out, fresh } = held;
+    // Returning to the same inventory reuses the tray, including its
+    // original button. Clear the temporary drag style in every exit path.
+    held.source?.classList.remove('gone');
     held = null;
     p.hover = null;
     if (cancel) {
@@ -686,6 +689,7 @@ const Decorate = (() => {
       press.el.classList.add('gone');
       const p = add(id, d.on === 'wall' ? { z: 0 } : {});
       grab(p, e.clientX, e.clientY, d.on === 'floor' ? 0.4 : 0, true);
+      held.source = press.el;
       held.touch = e.pointerType === 'touch';
       held.id = e.pointerId;
       press = null;

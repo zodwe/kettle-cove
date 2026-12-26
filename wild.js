@@ -503,7 +503,8 @@ const Wild = (() => {
     E = e;
     t = time;
     dt = d;
-    puss();
+    // The beach mirror puts the lens right on the cat’s wall.
+    if (!e.portrait) puss();
     birds();
     trust();
     leaps();

@@ -363,6 +363,17 @@ const Nest = (() => {
     const step = Math.abs(World.project(OX + 0.32, 1.5, 0.3)[0] - World.project(OX, 1.5, 0.3)[0]);
     for (const q of items) see(q.x, q.y + 0.24, q.z, Math.max(20, step), { gem: q });
     if (!best && onShelf(px, py)) return { spot: SPOTS.find((s) => s.id === 'gems') };
+    // Keep the generous circle at a distance. Up close, a drawer can be
+    // several finger widths below it. Use the actual turned footprint.
+    if (!best) {
+      const p = kind('ward'), spot = SPOTS.find(s => s.id === 'wear' && s.on);
+      if (p && spot) {
+        const [x, z, w, d] = Room.foot(p), c = World.cam;
+        const dir = new THREE.Vector3(px * 2 / World.w - 1, 1 - py * 2 / World.h, .5).unproject(c).sub(c.position).normalize();
+        const box = new THREE.Box3(new THREE.Vector3(OX+x-w, .05, z-d), new THREE.Vector3(OX+x+w, 2.2, z+d));
+        if (new THREE.Ray(c.position, dir).intersectsBox(box)) return { spot };
+      }
+    }
     for (const s of SPOTS) if (s.on && s.r) see(s.x, s.y, s.z, s.r, { spot: s });
     return best;
   }

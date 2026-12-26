@@ -558,14 +558,14 @@ const World = (() => {
     shell: [-10.4, -5.6, -1.6, 1.2, 4, 7.4, 11, -16.6].map((x, i) => [x, shoreAt(x, 1.6 + ((i * 7) % 5) * 0.5)]),
     sit: [
       [-29, -22.4, 2.95],
-      [30.7, -24.6, -1.9],
+      [30.7, -24.6, -1.9, null, [-6.8, 3.3, 1.1]], // face the sitter between the lighthouse and pines
       [-3.4, 8.9, 2.75],
       [3.1, 2.9, -0.5],
       [-18.2, 13.1, -1.9],
       [8.4, 12.9, 2.95],
       // Driftwood above the tide and in the grass beside the old boat.
       [-1.05, -16.45, 0.23, 'log'],
-      [16.85, -17.55, -1.03, 'log'],
+      [16.85, -17.55, -1.03, 'log', [-5.91, 3.4, 3.45]], // clear of the upturned boat
     ],
     view: [
       { at: [-29, -22.4], cam: [-30.4, 11.4, -14.6], look: [-26.5, 4.4, -32] }, // quiet hill, out to sea

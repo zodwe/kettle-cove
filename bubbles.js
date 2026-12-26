@@ -107,7 +107,7 @@ const Bubbles = {
     AT3.y = o.R && !flat ? Math.max(AT3.y + 0.5, y - 0.35) : AT3.y + (o.R ? 0.45 : 0.3);
     return AT3;
   },
-  place() {
+  place(hideSleep = false) {
     if (!this.list.length) return;
     // the strip along the top stays readable; measured now and then, because asking makes the browser lay out the page
     if (!(this.wait-- > 0)) {
@@ -119,7 +119,7 @@ const Bubbles = {
       const o = b.body,
         q = this.top(o, b.kind),
         [x, y, f] = World.project(q.x, q.y, q.z);
-      const on = f !== false && !(o.L && o.R?.g.visible === false) && x > -40 && x < World.w + 40 && y > roof + 44 && y < World.h + 40;
+      const on = !(hideSleep && b.kind === 'doze') && f !== false && !(o.L && o.R?.g.visible === false) && x > -40 && x < World.w + 40 && y > roof + 44 && y < World.h + 40;
       if (b.on !== on) (b.on = on), (b.e.style.visibility = on ? '' : 'hidden');
       if (!on) continue;
       b.w ||= b.i.offsetWidth / 2 + 8;

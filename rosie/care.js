@@ -473,7 +473,10 @@ const Care = (() => {
       mz = (G.a[1] + G.b[1]) / 2,
       my = World.y(mx, mz) + 1.2,
       D = Math.max(8, 7 / (0.933 * a));
-    return [[mx, my + D * 0.42, mz + D * 0.9], [mx, my, mz], [mx, my - 1.2, mz]];
+    // Beyond the shop is the edge of the set. Look down to keep the
+    // ball in front of the shelves even on a tall tablet.
+    const indoors = Shops.here(mx) || Nest.here(mx);
+    return [[mx, my + D * (indoors ? .52 : .42), mz + D * (indoors ? .85 : .9)], [mx, my, mz], [mx, my - 1.2, mz]];
   }
   return { MAKE, BY, mesh, dress, pic, serve, game, room, start, stop, press, tick, view, get at() { return G; } };
 })();
