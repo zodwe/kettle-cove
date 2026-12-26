@@ -617,17 +617,17 @@ const Shove = (() => {
     return [min(0.68, wide), max(0, deep - (R.scoot || 0))];
   }
   function spread(dt, folk) {
+    // Joining two tables replaces every seat record, even across the room. Within
+    // one mesh the seat index stays put. Never take a stretched chair as its own rest pose.
+    for (const [i, q] of C) if (q.legs !== Room.legs) C.delete(i);
     for (const c of folk) {
       const s = c.b.sit && seat(c);
-      if (s && Room.legs?.[s.t] && !C.has(s)) C.set(s, { s, k: 0, v: 0, L: corners(s), legs: Room.legs });
+      if (s && Room.legs?.[s.t] && !C.has(c.tb) && !Together.MOVED[s.t]) C.set(c.tb, { s, k: 0, v: 0, L: corners(s), legs: Room.legs });
     }
-    for (const [s, q] of C) {
-      if (q.legs !== Room.legs) {
-        C.delete(s); // the room was built anew, and its chairs with it
-        continue;
-      }
+    for (const [i, q] of C) {
+      const { s } = q;
       if (Together.MOVED[s.t]) continue; // pushed aside, chair and all
-      const c = folk.find((c) => c.b.sit && seat(c) === s),
+      const c = folk.find((c) => c.b.sit && c.tb === i),
         f = c?.fuss;
       q.t = c ? (q.t || 0) + dt : 0;
       const on = c && (!f || (f.how === 'rise' ? f.u < 0.66 : f.u > SHOWS[f.how].down)) && (f || calm || q.t > 0.4);
@@ -655,7 +655,7 @@ const Shove = (() => {
       const [kx, kz, back] = q.fit,
         now = q.k + back * q.k * 10;
       if (now === q.shown) {
-        if (!to && !q.k) C.delete(s);
+        if (!to && !q.k) C.delete(i);
         continue;
       }
       q.shown = now;
