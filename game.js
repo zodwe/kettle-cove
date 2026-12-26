@@ -3143,7 +3143,8 @@ let n = 0;
     } else Sound.play('serve');
     if (c.reg && c.sad) blame(c, 1); // the food was good, the wait was not
     else if (c.reg) {
-      let n = (c.right ? 2 : 1) + (perfect ? 1 : 0) + (c.right && c.dish === c.reg.fav ? 1 : 0);
+      Journal.served(S, c);
+      let n = (c.right ? 2 : 1) + (perfect ? 1 : 0) + (c.right && (c.dish === c.reg.fav || c.dish === c.second) ? 1 : 0);
       S.pts[c.reg.id] = (S.pts[c.reg.id] || 0) + n;
       heart(n, x, y);
     }
@@ -3574,6 +3575,7 @@ let n = 0;
             const at = Room.now.decor.find((o) => o.id === choice.id);
             if (at) {
               const d = Decor.BY[at.id];
+              c.admired = at.id;
               const [x,y,z] = GuestBook.position(at);
               if (!calm) Service.pop(Room.OX + x, y + (Fittings.on(at) ? 0.32 : d.on === 'rug' ? 0.13 : Room.onWall(at) ? 0.1 : 0.86), z, ['#fff4b9', '#ffb29c', '#ffffff'], 6, 0, 0.48);
               if (c.specialVisit) toast(GuestBook.themes[c.specialVisit].guest + ' came to see your ' + d.name.toLowerCase() + '!', 'decor:' + at.id);
@@ -4249,7 +4251,9 @@ let n = 0;
     // a regular sits down and thinks of something; three dishes to guess from
     const r = c.reg,
       o = onMenu(),
-      fav = o.some((d) => d.id === r.fav) && Math.random() < 0.5 ? r.fav : pickDish();
+      second = S.total > 1 && Journal.second(r.id, o, clock / (DAY_LEN * CLOSE), weather()),
+      fav = second && Math.random() < .67 ? second : o.some((d) => d.id === r.fav) && Math.random() < .5 ? r.fav : pickDish();
+    c.second = second;
     c.fav = fav;
     c.opts = [
       fav,
@@ -4279,7 +4283,10 @@ let n = 0;
     e.dataset.k = k;
     e.innerHTML =
       `<i data-i="folk:${craver.reg.id}:58"></i>` +
-      craver.opts.map((id) => `<button data-d="${id}" aria-label="${D[id].name}"><i data-i="food:${id}:66"></i></button>`).join('');
+      craver.opts.map((id) => {
+        const remembered = Journal.learned(S,craver,id);
+        return `<button data-d="${id}" aria-label="${D[id].name}${remembered ? ', a favourite' : ''}"><i data-i="food:${id}:66"></i>${remembered ? '<b class="usual" aria-hidden="true">♥</b>' : ''}</button>`;
+      }).join('');
     icons(e);
   }
   $('crave').onclick = (e) => {
@@ -4308,6 +4315,7 @@ let n = 0;
     const k = S.told[r.id] || 0,
       m = r.ch[k];
     S.told[r.id] = k + 1;
+    Journal.mark(S,r.id,'story','',k);
     // The present itself: a friend’s own old thing for some, else something nice. Yours from now on, also when the page closes or you fall asleep before it is unwrapped
     if (r.id === 'bram' && k === 3) S.clothes.captain = 1;
     else if (!((r.id === 'iris' || r.id === 'rusty') && k === 1)) thanksFrom(r.id, k, 8.4);
@@ -4988,7 +4996,12 @@ let n = 0;
     // under a card, a talk or somebody's words there is nothing to point at; over a page only what is on that page
     (a) => talkOn || !$('card').hidden || Fish.on || (sheetOn && !(a.nodeType && $('sheet').contains(a))) || (phase !== 'open' && !sheetOn && !inside(Town.you.x) && Bubbles.list.some((b) => b.kind === 'say')),
     // while the cafe is open: what somebody says, and what they pay, stays readable
-    () => (phase === 'open' ? Bubbles.list.filter((b) => b.on && (b.kind === 'say' || b.kind === 'paid')).map((b) => b.i.getBoundingClientRect()) : []),
+    () => {
+      if (phase !== 'open') return [];
+      const clear = Bubbles.list.filter((b) => b.on && (b.kind === 'say' || b.kind === 'paid')).map((b) => b.i.getBoundingClientRect());
+      if ($('toast').classList.contains('on')) clear.push($('toast').getBoundingClientRect());
+      return clear;
+    },
   );
   function hint(h, fn) {
     const e = $('hint');
@@ -5823,7 +5836,7 @@ let n = 0;
         const k = S.told[id] || 0;
         return [
           r.name,
-          `<div class="pal"><i data-i="folk:${id}:128"></i><div><h2>${r.name}</h2><small>${r.role}</small><span class="fav"><i data-i="icon:heart:26"></i><i data-i="food:${r.fav}:52"></i></span></div></div><div class="facts"><p><i data-i="${BONDS[id].item ? 'icon:' + itemPic(BONDS[id].item, S.season) : w0(BONDS[id])}:40"></i>${BONDS[id].tip}</p><p><i data-i="icon:star:40"></i>${PERK[BONDS[id].bonus]}, stronger with every heart</p>${S.met[id] ? `<p><i data-i="icon:cup:40"></i>Often comes in at about ${hourOf(id)}</p>${friendChat(id)}` : ''}${Object.keys(bondOf(id).knows).length ? `<p class="knows">${PRESENTS.filter((g) => g.id in S.bond[id].knows).map((g) => `<span><i data-i="gift:${g.id}:44"></i>${tasteOf(S.bond[id].knows[g.id])}</span>`).join('')}</p>` : ''}</div><div class="tiles">${r.ch
+          `<div class="pal"><i data-i="folk:${id}:128"></i><div><h2>${r.name}</h2><small>${r.role}</small><div class="hearts" aria-label="${k} of 4 hearts">${'♥'.repeat(k)}<s>${'♥'.repeat(4-k)}</s></div></div></div>${Journal.page(S,r,D,esc,tasteOf)}<div class="facts"><p><i data-i="${BONDS[id].item ? 'icon:' + itemPic(BONDS[id].item, S.season) : w0(BONDS[id])}:40"></i>${BONDS[id].tip}</p><p><i data-i="icon:star:40"></i>${PERK[BONDS[id].bonus]}, stronger with every heart</p>${S.met[id] ? `<p><i data-i="icon:cup:40"></i>Often comes in at about ${hourOf(id)}</p>${friendChat(id)}` : ''}${Object.keys(bondOf(id).knows).length ? `<p class="knows">${PRESENTS.filter((g) => g.id in S.bond[id].knows).map((g) => `<span class="pal-gift"><i data-i="gift:${g.id}:44"></i><b>${g.name}<small>${tasteOf(S.bond[id].knows[g.id])}</small></b></span>`).join('')}</p>` : ''}</div><div class="tiles">${r.ch
             .map((c, i) => (i < k ? `<div class="tile"><i data-i="icon:m-${c.pic}:76"></i><p>${esc(c.memo)}</p></div>` : `<div class="tile empty"><i data-i="icon:heart:34"></i>${i === k ? barOf((S.pts[id] || 0) / STEPS[k]) + (storyDue(r) ? `<button class="buy" data-face="${id}">Say hi!</button>` : '') : ''}</div>`))
             .join('')}</div>`,
         ];
@@ -7210,6 +7223,7 @@ let n = 0;
       hail(b);
       if (!b.r || S.chatted.includes(b.r.id)) return;
       S.chatted.push(b.r.id);
+      Journal.mark(S,b.r.id,'chat');
       S.pts[b.r.id] = (S.pts[b.r.id] || 0) + 1;
       S.hearts++;
       addXp(XP.heart);
@@ -7279,6 +7293,7 @@ let n = 0;
       if (r.id !== 'finlo' || S.finlo > 2) careBar(b);
       if (!S.chatted.includes(r.id)) {
         S.chatted.push(r.id);
+        Journal.mark(S,r.id,'chat');
         S.pts[r.id] = (S.pts[r.id] || 0) + 1;
         S.hearts++;
         if (!Bubbles.list.some((q) => q.body === b && q.kind === 'feel')) emote(b, 'heart');
@@ -8992,6 +9007,7 @@ let n = 0;
   }
   // points for a friend, seen over their head; a full heart brings the next part of their story
   function fonder(r, n, b) {
+    Journal.mark(S,r.id,'day',BONDS[r.id].way);
     counts(r, n);
     glad(r, n, b);
   }
@@ -9237,6 +9253,7 @@ let n = 0;
     S.arms.splice(S.arms.indexOf(g), 1);
     o.gave = S.total;
     o.knows[g] = n;
+    Journal.mark(S,who,'present',g,n);
     careOff();
     b.wait = 9;
     halt(y);

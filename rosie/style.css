@@ -5126,8 +5126,9 @@ body:has(#care:not([hidden])) #catch {
 /* a phone on its side: the guesses stand in the corner beside the cafe, not over the counter and the guests */
 @media (max-height: 480px) and (orientation: landscape) {
   #crave {
-    left: calc(8px + var(--sl));
-    bottom: calc(8px + var(--sb));
+    /* Leave the menu button reachable beside the guest portrait. */
+    left: calc(89px + var(--sl));
+    bottom: calc(15px + var(--sb));
     transform: none;
     gap: 5px;
     padding: 5px 8px 7px 4px;
@@ -6937,4 +6938,56 @@ body:has(#sheet:not([hidden]), #card:not([hidden]), #talk:not([hidden]), #arrang
 @media(prefers-reduced-motion: no-preference) {
   #scrap article { animation: book-open .24s ease-out; }
   @keyframes book-open { from { opacity: .5; transform: translateY(4px); } }
+}
+
+/* A friend's notes, inside the existing Friends page. */
+#sheet .journal {
+  position: relative;
+  margin: 10px auto 14px;
+  padding: 12px 13px 10px 19px;
+  max-width: 492px;
+  border: 1px solid #dbc59d;
+  border-radius: 9px 17px 14px 7px;
+  background: linear-gradient(90deg,#55938c 7px,transparent 7px), var(--grain), #fffaec;
+  box-shadow: 0 3px #dec9a0,0 5px 6px #80583022;
+  text-align: left;
+}
+#sheet .journal h3 { font-size: 18px; margin: 8px 0 2px; color: #27666c; }
+#sheet .leaf-line {
+  min-height: 51px; display: flex; gap: 9px; align-items: center; padding-block: 5px;
+  font-size: 16px; line-height: 1.28; color: #244555;
+}
+#sheet .leaf-line > canvas, #sheet .leaf-line > i { flex:none; }
+#sheet .leaf-line > div { flex: 1; min-width: 0; }
+#sheet .leaf-line strong, #sheet .facts .pal-gift b { display: block; font-weight: 600; }
+#sheet .leaf-line small, #sheet .pal-gift small { display:block; font-size: 14px; color: #895537; margin: 0 0 1px; }
+#sheet .leaf-line > span {
+  padding: 4px 7px; background: #cfe8d5; color: #215e48;
+  font-size: 14px; line-height: 1.2; border-radius: 10px;
+}
+#sheet .leaf-top { border-bottom: 1px dashed #c3a97d; padding-bottom: 5px; }
+#sheet .leaf-top:last-child { border: 0; padding-bottom: 0; }
+#sheet .journal summary {
+  min-height: 44px; line-height: 44px; font-size: 16px;
+  color: #286269; cursor: pointer; border-radius: 10px;
+}
+#sheet .journal summary:focus-visible { outline: 3px dashed #d17a34; }
+#sheet .journal details .leaf-line { border-top: 1px solid #d2c39d85; }
+#sheet .facts .pal-gift { gap: 7px; text-align: left; }
+#sheet .pal .hearts { color: #d8495b; font-size: 22px; letter-spacing: 2px; }
+#sheet .pal .hearts s { color: #cdb897; text-decoration: none; }
+#crave button { position: relative; }
+#crave button .usual {
+  display: grid; place-items: center; position: absolute; right: -1px; top: -1px;
+  width: 23px; height: 23px; font: bold 17px/1 sans-serif;
+  background: #fffaf1; border: 1px solid #eec2a8; color: #c62c50;
+  box-shadow: 0 2px 2px #6a30423d; border-radius: 50%; pointer-events: none;
+}
+@media(max-width: 375px) {
+  #sheet .journal { padding: 9px 9px 6px 14px; }
+  #sheet .leaf-line { font-size: 15px; gap: 6px; }
+  #sheet .leaf-line > span { max-width: 61px; text-align: center; }
+}
+@media(max-width: 355px), (max-height: 440px) {
+  #crave button .usual { width: 20px; height: 20px; font-size: 15px; }
 }
