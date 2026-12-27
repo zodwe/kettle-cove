@@ -1837,13 +1837,13 @@
   function nextGem(dt) {
     // Let the words of an active conversation take the space first. Do
     // not lose the award, or bring it back after another card replaced it.
-    const talking = !!cared?.r || Bond.on?.k === 'song';
+    const pause = !!cared?.r || Bond.on?.k === 'song' || phase === 'decor' || sheetOn;
     if (showingGem) {
       const panel = $('catch');
       if (panel.firstElementChild !== showingGem.node || panel.hidden) {
         panel.style.visibility = '';
         showingGem = null;
-      } else if (talking) panel.style.visibility = 'hidden';
+      } else if (pause) panel.style.visibility = 'hidden';
       else {
         if (panel.style.visibility) panel.style.visibility = '';
         if ((showingGem.left -= dt) <= 0) {
@@ -1852,7 +1852,7 @@
         }
       }
     }
-    if (talking) return;
+    if (pause) return;
     gemWait -= dt;
     if (!gemQ.length || gemWait > 0 || (tableMorning() && Shops.here(Town.you.x)) || news.length || performance.now() - toastAt < toastFor || !stageFree()) return;
     const { t, id, first, n, grew } = gemQ.shift(),
@@ -2118,8 +2118,14 @@
     // what found no room any more (a longer shelf, a bed for your pet) is in its box, and free for the cafe
     const L = Nest.now.decor,
       out = S.nest.put.filter((p) => p.id !== 'hpet' && !L.some((q) => q.id === p.id));
-    if (!out.length) return;
-    S.nest.put = [...L, ...S.nest.put.filter((p) => p.id === 'hpet' && !L.some((q) => q.id === 'hpet'))];
+    // A new treasure can take a trinket's spot without sending anything to the box.
+    // Keep the spot we actually found for it, even if every piece still fits.
+    const moved = S.nest.put.some(p => {
+      const q = L.find(o => o.id === p.id);
+      return q && (p.x !== q.x || p.z !== q.z || (p.r || 0) !== q.r || p.s !== q.s || p.i !== q.i);
+    });
+    if (!out.length && !moved) return;
+    S.nest.put = [...L.map(p => ({ ...p })), ...S.nest.put.filter((p) => p.id === 'hpet' && !L.some((q) => q.id === 'hpet'))];
     boxedNow(out);
   };
   // furniture that had to make room: say so, or somebody looks for it
@@ -3004,21 +3010,46 @@ let n = 0;
     repaint();
     if (home) S.saw.deco = 1;
     else Town.toCounter();
-    const spot = [Town.you.x, Town.you.z];
+    const spot = [Town.you.x, Town.you.z],
+      stock = home ? [...HOMEWARE.filter(d => d.lv), ...DECOR] : DECOR,
+      // Shared pieces stay in the other room until deliberately moved.
+      // Doors, the bin, starter fittings, tables and worktop are not for sale.
+      inCafe = () => home ? S.decor.filter(p => S.things[p.id] && !S.nest.put.some(q => q.id === p.id) &&
+        (DECOR.includes(Decor.BY[p.id]) || GuestBook.gifts.some(d => d.id === p.id))) : [],
+      onShelf = id => S.decor.filter(p => Fittings.on(p) && p.s === id);
     Decorate.open({
       room: home ? Nest : Room, toast: decorTip, icons, calm, table: o.table, kit: o.kit, guidedPiece,
       seatArt: (n) => 'seats:' + n + '.' + S.tset + '.' + S.cset,
       book: () => S,
       portrait: (look) => icon('diner',look,53),
       // The same stock, prerequisites, prices and materials as the town shop.
-      catalogue: () => single(DECOR).filter((d) => d.cost && !S.things[d.id] && open(d)).sort((a,b) => (a.cost.coins || 0) - (b.cost.coins || 0)),
+      catalogue: () => single(stock).filter((d) => d.cost && !S.things[d.id] && open(d)).sort((a,b) => (a.cost.coins || 0) - (b.cost.coins || 0)),
       priceTag: costHtml, canPay,
+      balance(cost) {
+        const missing = parts(cost).filter(([k,n]) => have(k) < n).map(([k,n]) => {
+          const left = n - have(k), word = k === 'coins' ? 'coins' : matName(k) || k;
+          return left.toLocaleString() + ' more ' + (left === 1 ? word.replace(/s$/, '') : word);
+        });
+        return missing.length ? 'You need ' + missing.join(' and ') : 'You have ' + S.coins.toLocaleString() + (S.coins === 1 ? ' coin' : ' coins');
+      },
       order(id) {
-        const x = DECOR.find((d) => id === d.id);
-        if (phase !== 'decor' || home || !x?.cost || !open(x) || S.things[id] || (x.of && !S.things[x.of]) || !pay(x.cost)) return false;
+        const x = stock.find((d) => id === d.id);
+        if (phase !== 'decor' || Decorate.home !== home || !x?.cost || !open(x) || S.things[id] || (x.of && !S.things[x.of]) || !pay(x.cost)) return false;
         xpPart(XP_PART.buy / 2);
         S.things[id] = 1;
         S.known['decor:' + id] = 2;
+        save();
+        Decorate.refreshBox();
+        return true;
+      },
+      inCafe, onShelf,
+      bringHome(id) {
+        if (!home || phase !== 'decor' || !Decorate.home || !inCafe().some(p => p.id === id)) return false;
+        const packed = [id, ...onShelf(id).map(p => p.id)];
+        S.decor = S.decor.filter(p => !packed.includes(p.id));
+        for (const key of packed) S.known['decor:' + key] = 2;
+        // Save to the box first. A full room or an interrupted placement
+        // cannot lose a piece. The café is rebuilt on leaving this editor.
         save();
         Decorate.refreshBox();
         return true;
@@ -3034,10 +3065,9 @@ let n = 0;
       },
       // what is yours and does not stand in the other place
       mine: () => (home ? [...HOMEWARE.filter((x) => !x.lv || S.things[x.id]), ...yours().filter((x) => !S.decor.some((p) => p.id === x.id))] : yours().filter((x) => !S.nest.put.some((p) => p.id === x.id))),
-      more: () => sheet(home ? 'house' : 'finishes'),
+      more: () => sheet(home ? 'nestlook' : 'finishes'),
       fresh: (id) => S.known['decor:' + id] === 2,
       met: (id) => (S.known['decor:' + id] = 1),
-      walls: () => sheet('nestlook'),
       keep(places, decor) {
         if (home) S.nest.put = decor;
         else (S.places = places), (S.decor = decor);
@@ -6368,8 +6398,6 @@ let n = 0;
       'Your home',
       `${Nest.here(Town.you?.x) ? '' : '<button class="go" data-go="home">Go home</button>'}${bookLink()}${storyShelf()}<h3 class="sec"><i data-i="icon:gem:26"></i>Treasures <em>${Object.keys(S.gems).length}</em></h3>${Nest.here(Town.you?.x) ? `<p class="none">${KEEP}.</p>` : ''}${Object.keys(S.gems).length ? box(Object.keys(S.gems).filter((id) => Treasure.BY[id]).reverse().map((id) => tile(`gem:${id}:84`, Treasure.BY[id].name, `<small class="gemReason">${gemReason(Treasure.BY[id])}</small>`)), 'three') : '<p class="none">Nothing yet. They turn up where you least expect them.</p>'}<h3 class="sec">Places to look</h3>${TREASURE_SETS.map((s) => `<div class="aim set"><i data-i="${s.pic}:40"></i><span><h3>${s.how}</h3></span>${haveOf(s.id) === gemsOf(s.id).length ? '<b>All found!</b>' : ''}</div>`).join('')}${roomBtn}`,
     ],
-    // decorating at home: what can still be had, and what the walls and the floor may look like
-    house: () => ['For your house', `<div class="row">${toShop('work.house', 'Furniture', 'decor:hbed')}${toShop('cot2', 'Décor shop', 'decor:armchair')}</div>` + groups(SORTS.all, [...HOMEWARE.filter((x) => !x.lv || S.things[x.id]), ...DECOR.filter((x) => S.things[x.id])], (x) => tile(`decor:${x.id}:84`, x.name, S.decor.some((p) => p.id === x.id) ? '<small>In the cafe</small>' : ''), 'three')],
     finishes: () => ['Walls and floors', [['Wallpaper', WALLS, 'wall'], ['Floors', FLOORS, 'floor']].map(([title, items, key]) =>
       part(title, items.filter(x => S[key + 's'][x.id] || open(x)).map(LOOK3[key]), 'three')).join('')],
     nestlook: () => ['Walls and floor', papers()],

@@ -34,6 +34,7 @@ const Arrange = (() => {
   const delta = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
 
   function create(G, H) {
+    const room = G.room, home = !!room.home;
     let list = [], index = -1, original, restoring = false, trouble = null,
       stock = '', showGrid = false, step = 0, mode = '', last = '', lastNote = '',
       chosen = '', lastActions = '', draw = [], group = null, filter = 'all', collapsed = false;
@@ -280,6 +281,12 @@ const Arrange = (() => {
     const note = pane.querySelector('.editNote'), drawer = pane.querySelector('.pieceList'),
       search = drawer.querySelector('input'), top = pane.querySelector('.editTop'), inner = drawer.querySelector('div');
     let limit = 12, backAt = 0, lesson = G.guidedPiece;
+    if (home) {
+      top.remove();
+      drawer.setAttribute('aria-label', 'Home furniture');
+      drawer.querySelector('nav').innerHTML = '<button data-plan="shop">Shop</button><button data-plan="stored">In box</button>' +
+        '<button data-plan="used">At home</button><button data-plan="cafe">In café</button>';
+    }
     function heading(title) {
       drawer.classList.toggle('detail', !!title);
       drawer.querySelector('strong').textContent = title;
@@ -287,7 +294,8 @@ const Arrange = (() => {
     }
     const fmt = (n) => +n.toFixed(2);
     const space = (d) => {
-      if (d.on === 'shelf') return 'Table or shelf';
+      if (d.on === 'shelf') return home ? 'Shelf, mantel or table' : 'Table or shelf';
+      if (!d.w || !d.d) return d.on === 'wall' ? 'Wall' : 'Floor';
       if (d.on === 'wall') return 'Wall · ' + fmt(d.w) + ' wide';
       return (d.on === 'rug' ? 'Rug' : 'Floor') + ' · ' + fmt(d.w) + ' × ' + fmt(d.d);
     };
@@ -309,8 +317,39 @@ const Arrange = (() => {
       inner.querySelectorAll('[data-guest]').forEach((e) => e.replaceWith(G.portrait(GuestBook.themes[e.dataset.guest].look)));
       G.icons(inner);
     }
+    // Home orders never use the town shop's automatic café placement.
+    // A preview is read-only, including when a shelf already holds trinkets.
+    function moving(d, S) {
+      const before = GuestBook.current(S),
+        after = GuestBook.read(S,S.decor.filter(p => p.id !== d.id && p.s !== d.id));
+      const delta = [
+        before.comfort !== after.comfort && 'Guest patience +' + before.comfort + 's → +' + after.comfort + 's',
+        before.atmosphere !== after.atmosphere && 'Meal bonus +' + before.atmosphere + '% → +' + after.atmosphere + '%'
+      ].filter(Boolean);
+      return delta.join('<br>') || 'Your café bonuses stay the same.';
+    }
+    function homePreview(d, S, move) {
+      const fits = H.fitsHome(d.id), count = move && G.onShelf(d.id).length,
+        other = d.kind && room.parts.find(p => Decor.BY[p.id]?.kind === d.kind),
+        hint = !fits ? count ? 'The shelf and its ornaments will go into your box.' :
+          d.on === 'shelf' ? 'No free spot. Add a shelf or clear a space first.' : 'No space at home yet. You can keep this in your box.' :
+          count ? (count === 1 ? 'One ornament goes' : count + ' ornaments go') + ' into your box.' :
+          other ? Decor.BY[other.id].name + ' goes into your box.' :
+          d.on === 'shelf' ? 'Tap Next to try a different spot.' :
+          d.mat ? 'By the front door.' : d.on === 'wall' ? 'On a free wall.' : '',
+        enough = move || G.canPay(d.cost);
+      heading(move ? 'In your café' : 'For your home');
+      inner.innerHTML = '<article class="sample"><i data-i="decor:' + d.id + ':96"></i><section><b>' + d.name + '</b><br>' +
+        space(d) + (hint ? '<br><small>' + hint + '</small>' : '') +
+        '</section></article><p>' + (move ? moving(d, S) : G.balance(d.cost)) +
+        '</p><footer><button data-plan="back">Back</button><button class="order" ' + (fits ? '' : 'data-packed ') +
+        (move ? 'data-bring="' + d.id + '">' + (fits ? 'Bring home' : 'Move to box') : 'data-order="' + d.id + '"' +
+        (enough ? '' : ' disabled') + (fits ? '>Buy &amp; place ' : '>Buy for box ') + G.priceTag(d.cost)) + '</button></footer>';
+      G.icons(inner);
+    }
     function preview(id) {
       const d = Decor.BY[id], S = G.book(), bought = S.things[id];
+      if (home) return homePreview(d, S, filter === 'cafe');
       heading(bought ? 'In your box' : 'Shop preview');
       const buy = bought ? '<button class="order" data-piece="' + id + '">Place in café</button>' :
         '<button class="order" data-order="' + id + '"' + (!G.canPay(d.cost) || trouble ? ' disabled' : '') + '>Buy ' + G.priceTag(d.cost) + '</button>';
@@ -318,28 +357,34 @@ const Arrange = (() => {
         '<section><b>' + d.name + '</b><br>' + space(d) + '<br><small>' + GuestBook.describe(S,d) + '</small>' +
         (d.charm ? '<br>+' + Math.round(d.charm * 100) + '% coins for owning it' : '') +
         '</section></article><p>' + (bought ? 'Ready to place' : trouble ? 'Give guests a clear path before buying.' :
-          'You have ' + S.coins.toLocaleString() + ' coins' + (G.canPay(d.cost) ? '' : ' · Save up a little more')) + '</p>' +
+          G.balance(d.cost)) + '</p>' +
         '<footer><button data-plan="back">Back</button>' + buy + '</footer>';
       G.icons(inner);
     }
     function catalog() {
       heading('');
       const term = search.value.trim().toLowerCase(), shop = filter === 'shop', S = G.book();
+      const cafe = home && filter === 'cafe';
+      if (home) drawer.querySelector('[data-plan=cafe]').hidden = !G.inCafe().length;
       const shown = (shop ? G.catalogue().map((d) => ({ k: d.id, name: d.name })) :
-        Room.parts.map((p) => ({ k: keyOf(p), name: nameOf(p), placed: true, p }))
+        cafe ? G.inCafe().map(p => ({ k: p.id, name: nameOf(p) })) :
+        room.parts.map((p) => ({ k: keyOf(p), name: nameOf(p), placed: true, p }))
           .concat(H.boxed().map((d) => ({ k: d.id, name: d.name }))))
         .filter(({k,name,placed}) => {
-          if (!shop && filter !== 'all' && !!placed !== (filter === 'used')) return false;
+          if (!shop && !cafe && filter !== 'all' && !!placed !== (filter === 'used')) return false;
           const d = Decor.BY[k];
-          return !term || (name + (d ? ' ' + space(d) + ' ' + (d.collection || '') + ' ' + GuestBook.themes[GuestBook.theme(d)].title : '')).toLowerCase().includes(term);
+          return !term || (name + (d ? ' ' + space(d) + ' ' + (d.collection || '') + ' ' + (home ? '' : GuestBook.themes[GuestBook.theme(d)].title) : '')).toLowerCase().includes(term);
         });
       drawer.querySelectorAll('nav button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.plan === filter)));
       search.placeholder = shop ? 'Search the shop' : 'Find my furniture';
       inner.innerHTML = (shop && !term ? '<button class="shopLink" data-plan="town">Wallpaper and floors ' + icon('right') + '</button>' : '') +
         (shown.length ? shown.slice(0, shop ? limit : undefined).map(({ k, name, placed, p }) => {
-          const d = Decor.BY[k], info = d ? (placed ? space(d) : GuestBook.describe(S,d) || space(d)) : p.n > 1 ? 'Turn 90°' : 'Turn 45° or 90°';
-          const hint = shop ? G.priceTag(d.cost) : placed ? 'Select' : 'Place';
-          return '<button data-' + (shop ? 'preview' : 'piece') + '="' + k + '"><i data-i="' + (k === 'wastebin' ? 'icon:bin' : d ? 'decor:' + k : G.seatArt(p.n)) +
+          const d = Decor.BY[k], info = d ? (placed || home ? space(d) : GuestBook.describe(S,d) || space(d)) : p.n > 1 ? 'Turn 90°' : 'Turn 45° or 90°';
+          const hint = shop ? G.priceTag(d.cost) : cafe ? 'Move…' : placed ? 'Select' : 'Place';
+          // The pet corner is assembled by the house. It has no standalone decor model.
+          const picture = k === 'hpet' ? (S.care.bed ? 'care:' + S.care.bed : 'pet:' + S.pet) :
+            k === 'wastebin' ? 'icon:bin' : d ? 'decor:' + k : G.seatArt(p.n);
+          return '<button data-' + (shop || cafe ? 'preview' : 'piece') + '="' + k + '"><i data-i="' + picture +
             ':42"></i><span>' + name + '<small>' + info + '</small></span><small>' + hint + '</small></button>';
         }).join('') : '<p>' + (term ? 'No matches here' : shop ? 'New pieces arrive as you level up' : 'Nothing here yet') + '</p>') +
         (shop && shown.length > limit ? '<button class="shopLink" data-plan="next">Show more</button>' : '');
@@ -365,13 +410,24 @@ const Arrange = (() => {
         preview(b.dataset.preview);
         return;
       }
+      if (home && (b.dataset.order || b.dataset.bring)) {
+        const piece = b.dataset.order || b.dataset.bring;
+        if (!(b.dataset.order ? G.order(piece) : G.bringHome(piece))) return;
+        close();
+        if ('packed' in b.dataset) {
+          H.select(null);
+          $('tray').querySelector('[data-get="' + piece + '"]')?.scrollIntoView({block:'nearest',inline:'center'});
+          G.toast(Decor.BY[piece].name + ' is in your box.', 'decor:' + piece);
+        } else H.take(piece);
+        return;
+      }
       if (b.dataset.order) {
         if (!trouble && G.order(b.dataset.order)) preview(b.dataset.order);
         return;
       }
       if (id) {
         close();
-        const item = Room.parts.find((o) => keyOf(o) === id);
+        const item = room.parts.find((o) => keyOf(o) === id);
         if (item) H.select(item, true);
         else if (H.boxed().some((q) => q.id === id)) H.take(id);
         return;
@@ -384,10 +440,10 @@ const Arrange = (() => {
       } else if (k === 'find') browse('shop');
       else if (k === 'book') browse(k);
       else if (k === 'close') close();
-      else if (k === 'town') { close(); if (focus()) G.more(); }
+      else if (k === 'town') { close(); if (home || focus()) G.more(); }
       else if (k === 'back') { catalog(); inner.scrollTop = backAt; }
       else if (k === 'next') { const y = inner.scrollTop; limit += 12; catalog(); inner.scrollTop = y; }
-      else if (['all', 'used', 'stored', 'shop'].includes(k)) filter = k, limit = 12, catalog();
+      else if (['all', 'used', 'stored', 'shop', 'cafe'].includes(k)) filter = k, limit = 12, catalog();
       else if (k === 'undo' && index > 0) restore(list[--index]);
       else if (k === 'redo' && index + 1 < list.length) restore(list[++index]);
       else if (k === 'reset' && original) {
@@ -545,6 +601,7 @@ const Arrange = (() => {
       get undo() { return index > 0; }, get redo() { return index + 1 < list.length; },
       key(e) {
         if (!drawer.hidden) { if (e.key === 'Escape') close(); return true; }
+        if (home) return false;
         if ((e.metaKey || e.ctrlKey) && ['z', 'y'].includes(e.key.toLowerCase())) {
           e.preventDefault();
           const name = e.shiftKey || e.key.toLowerCase() === 'y' ? 'redo' : 'undo';

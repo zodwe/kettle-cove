@@ -178,7 +178,9 @@ const Nest = (() => {
       if (q) out.push(entry(q));
     }
     if (away.length) stand([], out);
-    return Fittings.sync(out, api);
+    // A bed upgrade may have packed up a table or desk to reopen a path.
+    // If its ornament lost its host it returns to the box with the furniture.
+    return Fittings.sync(out.filter(p => !Fittings.on(p) || Fittings.free(p, out)), api);
   }
   // a bigger house: what stood along the right and the front wall moves along with it
   function grow(from, to, L) {

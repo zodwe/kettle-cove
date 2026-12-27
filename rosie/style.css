@@ -3066,6 +3066,14 @@ body.learning .dial:is(.cue,.gold) { animation-duration: .6s; animation-iteratio
   border-radius: 20px;
   background: #1f46570d;
 }
+#tray :is([data-more], [data-walls]) {
+  grid-template-rows: 32px 18px;
+  align-content: center;
+  padding: 3px 6px;
+  gap: 3px;
+  font-size: 15px;
+  line-height: 1;
+}
 #tray [data-get] {
   width: 76px;
   cursor: grab;
@@ -4571,7 +4579,8 @@ input[type='range'] {
 #sweep:not([hidden]) ~ #snap { bottom: calc(168px + var(--sb)); }
 #snap:active { scale: 0.94; }
 @media (max-width: 700px) {
-  body:has(#catch:not([hidden])) :is(#snap, #deco) { visibility: hidden; }
+  body:has(#catch:not([hidden])) #snap,
+  body:has(#catch:not([hidden], .new)) #deco { visibility: hidden; }
 }
 @media (max-width: 699px) and (orientation: portrait) {
   /* a pet's or friend's card needs this corner */
@@ -6199,6 +6208,27 @@ body:has(#arrange .editNote:not([hidden]), #arrange .pieceList:not([hidden])) #t
 #card .tableChoice .side { width: auto; height: auto; min-height: 54px; }
 #card .tableChoice .go { min-height: 54px; }
 body:has(#deco:not([hidden])) #catch.new { top: calc(94px + var(--st)); bottom: auto; }
+body:has(#tray:not([hidden])) #catch { visibility: hidden; }
+@media (orientation: landscape) and (max-height: 410px) {
+  body:has(#deco:not([hidden])) #catch.new {
+    width: min(310px, 59vw);
+    padding: 5px 8px;
+    top: calc(72px + var(--st));
+    left: 54%;
+    font-size: 16px;
+    line-height: 1.1;
+  }
+  body:has(#deco:not([hidden])) #catch.new > canvas { max-width: 56px; height: auto !important; }
+  body:has(#deco:not([hidden])) #catch.new b { font-size: 18px; }
+  body:has(#deco:not([hidden])) #catch.new small { font-size: 14px; }
+}
+#hold button[data-next] {
+  grid-template-rows: 24px 17px;
+  font-size: 14px;
+  align-content: center;
+  padding: 2px;
+  line-height: 1;
+}
 #tray.planning ~ #look :is([data-in], [data-out]) {
   bottom: calc(124px + var(--sb));
   width: 46px;

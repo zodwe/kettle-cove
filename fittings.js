@@ -269,13 +269,20 @@ const Fittings = (() => {
     } },
   };
   for (const x of DECOR.filter((x) => x.board)) MAKE[x.id] = (k) => BOARDS[x.board].draw(k, x.tint);
-  const isShelf = (id) => !!BY[id]?.board || BY[id]?.kind === 'gems',
+  // Free spaces on the actual models, clear of the clock, flowers and typewriter.
+  // Like a shelf, each surface carries its ornament as the furniture turns.
+  const surfaces = {
+    hfire: [[-0.39, 1.49, 0.075]],
+    htable: [[0, 0.702, 0.272]],
+    hdesk: [[-0.488, 0.795, 0.04]],
+  };
+  const isShelf = (id) => !!surfaces[id] || !!BY[id]?.board || BY[id]?.kind === 'gems',
     // Each dining table has one place clear of the plates and the flowers.
     tableTop = (p) => p?.s?.[0] === '@',
     key = (p) => !p.id ? '@' + p.table : BY[p.id].kind === 'gems' ? 'gems' : p.id,
     find = (s, L) => s?.[0] === '@' ? L.filter((p) => !p.id)[+s.slice(1)] : L.find((p) => p.id && isShelf(p.id) && key(p) === s),
     on = (p) => !!p.id && BY[p.id]?.on === 'shelf',
-    slots = (p) => !p.id ? [[0, 0.824, p.n > 1 ? 0.1 : 0.5]] : BY[p.id].board ? BOARDS[BY[p.id].board].slots : Nest.slots();
+    slots = (p) => !p.id ? [[0, 0.824, p.n > 1 ? 0.1 : 0.5]] : surfaces[p.id] || (BY[p.id].board ? BOARDS[BY[p.id].board].slots : Nest.slots());
   // is that place there, and free?
   const free = (q, L) => {
     const p = q.s && find(q.s, L);
@@ -292,14 +299,22 @@ const Fittings = (() => {
       const [x, z] = Room.offset(p.x, p.z, at[0], at[2], p.r);
       return [x, at[1], z, (p.r || 0) * Math.PI / 2];
     }
-    const g = p.g || (R.place(o3, p), o3);
+    const g = p.g || o3;
+    if (!p.g) {
+      // A shelf may tilt away from the wall rail. Keep that rotation and
+      // any flattened window scale out of the next host's saved coordinates.
+      g.rotation.set(0, 0, 0, 'XYZ');
+      g.scale.set(1, 1, 1);
+      R.place(g, p);
+    }
     g.updateMatrix();
     v.set(...at).applyMatrix4(g.matrix);
     return [v.x, v.y, v.z, g.rotation.y];
   }
   function put(g, q, L, R) {
     const at = q.hover || spotOf(q, L, R);
-    if (at) g.position.set(at[0], at[1], at[2]), (g.rotation.y = at[3]);
+    // The duck model looks along +X. Face it out of the mantel, away from the wall.
+    if (at) g.position.set(at[0], at[1], at[2]), (g.rotation.y = at[3] - (R.home && q.id === 'oduck' ? 1.04 : 0));
   }
   // every free place: { s, i, at }
   const places = (L, R, me) => L.filter((p) => p.id ? isShelf(p.id) : !R.home && p.table !== undefined).flatMap((p) => slots(p).map((_, i) => ({ id: me.id, s: key(p), i })).filter((q) => free(q, L.filter((o) => o !== me))).map((q) => ({ ...q, at: spotOf(q, L, R) })));
