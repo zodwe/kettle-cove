@@ -6,6 +6,7 @@ const Arrange = (() => {
     book: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
     undo: 'M10 4 4 10l6 6M5 10h10a5 5 0 0 1 0 10h-2',
     redo: 'M14 4l6 6-6 6m5-6H9a5 5 0 0 0 0 10h2',
+    paint: 'M4 3h13v6H4zM17 6h3v6h-9v3m-2 0h4v6H9z',
     turn: 'M4 10a8 8 0 1 1 1 7M3 4v7h7',
     angle: 'M3 20h18M3 20 18 5M14 20a11 11 0 0 0-3-8',
     grid: 'M4 4h16v16H4zM4 12h16M12 4v16',
@@ -50,7 +51,7 @@ const Arrange = (() => {
     function restore(s) {
       const data = JSON.parse(s);
       restoring = true;
-      const before = keyOf(H.selected());
+      const before = keyOf(H.selected()), appliance = G.bar.list[H.slot()];
       for (const p of [...H.things()]) if (Room.parts.includes(p) && !data.p.some((q) => q.id === p.id)) H.remove(p);
       for (const { id, ...where } of data.p) {
         const p = Room.parts.find((o) => id === keyOf(o)) || (id[0] !== '@' && H.add(id, where));
@@ -73,6 +74,7 @@ const Arrange = (() => {
       Room.kits(G.bar.list, G.bar.tint);
       mode = '';
       H.select(Room.parts.find((p) => keyOf(p) === before) || null);
+      if (appliance) H.reselectKit(appliance);
       H.keep();
       G.bar.save();
       restoring = false;
@@ -315,7 +317,7 @@ const Arrange = (() => {
       inner.innerHTML = '<article class="sample"><i data-i="decor:' + id + ':96"></i>' +
         '<section><b>' + d.name + '</b><br>' + space(d) + '<br><small>' + GuestBook.describe(S,d) + '</small>' +
         (d.charm ? '<br>+' + Math.round(d.charm * 100) + '% coins for owning it' : '') +
-        '</section></article><p>' + (bought ? 'It’s yours, even if you reset the layout.' : trouble ? 'Give guests a clear path before buying.' :
+        '</section></article><p>' + (bought ? 'Ready to place' : trouble ? 'Give guests a clear path before buying.' :
           'You have ' + S.coins.toLocaleString() + ' coins' + (G.canPay(d.cost) ? '' : ' · Save up a little more')) + '</p>' +
         '<footer><button data-plan="back">Back</button>' + buy + '</footer>';
       G.icons(inner);
@@ -400,6 +402,9 @@ const Arrange = (() => {
       else if (k === 'fit') fit();
       else if (k === 'fold') collapsed = !collapsed;
       else if (k === 'clear') H.select(null);
+      else if (H.slot() >= 0 && k === 'paint') H.paint();
+      else if (H.slot() >= 0 && k === 'stow') H.stow();
+      else if (k === 'earlier' || k === 'later') H.shiftKit(k === 'earlier' ? -1 : 1);
       else if (p) {
         if (k === 'spot') {
           const spots = Fittings.places(Room.parts, Room, p), at = spots.findIndex((q) => p.s === q.s && p.i === q.i);
@@ -433,12 +438,14 @@ const Arrange = (() => {
     function toolRow(p) {
       const e = $('tray'), tools = e.querySelector('.pickTools');
       if (!tools) return;
-      const signature = [keyOf(p), mode, collapsed, p?.r, p?.s, index].join('|');
+      const slot = H.slot(), unit = G.bar.list[slot];
+      const signature = [keyOf(p), mode, collapsed, p?.r, p?.s, index, slot, unit, unit && G.bar.tint[unit]].join('|');
       if (signature === lastActions) return;
       lastActions = signature;
-      tools.hidden = !p;
-      e.classList.toggle('picking', !!p);
-      e.classList.toggle('folded', collapsed && !p);
+      tools.hidden = !p && !unit;
+      pane.classList.toggle('appliance', !!unit);
+      e.classList.toggle('picking', !!p || !!unit);
+      e.classList.toggle('folded', collapsed && !p && !unit);
       const fold = e.querySelector('[data-plan=fold]');
       fold.innerHTML = icon(collapsed ? 'up' : 'down') + '<span>' + (collapsed ? 'Box' : 'Hide') + '</span>';
       // A new table or the free fern starts with just the actions needed
@@ -446,6 +453,18 @@ const Arrange = (() => {
       const quick = !!p && lesson === keyOf(p);
       pane.classList.toggle('quick', quick);
       e.classList.toggle('quick', quick);
+      if (unit) {
+        const tint = G.bar.tint[unit], name = UPGRADES.find(u => u.id === unit)?.name || G.bar.word(unit);
+        tools.innerHTML = '<header><i data-i="kit:' + unit + (tint ? '.' + tint : '') + ':40"></i><span>' + name + '</span>' +
+          button('clear', 'Back to the box', 'reset', false) + '</header><section>' +
+          button('earlier', 'Left', 'left', true, 'Move one place left') +
+          button('later', 'Right', 'right', true, 'Move one place right') +
+          button('paint', 'Paint') + button('stow', 'Store', 'box') + '</section>';
+        tools.querySelector('[data-plan=earlier]').disabled = slot === 0;
+        tools.querySelector('[data-plan=later]').disabled = slot >= Room.BENCH.n - 1;
+        G.icons(tools);
+        return;
+      }
       if (!p) return;
       if (quick) {
         const older = index > 0 ? button('undo', 'Undo') : '';
@@ -454,7 +473,7 @@ const Arrange = (() => {
         return;
       }
       const small = Fittings.on(p), wall = Room.onWall(p), [,,w,d] = Room.foot(p),
-        info = small ? Fittings.tableTop(p) ? 'Table ' + (+p.s.slice(1) + 1) : 'Shelf' : wall ? 'Wall · ' + fmt(2 * w) : fmt(w * 2) + ' × ' + fmt(d * 2),
+        info = small ? Fittings.tableTop(p) ? 'Table ' + (+p.s.slice(1) + 1) : 'Shelf' : wall ? 'Wall · ' + fmt(Decor.BY[p.id].w) : fmt(w * 2) + ' × ' + fmt(d * 2),
         buttons = [];
       if (mode === 'nudge') {
         for (const k of (wall ? p.r ? ['up', 'down'] : ['left', 'right'] : ['left', 'up', 'down', 'right'])) buttons.push(button(k, 'Move ' + k, k, false));
@@ -462,7 +481,7 @@ const Arrange = (() => {
       } else if (mode === 'swap') buttons.push('<span>Tap the other piece</span>', button('swap', 'Cancel', 'reset', false));
       else {
         if (small) buttons.push(button('spot', 'Next spot', 'right'));
-        if (!small) buttons.push(button('turn', wall ? 'Wall' : 'Turn'), button('nudge', 'Nudge'));
+        if (!small) buttons.push(button('turn', wall ? 'Next wall' : 'Turn', 'turn', true, wall ? 'Next wall with space' : 'Turn'), button('nudge', 'Nudge'));
         if (!p.id && p.n === 1) buttons.push(button('angle', '45°', 'angle', true, 'Turn the chair 45 degrees'));
         if (Room.solidOn(p)) buttons.push(button('swap', 'Swap'));
         if (otherCopy(p)) buttons.push(button('copy', 'Copy'));
@@ -501,10 +520,10 @@ const Arrange = (() => {
       outlines(p, problem, holding);
       // A trinket can be smaller than a fingertip. Follow its actual shelf
       // position through camera moves, including switches with Next spot.
-      const mark = !!p && Fittings.on(p) && drawer.hidden && !h?.out && !slide?.far;
-      if (mark) {
-        const o = p.g.position;
-        const [x, y, shown] = World.project(Room.OX + o.x, o.y + 0.18, o.z);
+      const unit = !p && H.slot() >= 0 && !h && Room.units[H.slot()];
+      if ((unit || (p && Fittings.on(p))) && drawer.hidden && !h?.out && !slide?.far) {
+        const o = (unit || p).g.position;
+        const [x, y, shown] = World.project(Room.OX + o.x, o.y + (unit ? 0.5 : 0.18), o.z);
         const pos = Math.round(x) + 'px ' + Math.round(y) + 'px';
         if (pos !== pin.style.translate) pin.style.translate = pos;
         if (pin.hidden !== (shown === false)) pin.hidden = shown === false;

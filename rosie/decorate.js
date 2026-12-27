@@ -17,6 +17,7 @@ const Decorate = (() => {
     held = null, // the piece under the finger: { p, dx, dz, h, at: last good spot, ok, fresh, sx, sy, far }
     press = null, // a finger on the tray or on the floor
     sel = null, // the piece with the two buttons
+    wallMix = 0, wallX = 0, wallZ = 0, wallSide = 0,
     pan = 0,
     want = 0,
     deep = 0, // how far back you look, once you are closer than the whole room
@@ -67,6 +68,19 @@ const Decorate = (() => {
     const x = R.OX + pan - (aside ? ((paper.offsetWidth + 28) / World.w) * TAN * a * D : 0),
       y = 0.4 - off * cos,
       Z = z + off * sin;
+    // Turn towards a wall piece so even a small print can be seen and
+    // touched. Interpolate the orbit, keeping the tray below the subject.
+    if (wallMix > 0) {
+      const t = wallMix, yaw = 0.77 * wallSide * t, slope = UP - 0.24 * t,
+        distance = D + (Math.min(base, Math.max(7.6, 5.8 / (2 * TAN * a))) * zoom - D) * t,
+        margin = (low - top) / H * TAN * distance,
+        dx = -Math.sin(yaw), dz = Math.cos(yaw),
+        tx = x + (R.OX + wallX - x) * t + dx * margin * Math.sin(slope),
+        ty = 0.4 + 1.22 * t - margin * Math.cos(slope),
+        tz = z + (wallZ - z) * t + dz * margin * Math.sin(slope),
+        reach = distance * Math.cos(slope);
+      return [[tx + dx * reach, ty + distance * Math.sin(slope), tz + dz * reach], [tx, ty, tz], [R.OX, 0, R.d / 2]];
+    }
     return [[x, y + D * sin, Z + D * cos], [x, y, Z], [R.OX, 0, R.d / 2]];
   }
 
@@ -128,6 +142,18 @@ const Decorate = (() => {
     [B[i], B[j]] = [B[j], B[i]];
     // the things themselves change places too, so that they can glide
     [R.units[i], R.units[j]] = [R.units[j], R.units[i]];
+  }
+  // A tap can move a tiny appliance by exactly one visible place.
+  // Use the same swap and history as dragging along the worktop.
+  function shiftKit(by) {
+    const next = pick + by;
+    if (pick < 0 || !G.bar.list[pick] || next < 0 || next >= R.BENCH.n) return;
+    swap(pick, next);
+    pick = next;
+    want = R.RING(next)[0];
+    Sound.play('tap');
+    G.bar.save();
+    plan?.record();
   }
   function slideTo(px, py) {
     const s = slide;
@@ -321,7 +347,7 @@ const Decorate = (() => {
     const e = $('tray'),
       was = e.querySelector('div')?.scrollLeft || 0;
     const some = KINDS.filter(([on]) => L.some((d) => d.on === on));
-    e.innerHTML = `${L.length > 6 && some.length > 1 ? `<nav>${some.map(([on, word, pic]) => `<button data-jump="${on}"><i data-i="${pic}:32"></i>${word}</button>`).join('')}</nav>` : ''}<button data-more aria-label="Buy decor"><i data-i="icon:plus:34"></i></button>${R.home ? '<button data-walls aria-label="Wallpaper and floor"><i data-i="icon:paint:38"></i></button>' : ''}<div>${K.map((u) => `<button data-kit="${u.id}" aria-label="${u.name}"><i data-i="kit:${u.id}${G.bar.tint[u.id] ? '.' + G.bar.tint[u.id] : ''}:62"></i></button>`).join('')}${L.map((d) => `<button data-get="${d.id}" data-on="${d.on}"${G.fresh(d.id) ? ' class="dot"' : ''} aria-label="${d.name}"><i data-i="decor:${d.id}:66"></i></button>`).join('')}</div><button class="go" data-done>Done</button>`;
+    e.innerHTML = `${L.length > 6 && some.length > 1 ? `<nav>${some.map(([on, word, pic]) => `<button data-jump="${on}"><i data-i="${pic}:32"></i>${word}</button>`).join('')}</nav>` : ''}${R.home ? '<button data-more aria-label="Buy decor"><i data-i="icon:plus:34"></i></button><button data-walls aria-label="Wallpaper and floor"><i data-i="icon:paint:38"></i></button>' : ''}<div>${K.map((u) => `<button data-kit="${u.id}" aria-label="${u.name}"><i data-i="kit:${u.id}${G.bar.tint[u.id] ? '.' + G.bar.tint[u.id] : ''}:62"></i></button>`).join('')}${L.map((d) => `<button data-get="${d.id}" data-on="${d.on}"${G.fresh(d.id) ? ' class="dot"' : ''} aria-label="${d.name}"><i data-i="decor:${d.id}:66"></i></button>`).join('')}</div><button class="go" data-done>Done</button>`;
     G.icons(e);
     e.querySelector('div').scrollLeft = was;
   }
@@ -592,10 +618,16 @@ const Decorate = (() => {
     const p = sel;
     if (plan && p && !Fittings.on(p)) {
       if (R.onWall(p)) {
-        const order = [0, 3, 1], r = order[(order.indexOf(p.r) + 1) % 3];
-        const q = R.nearest({ id: p.id, r, x: 0, z: r ? 2 : 0 }, others(p));
-        if (q && q.r !== p.r) Object.assign(p, spot(q));
-        else return G.toast('Try dragging it to a taller wall', 'decor:' + p.id, 1);
+        // The fitted shelves can fill the entire back wall. Skip it and
+        // try the other side instead of bouncing back onto this wall.
+        const cycle = [0, 3, 1], at = cycle.indexOf(p.r);
+        let target;
+        for (let j = 1; j < cycle.length && !target; j++) {
+          const r = cycle[(at + j) % cycle.length];
+          target = R.nearest({ id: p.id, r, x: 0, z: r ? p.z || 2 : 0 }, others(p), R.base, q => q.r === r);
+        }
+        if (!target) return G.toast('No space on the other walls.', 'decor:' + p.id, 1);
+        Object.assign(p, spot(target));
       } else {
         const t = hug({ id: p.id, n: p.n, r: ((p.r || 0) + (!p.id && p.n === 1 && by === 0.5 ? 0.5 : 1)) % 4, x: p.x, z: p.z });
         Object.assign(p, spot(t));
@@ -759,7 +791,7 @@ const Decorate = (() => {
         Sound.play('tap');
         row.scrollTo({ left: row.querySelector(`[data-on=${b.dataset.jump}]`).offsetLeft - row.offsetLeft, behavior: G.calm ? 'auto' : 'smooth' });
       }
-      if ('more' in b.dataset) plan ? plan.browse('shop') : G.more();
+      if ('more' in b.dataset) G.more();
       if ('walls' in b.dataset) G.walls();
       if ('done' in b.dataset && !held && !slide && (!plan || plan.focus())) Sound.play('tap'), G.done();
     });
@@ -842,7 +874,12 @@ const Decorate = (() => {
       // and so is what you have just bought for the counter
       const i = G.bar?.list.indexOf(G.kit) ?? -1;
       if (i >= 0) (pick = i), (R.units[i].pop = 0), (want = pan = R.RING(i)[0]);
-      if (i >= 0 && lim.out > 1.05) wantZoom = zoom = 1;
+      if (i >= 0) {
+        // A small appliance should be the focus on arrival, even when a
+        // terrace is built. The room can still be panned and pinched.
+        wantZoom = zoom = World.w > World.h ? 0.57 : 0.73;
+        wantDeep = deep = -0.5 * (R.far || R.d);
+      }
       G.kit = null;
     }
     if (G.table !== undefined) {
@@ -858,14 +895,28 @@ const Decorate = (() => {
         n = lim.back > 0 ? (held.py < 60 ? -1 : held.py > low - 50 && held.py < low ? 1 : 0) : 0;
       if (m || n) (want += m * dt * 4), (pan = want), (wantDeep += n * dt * 4), (deep = wantDeep), (held.last = ''), drag(held.px, held.py);
     }
+    // Never change the viewpoint underneath a finger during a drag.
+    if (!held && !slide && !pinch && !press) {
+      const wall = plan && sel && R.onWall(sel), ease = G.calm ? 1 : 1 - Math.exp(-dt * 8.5);
+      if (wall) {
+        const side = sel.r === 1 ? -1 : sel.r === 3 ? 1 : 0,
+          amount = wallMix > 0 ? ease : 1;
+        wallSide += (side - wallSide) * amount;
+        wallX += ((side ? side * (R.w / 2 - 0.92) : sel.x * 0.9) - wallX) * amount;
+        wallZ += ((side ? sel.z + 0.45 : 0.3) - wallZ) * amount;
+      }
+      wallMix += ((wall ? 1 : 0) - wallMix) * ease;
+      if (wallMix < 0.001) wallMix = 0;
+      if (wallMix > 0.999) wallMix = 1;
+    }
     const ease = G.calm ? 1 : 1 - Math.exp(-dt * 6);
     pan += (want - pan) * ease;
     deep += (wantDeep - deep) * ease;
     zoom += (wantZoom - zoom) * ease;
     {
       const [l, r, o, i] = $('look').children;
-      l.hidden = !!held?.far || want <= 0.05 - lim.side;
-      r.hidden = !!held?.far || want >= lim.side - 0.05;
+      l.hidden = wallMix > 0 || !!held?.far || want <= 0.05 - lim.side;
+      r.hidden = wallMix > 0 || !!held?.far || want >= lim.side - 0.05;
       o.disabled = wantZoom >= lim.out - 0.01;
       i.disabled = wantZoom <= NEAR + 0.01;
     }
@@ -947,15 +998,10 @@ const Decorate = (() => {
     }
     // two buttons over the chosen piece
     const h = $('hold');
-    h.hidden = (plan && !!sel) || (!sel?.id && pick < 0) || !!held || !!slide?.far;
+    h.hidden = !!plan || !sel?.id || !!held;
     const [brush, spin, crate] = h.children;
     brush.hidden = pick < 0 || !!sel;
-    if (!h.hidden && pick >= 0 && !sel) {
-      const [x, y] = World.project(R.RING(pick)[0] + R.OX, 2.15, R.BENCH.z);
-      spin.hidden = true;
-      crate.hidden = false;
-      putHold(h, x, y, 2);
-    } else if (!h.hidden) {
+    if (!h.hidden) {
       const o = sel.g.position,
         wall = R.onWall(sel) || Fittings.on(sel),
         [x, y] = World.project(o.x + R.OX, o.y + (Fittings.on(sel) ? 0.5 : wall ? Decor.BY[sel.id].top + 0.2 : R.onRug(sel) ? 0.5 : kindOf(sel.id) === 'bed' ? 1.2 : 1.9), o.z);
@@ -972,6 +1018,8 @@ const Decorate = (() => {
     plan = R.home ? null : Arrange.create(G, {
       things, tables, add, remove, boxed, take, keep, turn, box, clear: clearWay, settle: settled,
       busy: () => !!(held || slide), selected: () => sel,
+      slot: () => pick, paint, stow, shiftKit,
+      reselectKit(id) { pick = G.bar.list.indexOf(id); },
       select(p, focus = false) {
         sel = p;
         pick = -1;
@@ -985,6 +1033,7 @@ const Decorate = (() => {
     on = true;
     held = press = sel = slide = grid = null;
     pick = -1;
+    wallMix = 0;
     pan = want = deep = wantDeep = 0;
     zoom = wantZoom = 1;
     pinch = null;

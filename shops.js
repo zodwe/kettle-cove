@@ -170,9 +170,9 @@ const Shops = (() => {
         { id: 'tables', word: 'Tables', pic: 'tset:cream', at: [-2.5, 2.6], x: -3.1, y: 0.7, z: 1.5, r: 84, up: 0.75 },
         { id: 'chairs', word: 'Chairs', pic: 'cset:ladder', at: [2.6, 2.6], x: 3.2, y: 0.9, z: 1.05, r: 78, up: 0.95 },
         { id: 'tools', word: 'Tools', pic: 'icon:t-axe', at: [2.9, 4.1], x: 4.2, y: 1.0, z: 3.95, r: 62, up: 0.7 },
-        { id: 'build', word: 'Building work', pic: 'icon:p-bridge', at: [-2.9, 4.7], x: -3.95, y: 0.9, z: 4.7, r: 70, up: 1.05 },
-        { id: 'stoves', word: 'For the counter', pic: 'kit:kettle1', at: [-2.6, 6.2], x: -3.95, y: 0.9, z: 6.35, r: 66, up: 0.55 },
-        { id: 'house', word: 'For your house', pic: 'decor:hbed', at: [2.7, 5.9], x: 3.85, y: 0.6, z: 5.95, r: 74, up: 0.95 },
+        { id: 'build', word: 'Building work', short: 'Build', pic: 'icon:p-bridge', at: [-2.9, 4.7], x: -3.95, y: 0.9, z: 4.7, r: 70, up: 1.05 },
+        { id: 'stoves', word: 'For the counter', short: 'Kitchen', pic: 'kit:kettle1', at: [-2.6, 6.2], x: -3.95, y: 0.9, z: 6.35, r: 66, up: 0.55 },
+        { id: 'house', word: 'For your house', short: 'Home', pic: 'decor:hbed', at: [2.7, 5.9], x: 3.85, y: 0.6, z: 5.95, r: 74, up: 0.95 },
       ],
       build(P) {
         const { k } = P;
@@ -210,10 +210,10 @@ const Shops = (() => {
         rod(k, '#d9604c', [[0.86, 2.06, 0.12], [0.86, 1.74, 0.12]], 0.035, 6);
         k.push(1.25, 2.05, 0.12).lo(PALE, [0, 0, 0], 0.09, 0.7, 0.03, 0.01).lo(PALE, [0.12, -0.31, 0], 0.33, 0.09, 0.03, 0.01).pop();
         P.window(-3.05, 1.95, 1.3, 0.95, '#ffe9bf', '#7fa9c0');
-        // tables: the best one on the podium, a small one by its side
+        // Show the same single place setting as the first table on the shelf.
         podium(k, -3.1, 1.35, 1.12, '#5f8fae', '#f3d9a8');
-        k.push(-3.1, 0.17, 1.35, 0, 0.7);
-        Furnish.table(k, { set: 'cream', chair: 'ladder', n: 2, season: P.season });
+        k.push(-3.1, 0.17, 1.35, 0, P.sample ? 0.92 : 0.7);
+        Furnish.table(k, { set: P.sample?.[0] || 'cream', chair: P.sample?.[1] || 'ladder', n: P.sample ? 1 : 2, season: P.season });
         k.pop();
         // chairs climb three steps
         [['stool', 2.35, 0.95], ['wicker', 3.2, 0.78], ['velvet', 4.05, 0.95]].forEach(([c, x, z], i) => {
@@ -1092,7 +1092,7 @@ const Shops = (() => {
   /* ---------- building the room you walk into ---------- */
   // o: { season, pets: ids of those who wait for a home }
   function build(id, o) {
-    const w = [id, o.season, o.pets, o.pig].join('|');
+    const w = [id, o.season, o.pets, o.pig, o.sample].join('|');
     if (all && w === key) return;
     clear();
     key = w;
@@ -1103,6 +1103,7 @@ const Shops = (() => {
       P = new Room3(o.season);
     stands = T.stands;
     P.pig = o.pig;
+    P.sample = o.sample;
     P.g.add(Room.shell(P.k, 'shop', { w: W, d: D, season: o.season, wall: T.wall, floor: T.floor, live }));
     lit = [...(T.lit || [])];
     T.build(P);

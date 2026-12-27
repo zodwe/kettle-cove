@@ -5904,7 +5904,7 @@ body:has(#night:not([hidden])) #toast {
   font-size: 13px;
   line-height: 1.1;
 }
-#arrange button:disabled {
+#arrange button:disabled, #tray.planning .pickTools button:disabled {
   opacity: .4;
   cursor: default;
 }
@@ -5952,7 +5952,7 @@ body:has(#arrange .editNote:not([hidden]), #arrange .pieceList:not([hidden])) #t
   padding: 7px 8px;
   gap: 6px;
 }
-#tray.planning > nav, #tray.planning.picking > :is(div, .boxTools, [data-more]), #tray.planning.folded > div {
+#tray.planning > nav, #tray.planning.picking > :is(div, .boxTools), #tray.planning.folded > div {
   display: none;
 }
 #tray.planning > div {
@@ -5961,13 +5961,10 @@ body:has(#arrange .editNote:not([hidden]), #arrange .pieceList:not([hidden])) #t
   flex: 1;
   border-radius: 16px;
 }
-#tray.planning > [data-more] {
-  width: 44px;
-  min-width: 44px;
-  height: 56px;
-  background: var(--mint);
-  color: var(--sea);
-}
+#arrange.appliance .editTop:not(:has(button:is([data-plan=undo], [data-plan=redo]):enabled)) { display: none; }
+#arrange.appliance .spotMark { box-shadow: none; border: 0; filter: drop-shadow(0 1px 2px #54351a); }
+#arrange.appliance .spotMark::before { background: #ffdf73; bottom: 100%; }
+#arrange.appliance .editTop button:not([data-plan=undo], [data-plan=redo]) { display: none; }
 #tray.planning > div > button {
   width: 64px;
   min-width: 64px;
@@ -6040,7 +6037,8 @@ body:has(#deco:not([hidden])) #catch.new { top: calc(94px + var(--st)); bottom: 
   height: 46px;
   min-height: 46px;
 }
-#tray.planning:not(.picking) ~ #look :is([data-in], [data-out]) { bottom: calc(99px + var(--sb)); }
+/* Let the two independent short-screen positions below override this row. */
+#tray.planning:where(:not(.picking)) ~ #look :is([data-in], [data-out]) { bottom: calc(99px + var(--sb)); }
 #tray.planning ~ #look [data-out] { right: calc(62px + var(--sr)); }
 #arrange .pieceList {
   width: min(422px, calc(100% - var(--sl) - var(--sr) - 20px));
@@ -6714,12 +6712,20 @@ body:has(#sheet:not([hidden]), #card:not([hidden]), #talk:not([hidden]), #arrang
   .cal p { grid-column: 1; }
 }
 
-/* A low workshop shelf can show the whole first table sideways. */
-@media (max-height: 500px) and (orientation: landscape) {
-  #sheet[data-p=shelf] .tiles:has([data-up=table2]) { grid-template-columns: repeat(auto-fit, minmax(min(100%,305px),1fr)); }
+#tags .shelf.first {
+  background: #ffdc72;
+  box-shadow: 0 0 0 3px #fff8e6, 0 4px 10px #12303d55;
+}
+/* A single item gets the width of the shelf, leaving its model in view. */
+#sheet[data-p=shelf] .tiles:has([data-up=table2]) {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 430px;
+  margin-inline: auto;
+}
+@media (min-width: 280px) {
   #sheet[data-p=shelf] .tile:has([data-up=table2]) {
     display: grid;
-    grid-template-columns: minmax(74px,110px) minmax(0,1fr);
+    grid-template-columns: min(37%,112px) minmax(0,1fr);
     gap: 4px 12px;
   }
   #sheet[data-p=shelf] .tile:has([data-up=table2]) > canvas {
@@ -6727,6 +6733,8 @@ body:has(#sheet:not([hidden]), #card:not([hidden]), #talk:not([hidden]), #arrang
     width: 100% !important;
     height: auto !important;
   }
+}
+@media (max-height: 500px) and (orientation: landscape) {
   #sheet.low[data-p=shelf]:has([data-up=table2]) > div { max-height: 82%; }
 }
 
@@ -7320,15 +7328,54 @@ body:has(#sheet:not([hidden]), #card:not([hidden]), #talk:not([hidden]), #arrang
     gap: 5px;
   }
 }
-@media (min-width: 540px) and (max-height: 370px) {
-  #card:has(#stroll) {
-    grid-template-columns: 32% minmax(0, 1fr);
-    padding-top: 13px;
+/* Only the optional choices scroll. Keep opening the café separate from
+   the row of actions, including at the largest text size. */
+#card:has(.morningChoices) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#card:has(.morningChoices) > :is(.desk, .two) { flex: none; }
+#card:has(.morningChoices) > .two { position: static; box-shadow: none; }
+#card .morningChoices {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 500px) {
+  #card:has(#decorate) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(230px,1.04fr);
+    grid-template-rows: auto auto;
+    column-gap: 14px;
+    row-gap: 8px;
+    align-items: center;
+    width: min(630px, calc(100% - 20px - var(--sl) - var(--sr)));
+    padding-inline: 12px;
   }
-  #card:has(#stroll) > * { grid-column: 1 / -1; }
-  #card:has(#stroll) > .top { grid-column: 1; grid-row: 1; }
-  #card:has(#stroll) > .top > canvas { display: none; }
-  #card:has(#stroll) > .pick { grid-column: 2; grid-row: 1; }
+  #card:has(#decorate) > .morningChoices {
+    grid-row: 1 / 3;
+    align-self: stretch;
+    contain: size;
+    align-content: safe center;
+    gap: 6px;
+    padding-inline: 2px;
+  }
+  #card:has(#decorate) .top > canvas { display: none; }
+  #card:has(#decorate) .top h2 { font-size: 21px; margin-bottom: 3px; }
+  #card:has(#decorate) > .desk, #card:has(#decorate) > .two { grid-column: 2; align-self: stretch; }
+  #card:has(#decorate) .desk { gap: 5px; }
+  #card:has(#decorate) .desk button { min-height: 58px; font-size: 15px; padding: 4px 2px; }
+  #card:has(#decorate) .plantLesson { padding: 5px 8px; margin: 0 auto; gap: 6px; }
+  #card:has(#decorate) .specialChoice summary { padding: 12px 8px; }
+  #card:has(#decorate) .specialChoice summary small { display: none; }
+  #card:has(#decorate) .extra button { padding: 2px 4px; gap: 5px; font-size: 16px; }
+  #card:has(#decorate) .extra button > canvas { max-width: 42px; height: auto !important; }
 }
 #sheet[data-p='staff'] .dailyPay { color: #124e41; background: #d7efe1; border-radius: 9px; font-size: 16px; padding: 4px 6px; line-height: 1.15; }
 #sheet[data-p='staff'] .none { font-size: 15px; line-height: 1.2; }

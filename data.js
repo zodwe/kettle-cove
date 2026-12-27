@@ -964,7 +964,7 @@ const DECOR = [
   { id: 'readnook', name: 'Harbour reading nook', lv: 5, cost: { coins: 240 }, charm: 0, on: 'floor', w: 2.36, d: 1.64, feature: true },
   { id: 'reefbay', name: 'Little reef exhibit', lv: 8, cost: { coins: 540 }, charm: 0, on: 'floor', w: 2.48, d: 1.46, feature: true },
   { id: 'fern', name: 'Potted fern', lv: 2, cost: { coins: 30 }, charm: 0.01, on: 'floor', w: 0.7, d: 0.7 },
-  { id: 'seapic', name: 'Little sea picture', lv: 3, cost: { coins: 55 }, charm: 0.01, on: 'wall', w: 0.9, d: 0.2, low: 0.32, top: 0.32 },
+  { id: 'seapic', name: 'Little sea picture', lv: 1, cost: { coins: 20 }, charm: 0.01, on: 'wall', w: 0.9, d: 0.2, low: 0.32, top: 0.32 },
   { id: 'bunting', name: 'Paper bunting', lv: 3, cost: { coins: 70 }, charm: 0.01, on: 'wall', w: 1.3, d: 0.2, low: 0.2, top: 0.2 },
   { id: 'rugleaf', name: 'Leaf rug', lv: 4, cost: { coins: 110 }, charm: 0.01, on: 'rug', w: 2, d: 1.3 },
   { id: 'sconce', name: 'Wall lantern', lv: 5, cost: { coins: 160 }, charm: 0.01, on: 'wall', w: 0.4, d: 0.2, low: 0.2, top: 0.3 },
