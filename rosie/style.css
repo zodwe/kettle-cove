@@ -8152,3 +8152,11 @@ body:has(#night:not([hidden]),#readLine[open]) #memo {visibility:hidden}
 #sheet[data-p=finds] .fieldNotes p {display:flex;align-items:center;gap:8px}
 #sheet[data-p=finds] .fieldNotes p i {flex:none}
 #sheet[data-p=finds] main > details {width:100%}
+
+#sheet .tryRooms{display:flex;flex:none;min-height:52px;gap:6px;overflow-x:auto;align-items:center;white-space:nowrap;padding:4px 4px 9px}#sheet .tryRooms button{width:auto;flex:none;min-height:42px;padding:0 12px;background:#fae8c6;color:#69412e;border-radius:18px}#sheet .tryRooms button[aria-pressed=true]{background:#266963;color:white}
+
+.fabricBox{position:fixed;inset:auto 0 max(10px,env(safe-area-inset-bottom));margin:auto;width:min(94vw,390px);box-sizing:border-box;border:0;border-radius:22px;background:#fff5e1;color:#523b33;padding:12px;text-align:center;max-height:62dvh}.fabricBox::backdrop{background:#25364a19}.fabricBox div{display:flex;gap:7px;overflow:auto;padding:6px}.fabricBox button{border:0;min-height:44px;min-width:44px;flex:none;border-radius:16px;background:#f4e3bf;color:#413629;font-weight:bold}.fabricBox img{width:62px;height:52px;object-fit:cover;border-radius:12px}.fabricBox button[aria-pressed=true]{outline:3px solid #286b70;outline-offset:1px}.fabricBox>button{background:#265970;color:white;padding:0 26px}
+
+.unveil{position:fixed;inset:0;z-index:9000;background:transparent;color:white;font-weight:bold;text-shadow:0 1px 5px #292023;font-size:18px;padding:0 0 max(38px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:center;border:0;width:100%;height:100%}
+
+body:has(.unveil) :is(#nav,#hud,#toast,#over,#act,#main){visibility:hidden!important}.unveil{background:linear-gradient(transparent 86%,#18334566);pointer-events:auto}

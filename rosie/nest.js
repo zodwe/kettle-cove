@@ -295,7 +295,7 @@ const Nest = (() => {
         });
       }
       if (p.id === 'hpet') m.add(petCorner(o.bed));
-      else if (o.loose) m.add(Decor.model(p.id, o.season, live), ...(!solidOn(p) ? [] : [RoomLight.shade([RoomLight.foot(BY[p.id])])]));
+      else if (o.loose||Decor.finishKey(p)&&o.tint?.[p.id]) m.add(Decor.model(p.id, o.season, live), ...(!o.loose||!solidOn(p) ? [] : [RoomLight.shade([RoomLight.foot(BY[p.id])])]));
       else {
         k.push(m.position.x, m.position.y, m.position.z, m.rotation.y).push(0, 0, 0, 0, 1, m.rotation.x);
         k.m.scale(m.scale);
@@ -303,6 +303,7 @@ const Nest = (() => {
         k.pop().pop();
         Decor.alive(p.id, m, live);
       }
+      Decor.finish({...p,g:m},o.tint||{});
       const q = m.getObjectByName('quilt');
       if (q) cover = q.quilt;
       if (o.loose) parts.push({ ...p, g: m });

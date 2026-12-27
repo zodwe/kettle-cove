@@ -1018,10 +1018,12 @@ const Room = (() => {
       const all = count();
       if (!o.loose) legs.push(Object.keys(all).filter((q) => all[q] > (to[q] || 0)).map((q) => ({ mesh: q, n: to[q] || 0, end: all[q] })));
       own.pop();
+      if(!o.loose&&o.tint?.['table'+i])for(const [name,B] of Object.entries(own.b))Decor.stain(B.c,(from[name]||0)*3,o.tint['table'+i]);
       if (o.loose) {
         const m = new THREE.Group();
         m.add(own.mesh('dry'));
         parts.push({ table: i, x, z, r, n: many, g: m });
+        Decor.finish(parts.at(-1),o.tint||{});
       }
       const [lx, lz] = offset(x, z, many > 1 ? 0 : -0.4, -0.28, r);
       lamps.push([lx, 0.92, lz]);
@@ -1032,6 +1034,9 @@ const Room = (() => {
       if (o.loose) {
         m.add(Decor.model(p.id, season, live));
         parts.push({ ...p, g: m });
+        Decor.finish(parts.at(-1),o.tint||{});
+      } else if(Decor.finishKey(p)&&o.tint?.[p.id]){
+        place(m,p);m.add(Decor.model(p.id,season,live));Decor.finish({...p,g:m},o.tint);g.add(m);
       } else {
         place(m, p);
         const dry = o.dry?.(p.id);

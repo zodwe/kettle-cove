@@ -853,5 +853,11 @@ const Homeware = (() => {
   for (const id in BEDS) Decor.LIVE[id] = [{ object: () => blanket(BEDS[id]), tick() {} }];
   Decor.BY.hpet = { id: 'hpet', name: 'Pet corner', on: 'floor', w: 1.95, d: 1.15 }; // nest.js draws it: the bed is care.js's
   for (const h of HOMEWARE) Decor.BY[h.id] = h;
-  return { cloth, quilt, BEDS, FEET, MADE, COVER, OPEN };
+  function swatch(id,hue){
+    const a=Decor.swatches[hue];
+    const map=cloth(a?[a,'#fff4d8',mixc(a,'#ffffff',.5),'#ffd585']:BEDS[id]);
+    map.wrapS=map.wrapT=THREE.RepeatWrapping;
+    return map;
+  }
+  return { swatch, cloth, quilt, BEDS, FEET, MADE, COVER, OPEN };
 })();

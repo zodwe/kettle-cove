@@ -938,7 +938,9 @@ const Pets = (() => {
           a.y = lerp(a.from[2], w.y, u);
           o.mv = 0;
           if (u >= 1) {
-            face3(o, w.ry + 0.25, dt * 6);
+            const curl=Math.min(1,Math.max(0,(a.t-2.2)/1.4));
+            face3(o, w.ry + .25+curl*.42, dt * 6);
+            o.nap=curl*.92;
             o.seated = 1;
             o.sit = Math.min(1, o.sit + dt * 3);
           }

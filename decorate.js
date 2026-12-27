@@ -296,6 +296,7 @@ const Decorate = (() => {
   function add(id, at) {
     const p = { id, x: 0, z: 5, r: 0, ...at, g: new THREE.Group() };
     p.g.add(Decor.model(id, LOOK.season || 0, R.live));
+    Decor.finish(p,G.book().tint);
     if (R.solidOn(p)) p.g.add(RoomLight.shade([RoomLight.foot(Decor.BY[id])]));
     G.met(id);
     R.group.add(p.g);
@@ -860,12 +861,47 @@ const Decorate = (() => {
         want = next.at[0];
         return settled(sel);
       }
-      if ('paint' in d) return paint();
+      if ('paint' in d) return sel?fabric(sel):paint();
       if (pick >= 0) return stow();
       'turn' in d ? turn() : box();
     };
   }
+  function fabric(p){
+    const key=Decor.finishKey(p), tint=G.book().tint;
+    if(!key)return;
+    const card=document.createElement('dialog');
+    card.className='fabricBox';
+    const label=text=>{const el=document.createElement('b');el.textContent=text;card.append(el)};
+    function choice(row,id,value,name,colour,src){
+      const b=document.createElement('button');row.append(b);b.setAttribute('aria-label',name);
+      if(src){const img=new Image();img.src=src;b.append(img)}
+      else if(colour)b.style.backgroundColor=colour;
+      else b.textContent=name;
+      b.setAttribute('aria-pressed',String((tint[id]||'')===value));
+      b.onclick=()=>{
+        if(value)tint[id]=value;else delete tint[id];
+        for(const el of row.children)el.setAttribute('aria-pressed',String(el===b));
+        Decor.finish(p,tint);plan?.record();keep();Sound.play('tap');
+      };
+    }
+    if((Decor.BY[key]?.copyOf||key)==='seapic'){
+      const prints=Photo.album().filter(x=>x.at&&x.i?.startsWith('data:image/'));
+      label(prints.length?'Choose a photo from this device':'Take a photo first with your camera');
+      const row=document.createElement('div');card.append(row);
+      choice(row,key,'','Original');
+      prints.forEach(x=>choice(row,key,x.at,x.t||'Photo',null,x.i));
+    }else{
+      for(const id of Homeware.BEDS[key]?[key,'quilt'+key]:[key]){
+        label(id===key?'Paint':'Quilt');
+        const row=document.createElement('div');card.append(row);
+        for(const [name,c] of Object.entries(Decor.swatches))choice(row,id,c?name:'',c?name:'Reset',c);
+      }
+    }
+    const done=document.createElement('button');done.textContent='Done';done.onclick=()=>{card.close();card.remove()};card.append(done);
+    card.onclose=()=>card.remove();document.body.append(card);card.showModal();
+  }
   function key(e) {
+    if(document.querySelector('.fabricBox[open]'))return;
     if (library?.key(e)) return;
     if (e.key === 'Escape') return held ? drop(true) : !plan || plan.focus() ? G.done() : undefined;
     if (e.key === 'ArrowLeft') want -= 1.5;
@@ -1065,7 +1101,7 @@ const Decorate = (() => {
     const h = $('hold');
     h.hidden = !!plan || !sel?.id || !!held;
     const [brush, spin, crate, next] = h.children;
-    brush.hidden = pick < 0 || !!sel;
+    brush.hidden = !Decor.finishKey(sel);
     if (h.hidden) lastHeld = null;
     else {
       const o = sel.g.position,
@@ -1089,7 +1125,7 @@ const Decorate = (() => {
     library = Arrange.create(G, {
       things, tables, add, remove, boxed, take, keep, turn, box, fitsHome, clear: clearWay, settle: settled,
       busy: () => !!(held || slide), selected: () => sel,
-      slot: () => pick, paint, stow, shiftKit,
+      slot: () => pick, paint, stow, shiftKit, fabric,
       reselectKit(id) { pick = G.bar.list.indexOf(id); },
       select(p, focus = false) {
         sel = p;

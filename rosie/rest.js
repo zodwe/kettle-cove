@@ -161,6 +161,7 @@ const Rest = (() => {
       }
       return;
     }
+    if(t<5&&t>.45&&MOMENTS.lap.ok())return begin('lap');
     if ((next -= dt) > 0) return;
     const L = Object.keys(MOMENTS).filter((k) => !last.includes(k) && (!MOMENTS[k].ok || MOMENTS[k].ok())),
       dear = L.filter((k) => ['robin', 'lap', 'friend', 'snow', 'look'].includes(k)); // somebody else in the picture is nicer

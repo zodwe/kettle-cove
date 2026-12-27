@@ -2333,6 +2333,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     if (Nest.here(x)) return Nest.collide(x, z);
     if (Shops.here(x)) return Shops.collide(x, z);
     const L = blocksAt(x, z);
+    if(W.plazaSnow){const [a,b]=W.plazaSnow,len=Math.hypot(x-a,z-b);if(len<r+.42){const angle=Math.atan2(z-b,x-a);x=a+(r+.42)*Math.cos(angle);z=b+(r+.42)*Math.sin(angle)}}
     for (let n = 0; n < 2; n++)
       for (let i = 0; i < L.length; i++) {
         const b = L[i];

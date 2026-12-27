@@ -383,6 +383,8 @@
     S.last = phase === 'title' || phase === 'gift' ? Math.min(lastSeen, S.last) : Date.now(); // not back until the door opens: the honesty jar still counts from then
     if (['morning', 'open', 'evening'].includes(phase)) (S.now = clock / DAY_LEN), (S.mid = +(phase === 'open'));
     try {
+      if(phase==='open') S.shiftSave=tableSnapshot();
+      else if(phase!=='title'&&!S.mid) delete S.shiftSave;
       const s = JSON.stringify(S);
       localStorage.setItem(KEY, s);
       wrote = s;
@@ -1220,7 +1222,8 @@
 
   const RETURN_NOTE = 'Your guests went home. Your money is safe.';
   function morning() {
-    const left = phase === 'title' && S.mid; // the page was closed while guests were still sitting there
+    const left = phase === 'title' && S.mid;
+    const resume=left&&S.shiftSave?.day===S.total&&Array.isArray(S.shiftSave.tables)?S.shiftSave:null; // the page was closed while guests were still sitting there
     phase = 'morning';
     run = toBuild = null; // a day that begins anew, also after Start over, does not go on counting
     $('intro').hidden = true;
@@ -1246,7 +1249,7 @@
     pages.length = 0;
     if (reader.open) reader.close();
     wearNow(S);
-    if (!S.now) {
+    if (!S.now&&!resume) {
       // a new day: everything has grown back and washed ashore
       S.taken = [];
       S.part = {};
@@ -1267,14 +1270,15 @@
     repaint();
     hud();
     hint();
-    save();
+    if(!resume)save();
     walk = true;
     nav();
-    if (left) toast(RETURN_NOTE, 'icon:coin');
+    if (left && !resume) toast(RETURN_NOTE, 'icon:coin');
     arrival = null;
     $('season').hidden = true;
     $('hud').hidden = false;
     World.skiff(S.total === 0);
+    if(resume){walk=false;openCafe(resume);save()}
   }
   /* ---------- Finlo, his shop and the contest ---------- */
   const CONTEST_DAY = 13, // the second Sunday of the season
@@ -1285,10 +1289,92 @@
     lending = () => !S.tool.rod && S.finlo > 2 && !contestOn(),
     castsLeft = () => LENT - (S.lent[0] === S.total ? S.lent[1] : 0),
     ranks = (c) => [...c.R, ['you', c.mine]].sort((a, b) => b[1] - a[1]);
+  let fishingParty=null,plazaSnow=null;
+  const snowSpot=[2.75,6.85];
+  function packScene(g){
+    if(!g)return;
+    g.removeFromParent();g.traverse(m=>m.geometry?.dispose());
+  }
+  function buildSnow(){
+    const level=S.snowFriend?.year===S.year?S.snowFriend.n:0;
+    if(level>=3){Sound.play('bell');gesture(Town.you,'wave',1.3);return}
+    S.snowFriend={year:S.year,n:level+1,colour:S.snowFriend?.year===S.year?S.snowFriend.colour:Math.floor(Math.random()*4)};
+    const [x,z]=snowSpot;
+    for(let i=0;i<9;i++)Life.puff('flake',x+Math.random()-.5,World.y(x,z)+.5+level*.4,z,0,.38,0,.13,.7,'#faffff',0);
+    gesture(Town.you,'cheer',.8);Sound.play(level===2?'bell':'plop');save();
+  }
+  function seasonalScene(dt){
+    const y=Town.you, outside=walk&&!inside(y.x)&&!Room.here(y.x)&&!Gran.on;
+    const [x,z]=snowSpot,winter=S.season===1&&outside;
+    const n=S.snowFriend?.year===S.year?S.snowFriend.n:0;
+    World.plazaSnow=winter?snowSpot:null;
+    if(plazaSnow&&(!winter||plazaSnow.level!==n)){
+      packScene(plazaSnow);plazaSnow=null;
+    }
+    if(winter&&!plazaSnow){
+      const k=new Kit(),white='#fffaf2',blue='#d6e9ed',coal='#493844',c=['#ce5756','#328884','#8961ae','#f2aa43'][S.snowFriend?.colour||0];
+      k.e(blue,[0,.055,0],[.62,.105,.5]);
+      k.e(white,[0,n?.41:.2,0],n?.49:.25);
+      if(!n)for(const i of [-1,1])k.e(white,[i*.32,.13,.14],.15);
+      if(n>=2){
+        k.e(white,[0,.99,0],.37);
+        for(const side of [-1,1]){
+          k.tube('#855a47',[[side*.25,.94,0],[side*.55,1.1,.03],[side*.66,1.27,0]],.036);
+          k.e(coal,[side*.114,1.03,.346],.03);
+          k.e('#f5a09a',[side*.18,.968,.309],.045);
+        }
+        k.e('#fa873d',[0,.97,.411],[.053,.056,.14]);
+      }
+      if(n===3){
+        k.c(c,[0,.758,0],.367,.136);
+        k.lo(c,[.155,.586,.43],.145,.425,.068,.03,[0,0,.16]);
+        if(S.snowFriend.colour%2){
+          k.c('#3c475f',[0,1.24,0],.405,.068);
+          k.c('#394057',[0,1.417,0],.269,.352);
+          k.c(c,[0,1.324,0],.276,.085);
+        }else{
+          k.e(c,[0,1.277,0],[.348,.234,.342]);
+          k.c('#ffe5bc',[0,1.229,0],.373,.1);
+          k.e(white,[.08,1.51,0],.099);
+        }
+        for(let j=0;j<3;j++)k.e(coal,[0,.48-j*.118,.48],.026);
+      }
+      plazaSnow=k.mesh();plazaSnow.level=n;plazaSnow.name='plazaSnow';plazaSnow.position.set(x,World.y(x,z),z);
+      plazaSnow.rotation.y=-.44;World.scene.add(plazaSnow);
+    }
+    const contest=outside&&contestOn();
+    if(fishingParty&&(!contest||contest.day!==fishingParty.day)){
+      for(const b of fishingParty.friends)Town.kill(b);
+      packScene(fishingParty.g);fishingParty=null;
+    }
+    if(!contest)return;
+    if(!fishingParty){
+      const k=new Kit(),h=World.QUAY.y;
+      for(const x of [12.55,18.45])k.c('#9d6750',[x,h+1.62,-26.73],.046,3.24);
+      const knot=i=>[12.55+i*.59,h+3.17-.48*Math.sin(i*Math.PI/10),-26.73];
+      k.tube('#90593f',Array.from({length:11},(_,i)=>knot(i)),.018);
+      for(let i=0;i<10;i++)k.shape(['#ee7462','#ffce60','#44bdb3','#fff0cc'][i%4],[[0,0],[.21,-.39],[.42,0]],.022,knot(i+.15),[0,0,0],'lit',0);
+      const friends=contest.R.slice(0,2).map(([id],i)=>{
+        const x=i?16.65:13.69,z=-26.26;
+        const b=Town.body(id,x,z,Math.PI);b.y=h;
+        k.tube('#9c5f39',[[x-.28,h+.69,z-.12],[x-.47,h+1.55,z-1],[x-.53,h+1.72,z-2.08]],.03,5);
+        k.tube('#faeed9',[[x-.53,h+1.72,z-2.08],[x-.53,.07,z-2.8]],.009,3);
+        k.e('#f45c4d',[x-.53,.08,z-2.8],.09);
+        return b;
+      });
+      const g=k.mesh();g.name='quayContest';World.scene.add(g);fishingParty={friends,g,day:contest.day};
+    }
+    for(const [i,b] of fishingParty.friends.entries()){
+      const near=Math.hypot(y.x-b.x,y.z-b.z)<23;
+      b.R.g.visible=near;
+      if(near){b.ry=Math.PI+.15*Math.sin(T*.9+i);Town.pose(b,T,dt)}
+    }
+  }
   function fishNews() {
     if (!S.finlo && S.here.burl && S.total >= 6 && S.total - S.moved >= 5 && coveLevel() > 2) {
       S.finlo = 1; // he arrives this morning: comer()
     }
+    if(S.season!==1)delete S.snowFriend;
     if (S.finlo > 2 && S.dayIn === CONTEST_DAY && S.contest?.day !== S.total) {
       // the best of the others is a good fish for the rod you have, not a miracle
       const top = [33, 34, 76, 145, 210][Math.max(1, S.tool.rod) - 1],
@@ -2151,7 +2237,7 @@
   }
   const nestNow = () => {
     LOOK.cafe = { wall: WALLS.find((w) => w.id === S.wall) || WALLS[0], floor: FLOORS.find((f) => f.id === S.floor) || FLOORS[0], stage: Cafe.stageOf(S.own) };
-    Nest.build({ size: S.nest.size, put: S.nest.put, loose: phase === 'decor' && Decorate.home, pets: S.pet ? 1 : 0, bed: S.care.bed, gems: S.gems, season: S.paintSeason ?? S.season, wall: WALLS.find((w) => w.id === S.nest.wall) || WALLS[0], floor: FLOORS.find((f) => f.id === S.nest.floor) || FLOORS[0] });
+    Nest.build({ tint:S.tint,size: S.nest.size, put: S.nest.put, loose: phase === 'decor' && Decorate.home, pets: S.pet ? 1 : 0, bed: S.care.bed, gems: S.gems, season: S.paintSeason ?? S.season, wall: WALLS.find((w) => w.id === S.nest.wall) || WALLS[0], floor: FLOORS.find((f) => f.id === S.nest.floor) || FLOORS[0] });
     // what found no room any more (a longer shelf, a bed for your pet) is in its box, and free for the cafe
     const L = Nest.now.decor,
       out = S.nest.put.filter((p) => p.id !== 'hpet' && !L.some((q) => q.id === p.id));
@@ -2923,8 +3009,52 @@ let n = 0;
     if (S.dayIn === DAYS_PER_SEASON - 1 && S.feast !== S.total) return 'Party';
     return contestOn()?.mine ? 'Results' : 'Bed';
   }
-  function openCafe() {
-    if (!canReopen()) {
+  // Save only service facts, never live scene nodes, timers or pending payments.
+  function tableSnapshot() {
+    if (!run || run.shut || phase!=='open') return null;
+    const tables=folk.filter(c=>['walk','order','talk','cook','eat'].includes(c.st)).map(c=>{
+      const {tb,who,look,dish,lucky,st,w,t,sp,last,pay,just,visit,spotless,bill,nextUp,specialVisit}=c;
+      const pan=pans.find(p=>p?.c===c);
+      const plate=[...ready,...held,...carried()].find(p=>p?.c===c);
+      return {tb,who,look,dish,lucky,st,w,t,sp,last,pay,just,visit,spotless,bill,nextUp,specialVisit,
+        said:c.said,chat:c.chat,pan:pan&&{i:pan.i,t:pan.t,len:pan.len,turned:pan.turned,chef:pan.chef,turn:pan.turn,off:pan.off},
+        plate:plate&&{q:plate.q,m:plate.m,byYou:plate.byYou}};
+    });
+    return {day:S.total,tables,seen:run.seen,n:run.n,next:run.next,last:run.last,closing:run.closing,
+      soil:soil.map(({x,z,tb,kind,k})=>({x,z,tb,kind,k}))};
+  }
+  function resumeTables(saved){
+    const used=new Set();
+    for(const o of saved.tables){
+      if(!o||!Number.isInteger(o.tb)||!Room.TB[o.tb]||used.has(o.tb)||!D[o.dish]||!o.look||!kitsFor(o.dish).length)continue;
+      used.add(o.tb);
+      const {tb,who,look,dish,lucky,sp,last,specialVisit}=o;
+      const c={tb,who,look,dish,lucky,sp:sp||4.5,last,specialVisit,id:++uid,reg:REG[who]||null,
+        st:'order',w:Math.max(0,(o.w||0)-3),t:0,nextUp:!!o.nextUp};
+      const b=c.b=Town.body(look,...Room.seat(tb));
+      b.sit=1;b.ry=Room.face(tb);b.path=[];c.fid=.5;
+      c.favourite=GuestBook.favourite(S,c);
+      if(o.st==='walk'&&c.reg)greet(c);
+      if(o.st==='eat'){
+        Object.assign(c,{st:'eat',happy:true,chat:o.chat,said:o.said,t:Math.min(o.t||0,Service.STAY+5),pay:Math.max(0,Number(o.pay)||0),visit:o.visit,spotless:o.spotless,just:o.just,bill:o.bill});
+        Town.plate(c,true);c.air=2;
+      }else if(o.st==='cook'){
+        const p=o.pan;
+        if(p&&kitsFor(dish).includes(p.i)&&!pans[p.i]&&p.len>0){
+          pans[p.i]={...p,c,dish,t:Math.min(p.t,p.len),chef:S.staff[p.chef]?p.chef:null};c.st='cook';
+        }else if(o.plate&&ready.length<4){ready.push({...o.plate,dish,c});c.st='cook'}
+      }
+      folk.push(c);
+    }
+    for(const d of saved.soil||[])if(Number.isFinite(d.x)&&Number.isFinite(d.z)&&!used.has(d.tb)&&(d.tb==null||Room.TB[d.tb]))soil.push({...d,id:++uid,from:T});
+    run.n=saved.n||folk.length;run.known=run.n-1;run.next=Math.max(2,saved.next||0);
+    Object.assign(run.seen,saved.seen);run.plan=run.plan.filter(p=>!run.seen[p.id]);
+    if(saved.last||saved.closing){run.closing=1;run.undoLeft=4}
+  }
+  function openCafe(resume) {
+    if(phase==='open'&&run&&!run.shut)return;
+    const continuing=resume?.day===S.total&&Array.isArray(resume.tables);
+    if (!continuing && !canReopen()) {
       // The cutoff can pass while walking through the door.
       if (phase === 'morning') stroll();
       return toast('Closed for tonight!', 'icon:moon');
@@ -2937,7 +3067,7 @@ let n = 0;
     // A note about the previous shift mustn't sit over the new cooker.
     news = news.filter(([s]) => s !== RETURN_NOTE);
     if ($('toast').querySelector('span')?.textContent === RETURN_NOTE) $('toast').classList.remove('on');
-    cookSpecial();
+    if(!continuing) cookSpecial();
     // A leftover task must still be possible on an ordinary service day.
     const goal = S.task.cafe;
     if (goal?.id === 'special' && (!plated() || S.batch[S.special] < goal.n - goal.v)) goal.id = 'serve';
@@ -2972,7 +3102,7 @@ let n = 0;
     Cafe.stack(0);
     if (S.decor.some((p) => Decor.THIRSTY.includes(plantKind(p.id)))) dirty = true; // they may have dried out overnight
     world(); // whatever was bought since stands there now
-    if (GuestBook.complete(S).length) save();
+    if (!continuing && GuestBook.complete(S).length) save();
     Town.toCounter();
     Joys.play(Town.you, 'open');
     // friends come more often the closer you are
@@ -2995,10 +3125,9 @@ let n = 0;
     }
     run.plan.sort((a, b) => a.at - b.at);
     run.known = run.n - 1; // the last guest with a name
+    if(continuing) resumeTables(resume);
     staffIn();
-    // A reload clears the pans and plates. Teach the missing steps again
-    // until the player has actually got that first order to the table.
-    if (firstLesson()) for (const id of ['cook', 'flip', 'gold', 'carry']) delete S.hints[id];
+    if (!continuing && firstLesson()) for (const id of ['cook', 'flip', 'gold', 'carry']) delete S.hints[id];
     nav();
     dawn();
     camera(1);
@@ -3198,6 +3327,7 @@ let n = 0;
     hands(y, (held = []));
     pans = [];
     ready = [];
+    stopPlaying();
     jobs = [];
     if (!y || !Room.here(y.x)) return;
     [y.x, y.z] = World.collide(1.4, 1.9);
@@ -3522,6 +3652,7 @@ let n = 0;
   // j: { k: what, o: with which guest, plate or dirt, i: which ring }
   function todo(j, first, at = jobs[0]?.on ? 1 : 0) {
     if (jobs.some((q) => q.k === j.k && q.o === j.o && q.i === j.i)) return;
+    if(jobs.some(q=>q.k==='music')){stopPlaying();jobs=jobs.filter(q=>q.k!=='music')}
     jobs = jobs.filter((q) => q.k !== 'read'); // whatever else you do, you leave the book
     if (jobs[0]?.k === 'go') jobs.shift();
     if (jobs.length > 5) return refuse('jobs');
@@ -3571,6 +3702,34 @@ let n = 0;
   const WALKS = 5.2,
     ACT_BY = Object.fromEntries(Object.keys(KIT_NAMES).map((k) => [k, 'by-' + k])),
     CHORE = /^(on|by|go)-/;
+  let recitalSeat;
+  function stopPlaying(){
+    if(!recitalSeat?.parent)return;
+    recitalSeat.removeFromParent();
+    Town.you.sit=0;Town.you.act=null;Sound.perform(null);
+  }
+  function playKeys(y,j,dt){
+    if(!j.on){
+      if(Math.hypot(y.x-j.at[0],y.z-j.at[1])>.45){jobs.shift();return toast('Leave a little space by the keys.','decor:piano')}
+      j.on=1;j.time=0;
+      const r=Music.recital(2);
+      j.len=r.secs;
+      if(!recitalSeat){
+        const k=new Kit();k.c('#745146',[0,.21,0],.125,.4);k.c('#386872',[0,.39,0],.32,.13);k.e('#83bdb0',[0,.46,0],[.32,.085,.32]);
+        recitalSeat=k.mesh();
+      }
+      World.scene.add(recitalSeat);recitalSeat.position.set(y.x,0,y.z);
+      y.ry=j.ry;y.R.touch=2;y.sit=1;y.path=[];gesture(y,'keys',j.len);
+      Sound.perform(r.notes,r.secs);
+    }
+    j.time+=dt;
+    if(!calm&&Math.random()<dt*2)Life.puff('note',y.x,y.y+1.45,y.z,.12,.53,0,.18,1.6,'#ffce6c');
+    if(!j.heard&&j.time>j.len*.45){
+      j.heard=1;
+      for(const c of folk.filter(c=>c.b.sit&&!c.sad&&!c.doze).slice(0,2))emote(c.b,'note',1.7);
+    }
+    if(j.time>j.len){stopPlaying();jobs.shift();gesture(y,'bow',.65)}
+  }
   function work(dt) {
     const y = Town.you,
       j = jobs[0];
@@ -3607,6 +3766,7 @@ let n = 0;
     if (y.path.length && y.act && CHORE.test(y.act)) y.act = null; // feet first
     if (j.k !== 'bin' && !Town.go(y, dt, WALKS)) return;
     if (j.k === 'bin') return void (takeOut(y, dt, WALKS) && jobs.shift());
+    if(j.k==='music')return playKeys(y,j,dt);
     if (j.k === 'read') return reading(y, dt);
     if (j.k === 'clean') {
       if (binFull()) return jobs.shift(), binStuck();
@@ -3990,6 +4150,14 @@ let n = 0;
           c.t = 0;
           Sound.play('tap');
           if (c.reg) greet(c);
+          else if(!c.who&&S.total>2&&!c.admired&&(S.remarked==null||S.total-S.remarked>=3)&&(!run.noticed||T-run.noticed>8)&&Math.random()<.24){
+            const hats={pothat:'Can I water your hat?',antennae:'I nearly put honey out for you.',bakerhat:'That hat makes me want a pastry.'};
+            const clothes={dungarees:'How many biscuits fit in those pockets?',beetop:'You match the bees in my garden.',nordic:'That looks like a good jumper for a sea breeze.',bakercoat:'You look ready for the morning rush.'};
+            const name=String(S.name||'').replace(/[<>&]/g,'').slice(0,20);
+            const options=[hats[S.hat],clothes[S.top],name&&'“'+name+'.” I like saying that.',name&&'I told my friend to meet me at '+name+'.'].filter(Boolean);
+            const line=rnd(options.filter(s=>s!==S.lastRemark));
+            if(line){S.remarked=S.total;S.lastRemark=line;run.noticed=T;TableTalk.aside(c,line,true)}
+          }
           Service.sat(c);
           const fuss = Shove.sit(c);
           if (c.reg || c.who) {
@@ -4095,7 +4263,7 @@ let n = 0;
   /* ---------- guests are people: they talk, they sulk, they mind the mess (words: guests.js) ---------- */
   // somebody who has eaten well may sit down at the piano, one at a time and a few a day
   function piano(c) {
-    const P = c.sad || S.total < 1 || folk.some((q) => q.st === 'keys') || (run.keys || 0) > 3 || clock < (run.quiet || 0) ? null : Room.piano();
+    const P = jobs.some(j=>j.k==='music') || c.sad || S.total < 1 || folk.some((q) => q.st === 'keys') || (run.keys || 0) > 3 || clock < (run.quiet || 0) ? null : Room.piano();
     if (!P || Room.outside(Room.TB[c.tb][1]) || Math.random() > (S.gig.keys ? 0.24 : 0.8)) return null;
     run.keys = (run.keys || 0) + 1;
     return P;
@@ -4548,6 +4716,7 @@ let n = 0;
       t = (run.shut += late ? 0 : dt),
       at = (s) => was < s && t >= s;
     if (!was) {
+      stopPlaying();
       bagBy = null;
       flow = 0;
       showFlow();
@@ -5948,6 +6117,7 @@ let n = 0;
     S.nest.put.some(p => p.id === id) ? 'At home' : 'In your box';
   function furnitureTile(x) {
     const mine = S.things[x.id], ready = mine || open(x), info = [];
+    if(page==='shelf'&&shelfOn==='rugs'&&x.on==='rug')info.push(peekButton('rug',x));
     if (ready && x.id === 'tree') info.push('<small>Changes with the seasons</small>');
     if (ready && !mine && x.on && !HOMEWARE.includes(x)) info.push('<small class="perk">' + GuestBook.describe(S, x) + '</small>');
     if (!mine) info.push(newTag('decor:' + x.id));
@@ -5964,14 +6134,14 @@ let n = 0;
         can = step && toolNext(id) && open(step);
       return tile(`icon:t-${id}:80`, step ? toolName(id, S.tool[id]) : TOOLS[id].name, dots(S.tool[id], toolTop(id)), !step ? onNow('Finest') : offer(step, `data-tool="${id}"`), !step || can ? '' : 'locked');
     },
-    up: (u) => (needs(u) || crowded(u), tile(u.table ? `seats:1.${S.tset}.${S.cset}:112` : `icon:u-${u.id}:92`, u.name, u.id === 'table2' && open(u) ? '<small>Seat one more guest</small>' : u.table && open(u) ? `<small>You have ${singlesOf(u)}</small>` : open(u) && (u.charm || u.room || u.kit) ? `<small>${u.kit ? u.note : u.room ? 'Room for more tables' : `+${u.charm * 8}% coins`}</small>` : '', !needs(u) ? offer(u, `data-up="${u.id}"`) : `<span class="lock">${needs(u).full ? 'Needs more room' : needs(u).name + ' first'}</span>`, open(u) && !needs(u) ? '' : 'locked')),
+    up: (u) => (needs(u) || crowded(u), tile(u.table ? `seats:1.${S.tset}.${S.cset}:112` : `icon:u-${u.id}:92`, u.name, (u.kit&&page==='shelf'?peekButton('machine',u):'') + (u.id === 'table2' && open(u) ? '<small>Seat one more guest</small>' : u.table && open(u) ? `<small>You have ${singlesOf(u)}</small>` : open(u) && (u.charm || u.room || u.kit) ? `<small>${u.kit ? u.note : u.room ? 'Room for more tables' : `+${u.charm * 8}% coins`}</small>` : ''), !needs(u) ? offer(u, `data-up="${u.id}"`) : `<span class="lock">${needs(u).full ? 'Needs more room' : needs(u).name + ' first'}</span>`, open(u) && !needs(u) ? '' : 'locked')),
     seat(x) {
       const m = biggerNow(x);
       return tile(`seats:${x.n}.${S.tset}.${S.cset}:112`, x.name, open(x) ? `<small>You have ${haveSeats(x.n)}</small>` : '', !open(x) ? offer(x, '') : m ? offer({ ...x, cost: m.cost }, `data-seat="${x.n}" data-nth="${m.i}"`) : `<span class="lock">Needs more room</span>`, open(x) && m ? '' : 'locked');
     },
     nest: (x) => tile('icon:u-room2:92', x.name, open(x) ? '<small>More room to decorate</small>' : '', offer(x, `data-roomy="${x.id}"`), open(x) ? '' : 'locked'),
     // a look for the whole cafe: k is what S calls it, pic its picture, attr what a tap does
-    look: (k, pic, attr) => (c) => tile(`${pic}:${c.id}:${page === 'shelf' && SEEN_ON[k] ? 100 : 104}`, c.name, (S[k + 's'][c.id] ? '' : newTag(`${k}:${c.id}`)) + (page === 'shelf' && SEEN_ON[k] && (S[k + 's'][c.id] || open(c)) ? `<button class="see" data-see="${k}:${c.id}" aria-pressed="${tried[k] === c.id}" aria-label="See ${c.name} in your cafe"></button>` : ''), S[k] === c.id ? onNow('In use') : S[k + 's'][c.id] ? useBtn(`data-${attr(c.id)}`, 'Use') : offer(c, `data-${attr(c.id)}`), S[k] === c.id ? 'on' : S[k + 's'][c.id] || open(c) ? '' : 'locked'),
+    look: (k, pic, attr) => (c) => tile(`${pic}:${c.id}:${page === 'shelf' && SEEN_ON[k] ? 100 : 104}`, c.name, (S[k + 's'][c.id] ? '' : newTag(`${k}:${c.id}`)) + (page === 'shelf' && SEEN_ON[k] && (S[k + 's'][c.id] || open(c)) ? `<button class="see" data-see="${k}:${c.id}" aria-pressed="${!tried.room && tried[k] === c.id}" aria-label="See ${c.name} in your cafe"></button>` : ''), S[k] === c.id ? onNow('In use') : S[k + 's'][c.id] ? useBtn(`data-${attr(c.id)}`, 'Use') : offer(c, `data-${attr(c.id)}`), S[k] === c.id ? 'on' : S[k + 's'][c.id] || open(c) ? '' : 'locked'),
     thing: furnitureTile,
     wear(c) {
       const on = S[c.slot] === c.id;
@@ -6117,16 +6287,41 @@ let n = 0;
   };
   /* ---------- trying on ---------- */
   // a wallpaper or floor you tap in the décor shop hangs in your cafe for as long as you look; S keeps what is yours
+  const samples={
+    glass:['brick','cream','wicker','moss'],sweets:['candy','cream','stool','blush'],
+    reef:['scale','shell','shell','sea'],lodge:['birch','pine','stool','gingham'],
+    harbour:['deck','drift','ladder','plain'],orrery:['dial','moon','velvet','moon']
+  };
+  const peekButton=(k,x)=>`<button class="see" data-see="${k}:${x.id}" aria-label="Preview ${x.name}" aria-pressed="${tried[k]===x.id}"></button>`;
+  function sampleRooms(){
+    return '<div class="tryRooms"><b>Try a room</b>'+Object.keys(samples).map(id=>`<button data-see="room:${id}" aria-pressed="${tried.room===id}">${WALLS.find(w=>w.id===id).name}</button>`).join('')+'</div>';
+  }
+  function trialBar(){
+    if(!tried.machine)return S.bar;
+    const bar=S.bar.slice(),i=bar.indexOf('');
+    bar[i<0?0:i]=tried.machine;
+    return bar;
+  }
+  function trialFloor(){
+    if(!tried.rug)return S.decor;
+    const spot={id:tried.rug,x:0,z:Math.min(7,Room.d-.24-Decor.BY[tried.rug].d/2),r:0};
+    return [spot,...S.decor.filter(p=>!Room.onRug(p))];
+  }
   let tried = {}; // { wall, floor, bench }: ids
-  const trying = () => page === 'shelf' && ((shelfOn === 'cloth' && !!tried.cloth) || (shelfOn === 'paper' || shelfOn === 'boards') && !!(tried.wall || tried.floor) || (shelfOn === 'stoves' && !!tried.bench)),
+  const trying = () => page === 'shelf' && ((shelfOn==='rugs'&&!!tried.rug)||(shelfOn==='stoves'&&!!tried.machine)||(shelfOn==='paper'&&!!tried.room)||(!tried.room&&shelfOn === 'cloth' && !!tried.cloth) || !tried.room && (shelfOn === 'paper' || shelfOn === 'boards') && !!(tried.wall || tried.floor) || (shelfOn === 'stoves' && !!tried.bench)),
     lookOf = (L, w) => L.find((c) => c.id === (tried[w] || S[w])) || L[0];
   function tryOn(w, id) {
+    if(tried.room||tried.machine||tried.rug||['rug','room','machine'].includes(w)) tried={};
+    if(w==='room'){
+      const [floor,set,chair,cloth]=samples[id];
+      tried={wall:id,floor,set,chair,cloth};
+    }
     tried[w] = id;
     repaint();
   }
   function tryNone() {
-    if (!tried.wall && !tried.floor && !tried.bench && !tried.cloth) return;
-    const same = ['wall', 'floor', 'bench', 'cloth'].every((k) => (tried[k] || S[k]) === S[k]);
+    if(!Object.keys(tried).length)return;
+    const same = !tried.room&&!tried.rug&&!tried.machine&&['wall', 'floor', 'bench', 'cloth'].every((k) => (tried[k] || S[k]) === S[k]);
     tried = {};
     if (!same) repaint();
   }
@@ -6152,7 +6347,7 @@ let n = 0;
     toys: () => box(careFor(PET_TOYS).map(GOODS.care('toys'))),
     hats: () => outfitPreview(false) + box(careFor(PET_WEAR).map(GOODS.care('wear'))),
     beds: () => bedHelp() + box(careFor(PET_BEDS).map(GOODS.care('beds'))),
-    paper: () => tryHint() + box(newFirst('wall', wares(WALLS, 1, (c) => S.walls[c.id])).map(LOOK3.wall), 'three'),
+    paper: () => sampleRooms() + tryHint() + box(newFirst('wall', wares(WALLS, 1, (c) => S.walls[c.id])).map(LOOK3.wall), 'three'),
     boards: () => tryHint() + box(newFirst('floor', wares(FLOORS, 1, (c) => S.floors[c.id])).map(LOOK3.floor), 'three'),
     cloth: () => tryHint() + box(newFirst('cloth', wares(CLOTHS, 1, (c) => S.cloths[c.id])).map(LOOK3.cloth)),
     sofa: () => groups(SORTS.sofa, newFirst('decor', decorFor('floor')), GOODS.thing),
@@ -6943,6 +7138,7 @@ let n = 0;
       }
     }
     showSought(m);
+    if(tried.room&&id==='shelf'){m.scrollTop=0;m.querySelector('.tryRooms [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'})}
     if (id === 'goals' && old === null) goalsReadyAt = performance.now();
     if (id === 'shelf' && (!old || arg) && !m.querySelector('.sought') && (shelfOn === 'tables' || shelfOn === 'stoves')) {
       const price = m.querySelector('[data-up],[data-seat]')?.getBoundingClientRect();
@@ -6950,7 +7146,37 @@ let n = 0;
     }
     if (id === 'map') m.scrollLeft = onMap(S.letter ? postTo()[0] : stirs() ? -6.4 : Gran.at && !gigOn() ? Gran.at[0] : (wanted()[0] || (phase === 'open' ? { x: 0 } : mapAt())).x, 0)[0] * $('mapBox').offsetWidth - m.clientWidth / 2;
   }
+  let unveiling;
+  function finishRoom(){
+    if(!unveiling)return;
+    const {b,skip}=unveiling;
+    Town.kill(b);skip.remove();$('sheet').style.visibility='';unveiling=null;turned=true;repaint();
+  }
+  function unveil(home){
+    if(!sheetOn||phase==='open'||phase==='decor'||calm||unveiling)return;
+    if(home)nestNow();
+    const x=home?Nest.OX:Room.OX,z=home?Nest.D-1.3:Room.d-1.3;
+    const b=Town.body('burl',x-1.85,z),skip=document.createElement('button');
+    b.path=[[x-.52,z]];skip.className='unveil';skip.textContent='Skip';skip.onclick=finishRoom;
+    document.body.append(skip);$('sheet').style.visibility='hidden';
+    unveiling={home,x,z,b,skip,t:0};Sound.play('build');
+  }
+  function roomMoment(dt){
+    const q=unveiling,{x,z,b}=q;
+    q.t+=dt;
+    if(q.t>=3.4||!sheetOn)return finishRoom();
+    if(!q.hit&&Town.go(b,dt,3.8)){
+      q.hit=1;b.ry=.72;gesture(b,'hammer',1);
+    }
+    if(q.t>.94&&!q.dust){
+      q.dust=true;
+      for(let i=-8;i<=8;i++)Life.puff('puff',x+i*.32,.35,z-.54,i*.12,.9,0,.39,.82,'#ffe3bb');
+      Sound.play('bell');gesture(b,'cheer',1.6);b.ry=0;q.skip.textContent='Back to shop';
+    }
+    Town.pose(b,T,dt);
+  }
   function closeSheet() {
+    finishRoom();
     fitClothes(null);
     if (page === 'today' && S.boxes+S.gold) toast('Your parcels are safe. Tap your coins to open them.', 'icon:parcel');
     furnitureDisplay = null;
@@ -7157,7 +7383,7 @@ let n = 0;
       const [w, id] = d.see.split(':');
       Sound.play('tap');
       S.hints.see = 1;
-      if (tried[w] === id) tried = {}, repaint(); // once more: back into the shop
+      if (tried[w] === id && (!tried.room||w==='room')) tried = {}, repaint(); // once more: back into the shop
       else tryOn(w, id);
       return sheet('shelf');
     }
@@ -7399,6 +7625,7 @@ let n = 0;
     } else if (d.lid) {
       if (Study.done(S.study)) return closeSheet(), lidCard();
     } else if (d.up) {
+      if(trying()){tryNone();world()}
       const u = UPGRADES.find((u) => u.id === d.up);
       if (S.own[u.id] || !pay(u.cost)) return; // the paper stays up for a moment: a second tap must not pay again
       xpPart(XP_PART.buy);
@@ -7428,6 +7655,7 @@ let n = 0;
       toast(`${u.name}: built!`, 'icon:u-' + u.id);
       repaint();
     } else if (d.thing) {
+      if(trying()){tryNone();world()}
       const x = Decor.BY[d.thing];
       if (S.things[x.id] || (x.of && !S.things[x.of]) || !pay(x.cost)) return;
       if (!x.copyOf) xpPart(XP_PART.buy / 2);
@@ -7656,6 +7884,7 @@ let n = 0;
     hud();
     save();
     sheet(page, won);
+    if(d.roomy||d.up&&UPGRADES.some(u=>u.id===d.up&&u.room))unveil(!!d.roomy);
     if (page === 'shelf' && d.thing) {
       const m = $('sheet').querySelector('main'), placed = m.querySelector(`[data-owned="${d.thing}"]`);
       if (placed) {
@@ -7878,6 +8107,7 @@ let n = 0;
       else if (u && b !== u && !calm) b.R.lookAt = Math.hypot(u.x - b.x, u.z - b.z) < 4 && !b.mv ? Math.atan2(u.x - b.x, u.z - b.z) : null;
       if (Photo.on && !b.mv && Math.hypot(u.x - b.x, u.z - b.z) < 7) b.R.lookAt = Math.atan2(Photo.eye[0] - b.x, Photo.eye[2] - b.z);
       if (b.sit && b.gaze !== undefined && !calm) b.R.lookAt = b.gaze === null ? null : b.R.g.rotation.y + b.gaze;
+      if(b!==u&&b.sit&&recitalSeat?.parent&&!calm)b.R.lookAt=Math.atan2(u.x-b.x,u.z-b.z);
       animate(b.R, calm && !b.mv ? 1 : t, { walk: b.wk, run: b.run || 0, sit: b.sit, act: b.act, actT: b.actT, ...o });
     },
     plate(c, staff) {
@@ -7954,7 +8184,7 @@ let n = 0;
       if (!on) return;
       this.owners();
       for (const r of REGULARS)
-        if (S.here[r.id] && !(r.id === 'finlo' && S.finlo > 2 && atWork())) {
+        if (S.here[r.id] && !contestOn()?.R.slice(0,2).some(([id])=>id===r.id) && !(r.id === 'finlo' && S.finlo > 2 && atWork())) {
           const [x, z, ry] = HOMES[r.id],
             b = this.body(r.id, x, z, ry);
           b.r = r;
@@ -8038,6 +8268,7 @@ let n = 0;
         if (!b.wait) b.ry = 0;
         this.pose(b, t, dt);
       }
+      seasonalScene(dt);
       Snow.tick(this.you, e.snow, !!S.here.hush, dt);
       Life.scoped = !!S.here.olive;
       this.lampchat(dt);
@@ -8730,6 +8961,11 @@ let n = 0;
   function camera(snap, dt = 0.016) {
     const y = Town.you,
       a = World.w / World.h;
+    if(unveiling){
+      const {x,z,t,home}=unveiling,w=home?Nest.W:Room.w,u=smooth(.88,2.14,t);
+      const d=lerp(Math.max(6.5,3.7/a),Math.max(13,(w+.9)/(.93*a)),u),at=lerp(z,z*.55,u),up=lerp(.38,.69,u);
+      return World.aim([x,1+d*up,at+d*Math.sqrt(1-up*up)],[x,1,at],[x,0,at],1);
+    }
     if (calm) snap = 1; // less motion: every new view is a cut, never a flight
     if (Photo.on) return (view.t = 0), World.aim(...Photo.view(), 1);
     if (Xmas.on) return (view.t = 0), World.aim(...Xmas.view(), 1);
@@ -8788,11 +9024,11 @@ let n = 0;
         cloth = shelfOn === 'cloth' && Room.now.T.find(t => !Room.outside(t.z)),
         bench = shelfOn === 'stoves',
         W = bench ? Room.COUNTER.w * 2 + 1.6 : Room.w + 0.4,
-        up = cloth ? .64 : shelfOn === 'boards' ? 0.72 : wide ? 0.5 : 0.48,
+        up = cloth ? .64 : tried.rug ? .84 : shelfOn === 'boards' ? 0.72 : wide ? 0.5 : 0.48,
         d = cloth ? Math.max(6, 4 / a) : wide ? Math.max(bench ? 8.5 : 11.5, W / (0.933 * a * 0.62)) : Math.max(9.5, Math.min(W, 8.6) / (0.933 * a)),
         x = Room.OX + (cloth ? cloth.x : 0) + (wide ? 0.17 * a * d : 0),
-        ty = (cloth ? .95 : shelfOn === 'boards' ? 0.2 : wide ? 1 : 1.8) - (wide ? 0 : d * 0.21),
-        z = cloth ? cloth.z : bench ? 1.6 : shelfOn === 'boards' ? Room.d * 0.42 : Room.d * 0.3;
+        ty = (cloth ? .95 : tried.room ? .45 : shelfOn === 'boards' ? 0.2 : wide ? 1 : 1.8) - (wide ? 0 : d * 0.21),
+        z = cloth ? cloth.z : tried.rug ? 7.4 : bench ? 1.6 : shelfOn === 'boards' ? Room.d * 0.42 : Room.d * 0.3;
       return World.aim([x, ty + d * up, z + d * Math.sqrt(1 - up * up)], [x, ty, z], [Room.OX, 0, 3], snap ? 1 : 1 - Math.exp(-5 * dt));
     }
     if (Shops.here(y.x) && $('card').hidden && phase !== 'me') {
@@ -8944,15 +9180,17 @@ let n = 0;
       const rooms = UPGRADES.filter((u) => u.room && S.own[u.id]).length;
       if (S.winAt !== rooms) (S.decor = Fittings.moved(S.decor, S.winAt, rooms)), (S.winAt = rooms);
       const look = { own: S.own, cloth: S.cloth, set: S.tset, chair: S.cset, told: S.told, season: s, wall: WALLS.find((w) => w.id === S.wall) || WALLS[0] },
-        o = { ...look, cloth: tried.cloth || S.cloth, seats: S.seats, tables: tables(), places: S.places, decor: S.decor, loose: phase === 'decor' && !Decorate.home, wall: lookOf(WALLS, 'wall'), floor: lookOf(FLOORS, 'floor'), bench: lookOf(COUNTERS, 'bench').id, known: owned().length, pans: owned().filter((d) => ['stove', 'oven'].includes(kitOf(d.id))).length }, // with what you are trying on
+        o = { ...look, finish:S.tint,machine:tried.machine,set:tried.set||S.tset,chair:tried.chair||S.cset, cloth: tried.cloth || S.cloth, seats: S.seats, tables: tables(), places: S.places, decor: trialFloor(), loose: phase === 'decor' && !Decorate.home, wall: lookOf(WALLS, 'wall'), floor: lookOf(FLOORS, 'floor'), bench: lookOf(COUNTERS, 'bench').id, known: owned().length, pans: owned().filter((d) => ['stove', 'oven'].includes(kitOf(d.id))).length }, // with what you are trying on
         sees = () => JSON.stringify([o, S.decor.map((p) => dryness(p.id))]);
       // a new day or something bought elsewhere changes nothing here: the room stays as it stands. While you decorate it is always set out afresh
       if (o.loose || sees() !== roomIs) {
-        yield* World.buildRoom({ ...o, dry: dryness, bar: S.bar, tint: S.tint });
+        yield* World.buildRoom({ ...o, dry: dryness, bar: trialBar(), tint: S.tint });
+        if(!trying()){
         const stood = S.decor;
         ({ places: S.places, decor: S.decor } = Room.now); // whatever had to move out of the way
         boxedNow(stood.filter((p) => Decor.BY[p.id] && !S.decor.some((q) => q.id === p.id)));
         Object.assign(o, { places: S.places, decor: S.decor });
+        }
         roomIs = o.loose ? '' : sees();
         yield;
       }
@@ -8967,7 +9205,7 @@ let n = 0;
       Decorate.fresh();
       painted = '';
     }
-    Room.kits(S.bar, S.tint);
+    Room.kits(trialBar(), S.tint);
     board();
     yield;
     if (key !== painted) {
@@ -9211,7 +9449,7 @@ let n = 0;
     World.floats.visible = !!fest;
     you.R.g.visible = !unseen();
     World.near.userData.k = phase === 'fest' ? 13 : 6;
-    World.near.position.set(...(phase === 'fest' ? [-5, 3, -13] : Room.here(you.x) || trying() ? [Room.OX, 3.6, 5.4] : Nest.here(you.x) ? [Nest.OX - 1.6, 2.8, 4] : Shops.here(you.x) ? [Shops.OX + Shops.theme.lampAt[0], ...Shops.theme.lampAt.slice(1)] : walk || phase === 'arrive' || phase === 'me' ? [you.x + 0.8, you.y + 3, you.z + 1.4] : [-5, 3.2, 3.5]));
+    World.near.position.set(...(unveiling ? [unveiling.x,3,unveiling.z-1] : phase === 'fest' ? [-5, 3, -13] : Room.here(you.x) || trying() ? [Room.OX, 3.6, 5.4] : Nest.here(you.x) ? [Nest.OX - 1.6, 2.8, 4] : Shops.here(you.x) ? [Shops.OX + Shops.theme.lampAt[0], ...Shops.theme.lampAt.slice(1)] : walk || phase === 'arrive' || phase === 'me' ? [you.x + 0.8, you.y + 3, you.z + 1.4] : [-5, 3.2, 3.5]));
     const cut = U.uCut.value;
     U.uCutY.value = you.y + 0.3;
     U.uCutZ.value = 999;
@@ -9251,7 +9489,7 @@ let n = 0;
       }
     }
     World.shadowR = Room.here(you.x) || inside(you.x) ? 11 : walk ? 15 : 19;
-    World.inside(trying() || Room.here(you.x) || (inside(you.x) && !outThere())); // the special is picked with the cafe in view, wherever you are
+    World.inside(!!unveiling || trying() || Room.here(you.x) || (inside(you.x) && !outThere())); // the special is picked with the cafe in view, wherever you are
     if (petShot && cared === petShot.pet && !Photo.on && !Care.game.on)
       World.you(petShot.focus[0],petShot.focus[2],petShot.eye,true);
     else World.you(you.x, you.z, Photo.on && Photo.me && !inside(you.x) ? Photo.eye : null, !!Photo.company);
@@ -10113,6 +10351,7 @@ let n = 0;
       const z = -28.6 + smooth(.46, 1.25, lift) * 5.2;
       for (const x of [-7.75, -5.55]) see(x, z, lift * 6.4 - 3 - World.y(x, z), 2.5, meet);
     }
+    if(plazaSnow)see(...snowSpot,plazaSnow.level>=2?.78:.35,.85,{x:snowSpot[0]-1.15,z:snowSpot[1]+.95,r:.28,look:snowSpot,fn:buildSnow},36);
     if (Dig.at) see(Dig.at[0], Dig.at[1], 0.35, 0.8, { x: Dig.at[0], z: Dig.at[1], r: 0.7, fn: dig });
     if (Detect.at) see(Detect.at[0], Detect.at[1], 0.3, 0.9, { x: Detect.at[0], z: Detect.at[1], r: 0.8, fn: metalDig });
     for (const p of scopes()) see(p.x, p.z, 1, 0.8, { x: p.x, z: p.z, r: 1.1, fn: Stargaze });
@@ -10138,6 +10377,16 @@ let n = 0;
       if (house.id === 'light') return { x: 28.7, z: -25.4, r: 0.4, look: World.PLACES.light, fn: knock };
       // no shop: walk up to the wall that was tapped
       return { x: house.x, z: house.z, r: 0.1 };
+    }
+    for(const [x,z,s] of Sea.boats()){
+      const [a,b,f]=World.project(x,1.35*s,z);
+      if(f&&Math.hypot(a-px,b-py)<Math.max(23,Math.abs(World.project(x,.1,z)[1]-b)*1.15))
+        return {wave:true,fn:()=>{
+          if(T<(Town.you.nextBell||0))return;
+          Town.you.nextBell=T+1.3;
+          Sound.play('bell');gesture(Town.you,'wave',1.4);
+          Life.puff('note',x,2.4*s,z,0,.65,0,.5*s,1.65,'#ffcf60');
+        }};
     }
     if (!ground) return null;
     // far out at sea, on the sleeping islet or a boat: down to the shore on this side, and look out
@@ -10995,6 +11244,15 @@ let n = 0;
     see(Room.BIN()[0], 0.4, Room.BIN()[1], 36, hitBin);
     for (const p of thirstyPots()) see(...plantAt(p), 44, () => todo({ k: 'water', o: p }));
     for (const o of Pets.all) if (o.g.visible) see(o.x, o.y + 0.4, o.z, 36, () => (Pets.pat(o), buzz(12)));
+    const keys=Room.now.decor.find(p=>p.id==='piano');
+    if(keys)see(Room.OX+keys.x,.85,keys.z,38,()=>{
+      const P=Room.piano();
+      if(!P)return toast('Leave a little space by the keys.','decor:piano');
+      if(folk.some(c=>c.st==='keys'))return;
+      if(held.length)return toast('Serve your plate first.','decor:piano');
+      if(jobs.some(j=>j.k==='music')){stopPlaying();jobs=jobs.filter(j=>j.k!=='music');return}
+      todo({k:'music',...P});
+    });
     if(!best) see(...Room.boardAt,25,()=>sheet('menu'));
     if (!best) for (const b of Town.crew) see(b.x,(b.y||0)+1,b.z,27,()=>toast(STF[b.id].name+' · '+(b.off?'Taking a break':ROLES[b.duty.role][1]),'staff:'+b.id));
     return best;
@@ -11458,6 +11716,7 @@ let n = 0;
     lentT = Fish.on && lending() && !castsLeft() && ['ready', 'show'].includes(Fish.state) ? lentT + dt : 0;
     if (lentT > 3.4) (lentT = 0), Fish.leave(), toast('Finlo has his rod back. See you tomorrow!', 'icon:t-rod');
     if (phase !== 'title') Projects.tick(dt);
+    if(unveiling)roomMoment(dt);
     metalTick(dt);
     eclipse();
     Xmas.on ? Xmas.tick(dt) : Eclipse.on ? Eclipse.tick(dt, T) : Music.on ? Music.tick(dt, T) : Movein.on ? Movein.tick(dt) : Gran.on ? Gran.tick(dt) : Oom.on ? Oom.tick(dt) : Tides.on ? Tides.tick(dt) : comer(dt);
@@ -11493,8 +11752,8 @@ let n = 0;
     if (!reader.open) T += dt;
     whole(tick, dt);
     // behind a sheet the town stands still, so one picture a second is plenty, and the phone stays cool
-    if (sheetOn && !dirty && !resized && T - sheetT > 0.4 && T - drawnT < 1) return;
-    if (!sheetOn) sheetT = T;
+    if (sheetOn && !unveiling && !dirty && !resized && T - sheetT > 0.4 && T - drawnT < 1) return;
+    if (!sheetOn||unveiling) sheetT = T;
     drawnT = T;
     whole(draw, dt);
   }
@@ -11706,6 +11965,8 @@ let n = 0;
       snap: () => camera(1),
     });
     Projects.init({
+      builder:(x,z)=>Town.body('burl',x,z),
+      poseBuilder:(b,dt)=>Town.pose(b,T,dt),removeBuilder:b=>Town.kill(b),
       calm,
       buzz,
       open,

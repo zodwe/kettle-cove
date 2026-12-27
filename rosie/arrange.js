@@ -72,6 +72,7 @@ const Arrange = (() => {
       G.bar.list.splice(0, G.bar.list.length, ...data.bar);
       for (const k in G.bar.tint) if (!(k in data.tint)) delete G.bar.tint[k];
       Object.assign(G.bar.tint, data.tint);
+      for(const p of Room.parts)Decor.finish(p,G.bar.tint);
       Room.kits(G.bar.list, G.bar.tint);
       mode = '';
       H.select(Room.parts.find((p) => keyOf(p) === before) || null);
@@ -494,6 +495,7 @@ const Arrange = (() => {
         step = (step + 1) % 3;
         G.toast(['Snaps to a quarter square', 'Fine steps for tight spaces', 'Slide freely'][step], 'icon:sofa', 1.3);
       } else if (k === 'grid') showGrid = !showGrid;
+      else if(k==='fabric'&&p)H.fabric(p);
       else if (k === 'fit') fit();
       else if (k === 'fold') collapsed = !collapsed;
       else if (k === 'clear') H.select(null);
@@ -586,6 +588,7 @@ const Arrange = (() => {
         if (!small) buttons.push(button('turn', wall ? 'Next wall' : 'Turn', 'turn', true, wall ? 'Next wall with space' : 'Turn'), button('nudge', 'Nudge'));
         if (!p.id && p.n === 1) buttons.push(button('angle', '45°', 'angle', true, 'Turn the chair 45 degrees'));
         if (!p.id && p.n === 1 && p.z < Room.base.d && four().length === 4) buttons.push(button('square', 'Square', 'grid', true, 'Arrange four round tables in a square'));
+        if(Decor.finishKey(p))buttons.push(button('fabric',(Decor.BY[p.id]?.copyOf||p.id)==='seapic'?'Photo':'Paint','paint'));
         if (Room.solidOn(p)) buttons.push(button('swap', 'Swap'));
         if (otherCopy(p)) buttons.push(button('copy', 'Copy'));
         if (p.id && p.id !== 'wastebin') buttons.push(button('box', 'Store'));

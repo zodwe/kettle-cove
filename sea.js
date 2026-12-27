@@ -856,5 +856,8 @@ const Sea = (() => {
   };
   const DULL = col('#8fa9b4'),
     tmp = new THREE.Color();
-  return { LEAPS, build, env, oom, pose, tread, groundHead, groundBody };
+  function boats(){
+    return BOATS.map(([x,z,,,,s,go],i)=>[go?(x+U.uTime.value*(.28+i*.03)+70)%140-70:x,z,s]);
+  }
+  return { boats, LEAPS, build, env, oom, pose, tread, groundHead, groundBody };
 })();

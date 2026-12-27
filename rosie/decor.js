@@ -815,5 +815,47 @@ const Decor = (() => {
     return { o, look: [h / 2, h * 0.35 + 0.35, Math.max(h, (b.max.x - b.min.x) * 0.95) * 2.85 * (d.back || 1)] };
   }
   const shopName = (d, season) => d.id === 'tree' && season === 1 ? 'Christmas tree' : d.name;
-  return { MAKE, LIVE, BY, shopName, THIRSTY, wilt, alive, model, pic, tools: { dot, ball, flat, ring, lie, pts, star, pot, frond, legs, books, flower, fish } };
+  const swatches={original:'',sage:'#72b499',peach:'#eb8c76',lagoon:'#569fbf',honey:'#dfaa4a',iris:'#a18ac7'};
+  const finishKey=p=>!p?'':p.id==null?'table'+p.table:['armchair','seapic'].includes(BY[p.id]?.copyOf||p.id)||Homeware.BEDS[p.id]?p.id:'';
+  function stain(c,from,hue){
+    if(!swatches[hue])return;
+    const paint=new THREE.Color(swatches[hue]);
+    for(let n=from;n<c.length;n+=3){
+      const light=Math.max(c[n],c[n+1],c[n+2]);
+      if(light<.08||Math.min(c[n],c[n+1],c[n+2])>.77)continue;
+      const v=.48+.7*light;
+      c[n]=.18*c[n]+paint.r*v;c[n+1]=.18*c[n+1]+paint.g*v;c[n+2]=.18*c[n+2]+paint.b*v;
+    }
+  }
+  function photoFrame(g,at){
+    const old=g.getObjectByName('albumPrint');
+    if(old?.userData.at===at)return;
+    if(old){old.removeFromParent();old.geometry.dispose();old.material.map?.dispose();old.material.dispose()}
+    const src=at&&Photo.album().find(p=>p.at===at)?.i;
+    if(!src||!src.startsWith('data:image/'))return;
+    const mat=new THREE.MeshBasicMaterial(),m=new THREE.Mesh(new THREE.PlaneGeometry(.725,.49),mat);
+    m.name='albumPrint';m.userData.at=at;m.position.z=.125;m.visible=false;g.add(m);
+    const img=new Image();
+    img.onload=()=>{
+      if(!m.parent)return;
+      const t=new THREE.Texture(img),aspect=(img.width/img.height)/(.725/.49);
+      t.colorSpace=THREE.SRGBColorSpace;t.repeat.set(Math.min(1,1/aspect),Math.min(1,aspect));
+      t.offset.set((1-t.repeat.x)/2,(1-t.repeat.y)/2);t.needsUpdate=true;mat.map=t;mat.needsUpdate=true;m.visible=true;
+    };
+    img.src=src;
+  }
+  function finish(p,tint){
+    const key=finishKey(p);if(!key)return;
+    const g=p.g,hue=tint[key];
+    if((BY[key]?.copyOf||key)==='seapic')return photoFrame(g,hue);
+    const q=g.getObjectByName('quilt');
+    if(q)q.children[0].material.map=Homeware.swatch(key,tint['quilt'+key]);
+    g.traverse(o=>{
+      const c=o.geometry?.attributes.color;
+      if(!c||!o.geometry.attributes.aT)return;
+      if(!c.base&&!hue)return;
+      c.base??=c.array.slice();c.array.set(c.base);stain(c.array,0,hue);c.needsUpdate=true;
+    });
+  }
+  return { finishKey, finish, stain, swatches, MAKE, LIVE, BY, shopName, THIRSTY, wilt, alive, model, pic, tools: { dot, ball, flat, ring, lie, pts, star, pot, frond, legs, books, flower, fish } };
 })();

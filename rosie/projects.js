@@ -709,8 +709,19 @@ const Projects = (() => {
         q = 0; // the quay is flat and is the middle
       if (!n) {
         // tangled nets, a leaky dinghy turned over, one brave little flag
-        b6(k, '#b99a72', [2.35, 0.18, 0.55], [0.62, 0.3, 0.5]);
-        for (let i = 0; i < 6; i++) dot(k, i % 2 ? '#ffb52e' : coral, [1.95 + r() * 0.8, 0.34 + r() * 0.1, 0.3 + r() * 0.6], 0.09);
+        // A loose mesh hung to dry between two pegs.
+        for(const x of [1.78,2.92])c8(k,dark,[x,.54,.55],.048,1.08);
+        const point=(u,v)=>[1.78+1.14*u,1.02-.2*Math.sin(Math.PI*u)-.74*v,.55+.3*v*v];
+        for(const dir of [-1,1])for(let i=-5;i<12;i++){
+          const line=[];
+          for(let j=0;j<=10;j++){
+            const u=(i+dir*j*.5)/6;
+            if(u>=0&&u<=1)line.push(point(u,j/10));
+          }
+          if(line.length>1)k.tube('#457579',line,.014,4);
+        }
+        k.tube('#b89466',Array.from({length:13},(_,i)=>point(i/12,0)),.029,5);
+        for(let i=0;i<5;i++)dot(k,'#dda873',point(.09+i*.205,0),[.078,.055,.063]);
         H.block(2.35, 0.55, 0.6);
         c8(k, dark, [2.75, 0.75, 1.5], 0.05, 1.7, 0.8, [0, 0, -0.1]);
         k.shape(coral, [[0, 0], [0.55, 0.14], [0, 0.3]], 0.02, [2.84, 1.25, 1.5], [0, 0, 0], 'lit', 0);
@@ -1332,6 +1343,11 @@ const Projects = (() => {
     y.ry = Math.atan2(S.tarp[0] - y.x, S.tarp[1] - y.z);
     show = { id, n, t: 0, hits: 0, out: 0, done, who: api.pals().filter((b) => Math.hypot(b.x - S.mid[0], b.z - S.mid[1]) < 13) };
     if (api.calm) return finish();
+    const [sx,sz]=S.sign;
+    const dir=y.x<=sx?1:-1;
+    const b=show.builder=api.builder(sx+dir*1.7,sz+.44);
+    b.ry=-dir*1.4;
+    show.side=dir;
     gesture(y, 'hammer', REVEAL - 0.1);
     for (const b of show.who) if (!b.L?.stop?.wade) b.wait = Math.max(b.wait || 0, LONG);
   }
@@ -1361,6 +1377,7 @@ const Projects = (() => {
     const s = show;
     if (!s) return;
     if (!s.out) reveal();
+    if(s.builder)api.removeBuilder(s.builder);
     const o = st[s.id];
     o.g.scale.setScalar(1);
     o.g.position.set(0, 0, 0);
@@ -1386,6 +1403,14 @@ const Projects = (() => {
       y0 = tarpY(S),
       was = show.t,
       t = (show.t += dt);
+    if(show.builder){
+      const b=show.builder;
+      b.x=S.sign[0]+show.side*(1.7-smooth(0,.46,t)*.93);
+      b.mv=+(t<.46);
+      if(was<.46&&t>=.46){b.ry=Math.atan2(x-b.x,z-b.z);gesture(b,'hammer',REVEAL-.46)}
+      if(was<REVEAL&&t>=REVEAL){b.ry=0;gesture(b,'cheer',1.45)}
+      api.poseBuilder(b,dt);
+    }
     tarp ||= cloth();
     tarp.visible = true;
     const down = smooth(0, 0.32, t),
