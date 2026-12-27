@@ -560,7 +560,7 @@ const World = (() => {
       [-29, -22.4, 2.95],
       [30.7, -24.6, -1.9, null, [-6.8, 3.3, 1.1]], // face the sitter between the lighthouse and pines
       [-3.4, 8.9, 2.75],
-      [3.1, 2.9, -0.5],
+      [3.1, 2.9, -0.5, null, [1.7, 3.8, 5]],
       [-18.2, 13.1, -1.9],
       [8.4, 12.9, 2.95],
       // Driftwood above the tide. Leave the quay path open.
@@ -1283,7 +1283,10 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       }
       W.blocks.push(
         [x0 + 0.05, z, 0.1, d / 2, 0],
-        [x1 - 0.05, z, 0.1, d / 2, 0],
+        // The east rail stops at the bollard. Keep the level entrance
+        // beside the bait shop open, including the route out of older saves.
+        [x1 - 0.05, z - d/4, 0.1, d/4, 0],
+        [x1 - 0.3, z, 0.16],
         [x, z0 + 0.05, w / 2, 0.1, 0],
         [x1 - 1, z0 + 1.6, 0.5],
         [x0 + 1, z + 1.2, 0.75],
@@ -1620,7 +1623,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('s', new THREE.Float32BufferAttribute(S, 1));
-    W.hu ||= { ...U, map: { value: glowTex() }, a: { value: 0 }, px: { value: 500 } };
+    W.hu ||= { ...U, cafeGlow:{value:1}, map: { value: glowTex() }, a: { value: 0 }, px: { value: 500 } };
     W.halo = new THREE.Points(
       g,
       (W.haloM ||= new THREE.ShaderMaterial({
@@ -1629,7 +1632,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         vertexShader:
-          'attribute float s;uniform vec3 uFocus;uniform float uBend,px;void main(){vec4 w=modelMatrix*vec4(position,1.);vec2 d=w.xz-uFocus.xz;w.y-=dot(d,d)*uBend;vec4 m=viewMatrix*w;m.z+=.4;gl_Position=projectionMatrix*m;gl_PointSize=min(s*px/-m.z,400.);}',
+          'attribute float s;uniform vec3 uFocus;uniform float uBend,px,cafeGlow;void main(){vec4 w=modelMatrix*vec4(position,1.);vec2 d=w.xz-uFocus.xz;w.y-=dot(d,d)*uBend;vec4 m=viewMatrix*w;m.z+=.4;gl_Position=projectionMatrix*m;gl_PointSize=min(s*px/-m.z,400.);if(s<1.2){gl_PointSize*=cafeGlow;if(cafeGlow<.01)gl_Position=vec4(2.,2.,2.,1.);}}',
         fragmentShader: 'uniform sampler2D map;uniform float a;void main(){gl_FragColor=texture2D(map,gl_PointCoord)*a;}',
       })),
     );

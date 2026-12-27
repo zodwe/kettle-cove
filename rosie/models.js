@@ -2755,8 +2755,8 @@ const ACT = {
   bow(u, R) {
     const k = env(u, 0.25, 0.6, 1.05, 1.45);
     M.bx -= hump(u, 0, 0.35) * 0.1;
-    M.bx += k * (R?.thank ? 0.43 : 0.75);
-    M.hx += k * (R?.thank ? -0.1 : 0.25);
+    M.bx += k * (R?.thank ? 0.31 : 0.75);
+    M.hx += k * (R?.thank ? -0.17 : 0.25);
     arm(0, k, -0.5, -0.35, -1.1);
     arm(1, k, 0.75, 0.35, -0.5);
     M.shut += k;

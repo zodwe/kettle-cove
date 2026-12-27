@@ -150,7 +150,10 @@ const Peek = (() => {
       const [lx, lz] = World.PLACES.light;
       const behind = g === World.houses.light && player && player.z < lz && c.z > lz &&
         Math.abs(player.x + (c.x - player.x) * (lz - player.z) / (c.z - player.z) - lx) < (u.mist ? 2.9 : 2.5);
-      const want = on && (behind || near);
+      const deck = World.cafeBlocks?.[0];
+      const behindCafe = g === World.cafeHouse && deck && player && player.z < deck[1] && c.z > deck[1] &&
+        Math.abs(player.x + (c.x-player.x)*(deck[1]-player.z)/(c.z-player.z)-deck[0]) < deck[2]+(u.mist?.of ? .65 : .35);
+      const want = on && (behind || behindCafe || near);
       if (!want && !u.gone) continue;
       if (!u.mist) {
         let set = mists.find((q) => !q.of);
@@ -164,8 +167,20 @@ const Peek = (() => {
       }
       u.gone = clamp((u.gone || 0) + (want ? dt : -dt) * 4.5, 0, 1);
       for (const w of u.mist.by.values()) w.userData.gone.value = smooth(0, 1, u.gone);
+      // Text, glass and smoke can use their own materials. Hide the entire
+      // render group at full fade without changing any child's animation.
+      if (g === World.cafeHouse) {
+        if (!u.masked && u.gone >= .99) {
+          u.masked = [];
+          g.traverse(o=>{if(o.isMesh||o.isSprite||o.isPoints){u.masked.push([o,o.layers.mask]);o.layers.mask=0}});
+        } else if (u.masked && u.gone < .99) {
+          for (const [o,mask] of u.masked) o.layers.mask=mask;
+          u.masked=null;
+        }
+      }
       if (!u.gone) undress(g), (u.mist.of = null), (u.mist = null);
     }
+    if (World.hu) World.hu.cafeGlow.value = 1 - smooth(0,1,World.cafeHouse?.userData.gone || 0);
   }
   return {
     houses,

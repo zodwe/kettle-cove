@@ -254,8 +254,8 @@ const Night = (() => {
       e = $('night');
     e.innerHTML = `<div class="pay receipt"><div class="report"><h2>${G.esc(sum.title)}</h2>
       <div class="till"><div class="jar">${jar}<b>0</b><small>To deposit</small></div><div class="purse">${purse}<b>${G.num(sum.had)}</b><small>Your purse</small></div></div>
-      ${account(sum)}${highlights(sum)}${friends(sum)}
-      ${sum.story ? '' : soon(sum.soon)}</div><button class="go">${sum.story ? 'A bedtime story' : 'Good morning'}</button>${G.code() ? '<button class="plain" data-code>Copy my save code</button>' : ''}</div>`;
+      ${account(sum)}${sum.story ? '' : soon(sum.soon)}
+      ${highlights(sum)}${friends(sum)}</div><button class="go">${sum.story ? 'A bedtime story' : 'Good morning'}</button>${G.code() ? '<button class="plain" data-code>Copy my save code</button>' : ''}</div>`;
     G.icons(e);
     e.className = 'in';
     e.hidden = false;

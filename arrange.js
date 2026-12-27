@@ -212,6 +212,35 @@ const Arrange = (() => {
       H.settle(p);
       return true;
     }
+    // Explicit group move. Keep table identities (and their ornaments) and
+    // validate the complete group rather than four impossible intermediate drops.
+    const four = () => H.tables().filter(t => t.n === 1 && t.z < Room.base.d);
+    function squareFour(p) {
+      const group = four().sort((a,b) => a.z-b.z || a.x-b.x);
+      if (group.length !== 4 || !group.includes(p)) return;
+      const byX = (a,b) => a.x-b.x;
+      const order = [...group.slice(0,2).sort(byX), ...group.slice(2).sort(byX)];
+      const old = order.map(({x,z,r}) => ({x,z,r}));
+      const cx = old.reduce((a,t)=>a+t.x,0)/4, cz = old.reduce((a,t)=>a+t.z,0)/4;
+      const candidates = [];
+      for (let i=-6;i<=6;i++) for (let j=-6;j<=6;j++) {
+        const x = (Math.round(cx*4)+i)/4, z = (Math.round(cz*4)+j)/4;
+        for (const sideways of [false,true]) candidates.push({x,z,sideways,
+          cost:(x-cx)**2+(z-cz)**2+(sideways ? 0.35 : 0)});
+      }
+      let checks = 0;
+      for (const {x,z,sideways} of candidates.sort((a,b)=>a.cost-b.cost)) {
+        order.forEach((t,i)=>Object.assign(t,{x:x+(i%2 ? .75 : -.75), z:z+(i<2 ? -.75 : .75),
+          r:sideways ? (i%2 ? 3 : 1) : (i<2 ? 0 : 2)}));
+        if (order.some(trial)) continue;
+        if (!validate(p)) return H.keep();
+        if (++checks >= 48) break;
+      }
+      order.forEach((t,i)=>Object.assign(t,old[i]));
+      Room.stand(Room.now.T, Room.now.bin ? [...Room.now.decor, Room.now.bin] : Room.now.decor);
+      Room.open();
+      G.toast('Make space around the four tables first', 'icon:sofa');
+    }
     function nudge(p, d) {
       const [dx, dz] = delta[d], amount = step === 2 ? 0.02 : 0.05;
       if (Room.onWall(p)) {
@@ -481,6 +510,7 @@ const Arrange = (() => {
           H.settle(p);
           H.select(p, true);
         } else if (k === 'turn') H.turn();
+        else if (k === 'square') squareFour(p);
         else if (k === 'angle' && !p.id && p.n === 1) H.turn(0.5);
         else if (k === 'box') H.box();
         else if (k === 'copy') {
@@ -549,6 +579,7 @@ const Arrange = (() => {
         if (small) buttons.push(button('spot', 'Next spot', 'right'));
         if (!small) buttons.push(button('turn', wall ? 'Next wall' : 'Turn', 'turn', true, wall ? 'Next wall with space' : 'Turn'), button('nudge', 'Nudge'));
         if (!p.id && p.n === 1) buttons.push(button('angle', '45°', 'angle', true, 'Turn the chair 45 degrees'));
+        if (!p.id && p.n === 1 && p.z < Room.base.d && four().length === 4) buttons.push(button('square', 'Square', 'grid', true, 'Arrange four round tables in a square'));
         if (Room.solidOn(p)) buttons.push(button('swap', 'Swap'));
         if (otherCopy(p)) buttons.push(button('copy', 'Copy'));
         if (p.id && p.id !== 'wastebin') buttons.push(button('box', 'Store'));

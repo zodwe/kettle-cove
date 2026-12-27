@@ -117,7 +117,7 @@ function patch(m, o = {}) {
       { float lt=smoothstep(-.1,.25,diffuse.r-diffuse.b), sl=fract((vWP.x+vWP.z+vWP.y*.8-cameraPosition.x*.14)*.42); float sh=smoothstep(.1,.14,sl)*smoothstep(.36,.32,sl)+.7*smoothstep(.42,.45,sl)*smoothstep(.53,.5,sl);
       diffuseColor.rgb+=sh*mix(vec3(.24,.21,.17),vec3(.09,.08,.055),lt); float tw=sin(vWP.x*1.3+vWP.z*.9+2.)*sin(vWP.z*1.1-vWP.x*.7); diffuseColor.rgb*=mix(vec3(1.),vec3(1.)+tw*vec3(.04,.09,.2),lt); }`,
       );
-    if (o.cut) {
+    if (o.cut && o.plant !== 'tree') {
       f = f.replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>

@@ -52,10 +52,10 @@ const Gather = (() => {
     fruit: [
       (k) => {
         k.add(GEO.sph(10, 7), '#ee4436', [-0.05, 0.22, 0], [0.2, 0.19, 0.2]);
-        k.add(GEO.sph(10, 7), '#ee4436', [0.05, 0.22, 0], [0.2, 0.19, 0.2]);
+        k.add(GEO.sph(10, 7), '#ffb63e', [0.05, 0.22, 0], [0.2, 0.19, 0.2]);
         k.cap('#7a4a34', [0.02, 0.43, 0], 0.02, 0.08, [0, 0, -0.3]);
         k.e('#79c257', [0.12, 0.45, 0], [0.11, 0.025, 0.055], [0, 0.3, 0.35]);
-        k.e('#ffd9cf', [-0.1, 0.31, 0.13], [0.035, 0.05, 0.02], [0, -0.5, 0.3], 'lit', 0);
+        k.e('#fff9d6', [-0.1, 0.31, 0.15], [0.058, 0.073, 0.028], [0, -0.5, 0.3], 'lit', 0);
       },
       (k) => {
         for (let r = 0; r < 5; r++)
@@ -703,7 +703,9 @@ const Gather = (() => {
             o.lean = w;
           }
           if (!o.on) continue;
-          if (o === combIn) {
+          const crown = World.crownScale(T);
+          if (crown < .06) continue;
+          if (o === combIn && crown > .98) {
             const x = T.x + 0.72 * T.s,
               y = T.y + 1.3 * T.s,
               z = T.z + 0.95 * T.s;
@@ -716,11 +718,12 @@ const Gather = (() => {
           }
           for (let i = 0; i < o.left; i++) {
             const [hx, hy, hz] = o.hang[i],
-              x = T.x + (hx - w * hy) * T.s,
-              y = T.y + hy * T.s,
-              z = T.z + hz * T.s,
+              x = T.x + (hx - w * hy) * T.s * crown,
+              y = T.y + hy * T.s * crown,
+              z = T.z + hz * T.s * crown,
               gold = au && i === o.left - 1 ? 1 : 0;
-            put('fruit', x, y - 0.2, z, i * 2 + 0.5, s * 1.12, gold, 0, still ? 0 : Math.sin(t * 1.8 + i * 2 + o.n) * 0.09 + w * 3);
+            put('fruit', x, y - 0.2, z, i * 2 + 0.5, s * 1.12 * crown, gold, 0, still ? 0 : Math.sin(t * 1.8 + i * 2 + o.n) * 0.09 + w * 3);
+            if (crown < .85) continue;
             if (gold) gleam(o, x, y + 0.05, z + 0.1, 0.4, t);
             else if (i === 2) star(x + 0.14, y + 0.12, z + 0.24, 0.42 * twinkle(t, o.n * 1.7));
           }

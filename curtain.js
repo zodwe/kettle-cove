@@ -123,7 +123,7 @@ const Curtain = (() => {
       z = front ? (scene.stand[1] + scene.depth) / 2 : scene.pets.length ? scene.depth * 0.5 + 0.44 : 1.04,
       h = front ? 0.87 : scene.pets.length ? 0.95 : 1.13,
       d = max(front ? 5.05 : scene.pets.length ? scene.depth + 2.94 : 5.15, scene.width / (0.88 * a) + (front ? 0.28 : 0.86)),
-      up = front ? 0.645 : 0.7;
+      up = front ? 0.54 : 0.55;
     return [[Room.OX, h + d * up, z + d * Math.sqrt(1 - up * up)], [Room.OX, h, z], [Room.OX, 0, z]];
   }
   function finish() {

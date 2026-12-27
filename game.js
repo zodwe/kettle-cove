@@ -487,6 +487,7 @@
   function look(k) {
     if (k) Look[k] = Look[k] ? 0 : 1;
     document.body.classList.toggle('bigger', !!Look.big);
+    document.body.classList.toggle('plainType', !!Look.plainType);
     Sound.silent(!Look.hush);
     if (k === 'thrift' || (!k && Look.thrift)) Pace.save(!!Look.thrift);
     try {
@@ -518,6 +519,7 @@
       `<label class="aim"><i data-i="icon:${i}:40"></i><span><h3>${n}<output>${Math.round(Sound[k] * 100)}%</output></h3><input type="range" data-vol="${k}" min="0" max="10" value="${Math.round(Sound[k] * 10)}" aria-label="How loud: ${n}"></span></label>`,
     ).join('')}
       ${toggle('big', 'Bigger text', 'emo-star')}
+      ${toggle('plainType', 'Plain letters', 'book')}
       ${toggle('easy', 'Extra time', 'tray', 'Longer to cook and collect food. Guests wait longer and song cues slow down.')}
       ${toggle('thrift', 'Save battery', 'moon', 'Up to 30 frames a second, softer detail and smaller shadows.')}
       ${Full.can ? toggle('full', 'Full screen', 'full') : ''}
@@ -857,7 +859,7 @@
     const short = parts(cost).find(([k, n]) => have(k) < n);
     if (short) {
       Sound.play('no');
-      toast(`${num(short[1] - have(short[0]))} more`, `icon:${short[0] === 'coins' ? 'coin' : itemPic(short[0], S.season)}`, 1);
+      toast(`${exact(short[1] - have(short[0]))} more${short[0] === 'coins' ? ' Cove Coins' : ''}`, `icon:${short[0] === 'coins' ? 'coin' : itemPic(short[0], S.season)}`, 1);
       return false;
     }
     for (const [k, n] of parts(cost)) k === 'coins' ? (S.coins -= n) : (S.bag[k] -= n);
@@ -871,7 +873,7 @@
   const matName = (k) => ({ fruit: 'fruit', ground: 'wild finds', shell: 'shells', wood: 'wood', fish: 'fish', honey: 'honeycombs' })[k];
   const costHtml = (cost) =>
     `<span class="cost${dealNow() && parts(cost).some(([k]) => k === 'coins') ? ' deal' : ''}">${parts(cost)
-      .map(([k, n]) => `<b class="${have(k) < n ? 'short' : ''}"><i data-i="icon:${k === 'coins' ? 'coin' : itemPic(k, S.season)}:20"></i>${num(n)}</b>`)
+      .map(([k, n]) => `<b class="${have(k) < n ? 'short' : ''}"><i data-i="icon:${k === 'coins' ? 'coin' : itemPic(k, S.season)}:20"></i>${exact(n)}</b>`)
       .join('')}</span>`;
   // what the step after level n is called
   const toolName = (id, n) => TOOLS[id].names?.[n - TOOLS[id].from] || (n ? `Better ${TOOLS[id].name.toLowerCase()}` : TOOLS[id].name),
@@ -2591,11 +2593,12 @@
     y.ry = y.R.g.rotation.y = mir.turn;
   }
   function mirrorPage() {
+    const tones = ['Chestnut','Charcoal','Light brown','Honey','Blonde','Ginger','Silver','Rose','Sky blue','Lilac','Leaf green','Dark brown','Berry','Teal','Sand'];
     const m = Me.read(mine()),
       { tab } = mir,
       cost = mir.at ? cutCost() : 0,
       put = (k, v) => Me.write({ ...m, [k]: v }),
-      dot = (L, k) => L.map((c, i) => `<button class="blot" data-me="${put(k, i)}" aria-pressed="${m[k] === i}" aria-label="${k} ${i + 1}" style="--c:${c}"></button>`).join(''),
+      dot = (L, k) => L.map((c, i) => `<button class="blot" data-me="${put(k, i)}" aria-pressed="${m[k] === i}" aria-label="${k} ${L === Me.COLOUR ? tones[i] : i + 1}" title="${L === Me.COLOUR ? tones[i] : k}" style="--c:${c}"></button>`).join(''),
       pic = (L, k) => L.map((v) => `<button data-me="${put(k, v)}" aria-pressed="${m[k] === v}" aria-label="${k}: ${v}"><i data-i="${k === 'look' ? 'look' : 'me'}:${put(k, v)}:${k === 'look' ? 92 : L.length > 5 ? 76 : 60}"></i></button>`).join(''),
       parts = (slot, tone, list) => {
         const ear = slot === 'ears', names = {none:'None',cat:'Cat',dog:'Puppy',lemur:'Lemur',bear:'Bear',rabbit:'Bunny',fox:'Fox',dragon:'Dragon',squirrel:'Squirrel',mouse:'Mouse'};
@@ -2654,6 +2657,7 @@
     const undo = e.querySelector('[data-undo]');
     if (undo) undo.disabled = !mir.history.length;
     o.innerHTML = html[tab]();
+    if (tab === 'hair' || tab === 'dye') o.querySelector('.blots').insertAdjacentHTML('afterend', '<small class="toneName" aria-live="polite">'+tones[m.colour]+'</small>');
     icons(o);
     o.scrollTop = old;
     if (left && o.querySelector('.blots')) o.querySelector('.blots').scrollLeft = left;
@@ -4546,8 +4550,15 @@ let n = 0;
       }
     }
     Curtain.time(t);
-    for (const b of line) if (Town.go(b, dt, 6)) b.ry = 0;
-    if (at(1.2)) for (const b of line) if (!b.path.length) gesture(b, 'bow', 1.4);
+    for (const b of line) {
+      if (Town.go(b, dt, 6)) {
+        // Turn back to the player before dipping, even after a long walk.
+        b.ry = 0;
+        b.R.g.rotation.y = Math.atan2(Math.sin(b.R.g.rotation.y), Math.cos(b.R.g.rotation.y)) * Math.exp(-16*dt);
+        if (t > 1.2 && t < 2.05 && b.act !== 'bow') gesture(b,'bow',2.55-t);
+      }
+    }
+    // Each helper bows on arrival, including staff still walking at the bell.
     if (at(1.3)) Sound.play('bell');
     if (at(2.5)) {
       const n = Curtain.on.count;
@@ -5825,7 +5836,20 @@ let n = 0;
   }
   const PERK = { coins: 'More coins', ground: 'More wild finds', guests: 'More guests', fruit: 'More fruit', xp: 'Faster levels', fish: 'More fish', easy: 'Longer gold', lucky: 'Golden guests', deal: 'Friend’s prices in the shop', bank: 'Your coins grow faster' };
   const roomBtn = '<button class="go alt" data-decorate><i data-i="icon:sofa:36"></i>Decorate</button>';
-  let wearSlot = 'hat'; // the drawer of the wardrobe that is open
+  let wearSlot = 'hat', wearTurn = 0, wearDrag = null, wearIgnore = 0;
+  $('sheet').addEventListener('pointerdown',e=>{
+    if(page==='wear' && e.isPrimary && e.target===$('sheet')) wearDrag={x:e.clientX,t:wearTurn,id:e.pointerId};
+  });
+  $('sheet').addEventListener('pointermove',e=>{
+    if(page!=='wear'||wearDrag?.id!==e.pointerId||Math.abs(e.clientX-wearDrag.x)<6)return;
+    wearTurn=wearDrag.t+(e.clientX-wearDrag.x)*.018;
+    wearIgnore=performance.now()+480;
+  });
+  for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,e=>{
+    if(wearDrag?.id!==e.pointerId)return;
+    if(wearTurn!==wearDrag.t)wearIgnore=performance.now()+480;
+    wearDrag=null;
+  },true); // the drawer of the wardrobe that is open
   // Pages give [title, html]; pages that sell things show the purse on top.
   const SELLS = ['shelf', 'town', 'menu', 'staff', 'site'];
   /* ---------- goods ---------- */
@@ -5839,7 +5863,7 @@ let n = 0;
   // what is in your arms already, over every shelf of the gift shop
   const ARMS = 3,
     armsRow = () => `<div class="arms">${Array.from({ length: ARMS }, (_, i) => (S.arms[i] ? `<i data-i="gift:${S.arms[i]}:56"></i>` : '<u></u>')).join('')}<small>${S.arms.length ? 'Now take it to a friend' : 'You can carry three'}</small></div>`;
-  const SEEN_ON = { wall: 1, floor: 1, bench: 1 }; // what can be seen in your cafe before you pay
+  const SEEN_ON = { wall: 1, floor: 1, bench: 1, cloth: 1 }; // what can be seen in your cafe before you pay
   const petHelp = {
     ground:'finds more in the wild', guests:'brings guests in sooner', fruit:'finds more fruit',
     fish:'helps you catch more fish', easy:'keeps dishes golden longer',
@@ -6036,15 +6060,15 @@ let n = 0;
   /* ---------- trying on ---------- */
   // a wallpaper or floor you tap in the décor shop hangs in your cafe for as long as you look; S keeps what is yours
   let tried = {}; // { wall, floor, bench }: ids
-  const trying = () => page === 'shelf' && ((shelfOn === 'paper' || shelfOn === 'boards') && !!(tried.wall || tried.floor) || (shelfOn === 'stoves' && !!tried.bench)),
+  const trying = () => page === 'shelf' && ((shelfOn === 'cloth' && !!tried.cloth) || (shelfOn === 'paper' || shelfOn === 'boards') && !!(tried.wall || tried.floor) || (shelfOn === 'stoves' && !!tried.bench)),
     lookOf = (L, w) => L.find((c) => c.id === (tried[w] || S[w])) || L[0];
   function tryOn(w, id) {
     tried[w] = id;
     repaint();
   }
   function tryNone() {
-    if (!tried.wall && !tried.floor && !tried.bench) return;
-    const same = ['wall', 'floor', 'bench'].every((k) => (tried[k] || S[k]) === S[k]);
+    if (!tried.wall && !tried.floor && !tried.bench && !tried.cloth) return;
+    const same = ['wall', 'floor', 'bench', 'cloth'].every((k) => (tried[k] || S[k]) === S[k]);
     tried = {};
     if (!same) repaint();
   }
@@ -6072,7 +6096,7 @@ let n = 0;
     beds: () => bedHelp() + box(careFor(PET_BEDS).map(GOODS.care('beds'))),
     paper: () => tryHint() + box(newFirst('wall', wares(WALLS, 1, (c) => S.walls[c.id])).map(LOOK3.wall), 'three'),
     boards: () => tryHint() + box(newFirst('floor', wares(FLOORS, 1, (c) => S.floors[c.id])).map(LOOK3.floor), 'three'),
-    cloth: () => box(newFirst('cloth', wares(CLOTHS, 1, (c) => S.cloths[c.id])).map(LOOK3.cloth)),
+    cloth: () => tryHint() + box(newFirst('cloth', wares(CLOTHS, 1, (c) => S.cloths[c.id])).map(LOOK3.cloth)),
     sofa: () => groups(SORTS.sofa, newFirst('decor', decorFor('floor')), GOODS.thing),
     pics: () => groups(SORTS.pics, newFirst('decor', [...decorFor('wall', (x) => x.window), ...decorFor('wall', (x) => x.board), ...decorFor('shelf'), ...decorFor('wall', (x) => !x.window && !x.board)]), GOODS.thing),
     rugs: () => groups(SORTS.rugs, newFirst('decor', [...decorFor('rug', (x) => !x.mat), ...decorFor('rug', (x) => x.mat)]), GOODS.thing),
@@ -6091,8 +6115,8 @@ let n = 0;
         row = (word, key, all) =>
           `<div class="row cash"><b>${word}</b>${[100, 1000, all].map((n, i) => `<button class="buy ${n > 0 && n <= all ? '' : 'no'}" data-${key}="${n}">${i > 1 ? 'Max' : num(n)}</button>`).join('')}</div>`;
       return `<div class="pig"><i data-i="icon:pig${B.pig}:92"></i><span><b><i data-i="icon:coin:34"></i>${num(B.in)}</b>${barOf(Math.min(1, B.in / P.cap))}<small>${P.name}, holds ${P.cap.toLocaleString('en')}</small></span></div>${got ? `<p class="grew">+${num(got)} interest!</p>` : ''}
-        ${row('Put in', 'putin', Math.min(Math.floor(S.coins), room))}${row('Take out', 'takeout', B.in)}
-        <p class="none">It grows by about ${num(Math.min(B.in, P.cap) * rate())} coins a day.<br>After ${BANK.DAYS} days it waits for you to come back.</p>`;
+        <p class="none">It grows by about ${num(Math.min(B.in, P.cap) * rate())} coins a day.<br>After ${BANK.DAYS} days it waits for you to come back.</p>
+        ${row('Put in', 'putin', Math.min(Math.floor(S.coins), room))}${row('Take out', 'takeout', B.in)}`;
     },
     ...Object.fromEntries(Object.entries({ flowers: ['flower'], treats: ['choc', 'sweet'], cosy: ['tea', 'jam', 'cosy'], playful: ['fun', 'clever'], craft: ['made'] }).map(([k, L]) => [k, () => armsRow() + box(wares(PRESENTS.filter((g) => L.includes(g.kind)), 1).map(GOODS.present), 'three')])),
     pigs: () => box(PIGS.map((p, i) => tile(`icon:pig${i}:104`, p.name, `<small>Holds ${p.cap.toLocaleString('en')}</small>`, S.bank.pig === i ? onNow('Yours') : S.bank.pig > i ? onNow('Outgrown') : S.bank.pig < i - 1 ? `<span class="lock">${open(p) ? 'One size at a time' : 'Level ' + p.lv}</span>` : offer(p, `data-pig="${i}"`), S.bank.pig === i ? 'on' : open(p) ? '' : 'locked'))),
@@ -6155,6 +6179,7 @@ let n = 0;
   const faces = () => {
     if (phase === 'open' || phase === 'decor') return [];
     const L = Town.pals.filter((b) => b.r).map((b) => ({ id: b.r.id, at: [b.x, b.z], b, name: b.r.name, pic: wanted().includes(b) && `folk:${b.r.id}:34` }));
+    scopes().forEach(({x,z},i) => L.push({id:'scope'+i,at:[x,z],pic:'icon:star:26',name:'Telescope',fn:()=>reach(x,z,.65,Stargaze)}));
     if (Dig.at) L.push({ id: 'dig', at: Dig.at, pic: 'icon:spade:26', name: 'Something in the sand' });
     if (onCoast()) {
       const {note,pier}=Tides;
@@ -6478,7 +6503,7 @@ let n = 0;
         return `<button data-go="${p.id}" class="${navDot[p.page] ? 'dot' : ''}" style="left:${x * 100}%;top:${y * 100}%"><span>${{ cafe: 'Cafe', board: 'Notices', post: 'Post', beach: 'Beach', light: 'Lighthouse', bait: 'Bait shop', cot1: 'Pets', cot2: 'Décor', field: 'Flowers', quay: 'Quay' }[p.id] || p.name}</span></button>`;
       }).join('')}${faces().map((q) => {
         const [x, y] = onMap(...(q.pin||q.at));
-        return `<button data-face="${q.id}" class="face${q.pic ? ' glint' : ''}${q.big ? ' big' : ''}" aria-label="${q.name}" style="left:${x * 100}%;top:${q.up ? `calc(${y * 100}% - 26px)` : y * 100 + '%'}">${q.pic ? `<i data-i="${q.pic}"></i>` : ''}${q.big ? `<span>${q.name}</span>` : ''}</button>`;
+        return `<button data-face="${q.id}" class="face${q.pic ? ' glint' : ''}${q.big ? ' big' : ''}" aria-label="${q.name}" style="left:${x * 100}%;top:${q.up ? `calc(${y * 100}% - 26px)` : y * 100 + '%'}">${q.id.startsWith('scope') ? '<span aria-hidden="true" class="scopePin">🔭</span>' : q.pic ? `<i data-i="${q.pic}"></i>` : ''}${q.big ? `<span>${q.name}</span>` : ''}</button>`;
       }).join('')}${[['beach', -7, -33, 'Island · visit the beach'], ['quay', 6, -33.5, 'Boat · visit the quay']].map(([id,x,z,label]) => {
         const [u, v] = onMap(x,z);
         return `<button data-water="${id}" aria-label="${label}" style="left:${u * 100}%;top:${v * 100}%"></button>`;
@@ -6621,7 +6646,8 @@ let n = 0;
         face = (g) => `icon:${g.k === 'coins' ? 'coin' : g.k === 'find' ? 'star' : 'parcel'}`;
       return [
         'Gifts',
-        `${winCard(won)}<div class="tiles">${tile('icon:parcel:92', 'Parcels', '', box ? `<button class="buy" data-box>Open ${box}</button>` : '<span class="lock">None left</span>', S.gold ? 'on' : '')}${tile(face(GIFTS[n]) + ':92', 'Tide gift', '', due ? '<button class="buy" data-gift>Collect</button>' : '<span class="lock">Next real day</span>')}</div>${box && whyList() ? `<h3 class="sec">What you earned them for</h3><ul class="why">${whyList()}</ul>` : ''}
+        `<div class="tiles">${tile('icon:parcel:92',
+           'Parcels', '', box ? `<button class="buy" data-box>Open ${box}</button>` : '<span class="lock">None left</span>', S.gold ? 'on' : '')}${tile(face(GIFTS[n]) + ':92', 'Tide gift', '', due ? '<button class="buy" data-gift>Collect</button>' : '<span class="lock">Next real day</span>')}</div>${winCard(won)}${box && whyList() ? `<h3 class="sec">What you earned them for</h3><ul class="why">${whyList()}</ul>` : ''}
         <div class="gift">${GIFTS.map((g, i) => `<div class="${i < n ? 'got' : i === n && due ? 'now' : ''}"><i data-i="${face(g)}:${i === 6 ? 32 : 26}"></i>${i + 1}</div>`).join('')}</div>${far()}`,
       ];
     },
@@ -6708,7 +6734,7 @@ let n = 0;
       wallet.querySelector('b').textContent = num(S.coins);
     } else wallet?.remove();
     e.classList.toggle('bagged', inBag);
-    e.classList.toggle('low', id === 'shelf' || id === 'wear' || id === 'nestlook');
+    e.classList.toggle('low', id === 'shelf' || id === 'wear' || id === 'nestlook' || id === 'finishes' || id === 'cafe');
     e.classList.toggle('right', id === 'shelf' && Shops.stands.find((s) => s.id === shelfOn)?.x < 0);
     nav();
     e.querySelectorAll('footer [data-page]').forEach((b) => {
@@ -6763,7 +6789,7 @@ let n = 0;
       });
       const laid = [];
       if (viewer) {
-        const [x,y] = onMap(viewer.x, viewer.z), a = r.left + x*r.width, b = r.top + y*r.height;
+        const [x,y] = onMap(viewer.x, viewer.z), a = r.left + clamp(x*r.width,16,r.width-16), b = r.top + clamp(y*r.height,16,r.height-16);
         laid.push({ left: a-14, top: b-14, right: a+14, bottom: b+14 });
       }
       for (const e of [...m.querySelectorAll('[data-go] > span')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)) {
@@ -6921,6 +6947,7 @@ let n = 0;
       if (e.detail && downT - quote.at < 450 && Math.hypot(e.clientX - quote.x, e.clientY - quote.y) < 30) return;
       return clearQuote(true);
     }
+    if (page === 'wear' && e.target === $('sheet') && performance.now() < wearIgnore) return;
     // beside the paper: another stand opens, anything else puts the paper away
     const g = e.target === $('sheet') && page === 'shelf' && Shops.at(e.clientX, e.clientY)?.stand;
     if (g && standsNow().includes(g) && g.id !== shelfOn) return toSection(g.id);
@@ -6961,6 +6988,11 @@ let n = 0;
       return Sound.play('tap');
     }
     // A picture can open a preview, never spend coins on its own.
+    if (!b && !quote && page === 'wear') b = e.target.closest('.tile')?.querySelector('[data-put],[data-off]');
+    if (!b && !quote && page === 'shelf') {
+      const price = e.target.closest('.tile')?.querySelector('[data-put]');
+      if (price) { price.focus({preventScroll:true});price.scrollIntoView({block:'nearest'});return; }
+    }
     if (!b && !quote) b = e.target.closest('.tile')?.querySelector('[data-up],[data-seat],[data-build]');
     if (!b) return;
     if (quote) {
@@ -7043,6 +7075,7 @@ let n = 0;
     if (d.slot) {
       Sound.play('tap');
       wearSlot = d.slot;
+      wearTurn = 0;
       return sheet('wear', {});
     }
     if ('decorate' in d) {
@@ -7337,6 +7370,7 @@ let n = 0;
       }
       S.cloths[c.id] = 1;
       S.cloth = c.id;
+      if (page === 'shelf') tried.cloth=c.id;
       repaint();
     } else if (d.present) {
       const g = PRESENT[d.present];
@@ -7729,7 +7763,8 @@ let n = 0;
       if (b.look === 'nim') Drips.under(b);
       if (o.away) return; // outside the picture: no need to move arms and legs
       const u = this.you; // people nearby turn to look at you, or at your camera
-      if (u && b !== u && !calm) b.R.lookAt = Math.hypot(u.x - b.x, u.z - b.z) < 4 && !b.mv ? Math.atan2(u.x - b.x, u.z - b.z) : null;
+      if (b.R.thank) b.R.lookAt = 0;
+      else if (u && b !== u && !calm) b.R.lookAt = Math.hypot(u.x - b.x, u.z - b.z) < 4 && !b.mv ? Math.atan2(u.x - b.x, u.z - b.z) : null;
       if (Photo.on && !b.mv && Math.hypot(u.x - b.x, u.z - b.z) < 7) b.R.lookAt = Math.atan2(Photo.eye[0] - b.x, Photo.eye[2] - b.z);
       if (b.sit && b.gaze !== undefined && !calm) b.R.lookAt = b.gaze === null ? null : b.R.g.rotation.y + b.gaze;
       animate(b.R, calm && !b.mv ? 1 : t, { walk: b.wk, run: b.run || 0, sit: b.sit, act: b.act, actT: b.actT, ...o });
@@ -7882,7 +7917,7 @@ let n = 0;
       if (!calm) Homeways.tick(dt, this.you, e.free && !sheetOn && !talkOn && !busy() && !held.length, (S.hat || '') + S.top + S.feet + S.back + S.face);
       if (Wish.busy) Wish.tick(dt, S);
       if (Bond.on && !talkOn && !sheetOn && $('card').hidden) Bond.tick(dt); // a race waits while you read
-      Pets.tick({ portrait: Photo.company, perform: Curtain.on ? Curtain.pets : Night.on ? Night.pets : null, bed: Nest.here(this.you.x) && (S.care.bed || Nest.bunks) && (phase === 'evening' || phase === 'night' || (Pets.mate?.rest || 0) > 14) && !cared ? Nest.bunks?.[0] || Nest.PET : null, loft: (phase === 'evening' || phase === 'night') && !cared && Nest.here(this.you.x) ? Nest.bunks?.[1] : null, you: this.you, show: e.show && e.town && phase !== 'arrive' && phase !== 'decor', still: phase === 'open', night: e.night, pals: this.pals, folk, hungry: !!S.pet && !(fedNow() && sipNow()), quiet: talkOn || sheetOn || Nest.here(this.you.x) || !!Care.game.on || !!Bond.on || !!Fish.on || Stars.on || !!(cared && !cared.r) }, t, dt);
+      Pets.tick({ portrait: Photo.company, perform: Curtain.on ? Curtain.pets : Night.on ? Night.pets : null, bed: Nest.here(this.you.x) && (S.care.bed || Nest.bunks) && (phase === 'evening' || phase === 'night' || (Pets.mate?.rest || 0) > 14) && !cared ? Nest.bunks?.[0] || Nest.PET : null, loft: (phase === 'evening' || phase === 'night') && !cared && Nest.here(this.you.x) ? Nest.bunks?.[1] : null, you: this.you, show: e.show && e.town && phase !== 'arrive' && phase !== 'decor' && !Gran.on && !Sights.on && !(sheetOn && page === 'wear'), still: phase === 'open', night: e.night, pals: this.pals, folk, hungry: !!S.pet && !(fedNow() && sipNow()), quiet: talkOn || sheetOn || Nest.here(this.you.x) || !!Care.game.on || !!Bond.on || !!Fish.on || Stars.on || !!(cared && !cared.r) }, t, dt);
       if (this.host && !Shops.here(this.you.x)) this.host = void this.kill(this.host);
       this.whole(dt);
       if (!this.host && Shops.here(this.you.x) && !$('veil').classList.contains('on')) shopNow(Shops.id); // back from the mirror
@@ -8321,7 +8356,7 @@ let n = 0;
           );
         }
       for (const s of canFish() ? Fish.spots : [])
-        if ((!s.own || S.own[s.own]) && !far(s.x, s.z)) see(Math.hypot(s.x - o.x, s.z - o.z) - 0.2, 2.2, 'Fish', () => goFish(s), s, 'rod', 1);
+        if ((!s.own || S.own[s.own]) && !far(s.x, s.z)) see(Math.hypot(s.x - o.x, s.z - o.z) - (best?.word === 'Say hi' && Math.hypot(s.x-o.x,s.z-o.z) <= 1.5 ? 2.4 : .2), 2.2, 'Fish', () => goFish(s), s, 'rod', 1);
       for (const p of PROJECTS)
         if ((S.town[p.id] || 0) < 3) {
           const { sign } = Projects.SITES[p.id];
@@ -8480,13 +8515,13 @@ let n = 0;
     // A clear camera position can still look straight through the bank below it.
     // Sample the rise towards the camera, including the slope immediately behind the feet.
     let e = 0.5;
-    if (v.bankX == null || Math.abs(y.x - v.bankX) + Math.abs(y.z - v.bankZ) > 0.18) {
+    if (v.bankX == null || snap || Math.abs(y.x - v.bankX) + Math.abs(y.z - v.bankZ) > 0.18) {
       v.bankX = y.x;
       v.bankZ = y.z;
       let rise = 0;
       for (let dz = 0.45; dz < 10; dz += 0.45)
         rise = Math.max(rise, (World.height(y.x, y.z + dz) - y.y - 0.14) / dz);
-      v.bank = Math.min(1.28, Math.atan(rise) + 0.09);
+      v.bank = Math.min(1.39, Math.atan(rise) + (rise > .65 ? .19 : .09));
     }
     e = Math.max(e, v.bank);
     // At the back of the square look over the handle. A small rise while
@@ -8607,7 +8642,7 @@ let n = 0;
     if (cared && !cared.r && !sheetOn && !talkOn && walk && !$('care').hidden && Math.hypot(cared.x-y.x,cared.z-y.z)<2.65)
       return petView(y,cared,snap,dt);
     petShot = null;
-    if (Nest.here(y.x) && $('card').hidden && phase !== 'decor') {
+    if ((Nest.here(y.x) || page === 'wear') && $('card').hidden && phase !== 'decor') {
       // your house: the whole wall in a wide window, a slice that follows you on a phone; a little lower than in the cafe, to see along the shelves
       const near = smooth(3.6, 1.8, y.z), // closer in front of the shelves
         D = Math.max(9.4 - near * 2.2, Math.min(Nest.W + 1, 9.6 - near * 1.6) / (0.933 * a)) * (a < 1 ? 0.8 : 1),
@@ -8620,12 +8655,12 @@ let n = 0;
       view.z = y.z;
       if (page === 'wear') {
         // dressing: you turn to the camera, the wardrobe is behind your shoulder
-        const wide = innerWidth > 899,
-          d = wide ? 4.4 : 7.2, // a hat stays clear of the numbers above, shoes clear of the sheet below
-          tx = y.x + 0.25 - (wide ? 0.17 * a * d : 0),
-          ty = wide ? 0.8 : 0.8 - d * 0.165;
-        y.ry = -0.2;
-        return World.aim([tx - 0.8, ty + d * 0.45, y.z + d * 0.86], [tx, ty, y.z], [Nest.OX, 0, 3], snap ? 1 : 1 - Math.exp(-5 * dt));
+        const wide = innerWidth > 899 || a > 1.2,
+          d = wide ? 4.7 : 6.8, // a hat stays clear of the numbers above, shoes clear of the sheet below
+          tx = y.x + 0.12 - (wide ? 0.215 * a * d : 0),
+          ty = y.y + (wearSlot === 'feet' ? .62 : .88) - (wide ? 0 : d * .21);
+        y.R.g.rotation.y = y.ry = (wearSlot === 'back' ? Math.PI : 0) - .2 + wearTurn;
+        return World.aim([tx - 0.8, ty + d * 0.45, y.z + d * 0.86], [tx, ty, y.z], [y.x, y.y, y.z], snap ? 1 : 1 - Math.exp(-5 * dt));
       }
       const up = a < 0.8 ? 0.68 : 0.5, // steeper on a phone, so that the room fills the height
         zz = z - (a < 0.8 ? 0.2 : 0);
@@ -8636,13 +8671,14 @@ let n = 0;
     if (see) {
       // your cafe with the wallpaper or floor you tapped: beside the paper in a wide window, above it on a phone
       const wide = innerWidth > 899,
+        cloth = shelfOn === 'cloth' && Room.now.T.find(t => !Room.outside(t.z)),
         bench = shelfOn === 'stoves',
         W = bench ? Room.COUNTER.w * 2 + 1.6 : Room.w + 0.4,
-        up = shelfOn === 'boards' ? 0.72 : wide ? 0.5 : 0.48,
-        d = wide ? Math.max(bench ? 8.5 : 11.5, W / (0.933 * a * 0.62)) : Math.max(9.5, Math.min(W, 8.6) / (0.933 * a)),
-        x = Room.OX + (wide ? 0.17 * a * d : 0),
-        ty = (shelfOn === 'boards' ? 0.2 : wide ? 1 : 1.8) - (wide ? 0 : d * 0.21),
-        z = bench ? 1.6 : shelfOn === 'boards' ? Room.d * 0.42 : Room.d * 0.3;
+        up = cloth ? .64 : shelfOn === 'boards' ? 0.72 : wide ? 0.5 : 0.48,
+        d = cloth ? Math.max(6, 4 / a) : wide ? Math.max(bench ? 8.5 : 11.5, W / (0.933 * a * 0.62)) : Math.max(9.5, Math.min(W, 8.6) / (0.933 * a)),
+        x = Room.OX + (cloth ? cloth.x : 0) + (wide ? 0.17 * a * d : 0),
+        ty = (cloth ? .95 : shelfOn === 'boards' ? 0.2 : wide ? 1 : 1.8) - (wide ? 0 : d * 0.21),
+        z = cloth ? cloth.z : bench ? 1.6 : shelfOn === 'boards' ? Room.d * 0.42 : Room.d * 0.3;
       return World.aim([x, ty + d * up, z + d * Math.sqrt(1 - up * up)], [x, ty, z], [Room.OX, 0, 3], snap ? 1 : 1 - Math.exp(-5 * dt));
     }
     if (Shops.here(y.x) && $('card').hidden && phase !== 'me') {
@@ -8789,7 +8825,7 @@ let n = 0;
       const rooms = UPGRADES.filter((u) => u.room && S.own[u.id]).length;
       if (S.winAt !== rooms) (S.decor = Fittings.moved(S.decor, S.winAt, rooms)), (S.winAt = rooms);
       const look = { own: S.own, cloth: S.cloth, set: S.tset, chair: S.cset, told: S.told, season: s, wall: WALLS.find((w) => w.id === S.wall) || WALLS[0] },
-        o = { ...look, seats: S.seats, tables: tables(), places: S.places, decor: S.decor, loose: phase === 'decor' && !Decorate.home, wall: lookOf(WALLS, 'wall'), floor: lookOf(FLOORS, 'floor'), bench: lookOf(COUNTERS, 'bench').id, known: owned().length, pans: owned().filter((d) => ['stove', 'oven'].includes(kitOf(d.id))).length }, // with what you are trying on
+        o = { ...look, cloth: tried.cloth || S.cloth, seats: S.seats, tables: tables(), places: S.places, decor: S.decor, loose: phase === 'decor' && !Decorate.home, wall: lookOf(WALLS, 'wall'), floor: lookOf(FLOORS, 'floor'), bench: lookOf(COUNTERS, 'bench').id, known: owned().length, pans: owned().filter((d) => ['stove', 'oven'].includes(kitOf(d.id))).length }, // with what you are trying on
         sees = () => JSON.stringify([o, S.decor.map((p) => dryness(p.id))]);
       // a new day or something bought elsewhere changes nothing here: the room stays as it stands. While you decorate it is always set out afresh
       if (o.loose || sees() !== roomIs) {
@@ -8825,6 +8861,10 @@ let n = 0;
   // Keep the recipe badge beside its book, clear of other tappable controls.
   // Retain the offset until blocked so the target stays still under a finger.
   const studyOffsets = [[0, 0], [0, -28], [28, -22], [-28, -22], [42, 0], [0, -58], [-42, 0], [43, -52], [-43, -52], [0, 34], [0, -86], [-68, -42], [66, -42]];
+  // On a full shift both rows above the stove may already be occupied.
+  // Check a wider arc for the recipe badge, remembering the last clear spot.
+  for(let r=70;r<=210;r+=35)
+    for(let i=0;i<16;i++) studyOffsets.push([Math.round(r*Math.cos(i*Math.PI/8)),Math.round(r*Math.sin(i*Math.PI/8))]);
   function studySpot() {
     const [a, b, c] = Study.AT, [x, y] = World.project(Room.OX + a + 0.35, b + 1.43, c),
       prev = tags.get('study')?.slot || 0;
@@ -9057,6 +9097,7 @@ let n = 0;
     U.uCutY.value = you.y + 0.3;
     U.uCutZ.value = 999;
     U.uCutN.value = walk && !inside(you.x) ? 5.2 : 8.6;
+    World.treeSight(World.cam.position, walk && !inside(you.x) && !Photo.on && !Sights.on && !Gran.on && !petShot ? you.y+.85 : null);
     Peek.houses(World.cam.position, dt, walk && !Doors.busy && !bench && !Photo.on && !inside(you.x), you);
     if (walk && !bench && !Photo.on && ($('card').hidden || $('card').className === 'tide-note') && !inside(you.x)) {
       const q = World.project(you.x, you.y + 1, you.z),
@@ -9091,7 +9132,7 @@ let n = 0;
       }
     }
     World.shadowR = Room.here(you.x) || inside(you.x) ? 11 : walk ? 15 : 19;
-    World.inside(Room.here(you.x) || (inside(you.x) && !outThere())); // the special is picked with the cafe in view, wherever you are
+    World.inside(trying() || Room.here(you.x) || (inside(you.x) && !outThere())); // the special is picked with the cafe in view, wherever you are
     if (petShot && cared === petShot.pet && !Photo.on && !Care.game.on)
       World.you(petShot.focus[0],petShot.focus[2],petShot.eye,true);
     else World.you(you.x, you.z, Photo.on && Photo.me && !inside(you.x) ? Photo.eye : null, !!Photo.company);
@@ -10503,7 +10544,7 @@ let n = 0;
         emote(o, PET_LOVES[o.id] === c.toy ? 'heart' : 'note', 1);
         buzz(12);
       },
-      missed: (o) => (emote(o, 'question', 1), Sound.play('thud')),
+      missed: (o, when) => {const [x,y] = World.project(o.x,o.y+1.25,o.z);float(clamp(x,76,World.w-76),y,when,'#fff',19);Sound.play('thud');},
       left: () => (hint(), nav()),
       over(r) {
         hint();
@@ -10626,11 +10667,12 @@ let n = 0;
   const dialX = [];
   let dialUp = 0;
   function lineUp() {
-    const big = World.w <= 620 ? 46 : 50, // a dial and a little air
+    const count = Math.max(Room.BENCH.n, pans.findLastIndex(Boolean)+1),
+      big = Math.min(55, 2 * (World.w-60) / Math.max(1, count-1)), // 11 places fit in two rows at 320px
       a = World.project(Room.OX + Room.RING(0)[0], 2.05, Room.RING(0)[1])[0],
       step = World.project(Room.OX + Room.RING(1)[0], 2.05, Room.RING(1)[1])[0] - a,
-      near = a > 30 && a + step * (Room.BENCH.n - 1) < World.w - 30 ? step : Math.min(step, big * 0.6);
-    dialUp = step < big ? Math.sqrt(big * big - near * near) : 0;
+      near = big * .5;
+    dialUp = step < big || (count-1)*big > World.w-60 ? big : 0;
     dialX.length = 0;
     for (let i = 0; i < pans.length; i++) if (pans[i]) dialX[i] = a + i * step;
     const gap = (i, j) => (dialUp && (i - j) % 2 ? near : big);
@@ -10868,7 +10910,13 @@ let n = 0;
     nav();
   };
   let reeling = false; // this finger went down for the line
-  $('act').addEventListener('pointerdown', () => (Care.game.on ? Care.press() : (reeling = canWalk() && fishPress())));
+  const coveredTap = e => pressed.b && !pressed.b.startsWith('act') &&
+    performance.now()-pressed.t < 500 && Math.hypot(e.clientX-pressed.x,e.clientY-pressed.y)<32;
+  $('act').addEventListener('pointerdown', e => {
+    if (!atOnce && coveredTap(e)) return;
+    if (Care.game.on) return Care.press();
+    reeling = canWalk() && fishPress();
+  });
   const lift = (e) => {
     if (joy?.id !== e.pointerId) return;
     const j = joy;
@@ -10922,7 +10970,7 @@ let n = 0;
     // the second half of a double tap: on what has just come up under the finger (Done, then this button), or on what the first half turned it into (Sit, then Stand up)
     const now = performance.now(),
       word = $('act').textContent,
-      twice = (now - used.t < 450 && used.word !== word) || (pressed.b && !pressed.b.startsWith('act') && now - pressed.t < 450 && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 30);
+      twice = (now - used.t < 450 && used.word !== word) || coveredTap(e);
     if (twice && !atOnce && !Fish.on) return;
     used = { t: now, word };
     use();

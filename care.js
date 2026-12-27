@@ -331,7 +331,14 @@ const Care = (() => {
             q = z - Math.sin(a) * r;
           ok = World.stands(p, q, 0.02) && (!seen || (open(p, q) && World.free(p, q))) && !World.wet(p, q) && Math.abs(World.y(p, q) - World.y(x, z)) < 0.5;
         }
-        if (ok) return [x + Math.cos(a) * L, z - Math.sin(a) * L];
+        if(ok){
+          const px=x+Math.cos(a)*L,pz=z-Math.sin(a)*L;
+          // A shorter game may use the path, never a building or its sign.
+          if(!World.stands(px,pz) || Object.values(World.PLACES).some(([u,v])=>Math.hypot(px-u,pz-v)<2.6))continue;
+          const eye={x:(x+px)*.5,y:World.y(x,z)+4,z:(z+pz)*.5+6};
+          if(Peek.blocked(px,World.y(px,pz)+.48,pz,eye))continue;
+          return [px,pz];
+        }
       }
     return null;
   }
@@ -379,7 +386,7 @@ const Care = (() => {
       G.o.glad = 2.4;
       G.api.caught(G.got, G.o);
       enter('back');
-    } else G.api.missed(G.o);
+    } else G.api.missed(G.o,G.t<G.d?'A little early':'A little late');
   }
   const step = (o, tx, tz, v, dt) => {
     const dx = tx - o.x,
@@ -441,7 +448,7 @@ const Care = (() => {
       m.rotation.set(G.t * 5, 0, G.t * 7);
       face(o, a[0], a[1], dt);
       if (u > 1 && m.position.y < gy + 0.14) {
-        if (!G.got) G.api.missed(o);
+        if (!G.got) G.api.missed(o,'A little late');
         enter('miss');
       }
     } else if (G.st === 'miss') {

@@ -149,7 +149,7 @@ const Gran = (() => {
         [BEAT + 0.6, () => b.apples.scale.setScalar(0.8)],
         [BEAT + 1.2, () => gesture(g, 'laugh', 3)],
         [BEAT + 1.8, () => b.apples.scale.setScalar(0.001)],
-        [BEAT * 2, () => (carry(g, food3('crumble'), 1.25), (g.ry = 0.35), (k.ry = -0.5), gesture(k, 'cheer', 2.2), G.emote(k, 'heart', 2))],
+        [BEAT * 2, () => (carry(g, food3('crumble'), .92), (g.ry = 0.35), (k.ry = -0.5), gesture(k, 'cheer', 2.2), G.emote(k, 'heart', 2))],
         [BEAT * 3, () => ((g.ry = 0.5), (k.ry = -0.2), g.R.inner.remove(on.props[1]), gesture(g, 'treat', 2.4), Benji.then(on.dog, { to: spot(0.3, 1.45), v: 3 }, { face: 0.2 }, 'beg', 'spin', 'paw'))],
         [BEAT * 2 + 3, () => gesture(g, 'laugh', 2.2)],
         [BEAT * 3 + 2.8, () => gesture(g, 'twirl', 2)],
@@ -359,7 +359,7 @@ const Gran = (() => {
       D = [6.2, 7.4, 6.2, 6.2, 5.6][on.i] * (a < 1 ? 1.5 : 1) - u * 0.9,
       s = (u - 0.5) * 1.1;
     // the homecoming is seen from beside the fountain, not through its steam
-    const [side, far] = on.now ? [0.62, 0.66] : [0, 0.9];
+    const [side, far] = on.now ? [0.62, 0.66] : on.i === 0 ? [.32,.83] : [0, 0.9];
     return [[x + s + D * side, y + 1.3 + D * 0.4, z + D * far], [x, y + (a < 1 ? 0.55 : 0.75), z], [x, y, z]];
   }
   const api = { PAGES, HELLO, HOME, by: 'Uncle Zak', init: (g) => (G = g), show, move, start, tick, view, folk, at: null, get on() { return on; } };

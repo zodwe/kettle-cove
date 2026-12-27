@@ -148,7 +148,7 @@ const Sights = (() => {
       k.e('#3f3632', [0, 0.05, 0.97], [0.035, 0.025, 0.07]);
       eyes(k, 0.062, 0.1, 0.87, 0.016);
       k.e('#8f7d6a', [0, 0.02, -0.46], [0.13, 0.02, 0.12]);
-      if (scarf) k.t('#ff3f52', [0, 0.06, 0.6], 0.075, 0.55, TAU, [0.1, 0, 0]);
+      if (scarf) k.t('#ff3f52', [0, 0.06, 0.6], 0.098, 0.73, TAU, [0.1, 0, 0]);
     });
     g.wing = [-1, 1].map((s) =>
       put(
@@ -159,7 +159,7 @@ const Sights = (() => {
         s * 0.12, 0.07, 0.05,
       ),
     );
-    if (scarf) g.tail = [0, 1, 2].map((i) => thing((k) => k.x(i === 1 ? '#fff1dc' : '#ff3f52', [0, 0, -0.12], 0.13, 0.03, 0.25, 0.012), g));
+    if (scarf) g.tail = [0, 1, 2].map((i) => thing((k) => k.x(i === 1 ? '#fff1dc' : '#ff3f52', [0, 0, -0.12], 0.21, 0.046, 0.30, 0.012), g));
     return g;
   }
   const HOUSES = ['#e8a15c', '#8fb7d8', '#e58aa6', '#a8c47a', '#c5a3dc', '#ffd98a'];
@@ -208,7 +208,7 @@ const Sights = (() => {
   // at: where you walk past, r: how near. mid, off: what the camera looks at, and from where; turn: how far round it may go. se: seasons (0 autumn ... 3 summer); hour: day, night or any. secs: until everybody is gone.
   const ALL = [
     {
-      id: 'hog', lv: 2, se: [0, 2, 3], hour: 'day', at: [10.5, 4.9], r: 2.4, mid: [10.4, 0.3, 4.9], off: [0.5, 4.2, 4.6], secs: 13,
+      id: 'hog', lv: 2, se: [0, 2, 3], hour: 'day', at: [10.5, 4.9], r: 2.4, mid: [10.4, 0.3, 4.9], off: [-4.5, 4.3, 2.6], turn:[0], secs: 13,
       say: ['An apple is going for a walk.', 'Oh! There’s a hedgehog under it.'], pic: 'icon:emo-spark', why: 'You let a hedgehog pass',
       make: () => ({ h: hog(), a: apple() }),
       tick(P, t) {
@@ -238,7 +238,7 @@ const Sights = (() => {
       },
     },
     {
-      id: 'ducks', lv: 3, se: [0, 2, 3], hour: 'day', at: [-13.4, 12.9], r: 2.4, mid: [-13, 0.5, 11.8], off: [1.6, 3, 5.6], secs: 19,
+      id: 'ducks', lv: 3, se: [0, 2, 3], hour: 'day', at: [-13.4, 12.9], r: 2.4, mid: [-13, 0.5, 11.8], off: [-1.2, 5.2, 4.6], turn:[0], secs: 19,
       say: ['Make way, please! Ducks crossing.', 'The last one has never seen a chef before.'], pic: 'icon:heart', why: 'You waited for the ducklings',
       make: () => ({ m: duck(0), L: [0, 1, 2, 3, 4].map(() => duck(1)) }),
       tick(P, t) {
@@ -622,6 +622,15 @@ const Sights = (() => {
       q = (now.side ??= side()) + (u - 0.5) * 0.1,
       [c, s] = [Math.cos(q), Math.sin(q)],
       y = m[1] + (sky ? 0 : World.y(m[0], m[2]));
+    const t=Math.max(0,now.P.t-now.lead);
+    if(now.s.id==='geese'){
+      const x=-26.6+Math.min(13,t*1.55);
+      return [[x-2,11.2,-31+Math.max(13,9/a)],[x,8.7,-31],[x,0,-31]];
+    }
+    if(now.s.id==='ducks'){
+      const x=-9.3-Math.max(0,t-1.1)*.98;
+      return [[x-1.2,y+5.7*far,12+4*far],[x,y-.2,12],[x,0,12]];
+    }
     return [[m[0] + (o[0] * c + o[2] * s) * far, y + o[1] * far, m[2] + (o[2] * c - o[0] * s) * far - u * 0.35], [m[0], y - (a < 0.8 ? 0.45 : 0.2) * far, m[2]], [m[0], 0, m[2]]];
   }
   // which one is waiting where you are now. o: { lv, season, night, snow, seen: {id: day}, x, z }

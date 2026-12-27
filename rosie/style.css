@@ -833,7 +833,7 @@ input {
 #cafeBtn:active {
   scale: 0.94;
 }
-@media (max-width: 359px) {
+@media (max-width: 390px) {
   #main.bed {
     min-width: 0;
     width: 56px;
@@ -8044,4 +8044,71 @@ body:has(#card:not([hidden]) .shiftReport, #sheet[data-p="goals"]:not([hidden]))
   #sheet .swapList button { grid-template-columns: auto minmax(0,1fr) auto; }
   #sheet .swapList button > canvas { grid-row: auto; }
   #sheet .dishSwap small { margin-top: 0; }
+}
+
+/* Small-screen controls and the optional plain typeface */
+@font-face {font-family:CovePunctuation;src:local("Arial"),local("Segoe UI");unicode-range:U+0027,U+2018-2019;}
+body {font-family:CovePunctuation,'Yusei Magic','Kiwi Maru',sans-serif}
+body.plainType, body.plainType :is(button,input,select,textarea) {font-family:system-ui,sans-serif;letter-spacing:.012em}
+#me .toneName {display:block;text-align:center;font-size:14px;line-height:1.2;margin:0 0 4px}
+#me .extras span {font-size:clamp(10px,3vw,13px);letter-spacing:-.025em}
+#dayBtn b span {white-space:nowrap;font-variant-numeric:tabular-nums}
+.bigger #dayBtn b span {letter-spacing:-.025em}
+.bigger #sheet[data-p=shelf] .tile small {font-size:15px;line-height:1.22}
+#sheet.bagged footer .x {display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:44px;padding-inline:1px}
+#sheet.bagged footer {overflow-x:auto;grid-auto-columns:minmax(48px,1fr)}
+#sheet.bagged footer button {min-width:0;padding-inline:1px}
+#sheet[data-p=wear] {touch-action:none}
+#sheet[data-p=wear] main {touch-action:pan-y}
+#sheet[data-p=wear] .slots {position:sticky;top:0;z-index:3;background:var(--paper,#fffaee);padding-block:3px}
+#sheet[data-p=wear] .tile:has([data-put],[data-off]) {cursor:pointer}
+#sheet[data-p=shelf] [data-put]:focus {outline:3px solid #147b73;outline-offset:2px}
+@media(max-width:899px) and (orientation:portrait){
+  #sheet.low[data-p=wear] > div {height:53%;max-height:53%}
+  #sheet.low[data-p=finishes] > div {max-height:52%}
+}
+@media(orientation:landscape){
+  #sheet.low[data-p=wear] > div {height:95%;max-height:95%}
+}
+#mapBox .scopePin {font:24px/1 system-ui;pointer-events:none}
+#mapBox [data-go] span {z-index:3}
+.bigger #mapBox [data-go] span {font-size:15px}
+body:has(#talk:not([hidden]),#readLine[open],#sheet:not([hidden]),#night:not([hidden]),#arrange) #guide {visibility:hidden}
+body:has(#night:not([hidden]),#readLine[open]) #memo {visibility:hidden}
+@media(max-width:390px){body.bigger #main.bed {font-size:0}}
+
+
+#sheet[data-p=today] .win {display:grid;grid-template-columns:auto 1fr;align-items:center;padding:6px 10px;gap:2px 8px}
+#sheet[data-p=today] .win>canvas {width:46px!important;height:46px!important;grid-row:1/4}
+#sheet[data-p=today] .win :is(u,em) {grid-column:1/-1}
+#sheet[data-p=today] .win b {font-size:17px}
+#sheet.low[data-p=cafe]>div {max-height:53%}
+#sheet.low[data-p=wear] .slots {grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;margin:0 0 6px;top:-1px}
+#sheet.low[data-p=wear] .slots button {min-width:0;font-size:13px;padding:3px 0}
+#sheet.low[data-p=wear] .slots canvas {width:30px!important;height:30px!important}
+#sheet.low[data-p=wear] header h2 {font-size:20px}
+#sheet.low[data-p=wear] header {min-height:30px;padding:3px 7px}
+#sheet.low[data-p=wear] footer .x {min-height:44px;height:44px;display:flex;justify-content:center}
+#sheet.low[data-p=wear] .tiles {grid-template-columns:repeat(3,minmax(0,1fr))}
+#sheet.low[data-p=wear] .tile {padding:4px;min-width:0}
+#sheet.low[data-p=wear] .tile>canvas {width:min(100%,80px)!important;height:auto!important}
+@media (orientation:landscape) and (max-width:899px){
+ #sheet.low[data-p=wear] {align-items:center;justify-content:flex-start}
+ #sheet.low[data-p=wear]>div {width:50%;max-height:99%;height:99%;border-radius:20px}
+}
+
+
+@media (orientation:landscape) and (max-height:480px){
+ #sheet.low[data-p=wear]>div {display:flex;flex-direction:column;width:max(50%,286px)}
+ #sheet.low[data-p=wear] footer {display:flex;padding:3px;justify-content:center}
+ #sheet.low[data-p=wear] footer .x {width:58%}
+ #sheet.low[data-p=wear] main {padding-inline:6px}
+ #sheet.low[data-p=wear] .slots button {font-size:12px;min-height:48px;height:52px}
+ #sheet.low[data-p=wear] .tile {font-size:14px;overflow-wrap:anywhere}
+ #sheet.low[data-p=wear] .tile button {padding-inline:4px;font-size:15px}
+}
+@media(max-width:360px){body.bigger #dayBtn b span{font-size:15.5px}}
+
+@media(max-width:899px){
+ #sheet.low[data-p=shelf]:has([data-see][aria-pressed=true]) > div {max-height:52%}
 }

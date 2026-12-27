@@ -608,7 +608,7 @@
     }
     // faces: who is where today
     const head = (id, x, z, r, col) => {
-      const point = points?.get(id), cx = point ? point[0]*w : X(x), cy = point ? point[1]*h : Y(z),
+      const point = points?.get(id), cx = Math.max(r+2,Math.min(w-r-2,point ? point[0]*w : X(x))), cy = Math.max(r+2,Math.min(h-r-2,point ? point[1]*h : Y(z))),
         M = g.getTransform(),
         face = (pic, late) => {
           g.save();

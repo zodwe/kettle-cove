@@ -688,7 +688,7 @@ const Plants = (() => {
   };
 
   /* ---------- materials ---------- */
-  const extra = { uBare: { value: 0 }, uYou: { value: new THREE.Vector2(0, 999) }, uPortrait: { value: new THREE.Vector4() }, uTall: { value: 1 }, uCool: { value: new THREE.Color(1, 1, 1) } };
+  const extra = { uTreeEye:{value:new THREE.Vector4()}, uBare: { value: 0 }, uYou: { value: new THREE.Vector2(0, 999) }, uPortrait: { value: new THREE.Vector4() }, uTall: { value: 1 }, uCool: { value: new THREE.Color(1, 1, 1) } };
   // one gust rolls over the whole cove, so grass, bushes and crowns answer each other
   const HEAD = 'varying vec3 vWN,vWP;\n'; // the end of what patch() declares
   const GUST = 'float gust(vec2 p){return .5+.5*sin(uTime*.8-p.x*.16-p.y*.1+sin(uTime*.23+p.y*.07)*1.6);}\n';
@@ -712,7 +712,7 @@ const Plants = (() => {
         Object.assign(s.uniforms, extra);
         s.vertexShader =
           s.vertexShader
-            .replace(HEAD, HEAD + 'uniform float uBare;uniform vec2 uYou;uniform vec3 uCool;attribute vec3 aK;\n' + GUST + (o.herb ? PORTRAIT : ''))
+            .replace(HEAD, HEAD + 'uniform vec4 uTreeEye;uniform float uBare;uniform vec2 uYou;uniform vec3 uCool;attribute vec3 aK;\n' + GUST + (o.herb ? PORTRAIT : ''))
             .replace('#include <color_vertex>', o.herb ? 'vColor=color;' : 'vColor=color*mix(vec3(1.),instanceColor*mix(uCool,vec3(1.),smoothstep(.55,1.05,color.g)),aK.x);')
             .replace('#include <uv_vertex>', '#include <uv_vertex>\n' + (o.herb ? 'vMapUv.x+=instanceColor.r*aK.x;' : ''))
             .replace(
@@ -727,7 +727,18 @@ const Plants = (() => {
                   : `float hh=max(0.,position.y-.5);
       vec3 off=vec3(sin(uTime*.9+at.x*.5)*.4+gu*1.3,0.,cos(uTime*.7+at.z*.6)*.5)*.014*hh*hh*.6;
       off+=vec3(sin(uTime*2.3+position.x*3.+position.z*2.+at.x),sin(uTime*2.9+position.x*2.6-position.z*3.+at.z)*.8,cos(uTime*2.1+position.z*3.4))*.028*aK.z*(.45+gu);
-      transformed+=off*mat3(instanceMatrix)/dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz);`),
+      transformed+=off*mat3(instanceMatrix)/dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz);
+      // A tree is one instance. Ease it down as a whole along the sightline.
+      if(uTreeEye.w > -99.){
+        vec2 ray=uTreeEye.xz-uYou; float len=max(.01,length(ray));ray/=len;
+        vec2 diff=at.xz-uYou;float along=dot(diff,ray);
+        float side=abs(dot(diff,vec2(ray.y,-ray.x)));
+        float scale=length(instanceMatrix[0].xyz);
+        float cover=smoothstep(-.45,.4,along)*(1.-smoothstep(len,len+1.,along))*
+          (1.-smoothstep(1.08*scale,2.04*scale,side))*
+          smoothstep(-.3,1.,at.y+5.4*scale-mix(uTreeEye.w,uTreeEye.y,along/len));
+        transformed*=1.-cover;
+      }`),
             );
         // snow lies on the round top of the whole crown; the leaves only fray its edge
         s.fragmentShader = s.fragmentShader.replace(/diffuseColor\.rgb=mix\(diffuseColor\.rgb,vec3\(\.93,\.96,1\.\),uSnow\*smoothstep\(\.45,\.72,normalize\(vWN\)\.y\+uFresh\*\.16\)\);/, 'float lf=sampledDiffuseColor.g-.72; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.96,1.)*(1.+lf*.22),uSnow*smoothstep(.12,.5,normalize(vWN).y+uFresh*.2+lf*.8));');
@@ -1363,6 +1374,18 @@ gl_FragColor=vec4(vC*(.9+.12*s)*dim*(1.-.22*smoothstep(.05,.02,abs(p.y))*(1.-max
       for (const b of leafy) b.lean(o, ax, az);
     };
     W.crown = (o) => KINDS[o.k].blobs; // the round shapes its leaves grow on
+    W.treeSight = (cam,y) => extra.uTreeEye.value.set(cam.x,cam.y,cam.z,y ?? -100);
+    // Keep the harvest attached to its tree throughout the sightline transition.
+    W.crownScale = t => {
+      const c = extra.uTreeEye.value, p = extra.uYou.value;
+      if(c.w < -99) return 1;
+      const x=c.x-p.x, z=c.z-p.y, len=Math.max(.01, Math.hypot(x,z));
+      const dx=t.x-p.x, dz=t.z-p.y, along=(dx*x+dz*z)/len;
+      const side=Math.abs(dx*z-dz*x)/len;
+      return 1-smooth(-.45,.4,along)*(1-smooth(len,len+1,along))*
+        (1-smooth(1.08*t.s,2.04*t.s,side))*
+        smooth(-.3,1,t.y+5.4*t.s-c.w-(c.y-c.w)*along/len);
+    };
     W.you = (x, z, eye, group) => {
       extra.uYou.value.set(x, z);
       const p = extra.uPortrait.value;

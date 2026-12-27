@@ -84,6 +84,7 @@ const Bubbles = {
   tick(dt) {
     let gone = 0;
     for (const b of this.list) {
+      if (b.waiting && (b.delay = (b.delay || 0) + dt) < 4) continue;
       b.t += dt;
       if (b.asleep && b.body.act !== 'sleep') (b.asleep = 0), (b.len = Math.min(b.len, b.t + 0.22)); // awake again: no more Zs
       if (b.t > b.len - 0.22) b.i.classList.add('out');
@@ -120,12 +121,13 @@ const Bubbles = {
       this.wait = 40;
       this.high = this.roof?.offsetHeight || 0;
     }
-    const roof = this.high;
+    const roof = this.high, captions = [];
     for (const b of this.list) {
       const o = b.body,
         q = this.top(o, b.kind),
         [x, y, f] = World.project(q.x, q.y, q.z);
       const on = !(hideSleep && b.kind === 'doze') && f !== false && !(o.L && o.R?.g.visible === false) && x > -40 && x < World.w + 40 && y > roof + 44 && y < World.h + 40;
+      b.waiting = false;
       if (b.on !== on) (b.on = on), (b.e.style.visibility = on ? '' : 'hidden');
       if (!on) continue;
       b.w ||= b.i.offsetWidth / 2 + 8;
@@ -135,7 +137,24 @@ const Bubbles = {
       const lift = words ? (words.h ||= words.i.offsetHeight + 4) : 0;
       // On the first shift the receipt travels with the departing guest.
       // Keep its lower edge above the cafe menu and the closing button.
-      const ty = (y - lift).toFixed(1) + 'px';
+      let bottom = y - lift;
+      if (b.kind === 'say') {
+        const height = b.h ||= b.i.offsetHeight + 4;
+        // Stack short replies. If the HUD is in the way, let the first speaker finish.
+        for (const r of captions) {
+          if (Math.abs(px-r.x) < b.w+r.w && bottom > r.top-10 && bottom-height < r.bottom+10)
+            bottom = r.top-10;
+        }
+        if (bottom-height < roof && bottom < y) {
+          b.waiting = true;
+          b.on = false;
+          b.e.style.visibility = 'hidden';
+          continue;
+        }
+        captions.push({x:px,w:b.w,top:bottom-height,bottom});
+        captions.sort((a,b)=>b.bottom-a.bottom);
+      }
+      const ty = bottom.toFixed(1) + 'px';
       const at = 'translate(' + px.toFixed(1) + 'px,' + (b.kind === 'paid' ? 'min(' + ty + ',calc(100vh - 84px - var(--sb)))' : ty) + ')';
       if (b.at !== at) b.e.style.transform = b.at = at;
       if (b.kind !== 'say') continue;
