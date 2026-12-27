@@ -200,14 +200,16 @@ const Together = (() => {
   }
 
   // somebody gets up
-  function part(c, all) {
+  function part(c, all, dt) {
     const q = MOVED[Room.SEAT[c.tb]?.t];
     if (!q || q.c !== c) return false;
     if (q.spin || q.turn) q.spin = 0;
     if (q.to) {
       // home again, as soon as nobody is in the way
       const s = Room.SEAT[c.tb];
-      if ((q.wait = (q.wait || 0) + 1 / 60) < 3 && !clear(around(s, -q.dx, -q.dz), all, [c.b])) return true;
+      // Measure the wait in active service time, including on a slower phone.
+      q.wait = (q.wait || 0) + dt;
+      if (q.wait < 3 - 1e-6 && !clear(around(s, -q.dx, -q.dz), all, [c.b])) return true;
       Object.assign(q, { from: q.k, to: 0, u: 0 });
       layout();
       c.b.gaze = 0;

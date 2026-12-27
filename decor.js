@@ -749,9 +749,11 @@ const Decor = (() => {
     still = matchMedia('(prefers-reduced-motion:reduce)').matches;
   // A required fixture, deliberately absent from the shop and inventory.
   BY.wastebin = { id: 'wastebin', name: 'Bin', on: 'floor', w: 0.62, d: 0.62 };
+  // Some models are registered later, e.g. by bigdecor.js.
+  for (const d of DECOR) if (d.copyOf) MAKE[d.id] = (...args) => MAKE[d.copyOf](...args);
   // the moving bits of a piece, as children of g
   function alive(id, g, list) {
-    for (const v of LIVE[id] || []) {
+    for (const v of LIVE[BY[id]?.copyOf || id] || []) {
       const k = new Kit(),
         o = v.object ? v.object() : (v.make(k), k.mesh('dry', false));
       v.tick(o, 1);
@@ -812,5 +814,6 @@ const Decor = (() => {
       h = b.max.y;
     return { o, look: [h / 2, h * 0.35 + 0.35, Math.max(h, (b.max.x - b.min.x) * 0.95) * 2.85 * (d.back || 1)] };
   }
-  return { MAKE, LIVE, BY, THIRSTY, wilt, alive, model, pic, tools: { dot, ball, flat, ring, lie, pts, star, pot, frond, legs, books, flower, fish } };
+  const shopName = (d, season) => d.id === 'tree' && season === 1 ? 'Christmas tree' : d.name;
+  return { MAKE, LIVE, BY, shopName, THIRSTY, wilt, alive, model, pic, tools: { dot, ball, flat, ring, lie, pts, star, pot, frond, legs, books, flower, fish } };
 })();

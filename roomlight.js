@@ -322,6 +322,7 @@ const RoomLight = (() => {
     papermoon: [0, -0.05, 0.25, 1.9, 0.7, 1.1, 0],
     kettle: [0, 0.4, 0.4, 1.8, 0.7, 0.9, 0.12],
   };
+  for (const d of DECOR) if (d.copyOf && SHINE[d.copyOf]) SHINE[d.id] = SHINE[d.copyOf];
   // L: pieces { id, x, z, r, y: how high it hangs }
   const shining = (L) =>
     L.filter((p) => SHINE[p.id]).map((p) => {

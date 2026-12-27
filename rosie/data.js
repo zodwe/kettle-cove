@@ -981,7 +981,7 @@ const DECOR = [
   { id: 'lifering', name: 'Lifebuoy', lv: 13, cost: { coins: 2300 }, charm: 0.01, on: 'wall', w: 0.9, d: 0.2, low: 0.45, top: 0.45 },
   { id: 'bookcase', name: 'Bookcase', lv: 6, cost: { coins: 320 }, charm: 0.01, on: 'floor', w: 1.4, d: 0.5 },
   { id: 'monstera', name: 'Giant leaf plant', lv: 5, cost: { coins: 210 }, charm: 0.01, on: 'floor', w: 1, d: 1 },
-  { id: 'tree', name: 'Season tree', lv: 10, cost: { coins: 1350 }, charm: 0.01, on: 'floor', w: 1, d: 1 },
+  { id: 'tree', name: 'Seasonal tree', lv: 10, cost: { coins: 1350 }, charm: 0.01, on: 'floor', w: 1, d: 1 },
   { id: 'rugcat', name: 'Cat rug', lv: 16, cost: { coins: 4800 }, charm: 0.01, on: 'rug', w: 1.9, d: 1.7 },
   { id: 'mirror', name: 'Sun mirror', lv: 17, cost: { coins: 6000 }, charm: 0.01, on: 'wall', w: 0.95, d: 0.2, low: 0.47, top: 0.47 },
   { id: 'bigclock', name: 'Grandfather clock', lv: 12, cost: { coins: 2200 }, charm: 0.01, on: 'floor', w: 0.65, d: 0.45 },
@@ -1074,6 +1074,14 @@ const DECOR = [
     ['keepcastle', 'Tiny sandcastle', 3, 65, 'shelf', .36, .23],
   ].map(([id, name, lv, coins, on, w, d, low, top]) => ({ id, name, lv, cost: { coins }, on, w, d, low, top, charm: 0, collection: 'Tidekeep Inn medieval' })),
 ].sort((a, b) => a.lv - b.lv);
+
+// One matching piece at the same price. Keep the old order and saved IDs.
+// 'of' uses the shop's existing single-card rule, so there is never a second unlock.
+for (const id of ['fern', 'monstera', 'ivy', 'lamp', 'sconce', 'armchair', 'sofa']) {
+  const piece = DECOR.find(d => d.id === id);
+  piece.n = 1;
+  DECOR.push({ ...piece, id: id + '2', n: 2, of: id, copyOf: id, cost: { ...piece.cost }, charm: 0 });
+}
 
 // Regulars. `ch` is their story in four small moments: a gesture, a gift picture (moments.js), one clear sentence of 12 words at most, a keepsake sentence.
 const REGULARS = [

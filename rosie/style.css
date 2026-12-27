@@ -3360,6 +3360,97 @@ body:has(#care:not([hidden]) .closePet) :is(#goal, #act, #guide) { visibility: h
     translate: -50% 0;
   }
 }
+#sheet .tile .delivered {
+  display: flex; align-items: center; justify-content: center; padding: 5px 7px;
+  min-height: 44px; color: #115d54; background: #dcf2d0; border-radius: 14px;
+  font-size: 15px; line-height: 1.18;
+}
+/* Furniture is already pictured in the tiles. Keep just one row of pictograms, on the shop tabs. */
+#sheet.low[data-p=shelf]:has(.furnitureCard) > div { max-height: min(89%, max(54%, 530px)); }
+.bigger #sheet.low[data-p=shelf]:has(.furnitureCard) > div { max-height: min(92%, max(66%, 554px)); }
+#sheet[data-p=shelf] .jumps.furnitureJumps {
+  display: flex; gap: 4px; flex-wrap: wrap; align-items: stretch;
+}
+#sheet .jumps.furnitureJumps button {
+  display: flex; align-items: center; justify-content: center; flex: 1 0 auto;
+  min-width: 48px; min-height: 48px; padding: 3px 5px; font-size: 14px;
+}
+#sheet[data-p=shelf] .tile.furnitureCard { gap: 4px; padding: 8px; min-width: 0; }
+#sheet[data-p=shelf] .tile.furnitureCard > canvas { max-width: 94px; max-height: 94px; }
+#sheet[data-p=shelf] .tile.furnitureCard h3 { text-wrap: balance; }
+#sheet[data-p=shelf] .tile.furnitureCard small { line-height: 1.2; }
+#sheet[data-p=shelf] .tile.furnitureCard .lock.on { min-height: 44px; }
+#sheet .furnitureJumps + h3.sec { display: none; }
+#sheet main:has(.furnitureJumps) { gap: 8px; }
+.bigger #sheet .furnitureJumps button { min-width: 42px; min-height: 42px; }
+@media (orientation: landscape) and (max-height: 460px), (max-width: 380px) and (max-height: 585px) {
+  #sheet[data-p=shelf] .tile.furnitureCard > canvas { max-width: 68px; max-height: 68px; }
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  #sheet[data-p=shelf] .tiles:has(> .furnitureCard) { grid-template-columns: minmax(0,1fr); gap: 7px; }
+  #sheet[data-p=shelf] .tile.furnitureCard {
+    display: grid; grid-template-columns: 62px minmax(0,1fr) minmax(84px, 24%);
+    text-align: left; align-items: center; gap: 1px 7px;
+  }
+  #sheet[data-p=shelf] .tile.furnitureCard > :is(h3,small) { grid-column: 2; }
+  #sheet[data-p=shelf] .tile.furnitureCard > canvas { grid-column: 1; grid-row: 1 / span 4; justify-self: center; }
+  #sheet[data-p=shelf] .tile.furnitureCard > :is(.buy,.lock):last-child {
+    grid-column: 3; grid-row: 1 / span 4; margin: 0; padding-inline: 3px; text-align: center;
+  }
+  #sheet[data-p=shelf] .tile.furnitureCard h3 { font-size: 16px; }
+}
+@media (max-width: 380px) and (orientation:portrait) {
+  .bigger #sheet[data-p=shelf] .tiles:has(> .furnitureCard) { grid-template-columns: minmax(0,1fr); gap: 7px; }
+  .bigger #sheet[data-p=shelf] .tile.furnitureCard {
+    display: grid; grid-template-columns: 75px minmax(0,1fr); gap: 3px 5px;
+  }
+  .bigger #sheet[data-p=shelf] .tile.furnitureCard > canvas { grid-column: 1; grid-row: 1 / span 4; }
+  .bigger #sheet[data-p=shelf] .tile.furnitureCard > :is(h3,small) { grid-column: 2; }
+  .bigger #sheet[data-p=shelf] .tile.furnitureCard > :is(.buy,.lock) { grid-column: 1/-1; }
+}
+@media (max-width: 380px) {
+  #sheet[data-p=shelf] .tiles.three:has(.tile > .see) { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  #sheet[data-p=shelf] .tile.furnitureCard { gap: 3px; padding: 6px; }
+  #sheet[data-p=shelf] .tile.furnitureCard > canvas { max-width: 76px; max-height: 76px; }
+  #sheet[data-p=shelf] .tile.furnitureCard h3 { font-size: 16px; }
+  #sheet .jumps.furnitureJumps button { padding-inline: 3px; }
+}
+@media (max-width: 450px) {
+  .bigger #sheet[data-p=shelf] .tiles.three:has(.tile > .see) { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-height: 500px) and (orientation:landscape) {
+  #sheet.low[data-p=shelf]:has(.furnitureCard) > div,
+  .bigger #sheet.low[data-p=shelf]:has(.furnitureCard) > div { max-height: 94%; }
+  #sheet.low[data-p=shelf]:has(.tile > .see) > div { max-height: 82%; }
+  #sheet[data-p=shelf] .tile.furnitureCard { padding: 5px; gap: 3px; }
+  #sheet[data-p=shelf] .tile.furnitureCard > canvas, #sheet[data-p=shelf] .tile:has(> .see) > canvas { max-width: 60px; max-height: 60px; }
+}
+body:has(#sheet[data-p=shelf]:not([hidden])) #hud { visibility: hidden; }
+#sheet[data-p=shelf] header .bag { display: none; }
+#sheet .shopBalance {
+  display: flex; align-items: center; justify-content: center; gap: 5px; align-self: center;
+  color: var(--ink); font-size: 17px; white-space: nowrap; line-height: 1.1;
+}
+#sheet[data-p=shelf] footer:has(.shopBalance) { align-items: center; justify-content: space-evenly; gap: 6px; }
+#sheet[data-p=shelf] footer:has(.shopBalance) > .x { min-width: min(130px, 48%); }
+@media (orientation: landscape) and (max-height: 500px) {
+  #sheet[data-p=shelf] footer:has(.shopBalance) { flex-direction: column; justify-content: center; }
+  #sheet[data-p=shelf] footer:has(.shopBalance) > .x { width: 100%; max-height: 76px; }
+  #sheet .shopBalance { flex-direction: column; font-size: 15px; gap: 2px; }
+}
+/* An open page may use the usual clock area for one brief notice. */
+body:has(#sheet:not([hidden])) #toast {
+  top: calc(var(--st) + 6px);
+  max-width: min(calc(96% - var(--sl) - var(--sr)), 590px);
+  padding: 5px 12px; font-size: 16px; line-height: 1.2;
+}
+body:has(#sheet:not([hidden])):has(#toast.on) #hud { visibility: hidden; }
+body:has(#toast.on) #sheet.roomForNotice { align-items: flex-end; }
+body:has(#toast.on) #sheet.roomForNotice > div { max-height: var(--noticeLimit) !important; }
+@media (orientation: landscape) and (max-height: 460px) {
+  body:has(#sheet:not([hidden])) #toast { top: calc(var(--st) + 3px); padding-block: 2px; min-height: 37px; }
+  body:has(#sheet:not([hidden])) #toast.rankUp > span { display: flex; align-items: center; gap: 10px; }
+}
 #sheet .refilled small { background: #dcf2d0; color: var(--ink); border-radius: 8px; }
 #sheet .loanNote {
   text-align: center;
@@ -6322,7 +6413,7 @@ body:has(#arrange .pieceList:not([hidden])) :is(#tray, #look, #hold, #arrange .e
 #arrange .pieceList div button canvas, #arrange .pieceList div article > canvas { flex: none; }
 #arrange .pieceList div button span small { display: block; font-size: 13px; margin-top: 2px; }
 #arrange .pieceList .cost { display: flex; flex-wrap: wrap; gap: 4px; }
-#arrange .pieceList div button:is([data-preview], [data-piece]) {
+#arrange .pieceList div > button:is([data-preview], [data-piece]) {
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr) max-content;
 }
@@ -6359,6 +6450,10 @@ body:has(#arrange .pieceList:not([hidden])) :is(#tray, #look, #hold, #arrange .e
 }
 #arrange .pieceList footer button { justify-content: center; border-radius: 18px; margin: 3px 0; }
 #arrange .pieceList footer [data-plan=back] { width: 24%; }
+#arrange .pieceList footer button[data-piece]:not(.order) {
+  width: 34%; text-align: center; background: var(--pale);
+}
+#arrange .pieceList footer button.order { text-align: center; }
 #arrange .pieceList footer button.order { background: var(--sea); color: white; flex: 1; }
 #arrange .pieceList .order .cost b { color: white; }
 #arrange .pieceList .order:disabled { background: var(--pale); color: var(--ink); opacity: .9; }

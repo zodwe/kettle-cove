@@ -203,7 +203,10 @@ const Room = (() => {
       const { w, d } = Decor.BY[p.id];
       return p.r % 2 ? [p.x, p.z, d / 2, w / 2] : [p.x, p.z, w / 2, d / 2];
     },
-    meet = (a, b) => Math.abs(a[0] - b[0]) < a[2] + b[2] - 0.04 && Math.abs(a[1] - b[1]) < a[3] + b[3] - 0.04,
+    // Allow exact contact at the existing 4 cm tolerance, including round-off
+    // after snapping or loading decimal coordinates in a different order.
+    edge = 0.04 + 1e-8,
+    meet = (a, b) => Math.abs(a[0] - b[0]) < a[2] + b[2] - edge && Math.abs(a[1] - b[1]) < a[3] + b[3] - edge,
     onWall = (p) => p.id && Decor.BY[p.id].on === 'wall',
     onRug = (p) => p.id && Decor.BY[p.id].on === 'rug',
     // it stands on the floor and is in the way of feet
@@ -269,18 +272,18 @@ const Room = (() => {
   function shapes(p) {
     if (p.id) {
       const f = foot(p);
-      return [[...f, roundPieces.has(p.id) ? Math.min(f[2], f[3]) : 0]];
+      return [[...f, roundPieces.has(Decor.BY[p.id]?.copyOf || p.id) ? Math.min(f[2], f[3]) : 0]];
     }
     const { x, z, r, n = 1 } = p, a = Furnish.PLAN(n),
       top = r % 2 ? [x, z, a.d, a.w] : [x, z, a.w, a.d];
     return [[...top, n === 1 ? a.w : 0.09], ...a.seats.map(({ chair }) => [...offset(x, z, ...chair, r), 0.345, 0.345, 0.345])];
   }
   function crosses(a, b) {
-    const dx = Math.abs(a[0] - b[0]) - a[2] - b[2], dz = Math.abs(a[1] - b[1]) - a[3] - b[3];
+    const dx = Math.abs(a[0] - b[0]) - (a[2] + b[2]), dz = Math.abs(a[1] - b[1]) - (a[3] + b[3]);
     if (dx >= -0.001 || dz >= -0.001) return false;
     const r = (a[4] || 0) + (b[4] || 0);
     // Keep the tolerance on older square-edged pieces and rugs.
-    if (!r) return dx < -0.04 && dz < -0.04;
+    if (!r) return dx < -edge && dz < -edge;
     return Math.max(0, dx + r) ** 2 + Math.max(0, dz + r) ** 2 < (r - 0.001) ** 2;
   }
   const label = (p) => p.id ? Decor.BY[p.id].name : p.n > 1 ? 'table for ' + p.n : 'round table';
@@ -362,7 +365,7 @@ const Room = (() => {
     });
     for (const p of L) if (solidOn(p)) {
       const f = foot(p);
-      if (roundPieces.has(p.id) && f[2] === f[3]) solid.push(f);
+      if (roundPieces.has(Decor.BY[p.id]?.copyOf || p.id) && f[2] === f[3]) solid.push(f);
       else boxes.push(f);
     }
     coarse = !spacing;
