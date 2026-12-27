@@ -292,7 +292,7 @@ const Arrange = (() => {
       const S = G.book(), s = GuestBook.current(S), fresh = GuestBook.ready(S);
       const count = GuestBook.wishes.filter(([id]) => GuestBook.achieved(S,id)).length;
       const mood = '<section class="comfort"><b>Patience +' + s.comfort + 's</b><b>Meals +' + s.atmosphere + '%</b></section>';
-      inner.innerHTML = mood + '<p>Mix styles and surfaces. A guest with a favourite piece may leave an extra tip.</p>' +
+      inner.innerHTML = mood + '<p>Mix styles for better tips. One large feature adds 10% to meals. A different second one adds 5%. Copies count once.</p>' +
         '<h3>Little wishes · ' + count + ' of ' + GuestBook.wishes.length + '</h3>' +
         (trouble ? '<p>Finish your layout to update this page.</p>' : '') +
         [...GuestBook.wishes].sort(([a],[b]) => +GuestBook.achieved(S,a) - GuestBook.achieved(S,b)).map(([id,title,how,,prize]) => {
@@ -331,7 +331,7 @@ const Arrange = (() => {
         });
       drawer.querySelectorAll('nav button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.plan === filter)));
       search.placeholder = shop ? 'Search the shop' : 'Find my furniture';
-      inner.innerHTML = (shop && !term ? '<button class="shopLink" data-plan="town">Visit the décor shop ' + icon('right') + '</button>' : '') +
+      inner.innerHTML = (shop && !term ? '<button class="shopLink" data-plan="town">Wallpaper and floors ' + icon('right') + '</button>' : '') +
         (shown.length ? shown.slice(0, shop ? limit : undefined).map(({ k, name, placed, p }) => {
           const d = Decor.BY[k], info = d ? (placed ? space(d) : GuestBook.describe(S,d) || space(d)) : p.n > 1 ? 'Turn 90°' : 'Turn 45° or 90°';
           const hint = shop ? G.priceTag(d.cost) : placed ? 'Select' : 'Place';
@@ -373,7 +373,7 @@ const Arrange = (() => {
         return;
       }
       if (!k) return;
-      if (k === 'find') browse('all');
+      if (k === 'find') browse('shop');
       else if (k === 'book') browse(k);
       else if (k === 'close') close();
       else if (k === 'town') { close(); if (focus()) G.more(); }
@@ -420,7 +420,7 @@ const Arrange = (() => {
       const e = $('tray');
       if (e.querySelector('.pickTools')) return;
       e.insertAdjacentHTML('afterbegin', '<section class="pickTools" hidden></section><section class="boxTools">' +
-        button('find', 'Find') + button('fold', 'Hide', 'down', true, 'Hide or show the box') + '</section>');
+        button('find', 'Shop', 'find', true, 'Shop and owned furniture') + button('fold', 'Hide', 'down', true, 'Hide or show the box') + '</section>');
       e.classList.add('planning');
       last = lastActions = '';
     }

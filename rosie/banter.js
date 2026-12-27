@@ -338,7 +338,28 @@ const TableTalk = (() => {
     ['I brought a book to read.', 'I’ll be quiet. What’s it about?'],
     ['I hid my snack from the gulls.', 'Do you remember where?'],
   ];
-  let box, turn, reply, speaker, where, measured, serial = 0;
+  let box, turn, reply, speaker, where, measured, serial = 0, pair, shown = false;
+  // Match each seat to its name. Keep the bigger marker with the speaker.
+  const pins = [0,1].map(i => {
+    const pin = document.createElement('i');
+    pin.className = 'talkPin voice' + i;
+    pin.setAttribute('aria-hidden','true');
+    pin.hidden = true;
+    document.getElementById('over').append(pin);
+    return pin;
+  });
+  function locate() {
+    shown = !!(turn > 0 && box && !box.hidden && !box.style.visibility && !document.getElementById('readLine')?.open && !document.hidden);
+    if (!pair && pins[0].hidden && pins[1].hidden) return;
+    pins.forEach((pin,i) => {
+      const c = pair?.[i], b = c?.b;
+      if (!shown || !b || c.gone || c.st === 'leave' || !b.sit || !b.R?.g.visible) return void (pin.hidden = true);
+      const [x,y] = World.project(b.x,b.y + b.R.tall * .76,b.z);
+      pin.hidden = false;
+      pin.classList.toggle('talking',c===speaker);
+      pin.style.transform = `translate(${Math.round(clamp(x + (x>World.w/2?-24:24),14,World.w-14))}px,${Math.round(y)}px)`;
+    });
+  }
   const waiting = [];
   const speakerName = c => {
     const name = c.helperName || GuestBook.themes[c.specialVisit]?.guest || c.reg?.name || KEEPERS.find((k) => k.id === c.who)?.name || c.look.sp || c.who;
@@ -348,25 +369,32 @@ const TableTalk = (() => {
     if (!box) {
       box = document.createElement('div');
       box.id = 'tableTalk';
-      box.setAttribute('role', 'button');
-      box.tabIndex = 0;
-      box.onkeydown = e => { if (!e.repeat && ['Enter', ' '].includes(e.key)) { e.preventDefault(); e.stopPropagation(); advance(); } };
+      box.setAttribute('role', 'status');
       box.setAttribute('aria-atomic', 'true');
       document.getElementById('over').append(box);
     }
     speaker = c;
-    box.onclick = advance;
+    shown = false;
     const who = document.createElement('strong'), words = document.createElement('span');
     who.textContent = caption || speakerName(c);
     words.append(who, document.createTextNode(' ' + text));
-    words.append(Object.assign(document.createElement('small'), { textContent: 'Tap to continue ›' }));
+    if (pair) {
+      who.replaceChildren();
+      for (const i of [0,1]) {
+        const name = document.createElement('b');
+        name.className = 'voice' + i + (pair[i] === c ? ' talking' : '');
+        name.textContent = pair[2+i];
+        if (i) who.append(back ? '  ←  ' : '  →  ');
+        who.append(name);
+      }
+    }
     box.className = back ? 'reply' : '';
     box.replaceChildren(icon(c.helperName ? 'staff' : c.who ? 'folk' : 'diner', c.look, 42), words);
     box.hidden = false;
     box.style.visibility = 'hidden';
     measured = null;
     if (c.b.sit) Sound.voice?.(c.look, text);
-    turn = Math.max(4.4, READ(text) + 0.4);
+    turn = Math.max(5.5, READ(text) + 1.65);
   }
   function start(a, b, lines) {
     let first = speakerName(a), second = speakerName(b);
@@ -377,6 +405,7 @@ const TableTalk = (() => {
       first += side[near ? 0 : 1];
       second += side[near ? 1 : 0];
     }
+    pair = [a, b, first, second];
     show(a, lines[0], false, first);
     reply = [b, lines[1], second];
     Banter.words(a, b, turn);
@@ -399,23 +428,37 @@ const TableTalk = (() => {
     if (!(turn > 0)) return show(c, text, false);
     const queued = waiting.findIndex((a) => a.c === c && !a.greeting);
     if (queued >= 0) waiting.splice(queued, 1);
-    if (greeting || waiting.length < 1) waiting.push({ c, text, greeting });
+    if (waiting.length < 1) waiting.push({ c, text, greeting });
   }
   function helper(b, id, name, text, off) {
     aside({ b, look: id, helperName: name, off }, text);
   }
   function clear() {
     if (box) box.hidden = true;
+    pair = null;
+    shown = false;
+    pins.forEach(pin => pin.hidden = true);
     waiting.length = 0;
     speaker = null;
     reply = where = null;
     turn = serial = 0;
   }
-  function tick(dt) {
+  function tick(dt, guests) {
+    // The table may have turned over while a menu or another notice was open.
+    const here = c => c.helperName ? !!c.b.off === c.off :
+      (!guests || guests.includes(c)) && !c.gone && c.st !== 'leave' && c.b?.R?.g.visible;
+    if (turn > 0 && (!here(speaker) || (pair && pair.slice(0,2).some(c => !here(c) || !c.b.sit)))) {
+      reply = null;
+      advance();
+    }
+    if (turn > 0 && shown) {
+      if (dt >= turn) { advance(); return true; }
+      turn -= dt;
+    }
     if (!(turn > 0)) {
       while (waiting.length) {
         const { c, text, greeting } = waiting.shift();
-        if (!greeting && (c.gone || c.st === 'leave' || (c.helperName && !!c.b.off !== c.off))) continue;
+        if (!here(c)) continue;
         show(c, text, false);
         return true;
       }
@@ -429,12 +472,21 @@ const TableTalk = (() => {
     if (reply) {
       show(reply[0], reply[1], true, reply[2]);
       reply = null;
-    } else box.hidden = true, speaker = null;
+    } else {
+      box.hidden = true;
+      speaker = pair = null;
+      locate();
+    }
     return true;
   }
   // Prefer the beach strip above the kitchen. Use the foot of the room or a free
   // side when dials, messages or a short screen leave too little space.
   function place(tags, large, paused) {
+    if (!(turn > 0)) return;
+    position(tags, large, paused);
+    locate();
+  }
+  function position(tags, large, paused) {
     if (!(turn > 0)) return;
     const w = World.w, h = World.h, toast = document.getElementById('toast').classList.contains('on'),
       tray = !document.getElementById('crave').hidden;

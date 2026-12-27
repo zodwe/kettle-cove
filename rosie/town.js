@@ -80,7 +80,7 @@ const SHOPTALK = {
   truffle: { hi: ['Come in! Who’s the lucky one today?', 'Shake anything you like. Except the snow globes!', 'Think of a friend, then follow your nose!'], sold: ['Oh, they’ll love you for that! I hope!', 'I’ve wrapped it. Now go and see their face!', 'It’s in your arms already. Don’t squash it!'] },
   curtis: { hi: ['Darling, come in! Take a seat.', 'Oh, I have so many ideas for your hair!', 'A trim, or something daring today?'], sold: ['Look at you! You’re gorgeous!', 'That’s my best work this week!', 'Go on, give it a swish!'] },
   penny: { hi: ['Good day! Your coins have been very well behaved.', 'Do come in and wipe your trotters. Feet, I mean!', 'Rested coins grow best. That’s all banking is!'], sold: ['A splendid pig! It suits you.', 'I polished that one myself this morning.', 'It has your name on the bottom. Go on, look!'] },
-  finlo: { hi: ['Welcome in! Yes, it smells of fish.', 'This was my gran’s hut, you know.', 'Selling fish or buying bait?'], sold: ['Thanks, friend! Good luck out there!', 'That’ll help you catch a big one!', 'Thank you kindly! Mind the wet floor.'] },
+  finlo: { hi: ['Welcome in! Yes, it smells of fish.', 'This used to be my dad’s fishing hut.', 'Selling fish or buying bait?'], sold: ['Thanks, friend! Good luck out there!', 'That’ll help you catch a big one!', 'Thank you kindly! Mind the wet floor.'] },
 };
 const HOMES = {
   pell: [11.6, 5.2, -0.4],
@@ -273,7 +273,7 @@ const MOVES = {
   pell: { house: 'post', stands: 1 },
   burl: { house: 'work', lv: 1, far: 10, side: 1.1, you: 2.9, // a willow stands on the left
     line: 'This is the perfect spot for my workshop!', done: 'The workshop is open!' },
-  finlo: { house: 'bait', stands: 1, line: 'My gran’s old fishing hut! I’m home!', done: 'Moved in!' },
+  finlo: { house: 'bait', stands: 1, line: 'My dad’s old fishing hut! I’m home!', done: 'Moved in!' },
   nutmeg: { house: 'cot1', lv: 3, soon: 1, // the first pet comes in your first week
     line: 'There’s room for all my animals here!', done: 'The pet shop is open!' },
   swatch: { house: 'cot2', lv: 3, line: 'I can’t wait to paint this place!', done: 'The paint shop is open!' },

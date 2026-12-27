@@ -3,7 +3,7 @@
 // When the cafe is quiet you can stand at the book and read: every page takes a little off, until the recipe is ready.
 // What is going on is in the save: S.study = { id, at: when it began, ms: how long it takes, cut: what help has taken off, fed: how often it was helped, read: pages read }.
 const Study = (() => {
-  const MINS = [2, 8, 8, 45, 90, 150, 210, 300], // the first is ready before you have closed up, the later ones overnight; with fifty recipes longer ones pile up
+  const MINS = [6, 15, 24, 45, 90, 150, 210, 300], // the first is ready before you have closed up, the later ones overnight; with fifty recipes longer ones pile up
     PAGE = 4, // seconds to read one
     G = 'gloss',
     O = [0, 0, 0],

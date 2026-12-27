@@ -19,6 +19,7 @@ const Rest = (() => {
         return south ? [x + 2.6, y() + 3, z + 7.2] : [x + 3.1, y() + 3.5, z + 6.4];
       },
       get look() {
+        if (kind === 'log') return [x + .88 * Math.sin(ry), y() + 1.12, z + .88 * Math.cos(ry)];
         if (eye) return [x, y() + 1, z];
         return south ? [x, y() + 1, z - 0.6] : [x - 0.5, y() + 1.1, z - 1.6];
       },

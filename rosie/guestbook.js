@@ -77,7 +77,7 @@ const GuestBook = (() => {
   };
   function read(S, list = S.decor) {
     const pieces = [], kinds = new Set(), surfaces = new Set(), styles = new Map();
-    let easy = 0, mood = 0;
+    let easy = 0, mood = 0, features = 0;
     for (const p of list) {
       const d = Decor.BY[p.id];
       if (!valid(d)) continue;
@@ -85,6 +85,7 @@ const GuestBook = (() => {
       pieces.push({ p, ...f });
       if (kinds.has(key)) continue;
       kinds.add(key);
+      if (d.feature) features++;
       surfaces.add(Fittings.tableTop(p) ? 'table' : d.on);
       const n = styles.get(f.theme) || 0;
       styles.set(f.theme, n + 1);
@@ -94,8 +95,10 @@ const GuestBook = (() => {
     const set = +(S.cset !== 'pine') + +(S.tset !== 'pine') + +(S.cloth !== 'none'),
       finish = +(S.wall !== 'cream') + +(S.floor !== 'oak');
     const comfort = Math.min(8, 2 * Math.min(3, easy) + set + +(pieces.length > 0));
-    const atmosphere = Math.min(8, mood + +(surfaces.size > 1) + +(set > 0) + +(finish > 0));
-    return { pieces, kinds, surfaces, styles, comfort, atmosphere };
+    // Two different centrepieces earn the full space premium. Copies are cosmetic.
+    const space = features > 1 ? 15 : features ? 10 : 0;
+    const atmosphere = 2 * Math.min(8, mood + +(surfaces.size > 1) + +(set > 0) + +(finish > 0)) + space;
+    return { pieces, kinds, surfaces, styles, comfort, atmosphere, features, space };
   }
   let previous, room;
   function current(S) {

@@ -48,7 +48,7 @@ const Hair = (() => {
   LINE.full = table([[0, 0.6], [0.7, 0.5], [1.0, 0.1], [1.3, -0.35], [2, -0.6], [3.15, -0.75]]);
   /* the cap. to: which way the hair runs ([yaw, pitch] of the whorl), n: how many locks go round, deep: how deep the grooves are */
   function cap(k, c, o = {}) {
-    const { line = LINE.short, lift = 0.042, to = [Math.PI, 1.12], n = 17, deep = 0.013, shine = 0.17, bump } = o,
+    const { line = LINE.short, lift = 0.042, to = [Math.PI, 1.12], n = 17, deep = 0.013, shine = 0.21, bump } = o,
       A = 68,
       B = 13,
       pole = dirOf(...to),
@@ -304,7 +304,7 @@ const Hair = (() => {
           a = Math.abs(wrapA(yaw)),
           pit = Math.asin(clamp(v, -1, 1));
         if ((a < 0.95 && pit < 0.62) || (a < 1.35 && pit < -0.1) || (!bare && pit > 0.45)) continue;
-        curl(k, c, yaw, pit, 0.062 + r() * 0.016, 0.17 + r() * 0.05, r() * 6, i % 2 ? 1 : -1);
+        curl(k, mixc(c, i % 3 ? '#ffd9b0' : '#392433', .08), yaw, pit, 0.062 + r() * 0.016, 0.17 + r() * 0.05, r() * 6, i % 2 ? 1 : -1);
       }
       for (const [y, p, l] of [[-0.62, 0.62, 0.15], [-0.36, 0.7, 0.17], [-0.1, 0.72, 0.16], [0.16, 0.72, 0.17], [0.42, 0.68, 0.16], [0.68, 0.6, 0.15], [-0.86, 0.45, 0.17], [0.9, 0.42, 0.17]]) curl(k, c, y, p, 0.058, l, y * 5, y > 0 ? 1 : -1);
     },
@@ -327,7 +327,8 @@ const Hair = (() => {
           s = 0.088 + r() * 0.03;
         // no curl where the hat sits, or that would come up through it
         if (hat && [0, 0.6, 0.95].some((q) => { const f = hat(p.x, p.y + s * q, p.z); return f && f < Math.hypot(p.x, p.y + s * q, p.z) + s * (1 - q) + 0.01; })) continue;
-        k.add(GEO.sph(8, 6), c, p.toArray(), s, [0, 0, 0], 'lit', 0.2);
+        const curlTone = mixc(c, i % 4 ? '#ffd5a2' : '#301d26', .03 + .075 * u * (i % 3) / 2);
+        k.add(GEO.sph(10, 8), curlTone, p.toArray(), [s, s * 1.06, s], [0, 0, yaw], 'lit', 0.18);
       }
     },
     spiky(k, c, bare) {

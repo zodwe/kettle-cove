@@ -391,6 +391,8 @@ const Bond = (() => {
     const [x, z] = D.c,
       y = World.y(x, z) + 0.95,
       R = Math.max(5.6, 3.9 / (0.933 * a));
+    // Leave the water in view when sharing driftwood.
+    if (D.seat.log) return [D.seat.cam, D.seat.look, [x, y - .9, z]];
     const [cx, cz] = point(D.seat, 0.75 + (still ? 0 : Math.sin(D.t * 0.16) * 0.38), R * 0.94);
     return [[cx, y + R * 0.34, cz], [x, y + 0.16, z], [x, y - 0.9, z]];
   }

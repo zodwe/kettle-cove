@@ -301,6 +301,7 @@ const Service = (() => {
       way = manner(c),
       u = c.t - FLY - ALL,
       r = c.b.R.b;
+    if (f.userData.portion) f.userData.portion.visible = false;
     if (calm) {
       // three bites and it is gone, or three sips
       const n = clamp(Math.floor((u - 0.2) / 0.8), 0, 3);
@@ -341,8 +342,27 @@ const Service = (() => {
     c.left = d.s;
     c.near = k;
     m.scale.setScalar(g);
-    m.position.set(((lips.x - f.position.x) / q) * k + d.x, ((lips.y - f.position.y) / q - 0.12 * g) * k + d.y + 4 * k * (1 - k) * d.up, ((lips.z - f.position.z) / q) * k + d.z);
-    m.rotation.set(d.rx, d.ry, d.rz);
+    // Keep the meal planted. A bite clears the plate before it travels.
+    // Iris and Frog have individually timed tongue contact.
+    if (way === 'iris' || way === 'frog' || way === 'nim') {
+      m.position.set(((lips.x - f.position.x) / q) * k + d.x, ((lips.y - f.position.y) / q - 0.12 * g) * k + d.y + 4 * k * (1 - k) * d.up, ((lips.z - f.position.z) / q) * k + d.z);
+      m.rotation.set(d.rx, d.ry, d.rz);
+    } else if (k > 0 && g > .02 && !d.plate) {
+      let bite = f.userData.portion;
+      if (!bite) {
+        bite = f.userData.portion = m.clone();
+        f.add(bite);
+      }
+      const lift = smooth(0, .24, k), travel = smooth(.16, 1, k),
+        size = Math.min(.36, g * .65) * lift;
+      bite.visible = true;
+      bite.scale.setScalar(size);
+      bite.position.set((lips.x - f.position.x) / q * travel,
+        lerp(.25 * g + .26 * lift, (lips.y - f.position.y) / q - .12 * size, travel)
+          + 4 * travel * (1 - travel) * Math.max(.17, d.up),
+        (lips.z - f.position.z) / q * travel);
+      bite.rotation.set(d.rx, d.ry, d.rz);
+    }
     if (d.tongue > 0.05) {
       const t = tongues.find((t) => !t.visible) || lick();
       v3.set(bx, by + 0.12, bz).sub(lips).multiplyScalar(d.tongue);

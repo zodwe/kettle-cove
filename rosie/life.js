@@ -949,6 +949,42 @@ const Life = (() => {
     if (L.P === PLAN.burl && s.act === 'habit') L.hold = 'plank';
     if (s.act === 'sweep') L.hold = 'detector'; // he looks for things on the way, too
   }
+  // Follow a tangent around a neighbour, then pick up the original path again.
+  // Keep the passing side stable even if the player takes a step towards us.
+  function passPlayer(b, dx, dz, length, stride) {
+    const x = b.x - focus.x, z = b.z - focus.z, d = Math.hypot(x, z);
+    if (d > 2.7 || !E.town || E.portrait || b.mine || length < 0.001 || d < 0.001) {
+      b.passing = 0;
+      return false;
+    }
+    const toward = -(dx * x + dz * z) / length;
+    const side = (dz * x - dx * z) / length;
+    if (toward <= 0 || Math.abs(side) >= 1.12 || (length < toward && Math.hypot(x + dx, z + dz) > 1.12)) {
+      b.passing = 0;
+      return false;
+    }
+    if (Math.hypot(x + dx, z + dz) < 1.02) {
+      // Wait outside an occupied destination, or continue past an intermediate waypoint.
+      if (b.path.length > 1) b.path.shift();
+      else b.mv = 0;
+      return true;
+    }
+    const turn = b.passing || (Math.abs(side) < 0.08 ? (b.L.n % 2 ? 1 : -1) : Math.sign(side));
+    const tangent = Math.min(1, 1.13 / d), inward = Math.sqrt(1 - tangent * tangent);
+    for (const sign of [turn, -turn]) {
+      const ax = (-x * inward - z * tangent * sign) / d, az = (-z * inward + x * tangent * sign) / d;
+      const nx = b.x + ax * stride, nz = b.z + az * stride;
+      if (!Walk.free(nx, nz, 0.31) || Math.abs(World.y(nx, nz) - World.y(b.x, b.z)) > 0.35) continue;
+      b.passing = sign;
+      b.ry = Math.atan2(ax, az);
+      b.x = nx;
+      b.z = nz;
+      b.mv = 1;
+      return true;
+    }
+    b.mv = 0;
+    return true;
+  }
   function step(b, sp) {
     // along the path
     const p = b.path[0];
@@ -958,6 +994,7 @@ const Life = (() => {
       l = Math.hypot(dx, dz),
       m = sp * dt;
     b.mv = 1;
+    if (Math.abs(b.x - focus.x) < 3 && Math.abs(b.z - focus.z) < 3 && passPlayer(b, dx, dz, l, m)) return false;
     if (l > 0.02) b.ry = Math.atan2(dx, dz);
     if (l <= m) {
       b.x = p[0];

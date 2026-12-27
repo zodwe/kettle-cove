@@ -960,6 +960,9 @@ const FITTINGS = [
   ].map(([id, name, lv, coins]) => ({ id, name, lv, cost: { coins }, charm: 0, on: 'rug', mat: 1, w: 1.44, d: 0.76 })),
 ];
 const DECOR = [
+  { id: 'gardenisle', name: 'Wildflower island', lv: 3, cost: { coins: 95 }, charm: 0, on: 'floor', w: 2.24, d: 1.54, feature: true },
+  { id: 'readnook', name: 'Harbour reading nook', lv: 5, cost: { coins: 240 }, charm: 0, on: 'floor', w: 2.36, d: 1.64, feature: true },
+  { id: 'reefbay', name: 'Little reef exhibit', lv: 8, cost: { coins: 540 }, charm: 0, on: 'floor', w: 2.48, d: 1.46, feature: true },
   { id: 'fern', name: 'Potted fern', lv: 2, cost: { coins: 30 }, charm: 0.01, on: 'floor', w: 0.7, d: 0.7 },
   { id: 'seapic', name: 'Little sea picture', lv: 3, cost: { coins: 55 }, charm: 0.01, on: 'wall', w: 0.9, d: 0.2, low: 0.32, top: 0.32 },
   { id: 'bunting', name: 'Paper bunting', lv: 3, cost: { coins: 70 }, charm: 0.01, on: 'wall', w: 1.3, d: 0.2, low: 0.2, top: 0.2 },
@@ -1110,7 +1113,7 @@ const REGULARS = [
     ch: [
       { act: 'wave', pic: 'boot', say: 'My first catch was a boot. I kept it.', memo: 'Finlo keeps that boot by his bed.' },
       { act: 'look', pic: 'fogboat', say: 'I followed a humming sound here, through the fog.', memo: 'Finlo found the cove by following a hum in the fog.' },
-      { act: 'shake', pic: 'lantern', say: 'My gran fished here at night, by lantern.', memo: 'The bait shop used to be his gran’s hut.' },
+      { act: 'shake', pic: 'lantern', say: 'Dad used to hang this lantern outside the hut when he fished at night.', memo: 'Finlo turned his dad’s old fishing hut into the bait shop.' },
       { act: 'cheer', pic: 'map', say: 'I threw the biggest one back. He’s a friend.', memo: 'Finlo has met whoever is sleeping in the bay.' },
     ],
   },
@@ -1322,7 +1325,7 @@ const LEVEL_MAX = 40,
   LEVEL_XP = (l) => Math.round(XP_WAS(l) * SLOW(l)); // from level l to l + 1
 const XP = { serve: 2, perfect: 1, heart: 2, gather: 1 }; // each time; the ones below are a share of the current level
 const XP_PART = { task: 0.015, buy: 0.05, star: 0.06, stage: 0.1, story: 0.06 };
-// Mastery: how often a dish must be served for each star. A star adds 20% to its price and brings a parcel.
+// Mastery: how often a dish must be served for each star. A star adds 20% to its price.
 const STAR_AT = [10, 40, 120, 300, 800],
   STAR_PRICE = 0.2;
 

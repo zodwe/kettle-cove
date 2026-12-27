@@ -26,9 +26,9 @@ const Night = (() => {
       const r = (i / 5) | 0;
       return `<ellipse cx="${20 + (i % 5) * 14 + (r % 2) * 5}" cy="${46 + r * 9}" rx="10" ry="6.500" fill="${i % 3 ? '#ffce54' : '#ffdd7c'}" stroke="#d9922e" stroke-width="2"/>`;
     }).join('') +
-    '</g></g><path d="M17 36q-5 5-5 13v44q0 11 11 11h50q11 0 11-11V49q0-8-5-13z" fill="none" stroke="#1f4657" stroke-width="4"/><path d="M22 52v34" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/><rect x="13" y="24" width="70" height="13" rx="5" fill="#e8856a" stroke="#1f4657" stroke-width="4"/></svg>';
+    '</g></g><path d="M17 36q-5 5-5 13v44q0 11 11 11h50q11 0 11-11V49q0-8-5-13z" fill="none" stroke="#1f4657" stroke-width="4"/><path d="M22 52v34" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/><rect class="lid" x="13" y="24" width="70" height="13" rx="5" fill="#e8856a" stroke="#1f4657" stroke-width="4"/></svg>';
   const purse =
-    '<svg viewBox="0 0 110 100" aria-hidden="true"><path d="M27 38C8 52 4 72 12 84c7 11 79 11 86 0 8-12 4-32-15-46z" fill="#4aa3a8" stroke="#1f4657" stroke-width="4" stroke-linejoin="round"/><path d="M16 70q38 12 78 0" fill="none" stroke="#fff6dc" stroke-width="4" stroke-dasharray="7 7" stroke-linecap="round" opacity=".75"/><path d="M24 40q31-15 62 0" fill="none" stroke="#1f4657" stroke-width="13" stroke-linecap="round"/><path d="M24 40q31-15 62 0" fill="none" stroke="#ffce54" stroke-width="7" stroke-linecap="round"/><circle cx="49" cy="27" r="6.500" fill="#ffce54" stroke="#1f4657" stroke-width="3.500"/><circle cx="62" cy="27" r="6.500" fill="#ffce54" stroke="#1f4657" stroke-width="3.500"/></svg>';
+    '<svg viewBox="0 0 110 100" aria-hidden="true"><path d="M27 38C8 52 4 72 12 84c7 11 79 11 86 0 8-12 4-32-15-46z" fill="#4aa3a8" stroke="#1f4657" stroke-width="4" stroke-linejoin="round"/><path d="M16 70q38 12 78 0" fill="none" stroke="#fff6dc" stroke-width="4" stroke-dasharray="7 7" stroke-linecap="round" opacity=".75"/><path d="M24 40q31-15 62 0" fill="none" stroke="#1f4657" stroke-width="13" stroke-linecap="round"/><path d="M24 40q31-15 62 0" fill="none" stroke="#ffce54" stroke-width="7" stroke-linecap="round"/><ellipse class="opening" cx="55" cy="32" rx="29" ry="10" fill="#253d48" stroke="#ffcf63" stroke-width="4"/><circle cx="49" cy="27" r="6.500" fill="#ffce54" stroke="#1f4657" stroke-width="3.500"/><circle cx="62" cy="27" r="6.500" fill="#ffce54" stroke="#1f4657" stroke-width="3.500"/></svg>';
 
   /* ---------- the player, lying down ---------- */
   // k: 0 standing, 1 flat on the back; the feet stay at x, z; yaw: the way you face while you stand up
@@ -220,8 +220,8 @@ const Night = (() => {
     const { sum } = on,
       e = $('night');
     e.innerHTML = `<div class="pay"><h2>${G.esc(sum.title)}</h2>
-      <div class="till"><div class="jar">${jar}<b>0</b><small>Café till</small></div><div class="purse">${purse}<b>${G.num(sum.had)}</b><small>Your purse</small></div></div>
-      <p class="settled"><b>+${G.num(sum.net)} Cove Coins</b> after wages${sum.covered ? `<small>The cove covered ${G.num(sum.covered)} in wages. Nothing owed.</small>` : ''}${sum.credited ? `<small>${G.num(sum.credited)} already credited today.</small>` : ''}</p><div class="line">${sum.served ? `<span><i data-i="icon:tray:28"></i>${sum.served} served</span>` : '<span><i data-i="icon:moon:28"></i>A quiet day</span>'}${sum.best ? '<span class="best"><i data-i="icon:star:28"></i>Best day yet!</span>' : ''}${sum.mess ? `<span><i data-i="icon:broom:28"></i>Mess cost you ${G.num(sum.mess)}</span>` : ''}${sum.tips ? `<span><i data-i="icon:heart:28"></i>Tips ${G.num(sum.tips.all)}${sum.tips.you < sum.tips.all ? `, yours ${G.num(sum.tips.you)}` : ''}</span>` : ''}${sum.crew.map((c) => `<span class="wage" data-n="${c.n}"><i data-i="staff:${c.id}:40"></i>${c.name ? c.name + ' ' : ''}−${G.num(c.n)}${c.tip ? `<small>+${G.num(c.tip)} tips</small>` : ''}</span>`).join('')}${sum.got.map(([pic, n]) => `<span><i data-i="${pic}:28"></i>+${n}</span>`).join('')}</div>
+      <div class="till"><div class="jar">${jar}<b>0</b><small>To deposit</small></div><div class="purse">${purse}<b>${G.num(sum.had)}</b><small>Your purse</small></div></div>
+      <p class="settled"><small>Till ${G.num(sum.till)} · Wages ${G.num(sum.wages)}</small><b>+${G.num(sum.net)} Cove Coins</b> after wages${sum.covered ? `<small>The cove covered ${G.num(sum.covered)} in wages. Nothing owed.</small>` : ''}${sum.credited ? `<small>${G.num(sum.credited)} already credited today.</small>` : ''}</p><div class="line">${sum.served ? `<span><i data-i="icon:tray:28"></i>${sum.served} served</span>` : '<span><i data-i="icon:moon:28"></i>A quiet day</span>'}${sum.best ? '<span class="best"><i data-i="icon:star:28"></i>Best day yet!</span>' : ''}${sum.mess ? `<span><i data-i="icon:broom:28"></i>Mess cost you ${G.num(sum.mess)}</span>` : ''}${sum.tips ? `<span><i data-i="icon:heart:28"></i>Tips ${G.num(sum.tips.all)}${sum.tips.you < sum.tips.all ? `, yours ${G.num(sum.tips.you)}` : ''}</span>` : ''}${sum.crew.map((c) => `<span class="wage" data-n="${c.n}"><i data-i="staff:${c.id}:40"></i>${c.name ? c.name + ' ' : ''}−${G.num(c.n)}${c.tip ? `<small>+${G.num(c.tip)} tips</small>` : ''}</span>`).join('')}${sum.got.map(([pic, n]) => `<span><i data-i="${pic}:28"></i>+${n}</span>`).join('')}</div>
       ${sum.pals.length ? `<div class="pals">${sum.pals.map((p) => `<div class="${p.n < 0 ? 'sad' : ''}"><i data-i="folk:${p.id}:52"></i><b>${G.esc(p.name)}</b>${heart(p.from)}<em>${p.n > 0 ? '+' : '−'}${Math.abs(p.n)} ♥</em></div>`).join('')}${sum.more ? `<p>and ${sum.more} more</p>` : ''}</div>` : ''}
       ${sum.story ? '' : soon(sum.soon)}<button class="go">${sum.story ? 'A bedtime story' : 'Good morning'}</button>${G.code() ? '<button class="plain" data-code>Copy my save code</button>' : ''}</div>`;
     G.icons(e);
@@ -248,7 +248,7 @@ const Night = (() => {
     on.heap = e.querySelector('.heap');
     on.rows = [...e.querySelectorAll('.pals > div')];
     on.chips = [...e.querySelectorAll('.line > span')];
-    on.n = sum.till ? clamp(Math.round(5 + Math.log2(sum.till) * 1.8), 6, 26) : 0; // so many coins fly
+    on.n = sum.net ? Math.min(sum.net, clamp(Math.round(5 + Math.log2(sum.net) * 1.8), 6, 26)) : 0; // so many coins fly
     on.out = on.back = on.told = on.chip = 0;
     on.go = 0.9;
     fill();
@@ -271,8 +271,11 @@ const Night = (() => {
     const { sum, n } = on,
       home = n ? on.back / n : 1;
     // Count only the net deposit into the purse.
-    on.heap.style.transform = `translateY(${(1 - (n ? home : 0) * clamp(0.3 + n / 30, 0, 1)) * 74}px)`;
-    on.jar.querySelector('b').textContent = G.num(Math.round(sum.till * home));
+    const sent = n ? on.out / n : 1;
+    on.heap.setAttribute('transform', `translate(0 ${74 * sent})`);
+    on.jar.querySelector('b').textContent = G.num(sum.net - Math.round(sum.net * sent));
+    on.jar.classList.toggle('pour', !!n && on.back < n);
+    on.purse.classList.toggle('receive', !!n && on.back < n);
     on.purse.querySelector('b').textContent = G.num(sum.had + Math.round(sum.net * home));
   }
   const mid = (e, up) => {
@@ -280,12 +283,14 @@ const Night = (() => {
     return [r.x + r.width / 2, r.y + r.height * up];
   };
   function fly() {
-    const [x2, y2] = mid(on.jar, 0.25),
-      [x, y] = [x2 + (on.out % 2 ? -1 : 1) * (30 + Math.random() * 30), y2 - 60],
+    const [a, y] = mid(on.jar, 0.34),
+      [x2, y2] = mid(on.purse, 0.33),
+      x = a + 14 + Math.random() * 9,
       e = document.createElement('i');
     e.className = 'coin';
+    e.style.transform = `translate(${x}px,${y}px)`;
     $('night').append(e);
-    coins.push({ e, t: 0, x: x + (Math.random() - 0.5) * 22, y, x2: x2 + (Math.random() - 0.5) * 16, y2, h: 20 + Math.random() * 24, /* below the heading */ r: Math.random() * 6 });
+    coins.push({ e, t: 0, x, y, x2: x2 + (Math.random() - 0.5) * 12, y2, h: Math.min(34, (x2 - x) * .22, Math.max(8, Math.min(y, y2) - on.jar.closest('.pay').querySelector('h2').getBoundingClientRect().bottom - 21)) + Math.random() * 4, r: Math.random() * 6 });
     on.out++;
     fill();
   }
@@ -328,9 +333,11 @@ const Night = (() => {
       on.back++;
       fill();
       Sound.play('tink', on.back);
-      on.jar.classList.remove('hop');
-      void on.jar.offsetWidth;
-      on.jar.classList.add('hop');
+      if (on.back % 3 === 1 || on.back === on.n) {
+        on.purse.classList.remove('hop');
+        void on.purse.offsetWidth;
+        on.purse.classList.add('hop');
+      }
     }
     coins = coins.filter((c) => c.t < 1);
     if (on.paid || t < on.go) return;

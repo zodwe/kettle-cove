@@ -491,13 +491,13 @@ const Pics = {
     else if (kind === 'gem') ({ o, look } = Treasure.pic(id));
     else if (kind === 'me' || kind === 'look' || kind === 'tail') {
       // one more way for you to look, in the mirror
-      o = FOLK3.you({ hat: null, me: id });
+      o = FOLK3.you({ hat: null, face: null, back: null, me: id });
       animate(o, 2.2, {});
       o = o.g;
       o.rotation.y = /pony|bun/.test(id) ? -0.75 : -0.35;
       if (kind === 'look') o.rotation.y = -0.12;
       if (kind === 'tail') o.rotation.y = 2.35;
-      look = kind === 'tail' ? [0.62, -0.1, 3.4] : kind === 'look' ? [1.3, 0.05, 2.2] : /long|braid/.test(id) ? [1.13, 0.2, 4.1] : [1.27, 0.25, 3.7];
+      look = kind === 'tail' ? [0.57, -0.12, 3.9] : kind === 'look' ? [1.22, 0.05, 2.2] : /rabbit|cloud|bun|spiky/.test(id) ? [1.42, 0.12, 4.65] : /long|braid/.test(id) ? [1.13, 0.2, 4.1] : [1.27, 0.25, 3.7];
     } else if (kind === 'food') {
       // every dish seen from the same side and as big as the picture allows: the four edges of its shape, seen from 30 degrees above
       o = food3(id);

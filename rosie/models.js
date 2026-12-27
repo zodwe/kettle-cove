@@ -1100,8 +1100,8 @@ const FOLK3 = {
         },
         far = A && !Wear.LOOSE.includes(A) ? Wear.shell(A, hatOn) : null;
       if (me.ears === 'none') for (const s of [-1, 1]) h.s(sk, [s * 0.465, -0.05, 0], [0.06, 0.09, 0.055]);
-      else Me.wild(D, me.ears, hair, dark, Wear.seat(A, far));
-      if (me.tail !== 'none') Me.tail(D, me.tail, hair, dark, back);
+      else Me.wild(D, me.ears, me.fur, me.style, Wear.seat(A, far), A);
+      if (me.tail !== 'none') Me.tail(D, me.tail, me.plume, Me.read(who).plume >= 0, back, long);
       Me.hair(h, me.style, hair, dark, A, far); // mirror.js
       faceOn(D, H, { yaw: 0.4, pit: 0.0, r: 1.04, eye: { type: me.eyeType, iris: me.eyes, skin: sk, lash: me.marks.includes('l') }, blush: me.blush, brow: me.brow, browUp: 0.37, my: -0.36, mw: 1 });
       h.add(GEO.sph(7, 5), me.nose, [0, -0.07, 0.435], [0.032, 0.025, 0.026], [0, 0, 0], 'lit', 0);

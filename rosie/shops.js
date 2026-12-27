@@ -980,7 +980,7 @@ const Shops = (() => {
         for (const x of [-0.45, 0.75]) lamp(k, x, 2.75, 1.75, GREEN, 0.2);
       },
     },
-    // Finlo's: his gran's old hut, tarred planks, ropes, and jars that glow
+    // Finlo's: his dad's old hut, tarred planks, ropes, and jars that glow
     bait: {
       who: 'finlo',
       wall: { a: '#6fa3a8', b: '#639aa0', wood: '#3f6f7a' },

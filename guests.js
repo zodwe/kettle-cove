@@ -39,7 +39,7 @@ const GUESTS = {
   },
   finlo: {
     hour: 0.22,
-    hint: ['My gran fished here once. Her old hut’s still standing!'],
+    hint: ['My dad used to fish here. His old hut’s still standing!'],
     tales: [
       ['Something huge keeps stealing my best bait!', 'that bait thief', 'It was a crab the size of a biscuit. Very clever crab.'],
       ['I’m building a raft out of old barrels.', 'your barrel raft', 'It went round in circles until supper. Best day ever!'],

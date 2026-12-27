@@ -63,7 +63,7 @@ const TREASURES = [
   { id: 't-chart', s: 'day', name: 'Star chart', how: 'Find every star picture' },
   { id: 't-oom', s: 'day', name: 'Little Oom', how: 'Stay a year' },
 
-  { id: 't-coin', s: 'cafe', name: 'First coin', how: 'Serve 10 plates', at: (S) => S.served / 10 },
+  { id: 't-coin', s: 'cafe', name: 'First coin', how: 'Earn your first Cove Coin at the café', at: (S) => Number(S.best > 0 || S.till > 0) },
   { id: 't-pan', s: 'cafe', name: 'Golden pan', how: '50 perfect plates', at: (S) => S.perfect / 50 },
   { id: 't-tower', s: 'cafe', name: 'Cup tower', how: 'Serve 250 plates', at: (S) => S.served / 250 },
   { id: 't-cake', s: 'cafe', name: 'Glass cake', how: 'A dish with 5 stars', at: (S, G) => G.best / 5 },
