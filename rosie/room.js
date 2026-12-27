@@ -1333,7 +1333,7 @@ const Room = (() => {
     if (World.indoors && all?.visible) for (const [m, tick] of live) tick(m, t);
   }
   const api = {
-    OX, SIZES, get PLACES() { return SPOTS[base.size]; }, WERE, COUNTER, BENCH, BACK, SLOTS, menu: Counters.menu, RING, PASS, CHEF, TB, HOME, H,
+    OX, SIZES, get boardAt(){return [OX+BOARD()[0],BOARD()[1],BOARD()[2]-BACK]}, get PLACES() { return SPOTS[base.size]; }, WERE, COUNTER, BENCH, BACK, SLOTS, menu: Counters.menu, RING, PASS, CHEF, TB, HOME, H,
     here, shut, path, YARDS, leave, outside: (z) => z > D, collide, seat, face, SEAT, holds, spot, squeeze, beside, toTable, toRing, toPass, comeIn, goOut, rest, piano, toPiano, offPiano, build, shell, light,
     servesAt(x, z, margin = 0) {
       const dx = Math.abs(x - OX);

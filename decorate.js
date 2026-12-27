@@ -223,11 +223,11 @@ const Decorate = (() => {
     tray();
   }
   // the next colour
-  function paint() {
+  function paint(colour) {
     const id = G.bar.list[pick],
       L = Object.keys(Kitchen.COLOURS),
       was = G.bar.tint[id] || Kitchen.FIRST[Kitchen.BY[id].kit];
-    G.bar.tint[id] = L[(L.indexOf(was) + 1) % L.length];
+    G.bar.tint[id] = L.includes(colour) ? colour : L[(L.indexOf(was) + 1) % L.length];
     R.kits(G.bar.list, G.bar.tint);
     R.units[pick].pop = 0.4;
     Sound.play('plop');
@@ -432,6 +432,8 @@ const Decorate = (() => {
   // the free place on a shelf closest to where you look
   function shelve(id) {
     const q = Fittings.places(R.parts, R, { id }).sort((a, b) =>
+      (Number(Fittings.tableTop(a))-Number(Fittings.tableTop(b))) ||
+      (Number(a.s==='kitchenRail')-Number(b.s==='kitchenRail')) ||
       (R.home && (+(a.s === 'gems') - +(b.s === 'gems'))) ||
       Math.abs(a.at[0] - pan) - Math.abs(b.at[0] - pan) || b.at[1] - a.at[1])[0];
     if (!q) {
@@ -627,7 +629,7 @@ const Decorate = (() => {
           return settled(p);
         }
         Sound.play('no');
-        if (!cancel) G.toast('It doesn’t fit there', 'decor:' + p.id, 1);
+        if (!cancel) G.toast(Fittings.on(p)?'Find an empty shelf or table.':'Make space for the piece and a path to bed.', 'decor:' + p.id, 1);
       } else Sound.play('close');
       remove(p);
       return keep();
@@ -638,7 +640,7 @@ const Decorate = (() => {
     }
     Object.assign(p, p.id ? at : { x: at.x, z: at.z }); // slides home
     Sound.play('no');
-    if (!cancel) G.toast('It doesn’t fit there', p.id ? 'decor:' + p.id : 'icon:sofa', 1);
+    if (!cancel) G.toast(Fittings.on(p)?'Try a free shelf or table.':'Keep the way to bed and the door clear.', p.id ? 'decor:' + p.id : 'icon:sofa', 1);
     sel = p;
     keep();
   }
@@ -787,6 +789,12 @@ const Decorate = (() => {
     if (press?.id !== e.pointerId) return;
     const q = press;
     press = null;
+    if(plan && !q.rug && !q.get && !q.kit && !q.slid && e.type==='pointerup'){
+      const [x,z]=level(q.x,q.y,.9);
+      if(G.book().own.hearth&&Math.hypot(x+R.w/2-.98,z+R.BACK-.72)<.73)return G.toast('The iron stove stays by the chimney.', 'icon:sofa');
+      if(Math.abs(x)<R.w/2 && z>-R.BACK-.35 && z<.48)return G.toast('The counter stays here. Tap a machine to move or paint it.', 'icon:sofa');
+      if(G.book().own.gram&&Math.hypot(x+R.w/2-.62,z-3.6)<.75)return G.toast('The gramophone stays in this corner.', 'icon:sofa');
+    }
     if (q.rug && !q.slid && e.type === 'pointerup' && R.parts.includes(q.rug)) return (sel = q.rug), Sound.play('tap');
     if (q.kit && e.type === 'pointerup' && (!q.slid || !overTray(e.clientY))) return unstow(q.kit);
     if (q.get && e.type === 'pointerup' && !q.slid && Math.hypot(e.clientX - q.x, e.clientY - q.y) < 12) take(q.get);

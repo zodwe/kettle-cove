@@ -815,15 +815,15 @@
       else delete S.shift[role];
     };
   // what guests leave while you are away: most of it in the first hours, a whole night about as much as a good day at the cafe,
-  // and with night keepers up to three times that (measured with tools/econ.js)
-  const AWAY = 24; // plates in eight hours
-  function awayPay(h) {
+  // keepers help, but active service still has the higher ceiling
+  const AWAY = 14; // base plates in eight real hours
+  function awayPay(h,base=false) {
     const keep = onShift('keep').reduce((n, id) => n + S.staff[id], 0);
     // Begin after the first bedtime payout, just like a fresh launch. A
     // short first shift shouldn't fill the jar faster than serving guests.
     const full = avg() * AWAY;
-    const jar = S.total < 3 && !keep ? Math.min(full, S.best || 0) : full;
-    return Math.round((jar * (1 - Math.exp(-h / 2.5)) * Math.min(3, 1 + 0.35 * keep)) / (1 - Math.exp(-8 / 2.5)));
+    const jar = Math.min(full, Math.max(S.best || 0, S.total >= 3 ? avg()*5 : 0));
+    return Math.round((jar * (1 - Math.exp(-clamp(h,0,8) / 2.5)) * Math.min(1.7, 1 + (base ? 0 : 0.14 * keep))) / (1 - Math.exp(-8 / 2.5)));
   }
   function earn(n) {
     n = Math.round(n);
@@ -858,6 +858,8 @@
   function pay(cost) {
     const short = parts(cost).find(([k, n]) => have(k) < n);
     if (short) {
+      if (short[0] === 'coins' && S.bank.in >= short[1]-S.coins)
+        return toast('Withdraw '+exact(short[1]-S.coins)+' from your piggy bank first.', 'icon:pig'+S.bank.pig, 1), false;
       Sound.play('no');
       toast(`${exact(short[1] - have(short[0]))} more${short[0] === 'coins' ? ' Cove Coins' : ''}`, `icon:${short[0] === 'coins' ? 'coin' : itemPic(short[0], S.season)}`, 1);
       return false;
@@ -963,11 +965,12 @@
     const was = coveLevel();
     S.xp += n * (1 + bonus('xp'));
     for (let l = was + 1; l <= coveLevel(); l++) {
-      earn(avg() * 6);
+      const reward = Math.round(avg()*6);
+      earn(reward);
       if (phase !== 'open') parcelFor('icon:star', `You reached level ${l}`, 1, l % 10 ? 0 : 1);
       // Don't announce a toaster before the newcomer opens his workshop.
       const u = S.total ? UNLOCKS.filter((x) => x.lv === l && knows(x)) : [];
-      toast(`Level ${l}!${u.length ? ` ${u[0].name}!` : ''}`, u.length ? picOf(u[0]) : 'icon:star');
+      toast(`Level ${l} · +${exact(reward)} coins${u.length ? ` · ${u[0].name}${u.length>1?' +'+(u.length-1):''}` : ''}`, u.length ? picOf(u[0]) : 'icon:star');
       Sound.play('level');
       burst(innerWidth / 2, 90, '#ffd24d', 26);
       const y = Town.you;
@@ -2083,7 +2086,7 @@
   }
   function camera_() {
     if (Fish.on && Fish.free) Fish.leave();
-    if (!canWalk() || bench || Fish.on || Photo.on || phase === 'open') return;
+    if (!canWalk() || Fish.on || Photo.on || phase === 'open') return;
     Sound.play('tap');
     joy = null;
     jobs.length = 0;
@@ -2415,7 +2418,7 @@
   };
   const toHost = () => Town.host && reach(Shops.OX + Shops.theme.owner[0], 2.6, 0.3, () => Town.talk(Town.host), null, [Town.host.x, Town.host.z]);
   const homely = {
-    bed: { word: 'Sleep', pic: 'moon', fn: () => (phase === 'morning' && isNight() && (S.dayIn === DAYS_PER_SEASON - 1 || contestOn()?.mine) ? ((clock = CLOSE * DAY_LEN), dawn(), nightfall()) : phase === 'evening' || (phase === 'morning' && isNight()) ? sleep() : (toast('Not sleepy yet', 'icon:moon'), emote(Town.you, 'question', 1.4))) },
+    bed: { word: 'Sleep', pic: 'moon', fn: () => (phase === 'morning' && isNight() && (S.dayIn === DAYS_PER_SEASON - 1 || contestOn()?.mine) ? ((clock = CLOSE * DAY_LEN), dawn(), nightfall()) : phase === 'evening' || (phase === 'morning' && isNight()) ? sleep() : (toast('You can sleep here from 6:40 pm.', 'icon:moon'), emote(Town.you, 'question', 1.4))) },
     wear: {
       word: 'Wardrobe',
       pic: 'star',
@@ -2440,6 +2443,15 @@
       return;
     }
     if ((!g || ['out', 'pet', 'gems'].includes(g.spot?.id)) && tapPet(px, py)) return; // a pet at the door or in its bed is still a pet
+    if(!g)for(const p of Nest.now.decor){
+      if(p.id!=='htoy'&&p.id!=='htrain')continue;
+      const box=p.id==='htoy',[x,y,on]=World.project(Nest.OX+p.x,box?.5:.18,p.z);
+      if(!on||Math.hypot(px-x,py-y)>(box?29:39))continue;
+      const key=box?'toyAt':'trainAt';
+      if(performance.now()-(Decor[key]??-5000) < (box?1150:3000))return;
+      if(!calm)Decor[key]=performance.now();
+      Sound.play(box?'plop':'bell');emote(Town.you,box?'heart':'note',1.4);return;
+    }
     if (g?.spot.id === 'out') return goOut();
     if (g?.spot.id === 'gems') Sound.play('tap'), toast(KEEP, 'icon:gem', 1);
     if (g) return reach(Nest.OX + g.spot.at[0], g.spot.at[1], 0.25, homely[g.spot.id].fn, null, [Nest.OX + g.spot.x, g.spot.z]);
@@ -2456,9 +2468,10 @@
       piece = place === 0 && FISHSET.find((id) => !S.clothes[id]);
     c.place = place;
     earn(coins);
-    if (!S.gems['t-medal']) later(1.5, () => treasure('t-medal'));
+    if (place !== 0 && !S.gems['t-medal']) later(1.5, () => treasure('t-medal'));
     if (place === 0) {
       S.cups++;
+      if (!S.gems['t-cup']) treasure('t-cup');
       if (piece) S.clothes[piece] = 1;
       else parcelFor('icon:fish', 'You won the fishing contest', 1, 1);
     }
@@ -2559,10 +2572,10 @@
     $('me').hidden = true;
     $('me').innerHTML = '';
     mirOffAt = performance.now();
-    if (!done || !cost) return up();
+    if (!done || m.me === S.me) return up();
     S.me = m.me;
     save();
-    if (calm) return up();
+    if (!cost || calm) return up();
     // snip, snip, snip
     m.turn = Shops.turn = Town.you.ry = 0;
     if (b) gesture(b, 'snip', 2.2);
@@ -2605,7 +2618,7 @@
         return `<div class="faces ${ear ? 'tails' : 'five'}">${list.map(v => `<button data-me="${put(slot,v)}" aria-pressed="${m[slot] === v}" aria-label="${slot}: ${v}"><i data-i="${ear ? 'me' : 'tail'}:${put(slot,v)}:${ear ? 60 : 76}"></i><span>${names[v]}</span></button>`).join('')}</div>` +
           (m[slot] === 'none' ? '' : `<div class="blots fur"><button class="natural" data-me="${put(tone,-1)}" aria-pressed="${m[tone] < 0}">${ear || !['dragon','rabbit','mouse','lemur'].includes(m.tail) ? 'Match hair' : 'Natural'}</button>${dot(Me.COLOUR,tone)}</div>`);
       },
-      tabs = mir.at ? { cut: 'Haircut', dye: 'Colour' } : { hair: 'Hair', skin: 'Skin', eyes: 'Eyes', ears: 'Ears', tail: 'Tail', marks: 'Extras' },
+      tabs = mir.at ? { cut: 'Haircut', dye: 'Colour', skin:'Skin', eyes:'Eyes', ears:'Ears', tail:'Tail', marks:'Extras' } : { hair: 'Hair', skin: 'Skin', eyes: 'Eyes', ears: 'Ears', tail: 'Tail', marks: 'Extras' },
       html = {
         hair: () => `<div class="blots">${dot(Me.COLOUR, 'colour')}</div><div class="faces">${pic(Me.HAIR, 'hair')}</div>`,
         cut: () => `<div class="faces">${pic(Me.HAIR, 'hair')}</div>`,
@@ -2652,7 +2665,7 @@
     e.querySelector('.tabs').innerHTML = Object.entries(tabs)
       .map(([k, n]) => `<button data-tab="${k}" aria-pressed="${k === tab}">${n}</button>`)
       .join('');
-    if (mir.at) (e.querySelector('[data-ok]').innerHTML = cost ? `Pay<i data-i="icon:coin:28"></i>${num(cost)}` : 'Keep mine'), icons(e.querySelector('.row'));
+    if (mir.at) (e.querySelector('[data-ok]').innerHTML = cost ? `Pay<i data-i="icon:coin:28"></i>${num(cost)}` : mir.me !== S.me ? 'Save look' : 'Keep mine'), icons(e.querySelector('.row'));
     const o = e.querySelector('.opts');
     const undo = e.querySelector('[data-undo]');
     if (undo) undo.disabled = !mir.history.length;
@@ -3441,6 +3454,16 @@ let n = 0;
     if (!S.total && S.served === 1) nav();
     S.dawn.n++;
     S.dawn.glad += c.visit;
+    // Small optional bonuses count only dishes actually served today.
+    const tasted = day.tasted ||= [];
+    if (!tasted.includes(c.dish)) tasted.push(c.dish);
+    const varied = tasted.length >= 3 ? Math.max(1, Math.round(base*.06)) : 0;
+    const personal = S.staff && Town.crew.length && (!staff || plate.byYou) ? Math.max(1,Math.round(base*.08)) : 0;
+    if (varied || personal) {
+      day.variety = (day.variety||0)+varied;
+      day.personal = (day.personal||0)+personal;
+      earn(varied+personal);
+    }
     if (perfect) S.dawn.just++;
     if (plate.byYou) {
       S.dawn.streak = perfect ? (S.dawn.streak || 0) + 1 : 0;
@@ -3907,7 +3930,10 @@ let n = 0;
     } else run.blockedFor = 0;
     // the last guest comes when the others have gone, or at closing time
     if (!run.last && !run.closing && f > 0.94 && (f >= 1 || !folk.length) && (spawn(1) || (f >= 1 && !folk.length))) run.last = 1; // with the only table still dirty nobody can come: the evening begins all the same
-    if (run.closing) run.last = 1;
+    if (run.closing && (!run.undoLeft || (run.undoLeft -= dt) <= 0 || f >= 1) && !run.last) {
+      run.last = 1;
+      nav();
+    }
     if (f > LUNCH && !run.lunch) {
       run.lunch = 1;
       Sound.play('bell');
@@ -3915,7 +3941,7 @@ let n = 0;
     if (!last && f < 0.94 && run.next <= 0) {
       const busy = 1 - 0.12 * UPGRADES.filter((u) => u.fast && S.own[u.id]).length - (S.dayIn === DAYS_PER_SEASON - 1 ? 0.2 : 0) - bonus('guests') - (S.gig.hum === S.total ? 0.04 * S.town.stage : 0);
       run.next = !longLine() && spawn()
-        ? (14 / arrivalRate()) * busy * pace(f) * (0.7 + Math.random() * 0.6) + (S.total === 0 && run.n < 4 ? 5 : 0)
+        ? (14 / arrivalRate()) * busy * pace(f) * (0.7 + Math.random() * 0.6) + (S.total === 0 && run.n < 4 ? 1 : 0)
         : 0.5;
     }
     for (const c of folk) {
@@ -3984,7 +4010,7 @@ let n = 0;
           c.st = 'leave';
           b.sit = 0;
           if (c.who) say(b, GUESTS[c.who].gone);
-          else emote(b, 'sad', 1.6);
+          else say(b, 'I’ll try again another day.');
           if (c.reg) blame(c, 2);
           b.path = Shove.leave(c, Room.goOut(c.tb));
         }
@@ -4035,6 +4061,15 @@ let n = 0;
     if (!run.shut) for (const b of Town.crew) S.dawn.crew[b.id] = Math.min(1, (S.dawn.crew[b.id] || 0) + dt / (DAY_LEN * CLOSE));
     crewWork(dt);
     plates(dt);
+    // One pending order per appliance. Recheck both the guest and the job
+    // before handing it to the player, since a chef may already have helped.
+    for (const c of folk) if (c.nextUp) {
+      if (c.st !== 'order' || jobs.some(j=>j.o===c)) c.nextUp = false;
+      else if (!allBusy(c.dish) && jobs.length < 4 && !jobs.some(j=>j.k==='read')) {
+        c.nextUp = false;
+        todo({k:'cook',o:c});
+      }
+    }
     if (run.last && !folk.length) {
       // the last crumbs, unless nobody feels like it
       run.tidy = (run.tidy || 0) + dt;
@@ -4127,7 +4162,7 @@ let n = 0;
     c.sad = 1;
     emote(c.b, 'sad', 4);
     if (c.who) TableTalk.aside(c, rnd(GUESTS[c.who].slow));
-    if (!S.hints.sulk) (S.hints.sulk = 1), toast('Somebody is tired of waiting. Tap them!', 'icon:emo-sad');
+    if (!S.hints.sulk) (S.hints.sulk = 1), toast('A guest could use a little reassurance. Tap them to say hello.', 'icon:emo-sad');
   }
   // you went over and said sorry: they wait a little longer, once
   function soothe(c) {
@@ -4532,7 +4567,9 @@ let n = 0;
         const z = clamp(Room.COUNTER.z - Room.COUNTER.d - 0.08 - Math.max(0.9, tall(b) * 0.66), 0.12, Room.CHEF);
         b.path = Room.path(b.x, b.z, Room.OX + (i - (line.length - 1) / 2) * gap, z);
       });
-      run.marks = marks();
+      // A second opening can earn missing stars without losing earlier ones.
+      run.marks = marks().map((v,i)=>v || !!S.dawn.keptStars?.[i]);
+      S.dawn.keptStars = run.marks.slice();
       Curtain.start(run.marks, S.total, gap * (line.length - 1), calm, icons);
       if (Curtain.on.stand) {
         const y = Town.you;
@@ -4886,6 +4923,7 @@ let n = 0;
     return `<div class="rosterPay">
         ${day ? price('Full day', day) : ''}
         ${due ? price(keep ? 'If you finish now' : 'Wages so far', due) : ''}
+        ${keep ? '<small>Night keeper · '+(awayPay(8)>awayPay(8,true)?'up to '+exact(awayPay(8)-awayPay(8,true))+' extra Cove Coins in 8 real hours.':'earn more in the jar after your first shift.')+'</small>' : ''}
         ${former && due ? '<small>Includes earlier shifts today.</small>' : ''}
       </div>
       ${roles ? `<div class="tips team"><b>On shift</b>${roles}</div>` : ''}
@@ -4933,6 +4971,9 @@ let n = 0;
       if (fed > d.cooked) row('Just right · cooks', `${d.just - d.mine} of ${fed - d.cooked}`);
     }
     if (fed && Number.isInteger(d.byHand)) row('Served by you', `${d.byHand || 0} of ${fed}`);
+    if (d.lost) row('Left before their meal', amount(d.lost));
+    if (d.variety) row('Menu variety bonus', '+'+amount(d.variety));
+    if (d.personal) row('Personal service bonus', '+'+amount(d.personal));
     if (S.bestHand && d.byHand === S.bestHand) row('Personal best · served by you', amount(S.bestHand));
     if (S.bestStreak) row('Best “Just right” streak', amount(S.bestStreak));
     const tips = d.tips?.you || 0, clean = d.cleanBonus || 0;
@@ -4946,7 +4987,7 @@ let n = 0;
     if (S.best > 0) row('Previous best', amount(S.best));
     if (due) row('Wages at bedtime', amount(due));
     if (d.mess > 0) rows.push(`<p>Guests left ${amount(d.mess)} fewer ${d.mess === 1 ? 'coin' : 'coins'} in tips while the café was messy. The clean star is for how you leave it at closing.</p>`);
-    return `<details class="bill"><summary>Stars and earnings</summary><p>Serve at least one guest. Earn a star for each goal.</p>
+    return `<details class="bill"><summary>Stars and earnings</summary><p>Serve at least one guest. Stars you earn stay with you until bedtime.</p>
       <ul><li>Guest happiness averaged <b>${d.n ? Math.floor(100 * (d.glad / d.n)) : 0}%</b>. Aim for 70%.</li><li>“Just right” on <b>${d.just} of ${fed}</b>. Aim for half.</li><li>Leave the tables and floor clean at closing.</li></ul>${rows.join('')}${tipLine()}</details>`;
   }
   function shutCard() {
@@ -4961,8 +5002,8 @@ let n = 0;
       next = !fed
         ? 'Serve a guest to earn stars'
         : good > 2
-          ? D1.just === fed && !D1.lost ? 'A perfect day!' : 'Three stars! Well done!'
-          : ['Try serving a little sooner.', cookingTip, 'A quick wipe before closing earns the clean star.'][won3.indexOf(false)],
+          ? fed >= 6 && D1.just === fed && !D1.lost ? 'A perfect day!' : 'Three stars! Well done!'
+          : ['A warm hello helps while guests wait.', cookingTip, 'A quick wipe before closing earns the clean star.'][won3.indexOf(false)],
       up = coveLevel() > (run.lv || 1),
       from = up ? 0 : clamp((run.xp - XP_TO[coveLevel()]) / LEVEL_XP(coveLevel()), 0, 1);
     card(`<div class="shiftReport"><div class="rate" aria-label="${good} of 3 stars">${['Happy guests', 'Good cooking', 'Clean café'].map((t, i) => `<div class="${won3[i] ? 'on' : ''}"><span class="${won3[i] ? 'on' : ''}" style="--i:${i}"><i data-i="icon:star:62"></i></span><b>${t}</b>${i === 1 && fed ? `<small>Just right · ${D1.just} of ${fed}</small>` : ''}</div>`).join('')}</div><p class="justs">${next}</p>
@@ -5092,6 +5133,7 @@ let n = 0;
         title: `${SEASONS[S.season].name} ${S.dayIn + 1}`,
         till,
         had: S.coins,
+        outside: Number.isFinite(S.dawn.openingPurse) ? S.coins - S.dawn.openingPurse : 0,
         served: S.served - served,
         best: till > S.best && S.best > 0,
         previous: S.best,
@@ -5115,7 +5157,7 @@ let n = 0;
       return { id: g.id, name: g.name, n: L.reduce((n, c) => n + c.n, 0), tip: L.reduce((n, c) => n + (c.tip || 0), 0) };
     });
     S.till = 0;
-    S.dawn = { pts: { ...S.pts }, got: {}, served: S.served, crew: {}, shone: 0, n: 0, glad: 0, just: 0 };
+    S.dawn = { openingPurse: S.coins, pts: { ...S.pts }, got: {}, served: S.served, crew: {}, shone: 0, n: 0, glad: 0, just: 0 };
     return sum;
   }
   // once a real day somebody starts a story, from the third evening on
@@ -5211,7 +5253,10 @@ let n = 0;
     let out;
     const a = avg();
     const coins = (m, t, i) => {
-      const n = Math.round(a * m);
+      const base = Math.max(Math.round(a*m),(10+6*coveLevel())*(m===3?1:m===6?2:6));
+      let n=base+Math.floor(Math.random()*Math.max(4,base*.12));
+      if(n===S.lastParcelCoins)n++;
+      S.lastParcelCoins=n;
       earn(n);
       return { i, t, s: `${num(n)} coins` };
     };
@@ -5225,7 +5270,7 @@ let n = 0;
         ? coins(24, 'Treasure!', 'icon:coin:64')
         : k === 'mid'
           ? coins(6, 'A purse!', 'icon:coin:56')
-          : coins(3, 'Pocket change', 'icon:coin:46');
+          : coins(3, 'A little purse', 'icon:coin:46');
     if (k === 'find' || k === 'stuff') out.from = sender(); // friends never send money
     out.why = why;
     Sound.play(k === 'gold' ? 'bell' : k === 'small' ? 'serve' : 'find');
@@ -5257,7 +5302,8 @@ let n = 0;
     return L.filter((x) => shown2(x.page)).sort((a, b) => a.lv - b.lv)[0];
   }
   const nextStage = () => {
-    const p = PROJECTS.find((p) => (S.town[p.id] || 0) < 3 && knows(p));
+    const options = PROJECTS.filter(p => (S.town[p.id] || 0) < 3 && knows(p));
+    const p = options.find(p=>open(p) && canPay(p.stages[S.town[p.id]||0])) || options[0];
     return p && { p, n: S.town[p.id] || 0, cost: p.stages[S.town[p.id] || 0] };
   };
   const JOB = { serve: 'tray', gather: 't-basket', perfect: 'ring', flow: 'flame' };
@@ -5265,7 +5311,7 @@ let n = 0;
   function goals() {
     const k = taskNow(),
       lvl = (lv, t, i) => ({ t, i, v: (S.xp / XP_TO[lv]) * 0.99, r: `Level ${lv}`, page: 'town' }),
-      buy = (t, cost, page, i) => ({ t, i, v: canPay(cost) ? 1 : paid(cost), r: canPay(cost) ? 'Buy it!' : Math.floor(paid(cost) * 99) + '%', done: canPay(cost), page });
+      buy = (t, cost, page, i) => ({ t, i, v: canPay(cost) ? 1 : paid(cost), r: canPay(cost) ? 'Buy it!' : Math.floor(paid(cost) * 100) + '% saved', done: canPay(cost), page });
     const b = nextBuy(),
       s = nextStage();
     const c = contestOn();
@@ -5274,21 +5320,21 @@ let n = 0;
       t2 = early && S.here.burl && !S.own.table2 && UPGRADES.find((u) => u.id === 'table2'),
       first = t2 && { ...buy('Your second table', t2.cost, 'cafe', 'icon:u-table2'), now: 1, id: 'table2', shop: 'work.tables' };
     return [
-      ...(early && phase === 'morning' && mover() === 'burl' ? [{ t: 'Somebody’s outside!', i: 'icon:house', r: 'Look!', v: 0, now: 1, call: 1 }] : []),
+      ...(early && phase === 'morning' && mover() === 'burl' ? [{ t: 'Somebody’s outside!', i: 'icon:house', r: 'Go outside', v: 0, now: 1, call: 1 }] : []),
       ...(first?.done ? [first] : []),
-      ...(c ? [{ t: 'Fishing contest', i: 'icon:t-rod', r: c.mine ? `${c.mine} cm` : 'Today', v: Math.min(1, c.mine / c.R[0][1]), page: 'bait', now: 1 }] : []),
-      ...(S.pet && phase !== 'open' && !(fedNow() && sipNow()) ? [{ t: fedNow() ? `Water for ${pet().name}` : `Feed ${pet().name}`, i: 'pet:' + S.pet, r: fedNow() ? 'Water' : 'Feed', v: 0, now: 1, tend: 1 }] : []),
+      ...(c ? [{ t: 'Fishing contest at the quay', i: 'icon:t-rod', r: c.mine ? `${c.mine} cm` : 'Today', v: Math.min(1, c.mine / c.R[0][1]), page: 'map', now: 1 }] : []),
+      ...(S.pet && phase !== 'open' && !(fedNow() && sipNow()) ? [{ t: fedNow() ? `Water for ${pet().name}` : `Feed ${pet().name}`, i: 'pet:' + S.pet, r: fedNow() ? 'Water' : 'Feed', v: fedNow() || sipNow() ? .5 : 0, now: 1, tend: 1 }] : []),
       ...(S.letter ? [{ t: `Letter for ${(REG[S.letter.to] || KEEPERS.find((k) => k.id === S.letter.to))?.name}`, i: 'gift:letter', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
       ...(Study.done(S.study) ? [{ t: 'Something’s under the lid', i: 'icon:tray', r: 'Ready', v: 1, now: 1, page: 'menu' }] : []),
       ...(first && !first.done ? [first] : []),
       ...(eclDay() && clock < NOON * DAY_LEN ? [{ t: 'Eclipse', i: 'icon:eclipse', r: 'Noon', v: 0, now: 1, page: 'set' }] : []),
       ...(stirs() ? [{ t: 'Something stirs in the bay', i: 'icon:shell', r: 'Beach', v: 0, now: 1, page: 'map', beach: true }] : []),
-      ...(gigOn() ? [{ t: 'Rory’s concert', i: 'folk:rory', r: 'Now', v: 0, now: 1, page: 'map' }] : []),
+      ...(gigOn() ? [{ t: 'Rory’s concert', i: 'folk:rory', r: 'Stage', v: 0, now: 1, page: 'map' }] : []),
       ...(Gran.at ? [{ t: 'Gran’s hidden recipe', i: 'folk:gran', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
       ...(S.finlo === 2 && S.here.finlo ? [{ t: 'Meet Finlo by the quay', i: 'folk:finlo', r: 'Quay', v: 0, now: 1, page: 'map' }] : []),
       { t: k.id === 'gather' ? 'Gather nearby' : k.id === 'flow' ? '“Just right” in a row' : TASKS.find((x) => x.id === k.id).t, job: k.id, target: k.n, gather: k.id === 'gather', achieved: k.firstDone, i: k.id === 'special' && plated() ? `food:${S.special}` : `icon:${JOB[k.id] || 'star'}`, v: k.v / k.n, r: `${k.v}/${k.n}` },
       ...((!b && masteryGoal().v >= 1) || (first && b?.id === 'table2') ? [] : [!b ? masteryGoal() : open(b) ? { ...buy(b.t, b.cost, b.page, b.i), shop: b.shop, id: b.id } : lvl(b.lv, b.t, b.i)]), // done is done
-      ...(!s && !b && coveLevel() === LEVEL_MAX ? [] : [!s ? (coveLevel() < LEVEL_MAX ? lvl(LEVEL_MAX, 'A cove in full bloom', 'icon:s-2') : masteryGoal()) : open(s.p) ? { ...buy(`${s.p.name} · stage ${s.n + 1}`, s.cost, 'town', `icon:p-${s.p.id}`), id: s.p.id } : lvl(s.p.lv, s.p.name, `icon:p-${s.p.id}`)]), // the same line never twice
+      ...(!s && !b && coveLevel() === LEVEL_MAX ? [] : [!s ? (coveLevel() < LEVEL_MAX ? lvl(LEVEL_MAX, 'A cove in full bloom', 'icon:s-2') : masteryGoal()) : open(s.p) ? { ...buy(`${s.p.name} · build ${s.n + 1}/3`, s.cost, 'town', `icon:p-${s.p.id}`), id: s.p.id } : lvl(s.p.lv, s.p.name, `icon:p-${s.p.id}`)]), // the same line never twice
     ];
   }
   function masteryGoal() {
@@ -5418,7 +5464,7 @@ let n = 0;
         let q = Math.hypot(l.x - y.x, l.z - y.z);
         if (q >= d) continue;
         const p = around(l, 0.2); // what you can see comes before what lies out of the picture
-        if (!p || p[0] < 34 || p[0] > World.w - 60 || p[1] < 118 || p[1] > World.h - (World.h < 480 ? 110 : 190)) q += 6;
+        if (!p || p[0] < 34 || p[0] > World.w - 60 || p[1] < 118 || p[1] > World.h - (World.h < 480 ? 110 : 190) || World.hitHouse(p[0],p[1],0)) continue;
         if (q < d) (d = q), (best = l);
       }
       return best;
@@ -5657,7 +5703,7 @@ let n = 0;
       fishing = day === CONTEST_DAY && S.finlo > 2,
       concert = gigDay(day), eclipse = Eclipse.day(se, day),
       sky = day >= now && day < now + 7 ? WEATHER_BY_SEASON[se][day] : null,
-      events = [fest && season.fest, fishing && 'Fishing contest', concert && 'Concert night', eclipse && 'Solar eclipse at noon'].filter(Boolean),
+      events = [fest && season.fest+' party', fishing && 'Fishing contest', concert && 'Concert night', eclipse && 'Solar eclipse at noon'].filter(Boolean),
       pic = fest ? 'star' : fishing ? 'fish' : eclipse ? 'eclipse' : concert ? 'emo-note' : sky && 'w-' + sky,
       headline = [season.name + ' ' + (day + 1), day === now && 'Today', ...events].filter(Boolean).join(' · '),
       plan = day < now ? '' : [fest && 'Join the celebration after closing.', fishing && 'Cast a line at the quay. Your longest catch counts.', concert && 'Visit the garden stage in the evening.', eclipse && 'Watch the sky outside.'].filter(Boolean).join(' '),
@@ -5675,14 +5721,13 @@ let n = 0;
   const SHOP = { cafe: 'burl', wear: 'mabel', decor: 'swatch', petshop: 'nutmeg', pets: 'nutmeg', salon: 'curtis', bank: 'penny', gifts: 'truffle' },
     shown2 = (page) => (page === 'bait' ? S.finlo > 2 : !SHOP[page] || !!S.here[SHOP[page]] || !!S.vet),
     stopUp = (s) => (!s.up || s.up()) && shown2(s.page) && (!World.homes[s.id] || !!World.homes[s.id].on);
-  let lastPage = 'map',
-    lastCafe = 'menu';
-  $('nav').innerHTML = '<button id="menuBtn" aria-label="Menu"><i data-i="icon:bag:44"></i></button>';
+  let lastCafe = 'menu';
+  $('nav').innerHTML = '<button id="menuBtn" aria-label="Map and menu"><i data-i="icon:map:44"></i></button>';
   icons($('nav'));
   $('menuBtn').onclick = () => {
     Sound.start();
     Sound.play('tap');
-    sheet(lastPage);
+    sheet('map');
   };
   // in the evening the big button is for bed; the pages of the cafe stay one tap away beside it
   $('cafeBtn').onclick = () => {
@@ -5720,13 +5765,13 @@ let n = 0;
     // the service shortcut for a finished recipe that hasn't been opened.
     const m = $('main'),
       late = phase === 'evening' || (phase === 'morning' && !canReopen()),
-      word = late ? tonight() : firstLesson() ? 'Back' : phase === 'open' ? 'Close' : 'Cafe',
+      word = late ? tonight() : firstLesson() ? 'Back' : phase === 'open' ? (run?.closing && !run.last ? 'Stay open' : 'Close') : 'Cafe',
       ready = !tableMorning() && dot.menu && Study.done(S.study);
     $('cafeBtn').hidden = word === 'Cafe' || serviceCard();
     $('cafeBtn').classList.toggle('corner', phase === 'open');
     $('cafeBtn').classList.toggle('dot', !!ready);
     $('cafeBtn').setAttribute('aria-label', ready ? 'Your recipe is ready' : 'Café menu');
-    m.hidden = Eclipse.on ? true : phase === 'open' ? !!run.closing || serviceCard() : $('nav').hidden;
+    m.hidden = Eclipse.on ? true : phase === 'open' ? !!run.last || !!run.shut || serviceCard() : $('nav').hidden;
     $('deco').hidden = $('nav').hidden || phase === 'open' || !Town.you || !Nest.here(Town.you.x);
     $('sweep').hidden = !S.metal.got || $('nav').hidden || phase === 'open' || phase === 'decor' || !Town.you || inside(Town.you.x);
     $('sweep').setAttribute('aria-pressed', !!S.metal.on);
@@ -5737,7 +5782,7 @@ let n = 0;
       m.dataset.w = word;
       m.innerHTML = `<i data-i="icon:${late ? 'moon' : word === 'Back' ? 'map' : 'cup'}:32"></i>${word}`;
       m.classList.toggle('bed', late);
-      m.setAttribute('aria-label', { Bed: 'Go to bed', Party: 'Go to the festival', Results: 'Fishing contest results', Cafe: 'Cafe', Back: 'Back to town', Close: 'Close the cafe' }[word]);
+      m.setAttribute('aria-label', word === 'Stay open' ? word : { Bed: 'Go to bed', Party: 'Go to the festival', Results: 'Fishing contest results', Cafe: 'Cafe', Back: 'Back to town', Close: 'Close the cafe' }[word]);
       icons(m);
     }
   }
@@ -5837,11 +5882,25 @@ let n = 0;
   const PERK = { coins: 'More coins', ground: 'More wild finds', guests: 'More guests', fruit: 'More fruit', xp: 'Faster levels', fish: 'More fish', easy: 'Longer gold', lucky: 'Golden guests', deal: 'Friend’s prices in the shop', bank: 'Your coins grow faster' };
   const roomBtn = '<button class="go alt" data-decorate><i data-i="icon:sofa:36"></i>Decorate</button>';
   let wearSlot = 'hat', wearTurn = 0, wearDrag = null, wearIgnore = 0;
+  let fitting = null;
+  function fitClothes(item) {
+    if (!item && !fitting) return;
+    fitting = item || null;
+    wearNow(S);
+    if (item) LOOK[item.slot] = item.id;
+    Town.dress();
+    wearTurn = 0;
+    if (item) {
+      const y = Town.you;
+      y.ry = y.R.g.rotation.y = (item.slot==='back' ? Math.PI : 0) - .2;
+    }
+    dirty = true;
+  }
   $('sheet').addEventListener('pointerdown',e=>{
-    if(page==='wear' && e.isPrimary && e.target===$('sheet')) wearDrag={x:e.clientX,t:wearTurn,id:e.pointerId};
+    if((page==='wear'||fitting) && e.isPrimary && e.target===$('sheet')) wearDrag={x:e.clientX,t:wearTurn,id:e.pointerId};
   });
   $('sheet').addEventListener('pointermove',e=>{
-    if(page!=='wear'||wearDrag?.id!==e.pointerId||Math.abs(e.clientX-wearDrag.x)<6)return;
+    if((page!=='wear'&&!fitting)||wearDrag?.id!==e.pointerId||Math.abs(e.clientX-wearDrag.x)<6)return;
     wearTurn=wearDrag.t+(e.clientX-wearDrag.x)*.018;
     wearIgnore=performance.now()+480;
   });
@@ -5962,7 +6021,7 @@ let n = 0;
       return `<div class="loanNote"><b>Finlo’s rod · ${count}</b><small>Three casts a day. You each keep half the coins from fish caught with his rod.</small></div>`;
     },
     creelOf = () => FISH.filter((f) => S.creel[f.id]),
-    creelRow = () => (creelOf().length ? `<div class="creel">${creelOf().map((f) => `<span>${swimmer(f, 46)}<b>${S.creel[f.id][0]}</b></span>`).join('')}</div>` : '<p class="none">Your creel is empty.</p>'),
+    creelRow = () => (creelOf().length ? `<div class="creel">${creelOf().map((f) => `<span>${swimmer(f, 46)}<b>${S.creel[f.id][0]}</b></span>`).join('')}</div>` : '<p class="none">Your fishing basket is empty.</p>'),
     ranksRow = () => {
       const c = contestOn();
       return c ? `<h3 class="sec"><i data-i="icon:star:26"></i>Biggest catch today</h3><div class="ranks">${ranks(c).map(([w, cm], i) => `<div class="${w === 'you' ? 'me' : ''}"><b>${i + 1}</b><i data-i="folk:${w}:46"></i><span>${cm ? cm + ' cm' : '...'}</span></div>`).join('')}</div>` : '';
@@ -6086,9 +6145,9 @@ let n = 0;
     stoves: () => {
       const kits = wares(nextKits(), 2),
         L = newFirst('bench', wares(COUNTERS, 2, (c) => S.benchs[c.id]));
-      return jumps([['Counters', `bench:${S.bench}`], ['To cook with', 'kit:kettle1']]) + `<h3 class="sec" id="to-Tocookwith">To cook with</h3>${box(kits.map(GOODS.up))}<h3 class="sec" id="to-Counters">Counters</h3>` + tryHint() + box(L.map(LOOK3.bench));
+      return jumps([['Counters', `bench:${S.bench}`], ['To cook with', 'kit:kettle1']]) + `<h3 class="sec" id="to-Tocookwith">To cook with</h3><p class="fitHint">Tap a machine in Decorate to paint it for free.</p>${box(kits.map(GOODS.up))}<h3 class="sec" id="to-Counters">Counters</h3>` + tryHint() + box(L.map(LOOK3.bench));
     },
-    ...Object.fromEntries(Object.keys(SLOTS).map((k) => [k, () => box(clothesFor(k).map(GOODS.wear))])),
+    ...Object.fromEntries(Object.keys(SLOTS).map((k) => [k, () => '<p class="fitHint">Tap a picture to try it on. Tap the price to buy.</p>' + box(clothesFor(k).map(GOODS.wear))])),
     pets: () => box(wares(PETS, 2, (p) => S.pets[p.id]).map(GOODS.pet)),
     food: () => `<div class="petHelp"><div><b>5 meals per bag</b>${Object.keys(S.pets).length > 1 ? '<small>One meal feeds all your pets.</small>' : ''}</div></div>` + box(careFor(PET_FOOD).map(GOODS.care('food'))),
     toys: () => box(careFor(PET_TOYS).map(GOODS.care('toys'))),
@@ -6114,8 +6173,8 @@ let n = 0;
         room = Math.max(0, P.cap - B.in),
         row = (word, key, all) =>
           `<div class="row cash"><b>${word}</b>${[100, 1000, all].map((n, i) => `<button class="buy ${n > 0 && n <= all ? '' : 'no'}" data-${key}="${n}">${i > 1 ? 'Max' : num(n)}</button>`).join('')}</div>`;
-      return `<div class="pig"><i data-i="icon:pig${B.pig}:92"></i><span><b><i data-i="icon:coin:34"></i>${num(B.in)}</b>${barOf(Math.min(1, B.in / P.cap))}<small>${P.name}, holds ${P.cap.toLocaleString('en')}</small></span></div>${got ? `<p class="grew">+${num(got)} interest!</p>` : ''}
-        <p class="none">It grows by about ${num(Math.min(B.in, P.cap) * rate())} coins a day.<br>After ${BANK.DAYS} days it waits for you to come back.</p>
+      return `<div class="pig"><i data-i="icon:pig${B.pig}:92"></i><span><b><i data-i="icon:coin:34"></i>${exact(B.in)}</b>${barOf(Math.min(1, B.in / P.cap))}<small>${P.name}, holds ${P.cap.toLocaleString('en')}</small></span></div>${got ? `<p class="grew">+${num(got)} interest!</p>` : ''}
+        <p class="none">It grows by about ${num(Math.min(B.in, P.cap) * rate())} coins per real day.<br>Only the first ${exact(P.cap)} earn interest, for up to ${BANK.DAYS} real days at a time.</p>
         ${row('Put in', 'putin', Math.min(Math.floor(S.coins), room))}${row('Take out', 'takeout', B.in)}`;
     },
     ...Object.fromEntries(Object.entries({ flowers: ['flower'], treats: ['choc', 'sweet'], cosy: ['tea', 'jam', 'cosy'], playful: ['fun', 'clever'], craft: ['made'] }).map(([k, L]) => [k, () => armsRow() + box(wares(PRESENTS.filter((g) => L.includes(g.kind)), 1).map(GOODS.present), 'three')])),
@@ -6140,6 +6199,10 @@ let n = 0;
       }).join('')}</div>`;
   }
   function learnList() {
+    if(S.study){
+      const next=DISHES.filter(d=>d.id!==S.study.id&&!S.dish[d.id]&&open(d)).sort((a,b)=>Number(hasKit(b.id))-Number(hasKit(a.id))).slice(0,2);
+      return next.length?`<details class="fieldNotes"><summary>Recipes to look forward to</summary>${next.map(d=>`<p>${d.name} · ${costHtml(d.cost)} · ${Study.words(Study.ms(S.studied+1))}</p>`).join('')}</details>`:'';
+    }
     const choices = recipeOffers();
     if (!choices.length) return '';
     const available = choices.some(d => hasKit(d.id)),
@@ -6163,7 +6226,7 @@ let n = 0;
     return `<h3 class="sec">Seasonal specials</h3><p class="note">Prices are per serving. Only specials use ingredients.</p><div class="tiles">${L.map((d) => {
       const ok = hasKit(d.id), left = S.batch[d.id] || 0;
       return tile(`food:${d.id}:100`, d.name, `<span class="uses ${left || have(d.takes) >= d.n ? 'on' : ''}">${left ? `${portions(d, left)} left` : `<i data-i="icon:${itemPic(d.takes, S.season)}:24"></i>${Math.min(have(d.takes), d.n)}/${d.n} for ${portions(d)}`}</span>`, ok ? `<span class="worth"><i data-i="icon:coin:22"></i>${num(menuCoins(d.id))}</span>` : `<span class="lock">Needs ${/^[aeiou]/.test(kitWord(d.id)) ? 'an' : 'a'} ${kitWord(d.id)}</span>`, ok ? '' : 'locked');
-    }).join('')}</div><h3 class="sec">Your finds</h3><div class="finds">${Object.keys(FIND_NAMES).filter((k) => S.bag[k] > 0).map((k) => `<div><i data-i="icon:${itemPic(k, S.season)}:34"></i><b>${num(S.bag[k])}</b><span>${findName(k, S.bag[k])}<small>${use(k)}</small></span></div>`).join('') || '<p class="note">Nothing yet. Have a look around town!</p>'}</div>`;
+    }).join('')}</div><h3 class="sec">Your finds</h3><div class="basketFinds">${Object.keys(FIND_NAMES).filter((k) => S.bag[k] > 0).map((k) => `<div><i data-i="icon:${itemPic(k, S.season)}:34"></i><b>${num(S.bag[k])}</b><span>${findName(k, S.bag[k])}<small>${use(k)}</small></span></div>`).join('') || '<p class="note">Nothing yet. Have a look around town!</p>'}</div>`;
   }
   const menuBtn = (id) => (S.menu.includes(id) ? onNow('On the menu') : useBtn(`data-serve="${id}"`, 'Put on menu'));
   // where the letter you carry has to go: to somebody out in town, or to a shop
@@ -6180,7 +6243,7 @@ let n = 0;
     if (phase === 'open' || phase === 'decor') return [];
     const L = Town.pals.filter((b) => b.r).map((b) => ({ id: b.r.id, at: [b.x, b.z], b, name: b.r.name, pic: wanted().includes(b) && `folk:${b.r.id}:34` }));
     scopes().forEach(({x,z},i) => L.push({id:'scope'+i,at:[x,z],pic:'icon:star:26',name:'Telescope',fn:()=>reach(x,z,.65,Stargaze)}));
-    if (Dig.at) L.push({ id: 'dig', at: Dig.at, pic: 'icon:spade:26', name: 'Something in the sand' });
+    if (Dig.at) L.push({ id: 'dig', at: Dig.at, pic: 'icon:spade:26', name: 'Dig here', fn:()=>{const spot=Dig.at;if(spot)reach(...spot,.7,()=>{if(spot===Dig.at && canWalk()) dig()})} });
     if (onCoast()) {
       const {note,pier}=Tides;
       if (Tides.waiting(S)) L.push({ id:'bottle', at:[note.x,note.z], pic:'gift:letter:32', name:'Message in a bottle', fn:()=>reach(note.x,note.z,.55,readBottle) });
@@ -6199,7 +6262,7 @@ let n = 0;
   function friendRoute(id) {
     if (!canGo()) return null;
     const b = Town.pals.find(b => b.r?.id === id && !b.mine);
-    if (b) return () => meet({ b, at: [b.x,b.z] });
+    if (b) return () => meet({ b, at: [b.x,b.z], story:true });
     const shop = Object.keys(Shops.THEMES).find(key => Shops.THEMES[key].who === id);
     const stop = shop && STOPS.find(s => s.id === shop);
     if (!stop || !stopUp(stop)) return null;
@@ -6218,7 +6281,7 @@ let n = 0;
     const go = () => {
       const { b } = q;
       if (q.fn) q.fn();
-      else if (b) reach(b.x, b.z, 1.7, () => (greets(b) ? Town.hello(b) : Town.talk(b)), b);
+      else if (b) reach(b.x, b.z, 1.7, () => (q.story ? Town.talk(b,true) : greets(b) ? Town.hello(b) : Town.talk(b)), b);
       else reach(q.at[0], q.at[1], 0.6);
     };
     if (!inside(y.x) && Math.hypot(q.at[0] - y.x, q.at[1] - y.z) < 12) return go();
@@ -6284,7 +6347,7 @@ let n = 0;
     const row = `<button class="aim taskAim" ${action}><i data-i="${o.i}:52"></i>
       <span><h3>${o.t}</h3>${barOf(o.v)}<small>${earn}</small></span>
       <b>${o.r}${gather ? '' : '<em aria-hidden="true">›</em>'}</b></button>`;
-    if (gather) return row;
+    if (gather) return row+'<p class="none">Tap to find fruit, shells or something else to gather.</p>';
     const precise = o.job === 'perfect' || o.job === 'flow';
     const how = precise
       ? `<div><b class="blue" aria-hidden="true">↻</b>Tap the blue hand or arrow.</div>
@@ -6301,8 +6364,12 @@ let n = 0;
       found = Object.keys(S.finds).length,
       count = S.boxes + S.gold,
       record = (label, n) => `<li><span>${label}</span><b>${n}</b></li>`;
+    const unlocked=[...new Set(UNLOCKS.filter(x=>x.lv===l&&knows(x)).map(x=>x.name).filter(Boolean))];
+    const gathered=Object.keys(FIND_NAMES).filter(k=>S.bag[k]>0);
     return `<details class="ledger"><summary><i data-i="icon:coin:24"></i><b>${exact(S.coins)}</b><span>${next}</span></summary>
       <p>Earn ${XP.serve} points per dish, plus ${XP.perfect} for “Just right”. Collecting, making friends and finishing goals all count.</p>
+      ${unlocked.length?`<p><b>Level ${l}</b> · ${unlocked.map(esc).join(', ')}</p>`:''}
+      ${gathered.length?`<p><b>In your basket</b> · ${gathered.map(k=>exact(S.bag[k])+' '+findName(k,S.bag[k])).join(', ')}</p>`:''}
       <ul>${record('Guests served', exact(S.served))}${record('Your “Just right” dishes', exact(S.perfect))}
         ${S.best ? record('Best day', exact(S.best) + ' coins') : ''}
         ${S.bestHand ? record('Most served by you in a day', exact(S.bestHand)) : ''}
@@ -6324,6 +6391,26 @@ let n = 0;
     </details>`;
   }
   const taleWords = lines => lines.map(l => '<p>' + esc(l) + '</p>').join('');
+  const postNotes = [
+    'I saved you the stamp with the tiny lighthouse. Pell',
+    'I took the long way home. The tide was out and I found a shell the size of my thumb. Pell',
+    'Your window was all steamed up when I passed. It looked lovely in there. Pell'
+  ];
+  function starAlbum() {
+    const found=SKY.filter(s=>S.stars[s.id]);
+    if (!found.length) return '';
+    const shape=s=>{
+      const points=s.p.map(([x,y])=>[64+x*83,58+y*82]);
+      const lines=s.l.map(([i,j])=>'<path d="M'+points[i]+' L'+points[j]+'"/>').join('');
+      const dots=points.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="2.8"/>').join('');
+      return '<div><svg viewBox="0 0 128 116" stroke="#ffe9ab" fill="#fff">'+lines+dots+'</svg>'+esc(s.name)+'</div>';
+    };
+    return '<details class="letterBox"><summary>Star pictures · '+found.length+'</summary><div class="starAlbum">'+found.map(shape).join('')+'</div></details>';
+  }
+  function postShelf() {
+    const notes = postNotes.filter((_,i)=>S.postNotes?.[i]);
+    return notes.length ? '<details class="letterBox"><summary>Notes from Pell</summary>'+notes.map(s=>'<p>'+esc(s)+'</p>').join('')+'</details>' : '';
+  }
   function storyShelf() {
     const read = Object.values(Tomorrow.BY).filter(q => S.next?.heard?.[q.who]);
     if (!read.length) return '';
@@ -6447,7 +6534,7 @@ let n = 0;
     run: 'Leave a dish on the counter. Your server takes it to the right table.',
     cook: 'Your cook starts each order. Take the dish from the counter or let a server deliver it.',
     clean: 'Your cleaner wipes tables, cleans the floor and empties the bin. You can help too.',
-    keep: 'Leave your keeper on shift at bedtime to earn extra coins while you’re away. They get a full day’s pay.',
+    keep: 'Each keeper skill point adds 14% to the away jar, up to 70%. Keepers earn a full day’s pay.',
   };
   const firstHire = () => !Object.keys(S.staff).length && open(STF.pip);
   function hiringGuide() {
@@ -6463,7 +6550,7 @@ let n = 0;
     const hire = first && STAFF.find(s => s.role === first && S.staff[s.id]);
     return `<details class="staffGuide" ${first ? 'open' : ''}><summary>${first ? 'Meet your ' + ROLES[first][0].toLowerCase() : 'How staff work'}</summary>
       ${hire ? `<p><b>${hire.name} · ${exact(wageOf(hire))} Cove Coins a day</b></p><p>${STAFF_HELP[first]}</p>` : roles.map(k => `<p><b>${ROLES[k][0]}</b> · ${STAFF_HELP[k]}</p>`).join('')}
-      ${hire ? '' : `<p>Shorter café shifts cost less. Your savings are safe. You split tips evenly with up to three café helpers. With a bigger team, you keep a quarter.</p>
+      ${hire ? '' : `<p>Cook or serve alongside your team for an 8% base-price bonus on that dish. Shorter shifts cost less. Your savings are safe. You split tips evenly with up to three café helpers. With a bigger team, you keep a quarter.</p>
       <p>Rest keeps a helper off duty until you tap Back to work. Train improves skills and raises daily pay.</p>`}</details>`;
   }
   function staffPlan(role) {
@@ -6497,7 +6584,7 @@ let n = 0;
   const PAGES = {
     map: () => [
       'Town',
-      `<div id="mapBox"><canvas id="mapC" role="img" aria-label="Map of the cove"></canvas>${STOPS.filter(stopUp).map((p) => {
+      `<div id="mapBox"><canvas id="mapC" role="img" aria-label="Map of the cove"></canvas>${Object.entries(MOVES).filter(([id,m])=>S.here[id] && REG[id] && World.PLACES[m.house] && !STOPS.some(t=>t.id===m.house)).map(([id,m])=>{const [x,y]=onMap(...World.PLACES[m.house]);return `<button data-resident="${id}" aria-label="${esc(REG[id].name)}’s home" style="left:${x*100}%;top:${y*100}%"></button>`}).join('')}${PROJECTS.filter(p=>S.town[p.id]||Projects.opened(p.id)).map(p=>{const [x,y]=onMap(...window.projectMapPoint(p));return `<button data-landmark="${p.id}" aria-label="${esc(p.name)}" style="left:${x*100}%;top:${y*100}%"></button>`}).join('')}${STOPS.filter(stopUp).map((p) => {
         const at = World.PLACES[p.id] || p.at,
           [x, y] = onMap(at[0], at[1]);
         return `<button data-go="${p.id}" class="${navDot[p.page] ? 'dot' : ''}" style="left:${x * 100}%;top:${y * 100}%"><span>${{ cafe: 'Cafe', board: 'Notices', post: 'Post', beach: 'Beach', light: 'Lighthouse', bait: 'Bait shop', cot1: 'Pets', cot2: 'Décor', field: 'Flowers', quay: 'Quay' }[p.id] || p.name}</span></button>`;
@@ -6523,7 +6610,7 @@ let n = 0;
       return [
         'Town projects',
         `<div class="tiles">${soon(PROJECTS, 3, (p) => stage(p) > 2, cost)
-          .map((p) => tile(`icon:p-${p.id}:92`, p.name, open(p) ? `<small>${PERK[p.bonus]}</small>${dots(stage(p), 3)}` : '', stage(p) > 2 ? onNow('Finished') : offer(p, `data-build="${p.id}"`, '', cost(p)), open(p) ? '' : 'locked'))
+          .map((p) => tile(`icon:p-${p.id}:92`, p.name, open(p) ? `<small>${stage(p)<3 ? effectOf(p) : p.note}</small>${dots(stage(p), 3)}` : '', stage(p) > 2 ? onNow('Finished') : offer(p, `data-build="${p.id}"`, '', cost(p)), open(p) ? '' : 'locked'))
           .join('')}</div>`,
       ];
     },
@@ -6531,15 +6618,16 @@ let n = 0;
     site: (id) => {
       const p = PROJECTS.find((p) => p.id === id),
         n = Math.min(2, S.town[id] || 0);
-      return [p.name, `<i data-i="site:${id}${n + 1}:300"></i>${dots(n, 3)}<small>Stage ${n + 1} of 3 · ${effectOf(p)}</small>${buyBtn(p.stages[n], `data-build="${id}"`, canPay(p.stages[n]) ? 'Build ' : '')}`];
+      if(S.town[id]>=3)return [p.name,`<i data-i="site:${id}3:300"></i>${dots(3,3)}<p class="none">Complete · ${p.note}</p>`];
+      return [p.name, `<i data-i="site:${id}${n + 1}:300"></i>${dots(n, 3)}<small>Build stage ${n + 1} of 3 · ${effectOf(p)}</small>${buyBtn(p.stages[n], `data-build="${id}"`, canPay(p.stages[n]) ? 'Build ' : '')}`];
     },
     menu: () => [
       'Recipes',
       swapIn ? swapChoices(swapIn) : `${cookingHelp()}<div class="pick four menu">${Array.from({ length: MENU_MAX }, (_, i) => {
         const d = D[S.menu[i]];
         return d ? `<button data-unserve="${d.id}" aria-expanded="${inspecting === d.id}" aria-label="Details: ${d.name}"><i data-i="food:${d.id}:66"></i><span><i data-i="icon:coin:18"></i>${num(menuCoins(d.id))}</span></button>` : '<button data-fill aria-label="Add a dish"><b>+</b></button>';
-      }).join('')}</div>${inspecting && S.menu.includes(inspecting) ? `<div class="inspectDish"><span><b>${esc(D[inspecting].name)}</b><small>From ${exact(menuCoins(inspecting))} · Just right ${exact(menuCoins(inspecting, 2))}</small><small>${popular(D[inspecting]) ? 'Popular today. ' : ''}Before streaks and tips.</small></span>${S.menu.length > 1 ? `<button data-remove-dish="${inspecting}">Take off</button>` : '<small>Keep one dish on</small>'}</div>` : ''}${studyRow()}${learnList()}${recipeTiles(
-        'Your recipes',
+      }).join('')}</div>${inspecting && S.menu.includes(inspecting) ? `<div class="inspectDish"><span><b>${esc(D[inspecting].name)}</b><small>From ${exact(menuCoins(inspecting))} · Just right ${exact(menuCoins(inspecting, 2))}</small><small>${popular(D[inspecting]) ? 'Popular today. ' : ''}Before streaks and tips. Serve three different dishes for a 6% base-price bonus from the third kind onwards.</small></span>${S.menu.length > 1 ? `<button data-remove-dish="${inspecting}">Take off</button>` : '<small>Keep one dish on</small>'}</div>` : ''}${studyRow()}${learnList()}${recipeTiles(
+        'Your recipes · ' + DISHES.filter(d=>S.dish[d.id]).length + '/' + DISHES.length,
         DISHES.filter((d) => S.dish[d.id]).reverse(),
         (d) => {
           const n = stars(d.id),
@@ -6553,7 +6641,7 @@ let n = 0;
       if (typeof id === 'string') (shelfOn = id), (furnitureDisplay = null), markNew(id);
       Shops.deals && (Shops.deals[shelfOn] = false);
       seen(onSale(shelfOn));
-      return [Shops.stands.find((s) => s.id === shelfOn)?.word || 'Shelf', SHELF[shelfOn]().replace(/^<div class="tiles "><\/div>$/, '<p class="none">You have them all!</p>')];
+      return [Shops.stands.find((s) => s.id === shelfOn)?.word || 'Shelf', (dealNow()?'<p class="dealNote">♥ Friend price · '+Math.round(100*dealNow())+'% off coins</p>':'') + SHELF[shelfOn]().replace(/^<div class="tiles "><\/div>$/, '<p class="none">You have them all!</p>')];
     },
     // the look of your cafe: everything that is yours already
     cafe: () => [
@@ -6564,7 +6652,7 @@ let n = 0;
     // your own house: what is on the shelves, walls and floors (whatever you own for the cafe is yours here too)
     home: () => [
       'Your home',
-      `${Nest.here(Town.you?.x) ? '' : '<button class="go" data-go="home">Go home</button>'}${bookLink()}${storyShelf()}<h3 class="sec"><i data-i="icon:gem:26"></i>Treasures <em>${Object.keys(S.gems).length}</em></h3>${Nest.here(Town.you?.x) ? `<p class="none">${KEEP}.</p>` : ''}${Object.keys(S.gems).length ? box(Object.keys(S.gems).filter((id) => Treasure.BY[id]).reverse().map((id) => tile(`gem:${id}:84`, Treasure.BY[id].name, `<small class="gemReason">${gemReason(Treasure.BY[id])}</small>`)), 'three') : '<p class="none">Nothing yet. They turn up where you least expect them.</p>'}<h3 class="sec">Places to look</h3>${TREASURE_SETS.map((s) => `<div class="aim set"><i data-i="${s.pic}:40"></i><span><h3>${s.how}</h3></span>${haveOf(s.id) === gemsOf(s.id).length ? '<b>All found!</b>' : ''}</div>`).join('')}${roomBtn}`,
+      `${Nest.here(Town.you?.x) ? '' : '<button class="go" data-go="home">Go home</button>'}${S.finlo>2||Object.keys(S.fish).length?'<button class="getParcels" data-page="finds"><i data-i="icon:fish:32"></i>Fish and keepsakes <b>›</b></button>':''}${bookLink()}${postShelf()}${storyShelf()}<h3 class="sec"><i data-i="icon:gem:26"></i>Treasures <em>${Object.keys(S.gems).length}</em></h3>${Nest.here(Town.you?.x) ? `<p class="none">${KEEP}.</p>` : ''}${Object.keys(S.gems).length ? box(Object.keys(S.gems).filter((id) => Treasure.BY[id]).reverse().map((id) => tile(`gem:${id}:84`, Treasure.BY[id].name, `<small class="gemReason">${gemReason(Treasure.BY[id])}</small><button class="gemView" data-keepsake="${id}" aria-label="Look at ${esc(Treasure.BY[id].name)}"></button>`)), 'three') : '<p class="none">Nothing yet. They turn up where you least expect them.</p>'}<h3 class="sec">Places to look</h3>${TREASURE_SETS.map((s) => `<div class="aim set"><i data-i="${s.pic}:40"></i><span><h3>${s.how}</h3></span>${haveOf(s.id) === gemsOf(s.id).length ? '<b>All found!</b>' : ''}</div>`).join('')}${roomBtn}`,
     ],
     finishes: () => ['Walls and floors', [['Wallpaper', WALLS, 'wall'], ['Floors', FLOORS, 'floor']].map(([title, items, key]) =>
       part(title, items.filter(x => S[key + 's'][x.id] || open(x)).map(LOOK3[key]), 'three')).join('')],
@@ -6580,7 +6668,7 @@ let n = 0;
       'Wardrobe',
       `<div class="slots">${Object.entries(SLOTS)
         .map(([k, n]) => `<button data-slot="${k}" aria-pressed="${k === wearSlot}"><i data-i="wear:${S[k] || { hat: 'kerchief', feet: 'wellies', back: 'hamper', face: 'specs' }[k]}:46"></i>${n}</button>`)
-        .join('')}</div>${box(CLOTHES.filter((c) => c.slot === wearSlot && S.clothes[c.id]).map(GOODS.wear), 'three') || ''}${CLOTHES.some((c) => c.slot === wearSlot && S.clothes[c.id]) ? '' : `<p class="none">${stopUp(STOPS.find((s) => s.id === 'tailor')) ? 'Mabel sells these' : 'Nothing here yet'}</p>`}`,
+        .join('')}</div>${box(CLOTHES.filter((c) => c.slot === wearSlot && S.clothes[c.id]).map(GOODS.wear), 'three') || ''}${CLOTHES.some((c) => c.slot === wearSlot && S.clothes[c.id]) ? '' : `<p class="none">${stopUp(STOPS.find((s) => s.id === 'tailor')) ? 'Mabel sells these' : coveLevel()<MOVES.mabel.lv ? 'Mabel can move in from level '+MOVES.mabel.lv+'.' : 'More outfits when Mabel opens the tailor shop.'}</p>`}`,
     ],
     pets: () => ['Pets', toShop('cot1.pets', 'Pet shop', 'pet:pup') + (S.pet ? box(PETS.filter((p) => S.pets[p.id]).map(GOODS.pet)) : '<p class="none">No pets yet</p>')],
     // what your pets have: food, toys, clothes and beds
@@ -6610,7 +6698,7 @@ let n = 0;
         const k = S.told[id] || 0;
         return [
           r.name,
-          `<div class="pal"><i data-i="folk:${id}:128"></i><div><h2>${r.name}</h2><small>${r.role}</small><div class="hearts" aria-label="${k} of 4 hearts">${'♥'.repeat(k)}<s>${'♥'.repeat(4-k)}</s></div></div></div>${Journal.page(S,r,D,esc,tasteOf)}<div class="facts"><p><i data-i="${BONDS[id].item ? 'icon:' + itemPic(BONDS[id].item, S.season) : w0(BONDS[id])}:40"></i>${BONDS[id].tip}</p><p><i data-i="icon:star:40"></i>${PERK[BONDS[id].bonus]}, stronger with every heart</p>${S.met[id] ? `<p><i data-i="icon:cup:40"></i>Often comes in at about ${hourOf(id)}</p>${friendChat(id)}` : ''}${Object.keys(bondOf(id).knows).length ? `<p class="knows">${PRESENTS.filter((g) => g.id in S.bond[id].knows).map((g) => `<span class="pal-gift"><i data-i="gift:${g.id}:44"></i><b>${g.name}<small>${tasteOf(S.bond[id].knows[g.id])}</small></b></span>`).join('')}</p>` : ''}</div><div class="tiles">${r.ch
+          `<div class="pal"><i data-i="folk:${id}:128"></i><div><h2>${r.name}</h2><small>${r.role}</small><div class="hearts" aria-label="${k} of 4 hearts">${'♥'.repeat(k)}<s>${'♥'.repeat(4-k)}</s></div></div></div>${Journal.page(S,r,D,esc,tasteOf)}<div class="facts"><p><i data-i="${BONDS[id].item ? 'icon:' + itemPic(BONDS[id].item, S.season) : w0(BONDS[id])}:40"></i>${BONDS[id].tip}</p><p><i data-i="icon:star:40"></i>${BONDS[id].bonus==='deal' ? `Shop discount · ${Math.round(100*BONDS[id].each*(S.told[id]||0))}% off` : PERK[BONDS[id].bonus]}</p>${S.met[id] ? `<p><i data-i="icon:cup:40"></i>Often comes in at about ${hourOf(id)}</p>${friendChat(id)}` : ''}${Object.keys(bondOf(id).knows).length ? `<p class="knows">${PRESENTS.filter((g) => g.id in S.bond[id].knows).map((g) => `<span class="pal-gift"><i data-i="gift:${g.id}:44"></i><b>${g.name}<small>${tasteOf(S.bond[id].knows[g.id])}</small></b></span>`).join('')}</p>` : ''}</div><div class="tiles">${r.ch
             .map((c, i) => (i < k ? `<div class="tile"><i data-i="icon:m-${c.pic}:76"></i><p>${esc(c.memo)}</p></div>` : `<div class="tile empty"><i data-i="icon:heart:34"></i>${i === k ? barOf((S.pts[id] || 0) / STEPS[k]) + storyAction(r) : ''}</div>`))
             .join('')}</div>`,
         ];
@@ -6627,9 +6715,10 @@ let n = 0;
           .join('')}</div>`,
       ];
     },
+    keepsake: id=>{const t=Treasure.BY[id]; return [t.name,`<div class="gemLarge"><i data-i="gem:${id}:168"></i><p>${gemReason(t)}</p><button class="buy alt" data-page="home">Back to treasures</button></div>`]},
     finds: () => [
       'Keepsakes',
-      `<h3 class="sec"><i data-i="icon:fish:26"></i>Fish<em>${FISH.filter((f) => S.fish[f.id]).length} of ${FISH.length}</em></h3><div class="tiles three">${FISH.map((f) => {
+      `${starAlbum()}${JUNK.some(j=>S.junk[j.id])?'<details class="fieldNotes"><summary>Odd catches · '+JUNK.filter(j=>S.junk[j.id]).length+' of '+JUNK.length+'</summary>'+JUNK.filter(j=>S.junk[j.id]).map(j=>'<p><i data-i="fish:'+j.id+':44"></i> '+j.name+' · '+j.say+'</p>').join('')+'</details>':''}<h3 class="sec"><i data-i="icon:fish:26"></i>Fish<em>${FISH.filter((f) => S.fish[f.id]).length} of ${FISH.length}</em></h3><div class="tiles three">${FISH.map((f) => {
         const o = S.fish[f.id];
         // a silhouette and the sky it likes
         return tile(`fish:${f.id}:84`, o ? f.name : '?', o ? `<small>${o.best} cm</small>` : `<span class="when"><i data-i="icon:${{ night: 'moon', rain: 'w-rain', warm: 's-3', winter: 's-1', autumn: 's-0' }[f.when] || (f.rare ? 'star' : f.sea ? 'wave' : 'reed')}:26"></i></span>`, '', o ? (f.rare ? 'on' : '') : 'locked');
@@ -6647,7 +6736,7 @@ let n = 0;
       return [
         'Gifts',
         `<div class="tiles">${tile('icon:parcel:92',
-           'Parcels', '', box ? `<button class="buy" data-box>Open ${box}</button>` : '<span class="lock">None left</span>', S.gold ? 'on' : '')}${tile(face(GIFTS[n]) + ':92', 'Tide gift', '', due ? '<button class="buy" data-gift>Collect</button>' : '<span class="lock">Next real day</span>')}</div>${winCard(won)}${box && whyList() ? `<h3 class="sec">What you earned them for</h3><ul class="why">${whyList()}</ul>` : ''}
+           'Parcels', '', box ? `<button class="buy" data-box>Open ${box}</button>` : '<span class="lock">No parcels left</span>', S.gold ? 'on' : '')}${tile(face(GIFTS[n]) + ':92', 'Tide gift', '<small>One per real day. Miss a day and keep your place.</small>', due ? '<button class="buy" data-gift>Collect</button>' : '<span class="lock">Next real day</span>')}</div>${winCard(won)}${box && whyList() ? `<h3 class="sec">What you earned them for</h3><ul class="why">${whyList()}</ul>` : ''}
         <div class="gift">${GIFTS.map((g, i) => `<div class="${i < n ? 'got' : i === n && due ? 'now' : ''}"><i data-i="${face(g)}:${i === 6 ? 32 : 26}"></i>${i + 1}</div>`).join('')}</div>${far()}`,
       ];
     },
@@ -6658,13 +6747,21 @@ let n = 0;
         `<div class="cal"><div class="dayInfo" role="status">${note}</div>${coastOpen() ? Tides.calendar(S,tideHour()) : ''}<div class="days">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((c) => '<b>' + c + '</b>').join('')}</div><div class="grid">${Array.from({ length: DAYS_PER_SEASON }, (_, i) => {
           const { fest, events, pic, headline } = almanac(i);
           return `<button data-date="${i}" class="${i < now ? 'past' : i === now ? 'today' : ''}${fest ? ' fest' : events.length ? ' comp' : ''}" aria-label="${esc(headline)}" aria-pressed="${i === now}"><span>${i + 1}</span>${pic ? '<i data-i="icon:' + pic + ':28"></i>' : ''}</button>`;
-        }).join('')}</div><p><i data-i="icon:star:24"></i>${season.fest} · ${season.name} ${DAYS_PER_SEASON}</p><p><i data-i="icon:s-${(se + 1) % SEASONS.length}:24"></i>${next.name} starts after ${season.name} ${DAYS_PER_SEASON}.<em>Year ${year}</em></p>
+        }).join('')}</div><p><i data-i="icon:star:24"></i>${season.fest} · ${season.name} ${DAYS_PER_SEASON}</p><p><i data-i="icon:s-${(se + 1) % SEASONS.length}:24"></i>${next.name==='Winter'?'Winter snow arrives after':next.name+' starts after'} ${season.name} ${DAYS_PER_SEASON}.<em>Year ${year}</em></p>
         ${S.finlo > 2 ? '<p><i data-i="icon:fish:24"></i>Fishing contest</p>' : ''}${gigDay(GIG_DAY) ? '<p><i data-i="icon:emo-note:24"></i>Concert night</p>' : ''}${Eclipse.day(se, Eclipse.DAY) ? '<p><i data-i="icon:eclipse:24"></i>Solar eclipse at noon</p>' : ''}</div>`,
       ];
     },
     opt: () => [
       'Settings',
-      `<div class="opts">${preferences()}
+      `<div class="opts"><details class="fieldNotes"><summary>How to play</summary>
+        <p><b>Getting around</b> Tap the ground to walk or tap what you want to reach. Open the map to find your way back.</p>
+        <p><b>Cooking</b> Tap a guest’s dish. Tap the blue arrow to help it cook, then the gold arrow to lift it. Tap the guest to serve. Tap a sponge to tidy up.</p>
+        <p><b>Take your time</b> Switch on Extra time below for a gentler shift. Tap Close to finish up. Sleep at home from 6:40 pm, or tap Bed when it appears. The till goes into your purse at bedtime after wages.</p>
+        <p><b>Out for a walk</b> Pick up things along the paths. You keep them for recipes and building work. Tap the day to see what’s coming up. Open your level in Goals to check your basket.</p>
+        ${S.total>0?'<p><b>Shopping</b> A pink heart means a friend has already lowered the price. Check the coins in your purse before buying.</p><p><b>Decorating</b> Tap a piece to move it. The counter, iron stove and gramophone stay put. Paint machines by tapping them in Decorate. Little ornaments need a shelf or table from your furniture box.</p>':''}
+        ${S.snap.got?'<p><b>Pictures</b> Tap the camera while exploring. Choose a pose and take a picture without the buttons.</p>':''}
+        ${Object.keys(S.staff).length?'<p><b>Helping hands</b> Open Staff to see jobs and wages. Rest a helper to give them time off. You can still serve alongside your team.</p>':''}
+      </details>${preferences()}
       ${Pace.rate() ? `<p class="none">Pictures a second: ${Pace.rate()}${Pace.why() ? `. ${Pace.why()}.` : ''}</p>` : ''}
       <h3 class="sec">Your cafe</h3><label for="nm">Cafe name</label><div class="named"><input id="nm" maxlength="20" autocomplete="off" value="${esc(S.name)}"><button class="buy alt" data-name>Save</button></div>
       <h3 class="sec">Save code</h3><p class="none">Carry your cafe to another phone or browser.</p>
@@ -6692,6 +6789,7 @@ let n = 0;
       $('toast').classList.remove('on'); // old news must not lie over the page
       Sound.play('open');
     }
+    if (fitting && (id !== 'shelf' || arg || fitting.slot !== shelfOn)) fitClothes(null);
     if (id !== 'menu') swapIn = inspecting = null; // looked elsewhere: the swap is off
     page = id;
     sheetOn = true;
@@ -6699,7 +6797,7 @@ let n = 0;
     syncBehind();
     $('guide').hidden = true;
     if (OWN.includes(id)) nav(), seen(payable[id] || []);
-    if (inBag) lastPage = id;
+    // The map always opens in the same place.
     if (ROOMS[0][id] && (id !== 'staff' || staffUp())) lastCafe = id;
     if (id === 'opt') Code.make();
     // Keep the selected pet's wardrobe open after changing an outfit.
@@ -6731,7 +6829,7 @@ let n = 0;
         icons(wallet);
       }
       wallet.setAttribute('aria-label', S.coins.toLocaleString() + ' Cove Coins');
-      wallet.querySelector('b').textContent = num(S.coins);
+      wallet.querySelector('b').textContent = exact(S.coins);
     } else wallet?.remove();
     e.classList.toggle('bagged', inBag);
     e.classList.toggle('low', id === 'shelf' || id === 'wear' || id === 'nestlook' || id === 'finishes' || id === 'cafe');
@@ -6854,6 +6952,8 @@ let n = 0;
     if (id === 'map') m.scrollLeft = onMap(S.letter ? postTo()[0] : stirs() ? -6.4 : Gran.at && !gigOn() ? Gran.at[0] : (wanted()[0] || (phase === 'open' ? { x: 0 } : mapAt())).x, 0)[0] * $('mapBox').offsetWidth - m.clientWidth / 2;
   }
   function closeSheet() {
+    fitClothes(null);
+    if (page === 'today' && S.boxes+S.gold) toast('Your parcels are safe. Tap your coins to open them.', 'icon:parcel');
     furnitureDisplay = null;
     const back = page === 'petshop' && petFitting?.back;
     if (page === 'shelf' && Shops.here(Town.you.x)) {
@@ -6947,7 +7047,7 @@ let n = 0;
       if (e.detail && downT - quote.at < 450 && Math.hypot(e.clientX - quote.x, e.clientY - quote.y) < 30) return;
       return clearQuote(true);
     }
-    if (page === 'wear' && e.target === $('sheet') && performance.now() < wearIgnore) return;
+    if ((page === 'wear'||fitting) && e.target === $('sheet') && performance.now() < wearIgnore) return;
     // beside the paper: another stand opens, anything else puts the paper away
     const g = e.target === $('sheet') && page === 'shelf' && Shops.at(e.clientX, e.clientY)?.stand;
     if (g && standsNow().includes(g) && g.id !== shelfOn) return toSection(g.id);
@@ -6991,7 +7091,14 @@ let n = 0;
     if (!b && !quote && page === 'wear') b = e.target.closest('.tile')?.querySelector('[data-put],[data-off]');
     if (!b && !quote && page === 'shelf') {
       const price = e.target.closest('.tile')?.querySelector('[data-put]');
-      if (price) { price.focus({preventScroll:true});price.scrollIntoView({block:'nearest'});return; }
+      if (price && CLO[price.dataset.put] && Shops.here(Town.you.x)) {
+        const item = CLO[price.dataset.put];
+        fitClothes(fitting === item ? null : item);
+        $('sheet').querySelectorAll('.fitting').forEach(el=>el.classList.remove('fitting'));
+        if (fitting) price.closest('.tile').classList.add('fitting');
+        camera(1);
+        return;
+      }
     }
     if (!b && !quote) b = e.target.closest('.tile')?.querySelector('[data-up],[data-seat],[data-build]');
     if (!b) return;
@@ -7011,14 +7118,14 @@ let n = 0;
       // the places on the map lie over each other: the name under the finger counts, or else the nearest picture
       const far = (q) => {
         const r = q.getBoundingClientRect(),
-          f = q.dataset.face !== undefined && Math.hypot((r.left + r.right) / 2 - e.clientX, (r.top + r.bottom) / 2 - e.clientY);
+          f = (q.dataset.face !== undefined||q.dataset.landmark||q.dataset.resident) ? Math.hypot((r.left + r.right) / 2 - e.clientX, (r.top + r.bottom) / 2 - e.clientY) : false;
         if (f !== false) return f < 24 ? f - 100 : 1e4 + f; // a visible face before an unlabelled building
         const
           n = q.lastElementChild.getBoundingClientRect(),
           on = e.clientX >= n.left && e.clientX <= n.right && e.clientY >= n.top && e.clientY <= n.bottom;
         return on ? -200 : Math.hypot((r.left + r.right) / 2 - e.clientX, (r.top + r.bottom) / 2 - e.clientY);
       };
-      if (!e.target.closest('.big')) b = [...b.parentNode.querySelectorAll('[data-go], [data-face]')].reduce((p, q) => (far(q) < far(p) ? q : p), b);
+      if (!e.target.closest('.big')) b = [...b.parentNode.querySelectorAll('[data-go], [data-face], [data-landmark], [data-resident]')].reduce((p, q) => (far(q) < far(p) ? q : p), b);
     }
     const d = b.dataset;
     if (d.book !== undefined) return readBook();
@@ -7100,6 +7207,9 @@ let n = 0;
       closeSheet();
       return meet(q);
     }
+    if(d.keepsake && S.gems[d.keepsake]){Sound.play('tap');return sheet('keepsake',d.keepsake)}
+    if(d.resident){const r=REG[d.resident];if(r)return toast(r.name+'’s home','folk:'+r.id,1);return}
+    if(d.landmark){Sound.play('tap');return sheet('site',d.landmark)}
     if (d.go || d.water) {
       if (phase === 'open' || phase === 'decor') return toast('After closing!', 'icon:cup');
       closeSheet();
@@ -7339,7 +7449,7 @@ let n = 0;
       xpPart(XP_PART.buy);
       S.nest.put = Nest.grow(S.nest.size, i, S.nest.put);
       S.nest.size = i;
-      toast(`${NESTS[i].name}: built!`, 'icon:u-room2');
+      toast(NESTS[i].name+' is ready. Visit Home on the map.', 'icon:u-room2',1);
       repaint();
     } else if (d.set) {
       const [w, id] = d.set.split(':'),
@@ -7425,6 +7535,7 @@ let n = 0;
         if (!pay(c.cost)) return;
         xpPart(XP_PART.buy / 2);
       }
+      fitting = null;
       S.clothes[c.id] = 1;
       S[c.slot] = c.id;
       wearNow(S);
@@ -7465,7 +7576,7 @@ let n = 0;
       if (!x || S.next.order || !pay(x.cost)) return;
       S.next.order = { ...x, day: today() };
       Sound.play('buy');
-      toast('Ordered! Come back tomorrow.', x.pic);
+      toast('Your order arrives on the next real day.', x.pic);
     } else if ('gift' in d) {
       if (!giftDue()) return;
       const g = GIFTS[S.gift.n % 7];
@@ -7523,7 +7634,7 @@ let n = 0;
     } else if ('reset' in d) {
       return ask(
         'Start over?',
-        S.total > 0 ? 'A copy of this cafe is kept in the settings.' : 'Your cafe will be gone for good.',
+        S.total > 0 ? 'This replaces your current café. Check Settings for saved copies.' : 'This replaces your current café. Older saved copies will stay in Settings.',
         'Start over',
         () => {
           const n = S.name;
@@ -7917,7 +8028,7 @@ let n = 0;
       if (!calm) Homeways.tick(dt, this.you, e.free && !sheetOn && !talkOn && !busy() && !held.length, (S.hat || '') + S.top + S.feet + S.back + S.face);
       if (Wish.busy) Wish.tick(dt, S);
       if (Bond.on && !talkOn && !sheetOn && $('card').hidden) Bond.tick(dt); // a race waits while you read
-      Pets.tick({ portrait: Photo.company, perform: Curtain.on ? Curtain.pets : Night.on ? Night.pets : null, bed: Nest.here(this.you.x) && (S.care.bed || Nest.bunks) && (phase === 'evening' || phase === 'night' || (Pets.mate?.rest || 0) > 14) && !cared ? Nest.bunks?.[0] || Nest.PET : null, loft: (phase === 'evening' || phase === 'night') && !cared && Nest.here(this.you.x) ? Nest.bunks?.[1] : null, you: this.you, show: e.show && e.town && phase !== 'arrive' && phase !== 'decor' && !Gran.on && !Sights.on && !(sheetOn && page === 'wear'), still: phase === 'open', night: e.night, pals: this.pals, folk, hungry: !!S.pet && !(fedNow() && sipNow()), quiet: talkOn || sheetOn || Nest.here(this.you.x) || !!Care.game.on || !!Bond.on || !!Fish.on || Stars.on || !!(cared && !cared.r) }, t, dt);
+      Pets.tick({ portrait: Photo.company, perform: Curtain.on ? Curtain.pets : Night.on ? Night.pets : null, bed: Nest.here(this.you.x) && (S.care.bed || Nest.bunks) && (phase === 'evening' || phase === 'night' || (Pets.mate?.rest || 0) > 14) && !cared ? Nest.bunks?.[0] || Nest.PET : null, loft: (phase === 'evening' || phase === 'night') && !cared && Nest.here(this.you.x) ? Nest.bunks?.[1] : null, you: this.you, show: e.show && e.town && phase !== 'arrive' && phase !== 'decor' && !Gran.on && !Sights.on && !(sheetOn && (page === 'wear' || fitting)), still: phase === 'open', night: e.night, pals: this.pals, folk, hungry: !!S.pet && !(fedNow() && sipNow()), quiet: talkOn || sheetOn || Nest.here(this.you.x) || !!Care.game.on || !!Bond.on || !!Fish.on || Stars.on || !!(cared && !cared.r) }, t, dt);
       if (this.host && !Shops.here(this.you.x)) this.host = void this.kill(this.host);
       this.whole(dt);
       if (!this.host && Shops.here(this.you.x) && !$('veil').classList.contains('on')) shopNow(Shops.id); // back from the mirror
@@ -8162,7 +8273,7 @@ let n = 0;
       addXp(XP.heart);
       return true;
     },
-    talk(b) {
+    talk(b,story=false) {
       // Their reply stays on screen until the player continues.
       const y = this.you,
         r = b.r;
@@ -8171,6 +8282,7 @@ let n = 0;
       y.ry = Math.atan2(b.x - y.x, b.z - y.z);
       b.path = [];
       b.wait = 4;
+      if (story && r && !b.mine && storyDue(r) && (r.id!=='finlo'||S.finlo>=3)) { this.recordChat(b); b.tale=T+4; return moment(r,b); }
       if ((r || b.k) && delivered(b)) return;
       if (r && Life.give(b)) return gesture(b, 'bow', 1.6), later(1.8, () => around1(b) && canWalk() && !bench && !Fish.on && !Bond.on && Math.hypot(b.x - y.x, b.z - y.z) < 3 && this.talk(b));
       if (!r) {
@@ -8221,7 +8333,7 @@ let n = 0;
           Sound.play('buy');
           gesture(y, 'bow');
           Greet.play(b, 'love', 'cheer', 1.8);
-          line = THANKS[r.id];
+          line = r.id==='pell' && S.letter?.by==='pell' ? 'Just what I needed for my rounds. Thank you!' : THANKS[r.id];
         } else {
           gesture(b, 'look');
           emote(b, 'icon:' + itemPic(E.item, S.season), 2.6);
@@ -8364,7 +8476,7 @@ let n = 0;
           const [x, z] = sign;
           see(Math.hypot(x - o.x, z - o.z) - 0.4, 1.9, 'Build', () => sheet('site', p.id), (p.spot ||= { x, z }), 'build', 0.75);
         }
-      for (const p of scopes()) see(Math.hypot(p.x - o.x, p.z - o.z), 2.2, 'Stars', Stargaze, p, 'star', 0.8);
+      for (const p of scopes()) see(Math.hypot(p.x - o.x, p.z - o.z) - (best?.word==='Say hi' && Math.hypot(p.x-o.x,p.z-o.z)<1.5 ? 2.4 : 0), 2.2, 'Stars', Stargaze, p, 'star', 0.8);
       for (const b of Rest.LIST)
         if (!far(b.mid[0], b.mid[1])) see(Math.hypot(b.mid[0] - o.x, b.mid[1] - o.z), 2.3, 'Sit', () => sitOn(b), (b.spot ||= { x: b.mid[0], z: b.mid[1] }), 'sit', 1);
       if (gigOn()) {
@@ -8642,7 +8754,7 @@ let n = 0;
     if (cared && !cared.r && !sheetOn && !talkOn && walk && !$('care').hidden && Math.hypot(cared.x-y.x,cared.z-y.z)<2.65)
       return petView(y,cared,snap,dt);
     petShot = null;
-    if ((Nest.here(y.x) || page === 'wear') && $('card').hidden && phase !== 'decor') {
+    if ((Nest.here(y.x) || page === 'wear' || fitting) && $('card').hidden && phase !== 'decor') {
       // your house: the whole wall in a wide window, a slice that follows you on a phone; a little lower than in the cafe, to see along the shelves
       const near = smooth(3.6, 1.8, y.z), // closer in front of the shelves
         D = Math.max(9.4 - near * 2.2, Math.min(Nest.W + 1, 9.6 - near * 1.6) / (0.933 * a)) * (a < 1 ? 0.8 : 1),
@@ -8653,13 +8765,14 @@ let n = 0;
       view.x = y.x;
       view.y = 0;
       view.z = y.z;
-      if (page === 'wear') {
+      if (page === 'wear' || fitting) {
+        const slot = fitting?.slot || wearSlot;
         // dressing: you turn to the camera, the wardrobe is behind your shoulder
         const wide = innerWidth > 899 || a > 1.2,
           d = wide ? 4.7 : 6.8, // a hat stays clear of the numbers above, shoes clear of the sheet below
           tx = y.x + 0.12 - (wide ? 0.215 * a * d : 0),
-          ty = y.y + (wearSlot === 'feet' ? .62 : .88) - (wide ? 0 : d * .21);
-        y.R.g.rotation.y = y.ry = (wearSlot === 'back' ? Math.PI : 0) - .2 + wearTurn;
+          ty = y.y + (slot === 'feet' ? .62 : .88) - (wide ? 0 : d * .21);
+        y.R.g.rotation.y = y.ry = (slot === 'back' ? Math.PI : 0) - .2 + wearTurn;
         return World.aim([tx - 0.8, ty + d * 0.45, y.z + d * 0.86], [tx, ty, y.z], [y.x, y.y, y.z], snap ? 1 : 1 - Math.exp(-5 * dt));
       }
       const up = a < 0.8 ? 0.68 : 0.5, // steeper on a phone, so that the room fills the height
@@ -9161,7 +9274,7 @@ let n = 0;
       for (const c of wait) {
         const mine = fits(c),
           collect = !mine && c.st === 'cook' && ready.some(p => p.c === c),
-          up = jobs.some((j) => j.o === c || j.deliver === c),
+          up = c.nextUp || jobs.some((j) => j.o === c || j.deliver === c),
           mood = c.w < 17 ? '' : c.w < 34 ? ' slow' : ' late';
         tag(
           'c' + c.id,
@@ -9287,6 +9400,11 @@ let n = 0;
           taken.push({ x: lx, y: ly, w: half, h: 42 });
           tag('s' + s.id, lx, ly, startHere ? 'shelf first' : 'shelf', `<i data-i="${s.pic}:26"></i>${word}`, () => toStand(s.id));
         }
+      }
+      if(Bond.on?.k==='race' && Bond.on.at){
+        const [a,b]=Bond.on.at,[tx,ty]=World.project(a,World.y(a,b)+1,b);
+        const side=tx<52?'← ':tx>World.w-52?'→ ':ty<98?'↑ ':ty>World.h-130?'↓ ':'';
+        tag('raceGoal',clamp(tx,52,World.w-52),clamp(ty,98,World.h-130),'shelf raceMark',side+'Finish',()=>{if(Bond.on?.k==='race')reach(a,b,.35)});
       }
       for (const b of Town.host ? [Town.host] : Town.pals)
         if ((b.r || b.k) && b.R.g.visible && Math.hypot(b.x - you.x, b.z - you.z) < 13) { // Life hides whoever is right before the camera: no heart over bare grass
@@ -9488,6 +9606,7 @@ let n = 0;
     const s = Fish.on ? Fish.state : '',
       e = $('tug');
     if (s !== fishWas) {
+      if (s==='ready' && !S.hints.rodClock && S.finlo>2) { S.hints.rodClock=1; toast('Time pauses while you fish. Walk away to carry on.', 'icon:t-rod'); }
       fishWas = s;
       if (s !== 'show') $('catch').hidden = true;
       $('act').classList.toggle('now', s === 'bite' || s === 'tug');
@@ -9500,6 +9619,7 @@ let n = 0;
     e.classList.toggle('wild', Fish.wild);
     e.classList.toggle('held', Fish.held);
   }
+  let catchUntil=0;
   const CATCH = { word: 'Catch!', pic: 'pick', fn() {} };
   const STAND = { word: 'Stand up', pic: 'stand', fn: () => stand() };
   function sitOn(b) {
@@ -9569,12 +9689,13 @@ let n = 0;
   }
   // a coin for the fountain
   const WISHAT = { x: Wish.AT[0], z: Wish.AT[1] };
-  function wish() {
+  function wish(confirmed) {
     if (!canWalk()) return;
     if (Wish.busy) return toast('One wish at a time!', 'icon:coin');
     const y = Town.you,
       n = Math.max(3, Math.round(avg() * 0.5));
-    if (S.coins < n) return toast('No coins to throw', 'icon:coin');
+    if (S.coins < n) return toast('A wish costs '+exact(n)+' Cove Coins.', 'icon:coin');
+    if (confirmed !== true) return ask('Make a wish?', 'Toss '+exact(n)+' Cove Coins into the fountain. Sometimes the water sends a surprise back.', 'Make a wish', ()=>wish(true), 'Keep my coins');
     dest = null;
     y.ry = Math.atan2(Wish.AT[0] - y.x, Wish.AT[1] - y.z);
     S.coins -= n;
@@ -9657,6 +9778,7 @@ let n = 0;
     const act = $('act');
     if (canWalk()) Walk.warm(30); // only after the town changed: the first time is done behind the title
     if (Care.game.on) near = CATCH;
+    else if(T<catchUntil) near=null;
     else if (!canWalk()) near = null;
     else if (bench) near = STAND;
     else if (Fish.on) near = fishNear();
@@ -9942,6 +10064,7 @@ let n = 0;
     // the nearest fruit tree there, trunk or crown; what stands behind it is out of sight
     let tree = null,
       treeT = 1e9;
+    if (Guide.on==='pick'){const l=lie(),pt=l&&around(l,.2);if(pt&&Math.hypot(pt[0]-px,pt[1]-py)<34)return {x:l.x,z:l.z,r:.4,fn:()=>Town.use(l)}}
     for (const l of Town.loot) {
       if (!l.on || l.what !== 'tree' || !l.t || l.z > World.cam.position.z - 5) continue;
       const g = World.y(l.x, l.z),
@@ -9956,6 +10079,7 @@ let n = 0;
         treeT = d;
       }
     }
+    for (const g of Life.state.A?.gulls||[]) if(g.f<0)see(g.x,g.z,.25,.42,{x:g.x,z:g.z,r:3.6,look:[g.x,g.z],fn:()=>{if(g.f<0){Sound.voice?.('gull','eek');g.is='call';g.u=0}}},23);
     for (const b of Noses.all) see(b.x, b.z, 0.7, 0.7, { x: b.x, z: b.z, r: 1.6, wave: true, o: b, fn: () => (Town.hello(b), Noses.seen(b)) }, 32);
     for (const b of Town.pals) see(b.x, b.z, 0.85, 0.85, { x: b.x, z: b.z, r: 1.7, wave: greets(b), o: b, fn: () => (greets(b) ? Town.hello(b) : Town.talk(b)) }, 34);
     for (const b of Pets.all) if (b.g.visible) see(b.x, b.z, 0.4, 0.5, { x: b.x, z: b.z, r: 1.1, o: b, look: [b.x, b.z], fn: () => stroke(b) }, 30);
@@ -9966,6 +10090,13 @@ let n = 0;
       const {note,pier,moor}=Tides;
       if (Tides.waiting(S)) see(note.x,note.z,.41,.63,{ ...note, r:.55,fn:readBottle });
       if (Tides.known(S)) see(...moor,.44-World.y(...moor),1.03,{ ...pier,r:.61,look:moor,fn:setSail });
+    }
+    if(!best && Math.abs(Town.you.x)<22)for(const [x,offset] of [[1.7,.8],[-4.6,3.6]]){
+      const z=World.shoreAt(x,offset);
+      see(x,z,.1,x>0?.85:.4,{x,z,r:1.35,look:[x,z],fn:()=>{
+        if(x>0){Life.splash(x,World.y(x,z)+.12,z,1.2);Sound.play('splash')}
+        else {gesture(Town.you,'wave');emote(Town.you,'star',1.5);Sound.play('plop')}
+      }},20);
     }
     if (Gran.at) see(Gran.at[0], Gran.at[1], 0.35, 0.9, { x: Gran.at[0], z: Gran.at[1], r: 0.7, fn: granTin });
     // Project from sea level, not the seabed. On a tall phone that used to put
@@ -10079,7 +10210,7 @@ let n = 0;
       o = bondOf(id),
       w = WAYS_TO[B.way],
       did = o.did === S.total,
-      late = B.night && phase !== 'evening',
+      late = B.night && (World.night || 0) < .45,
       post = S.letter?.by === id;
     cared = b;
     e.innerHTML = `<div class="who2"><b>${b.r.name}</b>${heartsOf(id)}</div><div class="row two"><button data-c="way" class="${did ? 'ok' : ''}"><i data-i="${B.item ? 'icon:' + itemPic(B.item, S.season) : w.pic}:52"></i>${did ? B.way === 'song' ? 'Sing again' : 'Done today' : late ? 'Tonight' : post ? 'Carrying' : w.word}${B.item && !did ? `<em>${Math.min(S.bag[B.item] || 0, B.n)}/${B.n}</em>` : ''}</button>${S.here.truffle || S.arms.length ? `<button data-c="gift" class="${o.gave === S.total ? 'ok' : ''}"><i data-i="icon:parcel:52"></i>${o.gave === S.total ? 'Given' : 'Present'}</button>` : ''}</div>`;
@@ -10135,7 +10266,7 @@ let n = 0;
       y = Town.you;
     const practice = B.way === 'song' && o.did === S.total;
     if (o.did === S.total && !practice) return readLine(b, rnd(TALK[r.id].again));
-    if (B.night && phase !== 'evening') return readLine(b, TALK[r.id].night);
+    if (B.night && (World.night || 0) < .45) return readLine(b, TALK[r.id].night);
     if (b.host && B.night) {
       // too little room between the shelves: both of you step outside
       const id = Shops.id;
@@ -10148,7 +10279,7 @@ let n = 0;
       );
     }
     if (B.way === 'letter') {
-      if (S.letter) return readLine(b, TALK[r.id].busy);
+      if (S.letter) return readLine(b, 'That letter is for '+whoIs(S.letter.to)+'.');
       // for a friend out in town, or a keeper behind their counter, often one of the furthest; with nobody else about, the letter is yours
       const L = Town.pals.filter((q) => (q.r || q.k) && (q.r || q.k).id !== r.id).map((q) => ({ id: (q.r || q.k).id, name: (q.r || q.k).name, x: q.x, z: q.z }));
       for (const k of KEEPERS) if (S.here[k.id] && k.id !== r.id && !L.some((q) => q.id === k.id)) L.push({ id: k.id, name: k.name, x: k.at[0], z: k.at[1] });
@@ -10160,6 +10291,9 @@ let n = 0;
         gesture(b, 'cheer', 1.4);
         gesture(y, 'bow', 0.8);
         readLine(b, `Oh, here’s another one. It’s for you${S.you ? ', ' + S.you : ''}!`);
+        const index = S.total % postNotes.length;
+        (S.postNotes ||= {})[index] = 1;
+        readLine(null, postNotes[index], 'A note from '+r.name);
         emote(y, 'gift:letter', 2.6);
         fonder(r, 3, b);
         return palBar(b);
@@ -10259,7 +10393,7 @@ let n = 0;
         const n = Math.round(avg() * 20);
         got(x, y, n);
         later(1, () => toast(`+${num(n)}`, 'icon:coin'));
-        if (!S.gems['t-wish']) later(2.6, () => (Stars.end(), treasure('t-wish')));
+        if (!S.gems['t-wish']) later(2.6, () => treasure('t-wish'));
         save();
       },
       close() {
@@ -10545,8 +10679,9 @@ let n = 0;
         buzz(12);
       },
       missed: (o, when) => {const [x,y] = World.project(o.x,o.y+1.25,o.z);float(clamp(x,76,World.w-76),y,when,'#fff',19);Sound.play('thud');},
-      left: () => (hint(), nav()),
+      left: () => {catchUntil=T+1.6;hint();nav()},
       over(r) {
+        catchUntil=T+1.6;
         hint();
         const id = r.o.id,
           adored = PET_LOVES[id] === r.toy,
@@ -10791,8 +10926,11 @@ let n = 0;
     else if (c.st === 'order') {
       if (allBusy(c.dish)) {
         const id = S.bar[kitsFor(c.dish)[0]];
-        if (id && (S.hints.ring || 0) < 3) (S.hints.ring = (S.hints.ring || 0) + 1), toast(`The ${kitWord(c.dish)} is busy`, 'kit:' + id, 1);
-        return refuse('c' + c.id);
+        if (!id || jobs.some(j=>j.o===c)) return;
+        if (folk.some(o=>o!==c && o.nextUp && kitOf(o.dish)===kitOf(c.dish)))
+          return toast('One order is already lined up.', 'kit:'+id);
+        c.nextUp = !c.nextUp;
+        return toast(c.nextUp ? D[c.dish].name+' is next. Tap again to cancel.' : 'Order taken out of the queue.', 'kit:'+id);
       }
       Sound.play('tap');
       todo({ k: 'cook', o: c });
@@ -10828,6 +10966,14 @@ let n = 0;
         const [x, z] = Room.RING(i);
         see(Room.OX + x, 1.25, z, 34, () => hitRing(i));
       }
+    for (let i=0;i<Room.BENCH.n;i++) if (!pans[i] && S.bar[i]) {
+      const [x,z] = Room.RING(i);
+      see(Room.OX+x,1.2,z,29,()=>{
+        const c=folk.find(c=>c.st==='order' && kitsFor(c.dish).includes(i));
+        if(c) return hitTable(c);
+        toast('Tap a guest’s order to start cooking.', 'kit:'+S.bar[i]);
+      });
+    }
     if (held.length) for (let i = ready.length; i < 4; i++) see(Room.OX + Room.PASS(i)[0], 1.05, Room.PASS(i)[1], 30, () => todo({ k: 'drop' }));
     ready.forEach((p, i) => see(Room.OX + Room.PASS(i)[0], 1.15, Room.PASS(i)[1], 32, () => hitPass(p)));
     for (const d of soil) see(d.x, d.tb === undefined ? 0.05 : 0.85, d.z, d.tb === undefined ? 40 : 46, () => hitDirt(d));
@@ -10843,6 +10989,8 @@ let n = 0;
     see(Room.BIN()[0], 0.4, Room.BIN()[1], 36, hitBin);
     for (const p of thirstyPots()) see(...plantAt(p), 44, () => todo({ k: 'water', o: p }));
     for (const o of Pets.all) if (o.g.visible) see(o.x, o.y + 0.4, o.z, 36, () => (Pets.pat(o), buzz(12)));
+    if(!best) see(...Room.boardAt,25,()=>sheet('menu'));
+    if (!best) for (const b of Town.crew) see(b.x,(b.y||0)+1,b.z,27,()=>toast(STF[b.id].name+' · '+(b.off?'Taking a break':ROLES[b.duty.role][1]),'staff:'+b.id));
     return best;
   }
   function tapIn(px, py) {
@@ -11036,9 +11184,16 @@ let n = 0;
         if (T - run.opened < .65) return; // a second tap on Open
         return closeDay();
       }
+      if (run.shut || run.last) return;
+      if (run.closing) {
+        if (!atOnce && run.undoLeft > 3.5) return;
+        run.closing = run.undoLeft = 0;
+        nav();
+        return toast('Staying open', 'icon:cup');
+      }
       run.closing = 1;
+      run.undoLeft = 4;
       nav();
-      toast(canReopen() ? 'Last orders! You can reopen today.' : 'Last orders!', 'icon:moon', 1);
     } else if (phase === 'evening') sleep();
     else if (phase !== 'morning') return;
     else if (!canReopen()) {
@@ -11180,11 +11335,12 @@ let n = 0;
     }
     if (day && S.boxes + S.gold > 0) row('icon:parcel', S.boxes + S.gold === 1 ? 'One parcel waiting' : (S.boxes + S.gold) + ' parcels waiting', 'Tap your coins to open them.');
     if (h >= 0.08 && Study.done(S.study)) (rang = S.study.id), row('icon:tray', 'Your new recipe is ready!', 'It’s waiting under its lid.');
+    if(h>=3) row('icon:map',S.letter?'A letter for '+whoIs(S.letter.to):S.study?'Learning '+D[S.study.id].name:'Day '+(S.total+1)+' in the cove', 'Need a reminder? Look for How to play in Settings.');
     if (n < 1 && !L.length) return;
     if (n > 0) (S.last = Date.now()), (S.coins += n); // yours at once, seen after the tap
     save();
     talk(
-      `<div class="returnRows">${L.join('')}${n > 0 ? `<p class="jar"><i data-i="icon:coin:34"></i>${num(n)} coins from guests while you were away</p>` : ''}</div><button class="go">${end ? 'Read the letter' : 'Lovely'}</button>`,
+      `<div class="returnRows">${L.join('')}${n > 0 ? `<p class="jar"><i data-i="icon:coin:34"></i>Guests left you ${exact(n)} Cove Coins.<br><small>The jar fills for up to 8 real hours.</small></p>` : ''}</div><button class="go">${end ? 'Read the letter' : 'Lovely'}</button>`,
       onShift('keep')[0] ? 'staff-' + onShift('keep')[0] : 'you',
       'Welcome back!',
     );
@@ -11454,7 +11610,9 @@ let n = 0;
           S.deep = 0;
           return { ...rnd(L), gem: 1, size: 2, cm: [30, 50], shade: 'round' };
         }
-        return Math.random() > 0.15 - 0.018 * S.tool.rod ? null : rnd(JUNK);
+        const missing=JUNK.filter(j=>!S.junk[j.id]);
+        if(!contestOn() && missing.length===JUNK.length && Object.keys(S.fish).length>=5) return rnd(missing);
+        return Math.random() > Math.max(.08,0.15 - 0.018 * S.tool.rod) ? null : rnd(missing.length?missing:JUNK);
       },
       model: Treasure.model,
       night: () => World.night || 0,

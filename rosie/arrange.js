@@ -37,7 +37,7 @@ const Arrange = (() => {
     const room = G.room, home = !!room.home;
     let list = [], index = -1, original, restoring = false, trouble = null,
       stock = '', showGrid = false, step = 0, mode = '', last = '', lastNote = '',
-      chosen = '', lastActions = '', draw = [], group = null, filter = 'all', collapsed = false;
+      palette = '', chosen = '', lastActions = '', draw = [], group = null, filter = 'all', collapsed = false;
     const basis = () => Room.parts.map((p) => ({ id: keyOf(p), ...Fittings.spot(p) }));
     const snapshot = () => JSON.stringify({ p: basis(), bar: G.bar.list, tint: G.bar.tint });
     function record() {
@@ -497,7 +497,8 @@ const Arrange = (() => {
       else if (k === 'fit') fit();
       else if (k === 'fold') collapsed = !collapsed;
       else if (k === 'clear') H.select(null);
-      else if (H.slot() >= 0 && k === 'paint') H.paint();
+      else if (H.slot() >= 0 && k === 'paint') palette=palette?'':G.bar.list[H.slot()];
+      else if (H.slot() >= 0 && k?.startsWith('dye-')) H.paint(k.slice(4));
       else if (H.slot() >= 0 && k === 'stow') H.stow();
       else if (k === 'earlier' || k === 'later') H.shiftKit(k === 'earlier' ? -1 : 1);
       else if (p) {
@@ -535,7 +536,8 @@ const Arrange = (() => {
       const e = $('tray'), tools = e.querySelector('.pickTools');
       if (!tools) return;
       const slot = H.slot(), unit = G.bar.list[slot];
-      const signature = [keyOf(p), mode, collapsed, p?.r, p?.s, index, slot, unit, unit && G.bar.tint[unit]].join('|');
+      if (palette !== unit) palette='';
+      const signature = [palette,keyOf(p), mode, collapsed, p?.r, p?.s, index, slot, unit, unit && G.bar.tint[unit]].join('|');
       if (signature === lastActions) return;
       lastActions = signature;
       tools.hidden = !p && !unit;
@@ -558,6 +560,10 @@ const Arrange = (() => {
           button('paint', 'Paint') + button('stow', 'Store', 'box') + '</section>';
         tools.querySelector('[data-plan=earlier]').disabled = slot === 0;
         tools.querySelector('[data-plan=later]').disabled = slot >= Room.BENCH.n - 1;
+        if(palette){
+          const row=tools.querySelector('section');row.className='colours';
+          row.innerHTML=Object.entries(Kitchen.COLOURS).map(([k,c])=>`<button data-plan="dye-${k}" aria-label="${k}" aria-pressed="${(tint||Kitchen.FIRST[Kitchen.BY[unit].kit])===k}"><i style="background:${c}"></i></button>`).join('')+'<button data-plan="paint">Back</button>';
+        }
         G.icons(tools);
         return;
       }

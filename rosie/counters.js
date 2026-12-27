@@ -248,9 +248,9 @@ const Counters = (() => {
   const J = ['#e8566f', '#ffd24d', '#8fb3d9', '#ff9f6e', '#7fc4a0', '#c79ad0', CREAM];
   function shelf(k, dishes, pans, { cup, jar }) {
     const y = 1.98,
-      n = min(9, dishes - 2),
+      n = min(6, dishes - 2),
       m = min(5, pans);
-    if (n > 0) {
+    {
       slab(k, WOOD, 0, y, 0.2, 2.5, 0.08, 0.4, 0.03);
       for (const q of [-1, 1]) slab(k, '#7d5040', q * 1.0, y - 0.13, 0.14, 0.07, 0.2, 0.24, 0.02);
       for (let i = 0; i < n; i++) {

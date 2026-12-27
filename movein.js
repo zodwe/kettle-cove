@@ -66,7 +66,7 @@ const Movein = (() => {
     if (G.calm) (b.path = []), ([b.x, b.z] = on.spot), (on.t = 2.6);
   }
   const skip = () => {
-    if (!on || on.t < 0.7) return;
+    if (!on || on.t < (G.calm ? 2.8 : 2.2)) return;
     if (on.glad) return finish();
     if (!on.line) {
       on.t = Math.max(on.t, 2.7);

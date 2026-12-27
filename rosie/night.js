@@ -217,13 +217,14 @@ const Night = (() => {
   /* ---------- the sum of the day ---------- */
   const heart = (w) => `<span class="track"><u style="width:${w * 100}%"></u></span>`;
   function account(sum) {
-    const n = G.num;
+    const n = x => Math.round(x).toLocaleString('en');
+    const outside = sum.outside ? '<small>Other purse changes '+(sum.outside>0?'+':'')+n(sum.outside)+'</small>' : '';
     const till = sum.wages || sum.credited
       ? `<small>Till ${n(sum.till)}${sum.wages ? ` · Wages ${n(sum.wages)}` : ''}</small>` : '';
     const protection = sum.covered ? `<small>The cove covered ${n(sum.covered)} in wages. Nothing owed.</small>` : '';
     const paid = sum.credited ? `<small>${n(sum.credited)} already credited today.</small>` : '';
     const deposit = sum.net ? `<b>+${n(sum.net)} Cove Coins</b>` : '';
-    return till || deposit ? `<p class="settled">${deposit}${till}${paid}${protection}</p>` : '';
+    return till || deposit || outside ? `<p class="settled">${deposit}${till}${paid}${protection}${outside}</p>` : '';
   }
   function highlights(sum) {
     const n = G.num;
@@ -302,7 +303,7 @@ const Night = (() => {
     if (G.calm) hurry();
   }
   // what waits for you on another real day
-  const soon = (L) => (L?.length ? `<div class="soon"><b>Tomorrow, when you’re back:</b>${L.map((x) => `<i data-i="${x}:44"></i>`).join('')}</div>` : '');
+  const soon = (L) => (L?.length ? `<div class="soon"><b>Next real day:</b>${L.map((x) => `<i data-i="${x}:44"></i>`).join('')}</div>` : '');
   // somebody by your bed starts a story, and doesn't get to the end
   function tale() {
     const { story: s, soon: L } = on.sum,

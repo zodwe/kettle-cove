@@ -737,8 +737,7 @@ const Homeware = (() => {
       ball(k, '#c98a55', [-0.24, 0.62, 0], [0.17, 0.16, 0.15]);
       for (const s of [-1, 1]) ball(k, '#c98a55', [-0.24 + s * 0.13, 0.75, -0.01], 0.055), dot(k, '#3a2f42', [-0.24 + s * 0.06, 0.65, 0.14], 0.018);
       ball(k, '#f0d0a4', [-0.24, 0.59, 0.12], [0.065, 0.05, 0.05]);
-      ball(k, '#5b8fb8', [0.14, 0.6, 0.03], 0.15);
-      k.t('#ffffff', [0.14, 0.6, 0.03], 0.148, 0.12, TAU, [1.2, 0, 0.4]);
+      // The ball jumps when the box is tapped.
       rod(k, WOOD, [[0.38, 0.45, -0.02], [0.38, 0.9, -0.02]], 0.014, 5);
       k.shape('#ffffff', [[0, 0], [0.16, 0], [0, 0.28]], 0.014, [0.39, 0.58, -0.02], [0, 0, 0], 'lit', 0);
     },
@@ -813,6 +812,10 @@ const Homeware = (() => {
     for (const a of [-1, 1]) for (const b of [-1, 1]) k.add(GEO.cyl(1, 10), '#4a3a40', [a * 0.055, 0.028, b * 0.052], [0.028, 0.02, 0.028], FLAT, 'lit', 0);
     k.lo(c, [0, 0.055, 0], 0.18, 0.035, 0.11, 0.012);
   };
+  Decor.LIVE.htoy=[{make(k){
+      ball(k, '#5b8fb8', [0.14, 0.6, 0.03], 0.15);
+      k.t('#ffffff', [0.14, 0.6, 0.03], 0.148, 0.12, TAU, [1.2, 0, 0.4]);
+    },tick(o){const t=Math.min(1,Math.max(0,(performance.now()-(Decor.toyAt??-5000))/1150));o.position.y=.47*Math.abs(Math.sin(t*3*Math.PI))*(1-t)}}];
   Decor.LIVE.htrain = [
     (k) => {
       car(k, '#3f6fa0');
@@ -830,6 +833,8 @@ const Homeware = (() => {
     make,
     tick(o, t) {
       // the same distance apart everywhere: an oval seen as a circle, a little faster along the straight
+      const dt=Math.min(1,Math.max(0,(performance.now()-(Decor.trainAt??-5000))/3000));
+      t+=Math.PI*2/.42*(dt*dt*(3-2*dt));
       const a = t * 0.42 - i * 0.31 - 0.055 * Math.sin(2 * (t * 0.42 - i * 0.31));
       o.position.set(Math.sin(a) * RX, 0.066, Math.cos(a) * RZ);
       o.rotation.y = Math.atan2(Math.sin(a) * RZ, Math.cos(a) * RX);

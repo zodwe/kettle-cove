@@ -45,6 +45,7 @@ const Stars = (() => {
     x = 0.5;
     y = 0.48;
     vx = vy = t = lock = 0;
+    api.explored = false;
     held = hot = null; // a finger that was still down when the sky was closed
     wish = a.wish ? { at: 5 + Math.random() * 6, t: 0, x: 0, y: 0 } : null;
     hint(a.first ? 'Drag to look around' : left() ? `${left()} still hidden` : 'Every star knows you');
@@ -97,7 +98,7 @@ const Stars = (() => {
     }
     if (near !== hot) lock = 0;
     hot = near;
-    if (hot && Math.hypot(vx, vy) < 0.25) lock += dt;
+    if (api.explored && hot && Math.hypot(vx, vy) < 0.25) lock += dt;
     if (hot && lock > 1.5) {
       drawn[hot.id] = 0;
       hint(hot.name + '!');
@@ -310,6 +311,7 @@ const Stars = (() => {
       dx = (-(e.clientX - held.x) * d) / (R() * 2 * wide),
       dy = (-(e.clientY - held.y) * d) / (R() * 2 * high),
       dt = Math.max(0.008, (now - held.t) / 1000);
+    if (Math.abs(dx)+Math.abs(dy)>.001) api.explored = true;
     x += dx;
     y += dy;
     vx = clamp(lerp(vx, dx / dt, 0.4), -1, 1);
@@ -323,8 +325,8 @@ const Stars = (() => {
   };
   const key = (k) => {
     const v = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
-    if (v) (vx = v[0] * 0.28), (vy = v[1] * 0.4);
+    if (v) api.explored = true, (vx = v[0] * 0.28), (vy = v[1] * 0.4);
     return !!v;
   };
-  return { begin, end, tick, size, down, move, up, key, look: (a, b) => ((x = a), (y = b), (vx = vy = 0)), get on() { return !!api; }, get at() { return [x, y]; }, get wish() { return wish; } };
+  return { begin, end, tick, size, down, move, up, key, look: (a, b) => (api.explored = true, (x = a), (y = b), (vx = vy = 0)), get on() { return !!api; }, get at() { return [x, y]; }, get wish() { return wish; } };
 })();

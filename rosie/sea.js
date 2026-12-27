@@ -493,6 +493,21 @@ const Sea = (() => {
       k.add(GEO.cap(0.07, 0.55), '#bda68c', [x + L * 0.3, y + 0.24, z], 1, [0.5, a, 0.5]);
       W.blocks.push([x, z, L / 2, 0.16, a]);
     }
+    // The grass used to run through the walk limit. Low banks of stones
+    // follow the actual ends of the footpath without blocking it.
+    const edgeRng=rng(136);
+    for(const [edge,dir] of [[-36,-1],[76,1]]){
+      const from=Math.max(-39.8,shoreAt(edge,.15));
+      for(let z=from;z<19;z+=1.32){
+        const y=height(edge,z);if(!Number.isFinite(y))continue;
+        const x=edge+dir*(1.14+edgeRng()*.63),h=.48+edgeRng()*.78;
+        k.e(mixc('#958c92','#c7b7a5',edgeRng()),[x,y+.18,z],[.99,h,1.11],[0,edgeRng()*.52,.1]);
+        if(z>from+2){
+          green.e('#ffffff',[x+dir*.84,y+h*.78,z+.27],[1.2,h*.79,1.35]);
+          if(edgeRng()<.65) k.e(edgeRng()<.5?'#859857':'#9da561',[edge+dir*.54,y+.11,z+.49],[.53,.34+edgeRng()*.41,.87]);
+        }
+      }
+    }
     // three bathing huts on the quiet beach of the far cove, looking out to sea
     for (const [x, z, c, d] of [
       [50.5, -17.7, '#ff9d8a', -0.42],

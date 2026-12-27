@@ -297,7 +297,7 @@ const Shops = (() => {
         { id: 'hat', word: 'Hats', pic: 'wear:beret', at: [-2.8, 2.6], x: -3.2, y: 1.6, z: 0.4, r: 86, up: 1.2 },
         { id: 'top', word: 'Outfits', pic: 'wear:coat', at: [2.8, 2.6], x: 3.2, y: 1.1, z: 1.2, r: 86, up: 1.05 },
         { id: 'feet', word: 'Shoes', pic: 'wear:wellies', at: [-2.9, 3.6], x: -4.2, y: 0.6, z: 3.55, r: 62, up: 0.55 },
-        { id: 'face', word: 'Glasses', pic: 'wear:specs', at: [-2.9, 5.4], x: -4.0, y: 0.8, z: 5.5, r: 56, up: 0.65 },
+        { id: 'face', word: 'Accessories', pic: 'wear:specs', at: [-2.9, 5.4], x: -4.0, y: 0.8, z: 5.5, r: 56, up: 0.65 },
         { id: 'back', word: 'Bags', pic: 'wear:satchel', at: [2.9, 5.5], x: 4.1, y: 0.9, z: 5.5, r: 62, up: 0.75 },
       ],
       build(P) {

@@ -3,7 +3,7 @@
 // MAKE paints a treasure about half a metre high, standing on y = 0 and facing us (+z).
 const TREASURE_SETS = [
   { id: 'sea', name: 'From the deep', how: 'Go fishing', pic: 'icon:fish' },
-  { id: 'dig', name: 'Buried', how: 'Dig where it glitters', pic: 'icon:spade' },
+  { id: 'dig', name: 'Buried', how: 'When a spade appears on the map, tap it', pic: 'icon:spade' },
   { id: 'pal', name: 'From friends', how: 'Be a good friend', pic: 'icon:emo-heart' },
   { id: 'day', name: 'Great days', how: 'Join every event', pic: 'icon:star' },
   { id: 'cafe', name: 'Cafe pride', how: 'Run your cafe', pic: 'icon:cup' },

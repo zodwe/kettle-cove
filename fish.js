@@ -421,6 +421,7 @@ const Fish = (() => {
     r.c('#cfdde4', [0.07, 0.12, 0], 0.075, 0.07, 1, [0, 0, Math.PI / 2]); // reel
     r.e('#ffd24d', [0.13, 0.17, 0], 0.03);
     rod = r.mesh('folk').children[0];
+    rod.baseColours=rod.geometry.attributes.color.array.slice();
     rod.straight = rod.geometry.attributes.position.array.slice();
     rod.bent = 9;
     rod.frustumCulled = false;
@@ -657,6 +658,13 @@ const Fish = (() => {
     dipT += dt;
     const lv = api.rod(),
       Y = on.Y;
+    if(rod&&rod.grade!==lv){
+      rod.grade=lv;
+      const v=rod.geometry.attributes.color, timber=new THREE.Color(['#c98a55','#c98a55','#348c82','#4063af','#783c78','#9c374b'][Math.min(lv,5)]),rim=new THREE.Color(lv>=3?'#ffd361':'#c8f4ec');
+      v.array.set(rod.baseColours);
+      if(lv>1)for(let i=0;i<v.count;i++){const y=rod.straight[3*i+1];if(y>.2){const c=y<.25||Math.abs(y-.72)<.04||Math.abs(y-1.3)<.04?rim:timber;v.setXYZ(i,c.r,c.g,c.b)}}
+      v.needsUpdate=true;
+    }
     if (st === 'wind' && t > 0.46) {
       float.x = tip.x;
       float.y = tip.y;

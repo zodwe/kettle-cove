@@ -276,13 +276,14 @@ const Fittings = (() => {
     htable: [[0, 0.702, 0.272]],
     hdesk: [[-0.488, 0.795, 0.04]],
   };
+  const rail = {id:'kitchenRail',r:0};
   const isShelf = (id) => !!surfaces[id] || !!BY[id]?.board || BY[id]?.kind === 'gems',
     // Each dining table has one place clear of the plates and the flowers.
     tableTop = (p) => p?.s?.[0] === '@',
-    key = (p) => !p.id ? '@' + p.table : BY[p.id].kind === 'gems' ? 'gems' : p.id,
-    find = (s, L) => s?.[0] === '@' ? L.filter((p) => !p.id)[+s.slice(1)] : L.find((p) => p.id && isShelf(p.id) && key(p) === s),
+    key = (p) => p===rail ? rail.id : !p.id ? '@' + p.table : BY[p.id].kind === 'gems' ? 'gems' : p.id,
+    find = (s, L) => s===rail.id ? rail : s?.[0] === '@' ? L.filter((p) => !p.id)[+s.slice(1)] : L.find((p) => p.id && isShelf(p.id) && key(p) === s),
     on = (p) => !!p.id && BY[p.id]?.on === 'shelf',
-    slots = (p) => !p.id ? [[0, 0.824, p.n > 1 ? 0.1 : 0.5]] : surfaces[p.id] || (BY[p.id].board ? BOARDS[BY[p.id].board].slots : Nest.slots());
+    slots = (p) => p===rail ? [[.88,2.02,.21]] : !p.id ? [[0, 0.824, p.n > 1 ? 0.1 : 0.5]] : surfaces[p.id] || (BY[p.id].board ? BOARDS[BY[p.id].board].slots : Nest.slots());
   // is that place there, and free?
   const free = (q, L) => {
     const p = q.s && find(q.s, L);
@@ -295,6 +296,7 @@ const Fittings = (() => {
     const p = find(q.s, L),
       at = p && slots(p)[q.i];
     if (!at) return null;
+    if(p===rail) return R.home ? null : [at[0],at[1],at[2]-Room.BACK,0];
     if (!p.id && !p.g) {
       const [x, z] = Room.offset(p.x, p.z, at[0], at[2], p.r);
       return [x, at[1], z, (p.r || 0) * Math.PI / 2];
@@ -314,10 +316,10 @@ const Fittings = (() => {
   function put(g, q, L, R) {
     const at = q.hover || spotOf(q, L, R);
     // The duck model looks along +X. Face it out of the mantel, away from the wall.
-    if (at) g.position.set(at[0], at[1], at[2]), (g.rotation.y = at[3] - (R.home && q.id === 'oduck' ? 1.04 : 0));
+    if (at) g.position.set(at[0], at[1], at[2]), (g.rotation.y = at[3] - ((R.home||q.s===rail.id) && q.id === 'oduck' ? 1.04 : 0));
   }
   // every free place: { s, i, at }
-  const places = (L, R, me) => L.filter((p) => p.id ? isShelf(p.id) : !R.home && p.table !== undefined).flatMap((p) => slots(p).map((_, i) => ({ id: me.id, s: key(p), i })).filter((q) => free(q, L.filter((o) => o !== me))).map((q) => ({ ...q, at: spotOf(q, L, R) })));
+  const places = (L, R, me) => L.filter((p) => p.id ? isShelf(p.id) : !R.home && p.table !== undefined).concat(R.home?[]:[rail]).flatMap((p) => slots(p).map((_, i) => ({ id: me.id, s: key(p), i })).filter((q) => free(q, L.filter((o) => o !== me))).map((q) => ({ ...q, at: spotOf(q, L, R) })));
   // the free place closest to where it was: on the same shelf, if there is one left
   function nearest(q, L) {
     const S = L.filter((p) => p.id && isShelf(p.id)),

@@ -519,7 +519,7 @@ const World = (() => {
     !Object.values(PLACES).some((p) => Math.abs(x - p[0]) < 3.2 && z > p[1] && z < p[1] + 11) &&
     !(Math.abs(x) < 8 && z > -16) &&
     !PATHS.some((p) => p.some((q) => Math.abs(q[0] - x) < 2.4 && z > q[1] && z < q[1] + 8));
-  const shoreAt = (x, d) => {
+  const shoreAt = W.shoreAt = (x, d) => {
     let z = shoreZ(x);
     while (shoreD(x, z) < d) z += 0.1;
     return z;
@@ -1508,7 +1508,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
         c.fillRect(0, 0, 256, 256);
         c.fillStyle = b;
         c.strokeStyle = b;
-        if (cloth === 'gingham') {
+        if (cloth === 'gingham'||cloth === 'blush') {
           c.globalAlpha = 0.5;
           for (let i = 0; i < 4; i++) {
             c.fillRect(i * 64, 0, 32, 256);

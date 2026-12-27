@@ -615,6 +615,7 @@ function icon(kind, id, size = 44, extra) {
 const RUGS = {
   none: null,
   plain: ['#fffaf0', '#8c5a44'],
+  blush: ['#fff1eb','#f17397'],
   gingham: ['#fffaf0', '#e8566f'],
   sea: ['#7fd0d6', '#2b6a8c'],
   moss: ['#b8dc8a', '#5c8a4a'],

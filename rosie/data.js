@@ -783,6 +783,7 @@ const SEATS = [
 const CLOTHS = [
   { id: 'none', name: 'Bare wood', cost: 0 },
   { id: 'plain', name: 'White linen', lv: 2, cost: { coins: 40 } },
+  { id: 'blush', name: 'Petal check', lv: 2, cost: { coins: 65 } },
   { id: 'gingham', name: 'Red gingham', lv: 5, cost: { coins: 340 } },
   { id: 'sea', name: 'Sea waves', lv: 13, cost: { coins: 4600 } },
   { id: 'moss', name: 'Meadow green', lv: 22, cost: { coins: 29500 } },
@@ -798,7 +799,7 @@ const WALLS = [
   { id: 'mint', name: 'Mint leaves', a: '#d8efdc', b: '#c8e6d0', wood: '#fff3dc', m: 'leaf', c: '#6fae86', lv: 4, cost: { coins: 260 } },
   { id: 'glass', name: 'Garden house', a: '#e6f2e6', b: '#dcecdd', wood: '#c9795c', art: 'garden', c: '#7fb07a', pan: 'brick', lv: 5, cost: { coins: 430 } },
   { id: 'picnic', name: 'Picnic gingham', a: '#fffaf0', b: '#fffaf0', wood: '#fbf6ea', art: 'gingham', c: '#c3d6ee', d: '#93b3dc', pan: 'tile', lv: 6, cost: { coins: 620 } },
-  { id: 'rose', name: 'Rose garden', a: '#ffe3e0', b: '#ffd3d3', wood: '#c97a78', m: 'bloom', c: '#ee7f95', lv: 8, cost: { coins: 1300 } },
+  { id: 'rose', name: 'Rose garden', a: '#ffe3e0', b: '#ffd3d3', wood: '#c97a78', m: 'bloom', c: '#ee7f95', lv: 3, cost: { coins: 135 } },
   { id: 'shells', name: 'Seashell sand', a: '#fbeedb', b: '#f7e6cf', wood: '#e8a08c', art: 'shells', c: '#f3b09b', pan: 'shell', lv: 10, cost: { coins: 2400 } },
   { id: 'teacups', name: 'Tea party', a: '#bcd8d0', b: '#b1d0c8', wood: '#f7eedc', art: 'cups', c: '#6f9cc0', pan: 'frame', lv: 12, cost: { coins: 4300 } },
   { id: 'sweets', name: 'Candy shop', a: '#fffaf4', b: '#ffe6e8', wood: '#a5d8c6', art: 'candy', c: '#ec7f9c', pan: 'mints', lv: 13, cost: { coins: 5500 } },
@@ -837,6 +838,7 @@ const COUNTERS = [
 const FLOORS = [
   { id: 'oak', name: 'Old oak', kind: 'plank', a: '#dcae7e', b: '#c6905f', cost: 0 },
   { id: 'painted', name: 'Painted boards', kind: 'painted', a: '#f6ecd8', b: '#c3d9cd', joint: '#a08c78', lv: 2, cost: { coins: 75 } },
+  { id: 'petal', name: 'Blossom tiles', kind: 'check', a: '#fff0dd', b: '#ecabb0', lv: 3, cost: { coins: 125 } },
   { id: 'cobble', name: 'Harbour cobbles', kind: 'cobble', a: '#e0d0b8', b: '#bcb3a6', joint: '#978b76', lv: 4, cost: { coins: 230 } },
   { id: 'brick', name: 'Garden house bricks', kind: 'weave', a: '#e2ab8a', b: '#cf8f70', joint: '#93a071', lv: 5, cost: { coins: 360 } },
   { id: 'honey', name: 'Honey pine', kind: 'plank', a: '#f3cf95', b: '#e6b873', lv: 6, cost: { coins: 520 } },
@@ -1107,7 +1109,7 @@ const REGULARS = [
     lv: 2,
     hi: ['A strong tea, please. Lovely place you’ve got.', 'I’ll take the chair with the sea view.', 'Good morning. My usual, please.'],
     ch: [
-      { act: 'look', pic: 'clock', say: 'Ten past four. That’s when the ferry bell rang.', memo: 'Bram still stops at ten past four every day.' },
+      { act: 'look', pic: 'clock', say: 'Ten past four. That’s when the ferry bell rang.', memo: 'Bram rang the ferry bell at ten past four.' },
       { act: 'shake', pic: 'fogboat', say: 'We were lost in fog. Then something lifted our boat.', memo: 'Something big in the bay saved Bram’s ferry.' },
       { act: 'bow', pic: 'lantern', say: 'It was the heron who held the light for us.', memo: 'Quill’s lantern guided Bram home all those years.' },
       { act: 'cheer', pic: 'bell', say: 'Ring my old bell. Something out there answers.', memo: 'Bram gave you the bell from his ferry.' },
@@ -1123,7 +1125,7 @@ const REGULARS = [
     ch: [
       { act: 'wave', pic: 'boot', say: 'My first catch was a boot. I kept it.', memo: 'Finlo keeps that boot by his bed.' },
       { act: 'look', pic: 'fogboat', say: 'I followed a humming sound here, through the fog.', memo: 'Finlo found the cove by following a hum in the fog.' },
-      { act: 'shake', pic: 'lantern', say: 'Dad used to hang this lantern outside the hut when he fished at night.', memo: 'Finlo turned his dad’s old fishing hut into the bait shop.' },
+      { act: 'shake', pic: 'lantern', say: 'Dad hung this lantern outside the hut on fishing nights.', memo: 'Finlo turned his dad’s old fishing hut into the bait shop.' },
       { act: 'cheer', pic: 'map', say: 'I threw the biggest one back. He’s a friend.', memo: 'Finlo has met whoever is sleeping in the bay.' },
     ],
   },
@@ -1237,7 +1239,7 @@ const REGULARS = [
       { act: 'wave', pic: 'daisy', say: 'I planted a hundred seeds. I forgot what they are!', memo: 'Poppy never labels her seeds. It’s always a surprise.' },
       { act: 'shake', pic: 'umbrella', say: 'Nobody ever hugs a hedgehog, you know.', memo: 'So you gave Poppy a careful hug.' },
       { act: 'look', pic: 'potdaisy', say: 'This flower only grows when Marlo plays.', memo: 'Poppy grew a rare flower that loves music.' },
-      { act: 'cheer', pic: 'rainbow', say: 'The whole field is in bloom! Come and look!', memo: 'All of Poppy’s seeds bloomed on the same morning.' },
+      { act: 'cheer', pic: 'rainbow', say: 'I counted six bees on one flower this morning!', memo: 'The bees found Poppy’s flowers.' },
     ],
   },
   {
