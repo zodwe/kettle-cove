@@ -747,6 +747,8 @@ const Decor = (() => {
   };
   const BY = Object.fromEntries(DECOR.map((d) => [d.id, d])),
     still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  // A required fixture, deliberately absent from the shop and inventory.
+  BY.wastebin = { id: 'wastebin', name: 'Bin', on: 'floor', w: 0.62, d: 0.62 };
   // the moving bits of a piece, as children of g
   function alive(id, g, list) {
     for (const v of LIVE[id] || []) {

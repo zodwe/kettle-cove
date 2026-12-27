@@ -144,6 +144,7 @@
     started: false,
     special: null,
     study: null, // the recipe being found out, in real time (study.js)
+    nextRecipe: 0, // earliest morning for the next research offer (zero based)
     studied: 0, // and how many there have been
     bag: { fruit: 0, ground: 0, shell: 0, wood: 0, fish: 0, honey: 0 },
     batch: {}, // seasonal specials that are cooked: { which: how many plates are left }
@@ -912,9 +913,16 @@
   };
   const knows = (x) => !x.need || (x.need === 'finlo' ? S.finlo > 2 : !!S.here[x.need]), // somebody in town has to be here for it; Finlo shares his recipes once his shop is open
     open = (x) => (x.lv || 1) <= coveLevel() && knows(x);
+  // Start with the two house recipes. Give each new dish time on the menu.
+  function recipeOffers() {
+    if (S.study || S.total < 2 || S.total < S.nextRecipe) return [];
+    const count = DISHES.filter(d => S.dish[d.id] && !['coffee','biscuit'].includes(d.id)).length;
+    if (S.total < 2 + Math.min(count,2) * 3 + Math.max(0,count-2) * 2) return [];
+    return DISHES.filter(d => !S.dish[d.id] && open(d))
+      .sort((a,b) => Number(hasKit(b.id)) - Number(hasKit(a.id))).slice(0,S.total < 11 ? 1 : 2);
+  }
   // everything with a cove level, in the one order it unlocks: { kind, id, name, lv, page }
   const UNLOCKS = [
-    ...DISHES.map((x) => ({ ...x, page: 'menu' })),
     ...UPGRADES.map((x) => ({ ...x, page: 'cafe' })),
     ...STAFF.map((x) => ({ ...x, page: 'staff' })),
     ...CLOTHES.filter((x) => x.lv).map((x) => ({ ...x, page: 'wear' })),
@@ -967,6 +975,7 @@
     const { id } = S.study;
     S.study = null;
     S.studied++;
+    S.nextRecipe = S.total + (S.total < 6 ? 3 : 2);
     const on = learnt(id);
     xpPart(XP_PART.buy);
     save();
@@ -2903,7 +2912,7 @@ let n = 0;
       kind = Kitchen.BY[id].kit,
       swap = gap >= 0 ? gap : S.bar.findIndex((q) => (need.includes(kind) ? Kitchen.BY[q].kit === kind || !need.includes(Kitchen.BY[q].kit) : !need.includes(Kitchen.BY[q].kit)));
     if (swap >= 0) S.bar[swap] = id;
-    const fresh = DISHES.find((d) => kitOf(d.id) === kind && !S.dish[d.id] && open(d));
+    const fresh = recipeOffers().find((d) => kitOf(d.id) === kind);
     veil(() => {
       decorate(false, {
         kit: id,
@@ -3260,7 +3269,9 @@ let n = 0;
     c.just = perfect; // cooked golden: it shows with the coins
     c.pay = p; // left on the table when they go
     // how the visit was, from 0 to 1: the wait, how clean it is, the plate, and whether they got what they fancied
-    c.visit = clamp(0.5 * quick + 0.3 * (filthy() ? 0 : clean()) + 0.2 * [0, 0.6, 1][plate.q] - (c.right === false ? 0.15 : 0) - (c.sorry ? 0.15 : 0), 0, 1);
+    const service = 0.5 * quick + 0.2 * [0, 0.6, 1][plate.q] - (c.right === false ? 0.15 : 0) - (c.sorry ? 0.15 : 0);
+    c.visit = clamp(service + 0.3 * (filthy() ? 0 : clean()), 0, 1);
+    c.spotless = clamp(service + 0.3, 0, 1);
     S.served++;
     run.served++;
     S.dawn.n++;
@@ -3543,7 +3554,7 @@ let n = 0;
     if (bagBy !== b) {
       if (S.bin < 1) return true;
       const [x, z] = Room.BIN(),
-        spot = Room.collide(x, z - 0.7);
+        spot = Room.binApproach();
       if (!sendTo(b, 'bin', ...spot, dt, sp)) return false;
       b.ry = Math.atan2(x - b.x, z - b.z);
       if (!b.tug) gesture(b, 'scrub', 0.7), Room.binned();
@@ -3570,7 +3581,13 @@ let n = 0;
     d.k += k;
     if (((was * 4) | 0) !== ((d.k * 4) | 0)) Service.pop(d.x, (d.tb === undefined ? 0.1 : 0.9) + 0.1, d.z, ['#ffffff', '#d6f1f4', '#bfe8ee'], 5, 0, 0.6);
     if (d.k < 1) return;
-    soil = soil.filter((q) => q !== d);
+    // A single wipe picks up nearby dropped food on the same side of the door.
+    soil = soil.filter(q => {
+      if (q === d) return false;
+      if (d.tb === undefined || q.tb !== undefined || q.kind === 1 || Room.outside(q.z) !== Room.outside(d.z) || Math.hypot(q.x - d.x,q.z - d.z) > 1.85) return true;
+      Service.pop(q.x, .2, q.z, ['#ffffff','#bfe8ee'], 5);
+      return false;
+    });
     Service.pop(d.x, d.tb === undefined ? 0.3 : 1.1, d.z, ['#ffffff', '#ffe27a', '#bfe8ee'], 8);
     Sound.play('clean');
     S.scrubbed = (S.scrubbed || 0) + 1;
@@ -3580,14 +3597,16 @@ let n = 0;
   }
   // a busier cafe is a messier one
   const messy = () => (S.total ? Math.min(0.32, seatsNow() * 0.014 + coveLevel() * 0.003) : 0);
-  function spill(x, z) {
+  function spill(x, z, mud = false) {
     if (soil.length > 8 + seatsNow()) return;
     // beside the last one, not on it: each has a sponge of its own to tap
     const by = (d) => d.tb === undefined && Math.hypot(d.x - x, d.z - z) < 1.1;
     const X = x,
       Z = z;
     for (let i = 0; i < 12 && (!i || soil.some(by)); i++) [x, z] = Room.collide(i ? X + (Math.random() - 0.5) * (2 + i) : x, i ? Math.min(Room.d - 0.4, Z - Math.random() * (0.6 + i * 0.4)) : z); // further off, the fuller it is there
-    soil.push({ id: ++uid, x, z, k: 0 });
+    // Walking routes extend past the doorway. Only serving areas can need cleaning.
+    if (!Room.servesAt(x, z, 0.5)) return;
+    soil.push({ id: ++uid, x, z, k: 0, kind: mud ? 1 : rnd([0,2,3]) });
   }
   // five perfect plates in a row: petals, everybody happy, and a quicker stove for a moment
   function rush() {
@@ -3613,7 +3632,7 @@ let n = 0;
   // Tips: for a good visit, and for how much they like you. Shared equally between you and whoever works with you.
   const FAIR = 1.35, // a guest served is worth more than a coin found; speed and a clean floor are thanked with the tip, not on the bill
     likes = (c) => clamp(c.reg ? 0.3 + (S.told[c.reg.id] || 0) * 0.175 : c.who ? 0.2 + (S.guest.visits[c.who] || 0) * 0.1 : 0.2 + coveLevel() * 0.01, 0, 1),
-    tipOf = (c) => (c.visit < 0.3 ? 0 : Math.round(c.pay * 0.34 * c.visit * (0.4 + 0.6 * likes(c) + (c.chat ? 0.15 : 0)) + 0.3)),
+    tipOf = (c, score = c.visit) => (score < 0.3 ? 0 : Math.round(c.pay * 0.34 * score * (0.4 + 0.6 * likes(c) + (c.chat ? 0.15 : 0)) + 0.3)),
     tipsToday = () => (S.dawn.tips ||= { all: 0, you: 0, by: {} });
   function share(n) {
     // coin by coin, round the table, so that everybody has the same to the coin at most
@@ -3642,8 +3661,9 @@ let n = 0;
       S.dawn.decorTips = (S.dawn.decorTips || 0) + extra;
       S.dawn.admirers = (S.dawn.admirers || 0) + 1;
     }
+    const missed = tipOf(c, c.spotless) + extra - tip;
+    if (missed > 0) S.dawn.mess = (S.dawn.mess || 0) + missed;
     c.pay = 0;
-    if (filthy()) S.dawn.mess = (S.dawn.mess || 0) + Math.round(p * 0.12);
     run.tips = (run.tips || 0) + tip;
     const mine = tip ? share(tip) : 0;
     if (c.bill) S.dawn.lastBill = { ...c.bill, price: p, tip, mine };
@@ -3757,7 +3777,7 @@ let n = 0;
           }
           // on the doorstep: a moment to look the place over
           c.gate = 0;
-          if (Math.random() < (weather() === 'rain' ? 0.4 : 0.1) + messy()) spill(b.x + (Math.random() - 0.5) * 2, Room.d - 0.3 - Math.random() * 2); // muddy feet
+          if (S.total && weather() === 'rain' && Math.random() < 0.13 + messy() * 0.25) spill(b.x + (Math.random() - 0.5) * 2, Room.d - 0.6 - Math.random() * 1.3, true); // muddy feet
           b.ry = Math.PI;
           c.pause = Visits.play(b, 'door'); // each in their own way (visits.js)
           if (!c.pause && (c.reg || c.last)) (c.pause = 0.75), gesture(b, 'wave', 0.8);
@@ -3811,7 +3831,7 @@ let n = 0;
         // what they leave behind
         const [tx, tz] = Room.TB[c.tb];
         soil.push({ id: ++uid, x: tx, z: tz, tb: c.tb, k: 0, from: T + 1.1 });
-        if (Math.random() < 0.18 + messy()) spill(tx + (Math.random() - 0.5) * 2.4, tz + 0.7 + Math.random());
+        if (S.total && Math.random() < 0.06 + messy() * 0.35) spill(tx + (Math.random() - 0.5) * 2.4, tz + 0.7 + Math.random());
         if (P) c.P = P;
         b.path = Shove.leave(c, P ? Room.toPiano(c.tb, P) : Room.goOut(c.tb));
         if (Visits.has(b, 'bye')) c.bye = b.path.length; // out from behind the table first, then the thanks
@@ -3955,6 +3975,7 @@ let n = 0;
     Sound.play('cloth');
     buzz(8);
     c.visit = Math.min(1, (c.visit || 0) + 0.25);
+    if (c.spotless != null) c.spotless = Math.min(1, c.spotless + 0.25);
     later(1.8, () => {
       emote(c.b, 'heart', 1.6);
       Sound.play('heart');
@@ -4292,8 +4313,8 @@ let n = 0;
       if (b.act === 'scrub') b.act = null; // you are taking it out
       return;
     }
-    if (!soil.includes(my.d) || my.d === busy)
-      my.d = soil.filter((d) => d !== busy && spare(b, 'd', d)).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) + (p.tb === undefined ? 3 : 0) - Math.hypot(q.x - b.x, q.z - b.z) - (q.tb === undefined ? 3 : 0))[0] || null;
+    if (!soil.includes(my.d) || my.d === busy || (!scrubbing && my.d.tb === undefined && soil.some(d => d.tb !== undefined && d !== busy && spare(b, 'd', d))))
+      my.d = soil.filter((d) => d !== busy && spare(b, 'd', d)).sort((p, q) => Number(p.tb === undefined) - Number(q.tb === undefined) || Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0] || null;
     const d = my.d;
     if (!d) {
       if (b.act === 'scrub') b.act = null;
@@ -4421,7 +4442,7 @@ let n = 0;
       S.met[r.id] = 1;
       const hi = r.hi && rnd(timely(r.hi, ...nowIs())); // only the first time; after that their habits do the talking
       if (hi) S.total ? TableTalk.aside(c, hi, true) : say(c.b, hi);
-      if (r.id === 'poppy' && hi === r.hi[0]) spill(c.b.x, c.b.z + 0.9); // there they are, the muddy boots
+      if (r.id === 'poppy' && hi === r.hi[0] && weather() === 'rain') spill(c.b.x, c.b.z + 0.9, true); // there they are, the muddy boots
     }
   }
   // one of a friend's four small moments: a gesture, a line, a gift, and a card for the Friends page
@@ -4980,7 +5001,7 @@ let n = 0;
   // the next thing to buy, in the order the cove level unlocks them
   function nextBuy() {
     const L = [
-      ...(S.study ? [] : DISHES.filter((d) => !S.dish[d.id] && knows(d) && hasKit(d.id))).map((d) => ({ id: d.id, t: d.name, lv: d.lv, cost: d.cost, page: 'menu', i: `food:${d.id}` })),
+      ...recipeOffers().filter(d => hasKit(d.id)).map((d) => ({ id: d.id, t: d.name, lv: d.lv, cost: d.cost, page: 'menu', i: `food:${d.id}` })),
       ...UPGRADES.filter((u) => !S.own[u.id] && !needs(u) && (!u.kit || nextKits().includes(u))).map((u) => ({ id: u.id, t: u.name, lv: u.lv, cost: u.cost, page: 'cafe', shop: isTable(u) ? 'work.tables' : u.kit ? 'work.stoves' : 'work.build', i: `icon:u-${u.id}` })),
       ...STAFF.filter((s) => !S.staff[s.id]).map((s) => ({ id: s.id, t: `Hire ${s.name}`, lv: s.lv, cost: s.cost, page: 'staff', i: `staff:${s.id}` })),
       ...Object.keys(TOOLS)
@@ -5144,7 +5165,7 @@ let n = 0;
       { id: 'gold', low: 1, text: () => (!cooked() ? 'Wait for gold' : panState(cooked()) === 'gold' ? 'It’s ready!' : 'Take it off!'), mode: () => (cooked() ? 'tap' : 'wait'), when: () => phase === 'open' && pans.some(Boolean) && !held.length, at: () => dial(pans.indexOf(cooked() || pans.find(Boolean))), done: () => S.served > 0 || held.length > 0 },
       { id: 'carry', text: 'Carry it over', when: () => phase === 'open' && held.length && first(['cook', 'order']), at: () => bub(folk.find((c) => fits(c))), done: () => S.served > 0 },
       { id: 'bin', text: 'The bin is full!', when: () => phase === 'open' && binFull() && !Town.has('clean') && !bagBy, at: () => World.project(Room.BIN()[0], 1, Room.BIN()[1]), done: () => S.scrubbed > BIN_FULL && S.bin < 2 },
-      { id: 'scrub', text: 'Tap to scrub', when: () => phase === 'open' && soil.length && !Town.has('clean'), at: () => { const d = soil.find((q) => q.px !== undefined) || soil[0]; return World.project(d.x, d.tb === undefined ? 0.1 : 0.9, d.z); }, done: () => S.scrubbed > 0 },
+      { id: 'scrub', text: 'Tap once to clean', when: () => phase === 'open' && soil.length && !Town.has('clean'), at: () => { const d = soil.find((q) => q.px !== undefined) || soil[0]; return World.project(d.x, d.tb === undefined ? 0.1 : 0.9, d.z); }, done: () => S.scrubbed > 0 },
       { id: 'read', text: 'Quiet? Read your recipe', secs: 8, when: () => phase === 'open' && S.total > 0 && Study.readable(S.study) && !run.shut && !jobs.length && !held.length && !soil.length && !pans.some(Boolean) && !first(['order', 'cook', 'talk']), at: () => World.project(Room.OX + Study.AT[0], Study.AT[1] + 0.9, Study.AT[2]), done: () => S.study?.read > 0 },
       { id: 'chat', text: 'Say hi!', secs: 8, when: () => phase === 'open' && S.hints.gold && !first(['order', 'cook', 'talk']) && first(['eat'])?.t < Service.STAY - 1.5, at: () => around(first(['eat']).b, 1.1), done: () => S.hints.chat },
       { id: 'out', text: 'Somebody’s outside!', when: () => free() && phase === 'morning' && S.total > 0 && mover() === 'burl' && Nest.here(Town.you.x), at: () => (near?.word === 'Go out' ? $('act') : World.project(Nest.OX, 0.3, Nest.D - 0.2)), done: () => !!S.here.burl },
@@ -5352,7 +5373,7 @@ let n = 0;
       tools = (shop) => Object.keys(TOOLS).filter((id) => !TOOLS[id].shop === !shop && toolStep(id) && toolNext(id) && can(toolStep(id))),
       ids = (L) => L.map((x) => x.id);
     payable = {
-      menu: S.study ? (Study.done(S.study) ? ['study' + S.study.at] : []) : ids(DISHES.filter((d) => !S.dish[d.id] && can(d) && hasKit(d.id))),
+      menu: S.study ? (Study.done(S.study) ? ['study' + S.study.at] : []) : ids(recipeOffers().filter(d => can(d) && hasKit(d.id))),
       cafe: [...ids(UPGRADES.filter((u) => !S.own[u.id] && can(u) && !needs(u) && (!u.kit || nextKits().includes(u)))), ...tools()],
       bait: tools(1),
       decor: ids(DECOR.filter((d) => !S.things[d.id] && can(d) && !d.of)), // a second one is no news
@@ -5953,7 +5974,7 @@ let n = 0;
       `${swapIn ? `<h3 class="sec">Swap which one for ${D[swapIn].name}?<button class="mineLink" data-stop-swap>Cancel</button></h3>` : cookingHelp()}<div class="pick four menu${swapIn ? ' swap' : ''}">${Array.from({ length: MENU_MAX }, (_, i) => {
         const d = D[S.menu[i]];
         return d ? `<button data-unserve="${d.id}" ${swapIn ? '' : `aria-expanded="${inspecting === d.id}"`} aria-label="${swapIn ? 'Swap' : 'Details'}: ${d.name}"><i data-i="food:${d.id}:66"></i><span><i data-i="icon:coin:18"></i>${num(price(d.id, false))}</span></button>` : `<button ${swapIn ? 'disabled' : 'data-fill'} aria-label="Add a dish"><b>+</b></button>`;
-      }).join('')}</div>${inspecting && S.menu.includes(inspecting) && !swapIn ? `<div class="inspectDish"><span><b>${esc(D[inspecting].name)}</b><small>${num(Math.round(price(inspecting)))} coins today</small></span>${S.menu.length > 1 ? `<button data-remove-dish="${inspecting}">Take off</button>` : '<small>Keep one dish on</small>'}</div>` : ''}${studyRow()}${recipeTiles('New recipes', soon(DISHES.filter((d) => !S.dish[d.id] && d.id !== S.study?.id && (knows(d) || S.here[d.need])), 2), (d) => tile(`food:${d.id}:100`, d.name, open(d) ? `<span class="worth"><small>Base price</small><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${!S.study && hasKit(d.id) ? `<small class="clock">Takes ${Study.words(Study.ms(S.studied))}</small>` : ''}` : '', open(d) && !hasKit(d.id) ? kitFirst(d) : S.study && open(d) ? '<span class="lock">One at a time</span>' : offer(d, `data-learn="${d.id}"`), open(d) ? '' : 'locked'))}${recipeTiles(
+      }).join('')}</div>${inspecting && S.menu.includes(inspecting) && !swapIn ? `<div class="inspectDish"><span><b>${esc(D[inspecting].name)}</b><small>${num(Math.round(price(inspecting)))} coins today</small></span>${S.menu.length > 1 ? `<button data-remove-dish="${inspecting}">Take off</button>` : '<small>Keep one dish on</small>'}</div>` : ''}${studyRow()}${recipeTiles('New recipes', recipeOffers(), (d) => tile(`food:${d.id}:100`, d.name, open(d) ? `<span class="worth"><small>Base price</small><i data-i="icon:coin:22"></i>${num(price(d.id, false))}</span>${!S.study && hasKit(d.id) ? `<small class="clock">Takes ${Study.words(Study.ms(S.studied))}</small>` : ''}` : '', open(d) && !hasKit(d.id) ? kitFirst(d) : S.study && open(d) ? '<span class="lock">One at a time</span>' : offer(d, `data-learn="${d.id}"`), open(d) ? '' : 'locked'))}${recipeTiles(
         'Your recipes',
         DISHES.filter((d) => S.dish[d.id]).reverse(),
         (d) => {
@@ -6590,7 +6611,7 @@ let n = 0;
         return seeBuilt(p.id, says);
       }
     } else if (d.learn) {
-      if (S.study || !pay(D[d.learn].cost)) return;
+      if (!recipeOffers().some(q => q.id === d.learn) || !hasKit(d.learn) || !pay(D[d.learn].cost)) return;
       S.study = Study.begin(d.learn, S.studied);
       rang = '';
       Sound.play('paper');

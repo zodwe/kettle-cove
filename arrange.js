@@ -105,6 +105,7 @@ const Arrange = (() => {
       Room.stand(T, L);
       if (Room.open()) return null;
       const cut = Room.cut()[0];
+      if (cut == null) return { p: sel, reason: 'Leave room to reach the bin' };
       if (cut < 4) return { p: sel, reason: 'Leave a way around the counter' };
       const i = cut - 4, s = Room.SEAT[i], table = T[s.t];
       return { p: sel || table, other: table, b: [s.x - Room.OX, s.z, 0.43, 0.43, 0.43], reason: 'Leave room to reach this seat' };
@@ -335,7 +336,7 @@ const Arrange = (() => {
         (shown.length ? shown.slice(0, shop ? limit : undefined).map(({ k, name, placed, p }) => {
           const d = Decor.BY[k], info = d ? (placed ? space(d) : GuestBook.describe(S,d) || space(d)) : p.n > 1 ? 'Turn 90°' : 'Turn 45° or 90°';
           const hint = shop ? G.priceTag(d.cost) : placed ? 'Select' : 'Place';
-          return '<button data-' + (shop ? 'preview' : 'piece') + '="' + k + '"><i data-i="' + (d ? 'decor:' + k : G.seatArt(p.n)) +
+          return '<button data-' + (shop ? 'preview' : 'piece') + '="' + k + '"><i data-i="' + (k === 'wastebin' ? 'icon:bin' : d ? 'decor:' + k : G.seatArt(p.n)) +
             ':42"></i><span>' + name + '<small>' + info + '</small></span><small>' + hint + '</small></button>';
         }).join('') : '<p>' + (term ? 'No matches here' : shop ? 'New pieces arrive as you level up' : 'Nothing here yet') + '</p>') +
         (shop && shown.length > limit ? '<button class="shopLink" data-plan="next">Show more</button>' : '');
@@ -449,7 +450,7 @@ const Arrange = (() => {
         if (!p.id && p.n === 1) buttons.push(button('angle', '45°', 'angle', true, 'Turn the chair 45 degrees'));
         if (Room.solidOn(p)) buttons.push(button('swap', 'Swap'));
         if (otherCopy(p)) buttons.push(button('copy', 'Copy'));
-        if (p.id) buttons.push(button('box', 'Store'));
+        if (p.id && p.id !== 'wastebin') buttons.push(button('box', 'Store'));
       }
       tools.innerHTML = '<header><span>' + nameOf(p) + '</span><small>' + info + '</small>' +
         button('clear', 'Back to the box', 'reset', false) + '</header><section>' + buttons.join('') + '</section>';

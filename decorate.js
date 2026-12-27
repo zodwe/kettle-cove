@@ -244,12 +244,18 @@ const Decorate = (() => {
     if (plan) L.sort((a, b) => !!Fittings.on(a) - !!Fittings.on(b)); // same order on reload
     if (plan && !plan.accept(sel)) {
       // The working layout can be blocked. Paths for every other system stay on the last good save.
-      R.stand(R.now.T, R.now.decor);
+      R.stand(R.now.T, R.now.bin ? [...R.now.decor, R.now.bin] : R.now.decor);
       R.open();
       if (R.mat) R.mat.visible = !L.some(R.bigRug);
       return tray();
     }
     for (const { table: i, x, z, r } of T) if (r || P[i] || x !== R.PLACES[i]?.[0] || z !== R.PLACES[i]?.[1]) P[i] = r ? [x, z, r] : [x, z];
+    const binIndex = L.findIndex(p => p.id === 'wastebin');
+    if (binIndex >= 0) {
+      const [bin] = L.splice(binIndex,1);
+      R.now.bin = bin;
+      P.bin = [bin.x,bin.z,bin.r || 0];
+    }
     Object.assign(R.now, { T: T.map(({ x, z, n, r }) => ({ x, z, n, ...(r ? { r } : {}) })), places: P, decor: L });
     if (!plan) R.stand(R.now.T, L); // the plan already checked paths, including fine aisles
     if (R.mat) R.mat.visible = !L.some(R.bigRug);
@@ -581,7 +587,7 @@ const Decorate = (() => {
     keep();
   }
   // what a home cannot do without
-  const stays = (p) => !!kindOf(p.id) || p.id === 'hpet';
+  const stays = (p) => !!kindOf(p.id) || p.id === 'hpet' || p.id === 'wastebin';
   function turn(by = 1) {
     const p = sel;
     if (plan && p && !Fittings.on(p)) {

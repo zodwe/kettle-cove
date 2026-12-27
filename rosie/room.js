@@ -215,12 +215,11 @@ const Room = (() => {
       [w, d] = SIZES[big];
     return {
       own, size: big, w, d, step: 1, yard: !!own.terrace, far: own.terrace ? d + YARD.to : d,
-      solid: [...(own.hearth ? [[-w / 2 + 0.98, 0.72 - BACK, 0.62]] : []), [-1.72, d - 0.55, 0.28], ...(own.gram ? [[-w / 2 + 0.62, 3.6, 0.35]] : []), ...(own.tower ? [5.3, 4.3, 3.5].map((z) => [w / 2 - 0.62, z, 0.55]) : [])],
+      solid: [...(own.hearth ? [[-w / 2 + 0.98, 0.72 - BACK, 0.62]] : []), ...(own.gram ? [[-w / 2 + 0.62, 3.6, 0.35]] : []), ...(own.tower ? [5.3, 4.3, 3.5].map((z) => [w / 2 - 0.62, z, 0.55]) : [])],
       keep: [
         [0, 1.32, (grown(own) ? WIDE(big) : 2.45) + 0.03, 1.34], // actual kitchen. The path check keeps its sides open.
         [0, (0.6 - BACK) / 2, w / 2, (0.6 + BACK) / 2], // the bench along the wall
         [0, d - 0.4, 1.05, 0.5], // the door
-        [-1.72, d - 0.55, 0.31, 0.31, 0.31], // the bin
         [0, d + 2.4, 0.75, 2.4], // the way in over the terrace
         ...(own.gram ? [[-w / 2 + 0.62, 3.6, 0.36, 0.36]] : []),
         ...(own.tower ? [[w / 2 - 0.62, 4.6, 0.56, 1.35]] : []),
@@ -296,6 +295,7 @@ const Room = (() => {
       const other = L.find((o) => o !== p && onWall(o) && o.r === p.r && Math.abs((o.r ? o.z : o.x) - c) < h + Decor.BY[o.id].w / 2 + 0.05);
       return other ? why('Overlaps ' + label(other), other) : null;
     }
+    if (p.id === 'wastebin' && p.z > B.d) return why('Keep the bin inside the cafe');
     const f = foot(p), rug = onRug(p);
     if (onStep(p, B) && B.step) {
       const other = L.find((o) => o !== p && onRug(o) && meet(f, foot(o)));
@@ -310,7 +310,7 @@ const Room = (() => {
     if (rug && f[1] - f[3] <= (B.rugs ?? 2.64)) return why('Move the rug clear of the counter');
     if (!rug) for (let i = 0; i < B.keep.length; i++) {
       const k = B.keep[i];
-      for (const a of parts) if (crosses(a, k)) return why(B.step ? ['Keep the kitchen clear', 'Keep the worktop clear', 'Leave the doorway open', 'The bin is here', 'Leave a path to the door'][i] || 'This spot is already in use' : 'Leave a path to the door or shelf', null, a, k);
+      for (const a of parts) if (crosses(a, k)) return why(B.step ? ['Keep the kitchen clear', 'Keep the worktop clear', 'Leave the doorway open', 'Leave a path to the door'][i] || 'This spot is already in use' : 'Leave a path to the door or shelf', null, a, k);
     }
     for (const o of L) {
       if (o === p || !(rug ? onRug(o) : solidOn(o))) continue;
@@ -341,7 +341,10 @@ const Room = (() => {
     return null;
   }
   // feet learn where everything stands
+  let fixture, binStep;
   function stand(T, L, spacing) {
+    fixture = L.find(p => p.id === 'wastebin');
+    binStep = null;
     TB.length = 0;
     solid = [...base.solid];
     boxes = [];
@@ -374,7 +377,7 @@ const Room = (() => {
     stand(T, L);
     open();
   }
-  const nudge = (off) => ready(now.T.map((p, i) => (off[i] ? { ...p, x: p.x + off[i][0], z: p.z + off[i][1] } : p)), now.decor);
+  const nudge = (off) => ready(now.T.map((p, i) => (off[i] ? { ...p, x: p.x + off[i][0], z: p.z + off[i][1] } : p)), [...now.decor, now.bin]);
   // What can be reached from the door: the hob, the plates, where staff wait, every chair, every table.
   function reached() {
     const can = (way ||= flood(...gate()));
@@ -386,7 +389,7 @@ const Room = (() => {
   // When an aisle is narrower than a grid cell, a perfectly usable passage
   // can disappear between samples. Only retry those rooms at finer spacing.
   function open() {
-    const ok = () => reached().every((v, i) => v || base.bare[i] === false);
+    const ok = () => reached().every((v, i) => v || base.bare[i] === false) && (!fixture || !!(binStep = approachBin(fixture)));
     if (ok()) return true;
     if (!coarse) return false;
     coarse = false;
@@ -412,7 +415,27 @@ const Room = (() => {
     BENCH.to = BENCH.from + step * BENCH.n;
   }
   // Puts a saved room right: a bigger room, a new table or a stair may stand where something of yours was. Gives { T, places, decor }.
+  function approachBin(p) {
+    const can = way ||= flood(...gate());
+    for (const [a,b] of [[0,.74],[.74,0],[-.74,0],[0,-.74],[.53,.53],[-.53,.53],[.53,-.53],[-.53,-.53]]) {
+      const x = OX + p.x + a, z = p.z + b;
+      if (z < D && !shut(x,z) && can(x,z,.25)) return [x,z];
+    }
+    return null;
+  }
   function settle(own, count, places = {}, decor = [], seats = {}) {
+    const result = furniture(own, count, places, decor, seats);
+    const { T, decor: L } = result, rest = [...T,...L], old = places.bin;
+    const start = { id:'wastebin', x: -W/2 + .55, z: 1.1, r:0 };
+    const saved = Array.isArray(old) && old.length >= 2 && old.slice(0,2).every(Number.isFinite) ? { ...start, x:old[0], z:old[1], r:old[2] || 0 } : start;
+    const accessible = p => { stand(T,[...L,p]); return open(); };
+    const q = fits(saved,rest) && accessible(saved) ? saved : nearest(saved,rest,base,accessible);
+    result.bin = q || start;
+    if (!q) ready(T,L);
+    if (old) result.places.bin = [result.bin.x,result.bin.z,result.bin.r];
+    return result;
+  }
+  function furniture(own, count, places, decor, seats) {
     base = plan(own);
     [W, D] = [base.w, base.d];
     COUNTER.w = grown(own) ? WIDE(base.size) : 2.45;
@@ -457,7 +480,7 @@ const Room = (() => {
       const key = JSON.stringify([own, count, places, seats]),
         P = off.length ? places : stuck !== key && setOut(own, count, seats);
       if (P) {
-        const bare = settle(own, count, P, [], seats);
+        const bare = furniture(own, count, P, [], seats);
         if (open()) return { ...bare, decor: Fittings.sync(fill(bare.T, decor), api, bare.T) };
       }
       if (!off.length) stuck = key; // looked for in vain: not again at every repaint
@@ -548,8 +571,8 @@ const Room = (() => {
     if (Decor.BY[id].mat) p.z = D + STEP_Z;
     else if (onRug(p)) p.z = 6;
     else if (onWall(p)) p.x = s * 2;
-    const rest = [...now.T, ...now.decor],
-      good = (c) => !solidOn(c) || (stand(now.T, [...now.decor, c]), open());
+    const rest = [...now.T, ...now.decor, now.bin],
+      good = (c) => !solidOn(c) || (stand(now.T, [...now.decor, now.bin, c]), open());
     let q = null;
     if (!solidOn(p)) q = nearest(p, rest, base, good);
     else {
@@ -565,7 +588,7 @@ const Room = (() => {
         }
     }
     if (q) now.decor.push(q), Fittings.sync(now.decor, api, now.T);
-    ready(now.T, now.decor);
+    ready(now.T, [...now.decor, now.bin]);
     return q;
   }
 
@@ -904,7 +927,7 @@ const Room = (() => {
     L.push(
       [0, z + 0.04, w - 0.02, d - 0.06, 0.34, 0.5],
       ...(own.hearth ? [[-W / 2 + 0.98, 0.72 - K, 0.42, 0.42, 0.3, 0.55, 1]] : []),
-      [-1.72, D - 0.55, 0.22, 0.22, 0.18, 0.45, 1],
+      ...(now.bin && !parts.length ? [[now.bin.x, now.bin.z, 0.22, 0.22, 0.18, 0.45, 1]] : []),
       // where floor and walls meet
       ...[-1, 1].map((s) => [s * (W / 2 + 0.1), far, 0.08, (D + K) / 2, 0.55, 0.42]),
       ...[-1, 1].map((s) => [(s * (W / 2 + 1.1)) / 2, D + 0.05, (W / 2 - 1.1) / 2, 0.1, 0.34, 0.34]),
@@ -1019,6 +1042,12 @@ const Room = (() => {
         Decor.alive(p.id, m, live);
         if (m.children.length) g.add(m);
       }
+    }
+    if (o.loose) {
+      const m = new THREE.Group(), can = binMesh();
+      can.heap.visible = false;
+      m.add(can);
+      parts.push({ ...now.bin, g: m });
     }
     for (const p of parts) place(p.g, p), g.add(p.g);
     yield;
@@ -1199,7 +1228,7 @@ const Room = (() => {
           k.add(GEO.cyl(1, 14), c, [-0.26, 0.01, 0.24], [0.2, 0.012, 0.15], [0, 0, 0], 'lit', 0);
         } else {
           const flat = (c, x, z, w, d, y = 0.012, ry = 0) => k.add(GEO.cyl(1, 14), c, [x, y, z], [w, 0.01, d], [0, ry, 0], 'lit', 0),
-            what = d.id % 4;
+            what = d.kind ?? d.id % 4;
           if (what === 0) {
             // spilled tea and the cup it was in
             for (let i = 0; i < 5; i++) flat('#c98a4e', (r() - 0.5) * 0.5, (r() - 0.5) * 0.34, 0.14 + r() * 0.16, 0.1 + r() * 0.1, 0.012 + i * 0.002);
@@ -1233,11 +1262,12 @@ const Room = (() => {
       g.position.z = d.z; // on a table that is being pushed about
     }
   }
-  /* ---------- the bin by the door ---------- */
+  /* ---------- the movable cafe bin ---------- */
   let bin = null,
     bag = null,
     binPop = 0;
-  const BIN = () => [OX - 1.72, D - 0.55];
+  const BIN = () => [OX + now.bin.x, now.bin.z];
+  const binApproach = () => binStep || approachBin(now.bin) || collide(...BIN());
   function binMesh() {
     const g = new THREE.Group(),
       k = new Kit(),
@@ -1270,6 +1300,7 @@ const Room = (() => {
     if (bin.parent !== all) all.add(bin);
     const [x, z] = BIN();
     bin.position.set(x - OX, 0, z);
+    bin.rotation.y = (now.bin.r || 0) * Math.PI / 2;
     binPop = Math.max(0, binPop - dt * 2.2);
     bin.heap.visible = full > 0.05;
     bin.heap.position.y = 0.3 + full * 0.42;
@@ -1301,8 +1332,14 @@ const Room = (() => {
   const api = {
     OX, SIZES, get PLACES() { return SPOTS[base.size]; }, WERE, COUNTER, BENCH, BACK, SLOTS, menu: Counters.menu, RING, PASS, CHEF, TB, HOME, H,
     here, shut, path, YARDS, leave, outside: (z) => z > D, collide, seat, face, SEAT, holds, spot, squeeze, beside, toTable, toRing, toPass, comeIn, goOut, rest, piano, toPiano, offPiano, build, shell, light,
+    servesAt(x, z, margin = 0) {
+      const dx = Math.abs(x - OX);
+      if (z <= D - margin) return dx <= W / 2 - margin;
+      return !!base?.yard && z >= D + YARD.from + margin && z <= base.far - margin &&
+        dx <= YARD.w - margin && TB.some(([, tz]) => tz > D);
+    },
     bits: { rug, pot },
-    hob, kits, pass, dirt, clear, move, rubbish, BIN,
+    hob, kits, pass, dirt, clear, move, rubbish, BIN, binApproach,
     binned: () => (binPop = 1),
     nudge,
     get lamps() { return lamps; },
