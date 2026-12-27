@@ -5543,25 +5543,38 @@ let n = 0;
   $('coins').append(icon('icon', 'coin', 26), document.createElement('span'));
   $('till').append(icon('icon', 'tray', 20), document.createElement('span'));
   // the clock: a wheel with the sun on one side and the moon on the other turns behind a little window. The day starts at 7 in the morning; the cafe closes at 9.
-  const CLOCK = `<i class="sky"><u></u><s><svg viewBox="-50 -50 100 100"><g class="sun"><path d="M0-45l4 8h-8zM11-41l0 8-7-4zM-11-41l7 4-7 4z"/><circle cy="-31" r="9"/><path class="f" d="M-3.5-32v1.6M3.5-32v1.6M-2.6-28.2q2.6 2.4 5.2 0"/></g><g class="moon" transform="rotate(180)"><path d="M4-40a10 10 0 1 0 5 13 8 8 0 0 1-5-13z"/><path class="f" d="M-3-31q1.4 1.2 2.6 0M-2.4-26.6q1.6 1.2 3.2 0"/></g></svg></s><svg class="sea" viewBox="0 0 84 14" preserveAspectRatio="none"><path d="M0 6q7-5 14 0t14 0 14 0 14 0 14 0 14 0V14H0z"/></svg></i><b><span></span></b>`,
+  const cloudFace = `<svg class="clockCloud" viewBox="0 0 48 36" aria-hidden="true">
+    <path fill="#f6fcff" stroke="#6085a3" stroke-width="1.15" d="M14 19a5.8 5.8 0 0 1 1-11.5A9 9 0 0 1 32 9a5 5 0 1 1 1 10Z"/>
+    <path d="M19 11.5v1.2m9-1.2v1.2m-6 1.5q1.5 2 3 0" stroke="#496682" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+    <path class="drops" d="M18 21l-1.4 3M25 21l-1.5 3.6M32 21l-1 2.4" stroke="#23528b" stroke-linecap="round" stroke-width="2.1"/>
+    <path class="flakes" d="M16 22h5m-2.5-2.5v5M26 23h5m-2.5-2.5v5" stroke="#fff" stroke-linecap="round" stroke-width="1.8"/>
+  </svg>`;
+  const CLOCK = `<i class="sky"><u></u><s><svg viewBox="-50 -50 100 100"><g class="sun"><path d="M0-45l4 8h-8zM11-41l0 8-7-4zM-11-41l7 4-7 4z"/><circle cy="-31" r="9"/><path class="f" d="M-3.5-32v1.6M3.5-32v1.6M-2.6-28.2q2.6 2.4 5.2 0"/></g><g class="moon" transform="rotate(180)"><path d="M4-40a10 10 0 1 0 5 13 8 8 0 0 1-5-13z"/><path class="f" d="M-3-31q1.4 1.2 2.6 0M-2.4-26.6q1.6 1.2 3.2 0"/></g></svg></s>${cloudFace}<svg class="sea" viewBox="0 0 84 14" preserveAspectRatio="none"><path d="M0 6q7-5 14 0t14 0 14 0 14 0 14 0 14 0V14H0z"/></svg></i><b><span></span></b>`,
     DUSK = [[0, '#ffd9a8'], [0.08, '#a9e0ee'], [0.42, '#8fd3ee'], [0.54, '#ffc48a'], [0.62, '#c98bb0'], [0.7, '#4c5599'], [1, '#2a3270']];
   let clockWas = -1;
   function tellTime() {
     const t = clamp(clock / DAY_LEN, 0, 1),
       m = Math.floor(Tides.hour(t) * 6) * 10,
       d = $('dayBtn');
-    if (m === clockWas || !d.firstChild) return;
-    clockWas = m;
+    if (!d.firstChild) return;
+    const wt = S.paintSeason != null ? 'sun' : weather();
+    const key = m + (S.dayIn + 1) * 1440;
+    if (key === clockWas && d.dataset.weather === wt) return;
+    clockWas = key;
+    d.dataset.weather = wt;
     const h = Math.floor(m / 60),
       i = Math.max(1, DUSK.findIndex((q) => q[0] >= t)),
       [a, x] = DUSK[i - 1],
       [b, y] = DUSK[i],
       say = `${((h + 11) % 12) + 1}:${('0' + (m % 60)).slice(-2)} ${h < 12 ? 'am' : 'pm'}`;
     d.style.setProperty('--turn', `${((t - 0.3) * 270).toFixed(1)}deg`);
-    d.style.setProperty('--sky', '#' + mixc(x, y, (t - a) / (b - a)).getHexString());
+    const skyTone = mixc(x, y, (t - a) / (b - a));
+    if (wt === 'rain' || wt === 'snow') skyTone.lerp(mixc(wt === 'rain' ? '#87a5ba' : '#91afcd', '#374575', smooth(0.53, 0.72, t)), 0.86);
+    else if (wt === 'hot') skyTone.lerp(col('#ffe391'), 0.31 * (1 - smooth(0.4, 0.6, t)));
+    d.style.setProperty('--sky', '#' + skyTone.getHexString());
     d.style.setProperty('--stars', smooth(0.6, 0.72, t).toFixed(2));
     d.querySelector('span').textContent = say;
-    d.setAttribute('aria-label', `${say}, ${SEASONS[S.paintSeason ?? S.season].name}, day ${S.dayIn + 1}. Calendar`);
+    d.setAttribute('aria-label', `${say}, ${WEATHER[wt].name}, ${SEASONS[S.paintSeason ?? S.season].name}, day ${S.dayIn + 1}. Calendar`);
   }
   let goalWas = '';
   function hud() {
@@ -8348,6 +8361,16 @@ let n = 0;
       scrollTo(0, 0);
     }
   }
+  // The clock reaches 3 pm at .40, 5 pm at .50 and dusk at NIGHT_AT.
+  // Map only the lighting to its own colour keys. At dusk and beyond
+  // rejoin the original curve, including the moon and night activities.
+  function daylight(part) {
+    if (part < 0.24) return lerp(0.13, 0.285, part / 0.24);
+    if (part < 0.4) return lerp(0.285, 0.34, (part - 0.24) / 0.16);
+    if (part < 0.53) return lerp(0.34, 0.48, (part - 0.4) / 0.13);
+    if (part < NIGHT_AT) return lerp(0.48, 0.13 + NIGHT_AT * 0.82, (part - 0.53) / (NIGHT_AT - 0.53));
+    return 0.13 + part * 0.82;
+  }
   const dayT = () =>
     phase === 'fest' || phase === 'evening' || phase === 'night'
       ? Math.max(0.79, phase === 'fest' ? 0.95 : 0.13 + (clock / DAY_LEN) * 0.82)
@@ -8355,7 +8378,7 @@ let n = 0;
         ? 0.2
         : ['arrive', 'season', 'me'].includes(phase)
           ? 0.13
-          : clamp(clock / DAY_LEN, 0, 1) * 0.82 + 0.13;
+          : daylight(clamp(clock / DAY_LEN, 0, 1));
   const eye = [0, 0, 0],
     aimAt = [0, 0, 0],
     foc = [0, 0, 0],
