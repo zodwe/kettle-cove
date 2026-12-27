@@ -1002,8 +1002,24 @@ input {
   font-size: 26px;
   color: var(--soft);
 }
-.pick.swap button {
-  box-shadow: 0 0 0 3px var(--coral);
+.dishSwap { display: flex; align-items: center; gap: 10px; }
+.dishSwap .mineLink { flex: none; }
+.dishSwap small { display: block; margin-top: 3px; }
+.swapList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.swapList button {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; padding: 8px; gap: 3px 7px;
+  background: var(--card); color: var(--ink); border-radius: var(--cut); text-align: left;
+  font-size: 16px; border: 2px solid #80b6aa; overflow-wrap: anywhere;
+}
+.swapList button > canvas { grid-row: 1 / span 2; }
+.swapList small { display:flex; align-items: center; gap: 3px; font-size: 15px; }
+.swapList button:active { background: #ddf4eb; }
+#sheet:not(.low) > div:has(.dishSwap) { height: auto; max-height: calc(100% - 82px - var(--st)); }
+@media (max-width: 410px) and (orientation: portrait) {
+  .swapList { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .swapList button { grid-template-columns: auto 1fr auto; padding: 3px 11px; }
+  .swapList button > canvas { grid-row: auto; width: 48px !important; height: auto !important; }
+  .dishSwap > canvas { width: 52px !important; height: auto !important; }
 }
 .pick em {
   position: absolute;
@@ -7145,7 +7161,7 @@ body:has(#sheet:not([hidden]), #card:not([hidden]), #talk:not([hidden]), #arrang
 .cookHelp .blue { background: #cfeefe; border: 4px solid #4598cd; }
 .cookHelp .gold { background: #ffd76a; border: 4px solid #fff3ba; }
 .cookHelp button { width: 100%; grid-template-columns: 38px 1fr auto; background: #f6f1df; min-height: 52px; margin-bottom: 7px; }
-.mineLink { margin-left: auto; font-size: 15px; padding: 6px 10px; }
+.mineLink { margin-left: auto; font-size: 15px; padding: 6px 10px; min-height: 48px; }
 #sheet h3.sec:has(.mineLink) { display: flex; justify-content: space-between; flex-wrap: wrap; }
 .inspectDish { display: flex; align-items: center; text-align: left; gap: 8px; justify-content: space-between; }
 .inspectDish small { display: block; font-size: 15px; }
@@ -7971,3 +7987,52 @@ body:has(#card:not([hidden]) .shiftReport, #sheet[data-p="goals"]:not([hidden]))
   #me .mirrorTools button { font-size: 14px; padding: 0 7px; }
 }
 @media (min-aspect-ratio:1/1) { #me .mirrorTools { right: calc(min(420px, 46%) + 36px); } }
+/* One time for the next choice, one clear place to choose it. */
+#sheet[data-p='menu'] h3.sec:has(.mineLink)::before,
+#sheet[data-p='menu'] h3.sec:has(.mineLink)::after { content: none; }
+#sheet h3.sec.learnTitle { text-align: left; gap: 6px; }
+#sheet h3.sec.learnTitle > span { flex: 1; min-width: 115px; }
+#sheet .learnTitle small { display: inline; color: var(--ink); font-size: 16px; white-space: nowrap; }
+.learnList { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.learnList .tile { min-width: 0; overflow-wrap: anywhere; }
+.learnList.single { grid-template-columns: minmax(0,1fr); }
+.learnList.single .tile { display: grid; grid-template-columns: minmax(74px, 37%) minmax(0,1fr); column-gap: 9px; text-align: left; }
+.learnList.single .tile > canvas { grid-column: 1; grid-row: 1 / span 5; justify-self: center; max-width: 100%; height: auto; }
+.learnList.single .tile > :not(canvas) { grid-column: 2; justify-self: start; }
+.learnList .buy { flex-wrap: wrap; column-gap: 5px; row-gap: 1px; padding-inline: 4px; }
+.learnList.single .buy { margin-top: 3px; }
+#sheet .study.pickme { outline: 3px solid #f0bd4b; outline-offset: 1px; }
+#card [data-swap-new] { flex: 1.65; padding-inline: 7px; }
+#card [data-shelve] { flex: 1; }
+#sheet[data-p='menu']:not(.low) header:has(.tabs) > .bag { grid-area: auto; justify-self: stretch; }
+#sheet[data-p='menu'] .bag { justify-content: start; column-gap: 14px; }
+#sheet[data-p='menu'] .bag:has(> :only-child) { justify-self: start; }
+#sheet[data-p='menu'] .bag:has(> :nth-child(5)) { justify-content: space-between; column-gap: 4px; }
+@media (max-height: 500px), (max-width: 370px) {
+  .learnList { grid-template-columns: minmax(0,1fr); }
+  .learnList .tile { display: grid; grid-template-columns: minmax(74px, 32%) minmax(0,1fr); column-gap: 9px; text-align: left; }
+  .learnList .tile > canvas { grid-column: 1; grid-row: 1 / span 5; justify-self: center; max-width: 100%; height: auto; }
+  .learnList .tile > :not(canvas) { grid-column: 2; justify-self: start; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #card .post.recipe { grid-template-columns: 35% 1fr; grid-template-rows: auto auto; align-items: center; column-gap: 12px; row-gap: 4px; }
+  #card .post.recipe h2 { align-self: end; }
+  #card .post.recipe small { align-self: start; }
+  .post.recipe .lidded { grid-row: 1 / 3; grid-column: 1; }
+  .post.recipe .lidded canvas { width: min(26vw,42vh) !important; height: auto !important; }
+}
+/* Keep all four short names in reach even on the smallest phone. */
+@media (max-height: 630px) {
+  #sheet:not(.low) > div:has(.dishSwap) { max-height: calc(100% - 10px - var(--st)); }
+  #sheet main:has(.dishSwap) { padding-block: 4px 10px; gap: 7px; }
+  #sheet .swapList { gap: 6px; }
+  #sheet .swapList button { padding: 3px 7px; min-height: 48px; }
+  #sheet .swapList button > canvas { width: 38px !important; height: auto !important; }
+}
+@media (max-height: 440px) and (orientation: landscape) {
+  #sheet:not(.low) > div:has(.dishSwap) { height: calc(100% - 10px - var(--st)); }
+  #sheet .dishSwap > canvas { width: 46px !important; height: auto !important; }
+  #sheet .swapList button { grid-template-columns: auto minmax(0,1fr) auto; }
+  #sheet .swapList button > canvas { grid-row: auto; }
+  #sheet .dishSwap small { margin-top: 0; }
+}

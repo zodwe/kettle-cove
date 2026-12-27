@@ -437,7 +437,7 @@ const SPECIAL = 1.5,
     { id: 'shortcake', name: 'Strawberry shortcake', takes: 'ground', n: 4, plates: 6, cook: 3.4, kind: 'baked', season: 2 },
     { id: 'berryfizz', name: 'Blackberry fizz', takes: 'ground', n: 4, plates: 6, cook: 2.8, kind: 'cold', season: 3 },
     { id: 'cobbler', name: 'Peach cobbler', takes: 'fruit', n: 5, plates: 6, cook: 3.4, kind: 'baked', season: 3 },
-    { id: 'catch', name: 'Fresh fish and chips', takes: 'fish', n: 3, plates: 6, cook: 3.4, kind: 'warm' },
+    { id: 'catch', name: 'Lemon fishcakes', takes: 'fish', n: 3, plates: 6, cook: 3.4, kind: 'warm' },
   ],
   // what the things in the bag are called, one and many, by season where they change
   FIND_NAMES = {
