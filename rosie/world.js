@@ -1187,6 +1187,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
   }
   /* Stairs, walls, bridges, quay and the small things that lead from one place to the next */
   W.wallStones = []; // where walls stand, so that a test can see that no lane runs into one
+  W.gatePosts = [];
   function buildWays(k) {
     const r = rng(41),
       stone = () => mixc('#a49aa4', '#ddd2c8', r()),
@@ -1196,6 +1197,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       k.lo('#c4b9b6', [x, y + 0.5, z], 0.55, 1.3, 0.55, 0.1);
       k.lo('#e6dccf', [x, y + 1.2, z], 0.7, 0.16, 0.7, 0.06);
       W.blocks.push([x, z, 0.32]);
+      W.gatePosts.push([x, z, y+1.28]);
     };
     const stairs = (g, zAt, dir) => {
       // dir 1: up towards the sea (terraces), -1: down to the beach

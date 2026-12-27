@@ -2055,6 +2055,7 @@
     Town.you.path = [];
     Detect.show(null);
     Photo.open({
+      first: !S.snap.n,
       you: () => Town.you,
       pals: () => [...Town.pals, ...(Town.host ? [Town.host] : [])],
       inside: () => Room.here(Town.you.x) || inside(Town.you.x),
@@ -7408,7 +7409,7 @@ let n = 0;
       if (!calm) Homeways.tick(dt, this.you, e.free && !sheetOn && !talkOn && !busy() && !held.length, (S.hat || '') + S.top + S.feet + S.back + S.face);
       if (Wish.busy) Wish.tick(dt, S);
       if (Bond.on && !talkOn && !sheetOn && $('card').hidden) Bond.tick(dt); // a race waits while you read
-      Pets.tick({ perform: Curtain.on ? Curtain.pets : Night.on ? Night.pets : null, bed: Nest.here(this.you.x) && (S.care.bed || Nest.bunks) && (phase === 'evening' || phase === 'night' || (Pets.mate?.rest || 0) > 14) && !cared ? Nest.bunks?.[0] || Nest.PET : null, loft: (phase === 'evening' || phase === 'night') && !cared && Nest.here(this.you.x) ? Nest.bunks?.[1] : null, you: this.you, show: e.show && e.town && phase !== 'arrive' && phase !== 'decor', still: phase === 'open', night: e.night, pals: this.pals, folk, hungry: !!S.pet && !(fedNow() && sipNow()), quiet: talkOn || sheetOn || Nest.here(this.you.x) || !!Care.game.on || !!Bond.on || !!Fish.on || Stars.on || !!(cared && !cared.r) }, t, dt);
+      Pets.tick({ portrait: Photo.company, perform: Curtain.on ? Curtain.pets : Night.on ? Night.pets : null, bed: Nest.here(this.you.x) && (S.care.bed || Nest.bunks) && (phase === 'evening' || phase === 'night' || (Pets.mate?.rest || 0) > 14) && !cared ? Nest.bunks?.[0] || Nest.PET : null, loft: (phase === 'evening' || phase === 'night') && !cared && Nest.here(this.you.x) ? Nest.bunks?.[1] : null, you: this.you, show: e.show && e.town && phase !== 'arrive' && phase !== 'decor', still: phase === 'open', night: e.night, pals: this.pals, folk, hungry: !!S.pet && !(fedNow() && sipNow()), quiet: talkOn || sheetOn || Nest.here(this.you.x) || !!Care.game.on || !!Bond.on || !!Fish.on || Stars.on || !!(cared && !cared.r) }, t, dt);
       if (this.host && !Shops.here(this.you.x)) this.host = void this.kill(this.host);
       this.whole(dt);
       if (!this.host && Shops.here(this.you.x) && !$('veil').classList.contains('on')) shopNow(Shops.id); // back from the mirror
@@ -8057,6 +8058,29 @@ let n = 0;
   }
   World.leap = () => location.hash === '#test' || $('veil').classList.contains('on') || dawn(); // the camera had to cut to a far place (test pictures stay clear)
   let saw = false; // the camera was in your cafe, from the décor shop
+  // Keep the bowl and both faces in the strip between the HUD and the
+  // care buttons. Pick the clear side once, so a hop cannot swing the view.
+  let petShot;
+  function petView(y, b, snap, dt) {
+    const w = World.w, h = World.h;
+    if (petShot?.pet !== b || petShot.w !== w || petShot.h !== h || petShot.ready !== Peek.ready || view.careChanged) {
+      const top = h < 450 ? 62 : 82, bottom = $('care').offsetTop - 14;
+      const room = Math.max(.21,(bottom-top)/h), gap = Math.hypot(y.x-b.x,y.z-b.z);
+      const d = Math.min(11, Math.max(5.5, 2.35/(.933*room), (gap+1.76)*h/(.84*w)));
+      const e = .52, a = pairAngle(y,b,d,e), indoors = inside(y.x);
+      const angle = indoors ? clamp(a,-.78,.78) : a;
+      const center = .933*(.5-(top+bottom)/(2*h));
+      const lift = d*center/(Math.cos(e) + center*Math.sin(e));
+      const x = (y.x+b.x)*.5, z = (y.z+b.z)*.5, base = (y.y+b.y)*.5;
+      const target = [x,base+.9-lift,z];
+      petShot = { pet:b, w, h, ready:Peek.ready, target, focus:[x,base,z],
+        eye:[x+Math.sin(angle)*d*Math.cos(e),target[1]+d*Math.sin(e),z+Math.cos(angle)*d*Math.cos(e)] };
+      view.careChanged = false;
+    }
+    view.t = 0;
+    view.x = y.x; view.y = y.y; view.z = y.z;
+    return World.aim(petShot.eye,petShot.target,petShot.focus,snap ? 1 : 1-Math.exp(-5.2*dt));
+  }
   function camera(snap, dt = 0.016) {
     const y = Town.you,
       a = World.w / World.h;
@@ -8081,6 +8105,9 @@ let n = 0;
       view.t = 0;
       return World.aim(...Bond.view(a), snap ? 1 : 1 - Math.exp(-2.6 * dt));
     }
+    if (cared && !cared.r && !sheetOn && !talkOn && walk && !$('care').hidden && Math.hypot(cared.x-y.x,cared.z-y.z)<2.65)
+      return petView(y,cared,snap,dt);
+    petShot = null;
     if (Nest.here(y.x) && $('card').hidden && phase !== 'decor') {
       // your house: the whole wall in a wide window, a slice that follows you on a phone; a little lower than in the cafe, to see along the shelves
       const near = smooth(3.6, 1.8, y.z), // closer in front of the shelves
@@ -8563,7 +8590,9 @@ let n = 0;
     }
     World.shadowR = Room.here(you.x) || inside(you.x) ? 11 : walk ? 15 : 19;
     World.inside(Room.here(you.x) || (inside(you.x) && !outThere())); // the special is picked with the cafe in view, wherever you are
-    World.you(you.x, you.z);
+    if (petShot && cared === petShot.pet && !Photo.on && !Care.game.on)
+      World.you(petShot.focus[0],petShot.focus[2],petShot.eye,true);
+    else World.you(you.x, you.z, Photo.on && Photo.me && !inside(you.x) ? Photo.eye : null, !!Photo.company);
     Tides.draw(t,S,tideHour(),onCoast(),!inside(you.x) && !Room.here(you.x),calm,you);
     World.render(t);
     if (Tides.on) Tides.place();
@@ -9050,7 +9079,7 @@ let n = 0;
       e = $('tag');
     const id = o && !o.R?.b ? o.id : null,
       name = o && (o.v ? o.v[0] : o.k ? o.k.name : o.r ? o.r.name : PETS.find((p) => p.id === id)?.name);
-    if (!o || (o.g || o.R?.g)?.visible === false) return Walk.ring('lit', 0, 0, 1, 0), void (e.hidden = true);
+    if (!o || o === cared || (o.g || o.R?.g)?.visible === false) return Walk.ring('lit', 0, 0, 1, 0), void (e.hidden = true);
     const man = !!o.R?.b,
       k = man ? 0.85 : 0.62;
     Walk.ring('lit', o.x, o.z, k * (calm ? 1 : 1 + 0.05 * Math.sin(T * 6)), 1, '#ffffff');
@@ -9466,8 +9495,9 @@ let n = 0;
       f = bestFood(),
       c = S.care,
       p = PETS.find((p) => p.id === o.id);
+    view.careChanged = cared !== o;
     cared = o;
-    e.innerHTML = `<div class="who2"><b>${p.name}</b><span aria-label="${hearts5(o.id)} of 5 hearts">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < hearts5(o.id) ? 'on' : ''}">♥</i>`).join('')}</span></div><div class="row"><button data-c="feed" class="${fedNow() ? 'ok' : ''}"><i data-i="care:${f?.id || 'kib'}:52"></i>${fedNow() ? 'Full' : f ? 'Feed' : 'Buy food'}<em>${f ? c.food[f.id] : 0}</em></button><button data-c="sip" class="${sipNow() ? 'ok' : ''}"><i data-i="care:water:52"></i>${sipNow() ? 'Fresh' : 'Water'}</button><button data-c="play"><i data-i="care:${c.toy || 'ball'}:52"></i>${c.toy ? 'Play' : 'Buy a toy'}</button><button data-c="dress"><i data-i="care:pbow:52"></i>${PET_WEAR.some(x => c.wear[x.id]) ? 'Dress' : 'Clothes'}</button></div>`;
+    e.innerHTML = `<div class="who2"><b>${p.name}</b><span aria-label="${hearts5(o.id)} of 5 hearts">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < hearts5(o.id) ? 'on' : ''}">♥</i>`).join('')}</span><button class="closePet" data-c="away" aria-label="Close pet care"><i data-i="icon:close:24"></i></button></div><div class="row"><button data-c="feed" class="${fedNow() ? 'ok' : ''}"><i data-i="care:${f?.id || 'kib'}:52"></i>${fedNow() ? 'Full' : f ? 'Feed' : 'Buy food'}<em>${f ? c.food[f.id] : 0}</em></button><button data-c="sip" class="${sipNow() ? 'ok' : ''}"><i data-i="care:water:52"></i>${sipNow() ? 'Fresh' : 'Water'}</button><button data-c="play"><i data-i="care:${c.toy || 'ball'}:52"></i>${c.toy ? 'Play' : 'Buy a toy'}</button><button data-c="dress"><i data-i="care:pbow:52"></i>${PET_WEAR.some(x => c.wear[x.id]) ? 'Dress' : 'Clothes'}</button></div>`;
     icons(e);
     e.hidden = false;
     fixedT = 0;
@@ -9989,6 +10019,7 @@ let n = 0;
     if (!b) return;
     Sound.start();
     Sound.play('tap');
+    if (b === 'away') return careOff();
     if (b === 'way') doWay(cared);
     if (b === 'gift') offerGift(cared);
     if (b === 'back') careBar(cared);

@@ -688,11 +688,23 @@ const Plants = (() => {
   };
 
   /* ---------- materials ---------- */
-  const extra = { uBare: { value: 0 }, uYou: { value: new THREE.Vector2(0, 999) }, uTall: { value: 1 }, uCool: { value: new THREE.Color(1, 1, 1) } };
+  const extra = { uBare: { value: 0 }, uYou: { value: new THREE.Vector2(0, 999) }, uPortrait: { value: new THREE.Vector4() }, uTall: { value: 1 }, uCool: { value: new THREE.Color(1, 1, 1) } };
   // one gust rolls over the whole cove, so grass, bushes and crowns answer each other
   const HEAD = 'varying vec3 vWN,vWP;\n'; // the end of what patch() declares
   const GUST = 'float gust(vec2 p){return .5+.5*sin(uTime*.8-p.x*.16-p.y*.1+sin(uTime*.23+p.y*.07)*1.6);}\n';
   const LOD = 'float lod(vec2 u){vec2 a=dFdx(u)*512.,b=dFdy(u)*512.;return max(0.,.5*log2(max(dot(a,a),dot(b,b))));}\n';
+  // Shorten just the stems in the path from the subject to the lens.
+  // A tapered edge keeps the flowers beside and behind the subject upright.
+  const PORTRAIT = `
+    uniform vec4 uPortrait;
+    float stemHeight(vec2 p) {
+      if (uPortrait.z <= 0.) return 1.;
+      float along=dot(p,uPortrait.xy), side=abs(dot(p,vec2(uPortrait.y,-uPortrait.x)));
+      float width=mix(uPortrait.w,.48,clamp(along/uPortrait.z,0.,1.));
+      float front=smoothstep(-.62,.04,along)*(1.-smoothstep(uPortrait.z,uPortrait.z+.4,along));
+      return 1.-.96*front*(1.-smoothstep(width*.68,width+.26,side));
+    }
+  `;
   const leafMat = (map, key, o = {}) =>
     patch(new THREE.MeshLambertMaterial({ map, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide }), {
       soft: 1, snow: o.herb ? 0 : 1, cut: 1, rim: o.herb ? 0 : 0.42, plant: key, ...o,
@@ -700,7 +712,7 @@ const Plants = (() => {
         Object.assign(s.uniforms, extra);
         s.vertexShader =
           s.vertexShader
-            .replace(HEAD, HEAD + 'uniform float uBare;uniform vec2 uYou;uniform vec3 uCool;attribute vec3 aK;\n' + GUST)
+            .replace(HEAD, HEAD + 'uniform float uBare;uniform vec2 uYou;uniform vec3 uCool;attribute vec3 aK;\n' + GUST + (o.herb ? PORTRAIT : ''))
             .replace('#include <color_vertex>', o.herb ? 'vColor=color;' : 'vColor=color*mix(vec3(1.),instanceColor*mix(uCool,vec3(1.),smoothstep(.55,1.05,color.g)),aK.x);')
             .replace('#include <uv_vertex>', '#include <uv_vertex>\n' + (o.herb ? 'vMapUv.x+=instanceColor.r*aK.x;' : ''))
             .replace(
@@ -708,7 +720,8 @@ const Plants = (() => {
               `#include <begin_vertex>
       transformed*=1.-uBare*aK.y; vec3 at=instanceMatrix[3].xyz; float gu=gust(at.xz)*uWind;` +
                 (o.herb
-                  ? `float hh=position.y; vec3 pu=vec3(at.x-uYou.x,0.,at.z-uYou.y); float pl=length(pu.xz);
+                  ? `vec3 pu=vec3(at.x-uYou.x,0.,at.z-uYou.y); float pl=length(pu.xz);
+      transformed*=stemHeight(pu.xz); float hh=transformed.y;
       vec3 off=vec3(sin(uTime*1.9+at.x*1.3)*.05+gu*.12,0.,cos(uTime*1.6+at.z*1.7)*.05)*hh+pu/max(pl,.2)*smoothstep(1.,.25,pl)*hh*.7;
       transformed+=off*mat3(instanceMatrix)/dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz);`
                   : `float hh=max(0.,position.y-.5);
@@ -1098,7 +1111,7 @@ const Plants = (() => {
           Object.assign(s.uniforms, extra, gu, { uG1: W.gu.uG1, uG2: W.gu.uG2 });
           s.vertexShader =
             s.vertexShader
-              .replace(HEAD, HEAD + 'uniform vec2 uYou;uniform float uTall;uniform vec3 uG1,uG2,uDry;\n' + GUST)
+              .replace(HEAD, HEAD + 'uniform vec2 uYou;uniform float uTall;uniform vec3 uG1,uG2,uDry;\n' + GUST + PORTRAIT)
               .replace(
                 '#include <color_vertex>',
                 // the foot takes the colour of the ground it stands in (same sum as the ground), the tip catches light
@@ -1109,7 +1122,7 @@ const Plants = (() => {
               .replace(
                 '#include <begin_vertex>',
                 `#include <begin_vertex>
-        { float fd=distance(at.xz,uFocus.xz); transformed.y*=uTall*smoothstep(29.,22.,fd); float hh=transformed.y*length(instanceMatrix[1].xyz);
+        { float fd=distance(at.xz,uFocus.xz); transformed.y*=stemHeight(at.xz-uYou)*uTall*smoothstep(29.,22.,fd); float hh=transformed.y*length(instanceMatrix[1].xyz);
         vec2 pu=at.xz-uYou; float pl=length(pu),near=smoothstep(1.05,.2,pl);
         vec2 off=vec2(sin(uTime*2.1+at.x*1.1+at.z*.7)*.09+gust(at.xz)*.34,cos(uTime*1.7+at.z*1.3)*.08)*uWind*hh*color.r+pu/max(pl,.15)*near*hh*1.1*color.r;
         transformed.y*=1.-near*.45*color.r;
@@ -1350,7 +1363,13 @@ gl_FragColor=vec4(vC*(.9+.12*s)*dim*(1.-.22*smoothstep(.05,.02,abs(p.y))*(1.-max
       for (const b of leafy) b.lean(o, ax, az);
     };
     W.crown = (o) => KINDS[o.k].blobs; // the round shapes its leaves grow on
-    W.you = (x, z) => extra.uYou.value.set(x, z); // grass leans away from here
+    W.you = (x, z, eye, group) => {
+      extra.uYou.value.set(x, z);
+      const p = extra.uPortrait.value;
+      if (!eye) { p.z = 0; return; }
+      const a = eye[0] - x, b = eye[2] - z, d = Math.max(.01, Math.hypot(a,b));
+      p.set(a/d, b/d, d, group ? 1.98 : 1.24);
+    };
     // one tree by itself, for a picture
     const tree1 = (k, s, size) => {
       const m = new THREE.InstancedMesh(KINDS[k].geo, mats.tree, 1);

@@ -46,7 +46,8 @@ const Photo = (() => {
     me = true,
     yaw = 0,
     up = 0.2,
-    d = 5,
+    d = 5, portraitFov = 46,
+    company = null,
     fov = 50,
     pose = '',
     shot = null,
@@ -85,6 +86,20 @@ const Photo = (() => {
     } catch {}
     return true;
   }
+  // On opening, look over the stonework at the beach steps. A manual
+  // change of angle is still respected, even for a ground-level picture.
+  function openingTilt(y) {
+    if (E.inside()) return .2;
+    let angle = .2;
+    const clear = (x,z,top) => {
+      const ahead = z-y.z-.38;
+      if (ahead < .38 || ahead > d+.2 || Math.abs(x-y.x) > (company ? 1.85 : 1.03)) return;
+      while (angle < .67 && ahead*(Math.tan(angle)+1/(d*Math.cos(angle)))+y.y < top+.15) angle += .055;
+    };
+    for (const post of World.gatePosts) clear(...post);
+    for (const [x,z,name] of World.wallStones) if (name === 'the sea wall') clear(x,z,1.28);
+    return angle;
+  }
   // the window of the finder: upright on a phone, lying down in a wide window
   function fit() {
     const W = World.w,
@@ -95,13 +110,18 @@ const Photo = (() => {
       w = wide ? h * 1.45 : h / 1.25,
       y = low ? 64 : wide ? 66 : Math.max(74, (H - 214 - h) / 2 + 30);
     win = [(W - w) / 2, y, w, h];
+    // Allow for the visible print, which is only part of the screen.
+    // Pinching still has the last word about how close the portrait is.
+    const span = company ? Math.max(3.18 / h, (company.friends.length === 1 ? 2.53 : 3.2) / w) : Math.max(2.65 / h, 1.98 / w);
+    portraitFov = E.inside() ? 46 : clamp(Math.atan(span * H / (company ? 12.8 : 10.6)) * 360 / Math.PI, 34, 68);
+    $('.tip').hidden = H - (low ? 0 : 156) - parseFloat(getComputedStyle(box).paddingBottom) - (y + h) < 42;
     Object.assign($('.finder').style, { left: win[0] + 'px', top: win[1] + 'px', width: w + 'px', height: h + 'px' });
     lens();
   }
   // whatever is looked at stands in the middle of the window, not of the screen
   function lens() {
     const c = World.cam,
-      f = me ? 46 : fov;
+      f = me ? portraitFov : fov;
     c.fov = f;
     c.setViewOffset(World.w, World.h, 0, Math.round(World.h / 2 - win[1] - win[3] / 2), World.w, World.h);
   }
@@ -202,6 +222,7 @@ const Photo = (() => {
     pad.onpointerup = pad.onpointercancel = (e) => (P.delete(e.pointerId), (gap = 0));
     pad.onwheel = (e) => (e.preventDefault(), $('.tip').classList.add('gone'), zoom(Math.exp(clamp(e.deltaY, -80, 80) * 0.0016)));
     box.onclick = (e) => {
+      $('.tip').classList.add('gone');
       const q = (s) => e.target.closest(s);
       if (q('.out')) return api.close();
       if (q('.click')) return snap();
@@ -229,6 +250,9 @@ const Photo = (() => {
   }
   function flip() {
     me = !me;
+    // The lost-player check can run before the next draw. Restore the
+    // existing model now so it keeps the pose, path and held items.
+    E.you().R.g.visible = me;
     up = me ? 0.2 : 0.02;
     level();
     back = -1;
@@ -238,6 +262,7 @@ const Photo = (() => {
   }
   function strike(k) {
     pose = k;
+    if (company) company.called = true;
     const y = E.you();
     y.ry = yaw;
     Object.assign(y, k ? { act: k, actT: 0, actLen: 1e9 } : { act: null });
@@ -347,6 +372,11 @@ const Photo = (() => {
     get me() {
       return me;
     },
+    get company() {
+      if (!api.on || !me || !company) return null;
+      company.yaw = yaw;
+      return company;
+    },
     get eye() {
       return eye;
     },
@@ -368,8 +398,11 @@ const Photo = (() => {
       me = true;
       pose = '';
       fov = 50;
-      d = World.w > World.h ? 5.4 : 5;
-      up = 0.2;
+      const friends = E.inside() ? [] : Pets.all.filter(o => o.along && !(o.wait > 0) && !o.morningHome);
+      friends.sort((a,b) => Number(b === Pets.mate) - Number(a === Pets.mate) || Math.hypot(a.x-y.x,a.z-y.z) - Math.hypot(b.x-y.x,b.z-y.z));
+      company = friends.length ? { friends, yaw: 0, side: friends[0].x < y.x ? -1 : 1 } : null;
+      d = E.inside() ? (World.w > World.h ? 5.4 : 5) : company ? 6.4 : 5.3;
+      up = openingTilt(y);
       yaw = 0;
       back = -1;
       y.ry = 0;
@@ -377,7 +410,8 @@ const Photo = (() => {
       shut();
       document.body.classList.add('shoot');
       $('.tip').textContent = matchMedia('(pointer: fine)').matches ? 'Drag to turn. Scroll to zoom.' : 'Drag to turn. Pinch to zoom.';
-      $('.tip').classList.remove('gone');
+      $('.tip').classList.toggle('gone', !E.first);
+      $('.poses').scrollTop = $('.poses').scrollLeft = 0;
       fit();
       paint();
       api.saver ||= window.claude?.use?.('downloads').catch(() => null) || null;
@@ -385,11 +419,13 @@ const Photo = (() => {
     close() {
       if (!api.on) return;
       api.on = false;
+      company = null;
       box.hidden = true;
       shut();
       document.body.classList.remove('shoot');
       const y = E.you();
       y.act = null;
+      y.R.g.visible = true;
       World.cam.fov = 50;
       World.cam.clearViewOffset();
       World.cam.updateProjectionMatrix();
@@ -420,7 +456,9 @@ const Photo = (() => {
         eye = [R ? side(R, y.x + s * back, y.z) : y.x + s * back, y.y + 1.45, y.z + c * back];
         return [eye, [eye[0] - s * m * 9, eye[1] - n * 9, eye[2] - c * m * 9], [y.x - s * 7, y.y, y.z - c * 7]];
       }
-      const o = [y.x, y.y + 1.02 + Math.max(0, 3.4 - d) * 0.3, y.z];
+      // For one companion, frame the two of you. A close-up returns to your face.
+      const shift = company?.friends.length === 1 ? (company.places?.[0]?.side || company.side) * .34 * clamp((d-3.4)/2.4,0,1) : 0;
+      const o = [y.x + c*shift, y.y + 1.02 + Math.max(0, 3.4 - d) * 0.3, y.z - s*shift];
       let r = 1.4;
       while (r < d && (E.inside() || !solid(o[0] + s * m * (r + 0.4), o[1] + n * (r + 0.4), o[2] + c * m * (r + 0.4)))) r += 0.2;
       r = Math.min(d, r);
@@ -428,6 +466,13 @@ const Photo = (() => {
         const free = wideOf(R, y.z) - Math.sign(s) * (y.x - R.OX);
         if (Math.abs(s * m) * r > free) r = Math.max(1.4, free / Math.abs(s * m));
         while (r > 2 && o[1] + n * r < 1.9 && full(R, o[0] + s * m * r, o[2] + c * m * r)) r -= 0.1;
+      }
+      // If the tree line pushes the camera in, keep the same portrait.
+      // Use the requested distance so a deliberate pinch still zooms.
+      const f = !R && r < d ? Math.min(94, Math.atan(Math.tan(portraitFov * Math.PI / 360) * d / r) * 360 / Math.PI) : portraitFov;
+      if (Math.abs(World.cam.fov - f) > .01) {
+        World.cam.fov = f;
+        World.cam.updateProjectionMatrix();
       }
       eye = [o[0] + s * m * r, Math.max(o[1] + n * r, E.inside() ? 0.25 : World.y(o[0] + s * m * r, o[2] + c * m * r) + 0.3), o[2] + c * m * r];
       return [eye, o, [y.x, y.y, y.z]];

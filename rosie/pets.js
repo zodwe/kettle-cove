@@ -609,6 +609,60 @@ const Pets = (() => {
     return done;
   }
   const near2 = (x, z, r, but) => out.some((q) => q !== but && q.g.visible && Math.hypot((q.goal?.[0] ?? q.x) - x, (q.goal?.[1] ?? q.z) - z) < r);
+  // Only recalculate the sitting places when the photographer turns.
+  // Put the two closest companions beside you and the others further back.
+  function picturePlaces(g, u) {
+    if (g.places && Math.abs(g.at - g.yaw) < .045) return;
+    g.at = g.yaw;
+    const c = Math.cos(g.at), s = Math.sin(g.at);
+    g.places = [];
+    for (let i = 0; i < g.friends.length; i++) {
+      const side = g.side * (i % 2 ? -1 : 1), back = Math.floor(i / 2);
+      let place;
+      for (const [width, front] of [[.94,.08],[.88,-.29],[.94,.43],[1.07,-.61],[-.94,.08],[-.94,-.46]]) {
+        const a = (width + .34 * back) * side, b = front - back * 1.02,
+          x = u.x + c * a + s * b, z = u.z - s * a + c * b;
+        if (World.wet(x,z) || Math.abs(World.y(x,z) - u.y) > .48 || !World.stands(x,z,.12)) continue;
+        if (g.places.some(p => p && Math.hypot(x-p.x,z-p.z) < .78)) continue;
+        place = { x, z, side: Math.sign(a), angle: g.at - Math.sign(a) * .17 };
+        break;
+      }
+      g.places.push(place);
+    }
+  }
+  function picture(o, u, g, dt) {
+    const i = g.friends.indexOf(o);
+    if (i < 0 || o.fetch || o.wait > 0 || far(o,u) > 10) return false;
+    picturePlaces(g,u);
+    const p = g.places[i];
+    if (o.photoSpot !== p) {
+      o.photoSpot = p;
+      o.route = o.goal = null;
+      o.stuck = 0;
+    }
+    o.nap *= Math.max(0,1-dt*7);
+    o.rest = 0;
+    o.pause = 1.6;
+    o.look *= Math.max(0,1-dt*6);
+    const d = p ? far(o,p) : 0;
+    if (d > .1) {
+      let {x,z} = p;
+      // Approach from the side instead of walking through the player.
+      const a = Math.atan2(o.x-u.x,o.z-u.z), angle = Math.atan2(x-u.x,z-u.z) - a,
+        gap = Math.atan2(Math.sin(angle),Math.cos(angle));
+      if (Math.abs(gap) > 1.1) {
+        const b = a + Math.sign(gap)*.82;
+        x = u.x + Math.sin(b);
+        z = u.z + Math.cos(b);
+      }
+      travel(o,x,z,clamp(4*d,1.05,o.m.slow?3.5:4.9),dt);
+    } else {
+      o.mv = 0;
+      face3(o,p ? p.angle : g.yaw,dt*10);
+    }
+    o.sit += ((o.mv ? 0 : 1) - o.sit)*Math.min(1,dt*6);
+    return true;
+  }
   // u: you, or the spot by the cafe where it stays. R: how far it strays
   function roam(o, u, dt, R) {
     const d = far(o, u);
@@ -706,6 +760,14 @@ const Pets = (() => {
       ok: (o, e) => water(e.you.x, e.you.z),
       go(o, a, dt, t) {
         const w = a.with;
+        // A pose calls swimmers back along their own route to the shore.
+        if (o.photoCall) {
+          if (!a.k) return true;
+          if (a.k === 1 || a.k === 2) {
+            a.k = 3;
+            a.t = o.tilt = o.spin = 0;
+          }
+        }
         if (!a.k) {
           if (step(o, ...w.shore, 3, dt) || o.stuck > 0.7) (a.k = 1), (a.t = 0), (o.hop = 0.55);
           if (a.t > 6) return true;
@@ -726,10 +788,10 @@ const Pets = (() => {
           }
           if (a.t > 9.5) (a.k = 3), (a.t = 0), (o.tilt = o.spin = 0);
         } else if (a.k === 3) {
-          if (step(o, ...w.shore, 2.4, dt, 1) || a.t > 3) (a.k = 4), (a.t = 0), (o.shake = 1.1), Life.splash(o.x, o.y + 0.2, o.z, 0.8);
+          if (step(o, ...w.shore, o.photoCall ? 3.3 : 2.4, dt, 1) || a.t > 3) (a.k = 4), (a.t = 0), (o.shake = 1.1), Life.splash(o.x, o.y + 0.2, o.z, 0.8);
         } else {
           o.mv = 0;
-          if (a.t > 1.2) return (o.glad = 2), true;
+          if (a.t > (o.photoCall ? .46 : 1.2)) return (o.glad = 2), true;
         }
         a.y = a.in && a.k < 4 && !(a.k === 3 && World.stands(o.x, o.z, 0.2)) ? w.y - 0.17 + Math.sin(t * 2.4 + o.n) * 0.02 : null;
       },
@@ -739,6 +801,7 @@ const Pets = (() => {
       ids: ['kitten', 'panda'], rest: 42, eager: 1,
       ok: (o, e) => treeBy(e.you.x, e.you.z),
       go(o, a, dt) {
+        if (o.photoCall && !a.k) return true;
         const T = a.with,
           s = T.s,
           foot = [T.x, T.z + (T.k === 'camphor' ? 0.42 : 0.26) * s],
@@ -770,7 +833,7 @@ const Pets = (() => {
           o.sit = u;
           o.look = Math.sin(a.t * 0.9) * 0.7;
           if (a.t > 1.4 && !a.sung) (a.sung = 1), emote(o, 'note'), ears && far(o, ears) < 9 && Sound.voice?.('cat', 'happy');
-          if (a.t > 8) (a.k = 3), (a.t = 0), (a.at = [o.x, a.y, o.z]), (a.to = World.collide(T.x + 0.5, T.z + out + 1.5));
+          if (a.t > (o.photoCall ? .6 : 8)) (a.k = 3), (a.t = 0), (a.at = [o.x, a.y, o.z]), (a.to = World.collide(T.x + 0.5, T.z + out + 1.5));
         } else {
           const u = Math.min(1, a.t / 0.6);
           o.sit = 0;
@@ -1098,15 +1161,20 @@ const Pets = (() => {
       if (!o.along) [o.x, o.y, o.z, o.ry] = o.morningHome;
       o.morningHome = null;
     }
-    stir(e, t, dt);
+    if (!e.portrait) stir(e, t, dt);
     Begging.tick(e, out, dt);
     const second = e.loft && out.find((o) => o.along && o !== mate); // the upper bunk
     for (const o of out) {
       const a = o.act,
         care = o === Care.game.pet,
         bed = e.still ? null : o === mate ? e.bed : o === second ? e.loft : null;
+      o.photoCall = !!e.portrait?.called && o.along;
+      if (!e.portrait && o.photoSpot) {
+        o.route = o.photoSpot = null;
+        o.pause = 1.3;
+      }
       if (!bed) o.climb = 0;
-      if (a && (care || bed || e.still || o.wait > 0 || (o.along && far(o, e.you) > 10) || (a.k < 2 && a.id !== 'climb' && e.you.mv && far(o, e.you) > 6))) {
+      if (a && (care || bed || e.still || (e.portrait && o.along && a.y == null && a.id !== 'climb' && a.id !== 'swim') || o.wait > 0 || (o.along && far(o, e.you) > 10) || (a.k < 2 && a.id !== 'climb' && e.you.mv && far(o, e.you) > 6))) {
         const lost = o.act.y != null;
         end(o);
         if (lost) beside(o, e.you);
@@ -1155,11 +1223,13 @@ const Pets = (() => {
       } else if (o.tied) {
         // the other one leads
       } else if (o.morningHome) laze(o, e.you, dt, 0);
-      else if (o.along) roam(o, e.you, dt, Nest.here(e.you.x) ? 2.4 : 3.9);
+      else if (o.along) {
+        if (!e.portrait || !picture(o,e.you,e.portrait,dt)) roam(o, e.you, dt, Nest.here(e.you.x) ? 2.4 : 3.9);
+      }
       else if (e.night > 0.5 || (o.spot[3] && !(o.awake > 0)) || o.wait > 0) laze(o, e.you, dt, e.night), (o.wait = Math.max(0, (o.wait || 0) - dt));
       else (o.awake = Math.max(0, (o.awake || 0) - dt)), roam(o, { x: o.spot[0], z: o.spot[1], ry: 0, mv: 0 }, dt, 2.6);
       // hungry, and you stand there
-      if (!e.still) o.beg = e.hungry && o === mate && !care && !bed && !e.still && !o.act && !o.tied && !o.mv && !o.hop && !e.you.mv && o.nap < 0.2 && far(o, e.you) < 3.4 && (o.wait > 0 || t % 10 < 3.6) ? 1 : 0;
+      if (!e.still) o.beg = !e.portrait && e.hungry && o === mate && !care && !bed && !e.still && !o.act && !o.tied && !o.mv && !o.hop && !e.you.mv && o.nap < 0.2 && far(o, e.you) < 3.4 && (o.wait > 0 || t % 10 < 3.6) ? 1 : 0;
       o.shake = Math.max(0, (o.shake || 0) - dt);
       if (y !== null) o.y = lerp(o.y, y, Math.min(1, dt * 16));
       else o.y += (World.y(o.x, o.z) + (bed ? (bed[2] || 0.22) * (o.lie || 0) : 0) - o.y) * Math.min(1, dt * (o.mv ? 14 : 30));
