@@ -868,10 +868,14 @@ const Life = (() => {
     plans(); // again each time: finished town projects bring new places to be
     letter = null;
     tune = null;
-    let j = 0;
-    for (const b of pals) {
-      const P = PLAN[id(b)];
-      b.L = { st: 'do', i: 0, t: 0, cool: 3 + Math.random() * 6, meet: 5 + Math.random() * 20, n: j++, P, stop: null, up: 0, lift: 0, hold: null };
+    startRoutines(pals, eve, S, 0);
+    if (!eve) bring(pals, S);
+  }
+  // Late arrivals share today's plan without resetting neighbours, letters or gifts.
+  function startRoutines(pals, eve, S, first) {
+    for (let j = first; j < pals.length; j++) {
+      const b = pals[j], P = PLAN[id(b)];
+      b.L = { st: 'do', i: 0, t: 0, cool: 3 + Math.random() * 6, meet: 5 + Math.random() * 20, n: j, P, stop: null, up: 0, lift: 0, hold: null };
       if (!P) {
         b.L.st = 'walk';
         b.L.t = Math.random() * 4;
@@ -888,7 +892,6 @@ const Life = (() => {
       b.ry = b.R.g.rotation.y = b.L.stop.turn ?? b.L.stop.at[2];
       b.L.t = Math.random() * b.L.stop.secs * 0.4;
     }
-    if (!eve) bring(pals, S);
   }
   function begin(b, list) {
     const L = b.L;
@@ -1756,6 +1759,7 @@ const Life = (() => {
       scoped = v;
     },
     arrive,
+    startRoutines,
     tick,
     give,
     BRINGS,

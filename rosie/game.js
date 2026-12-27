@@ -5043,7 +5043,11 @@ let n = 0;
       if (gigOn()) toast('Rory’s singing on the stage tonight!', 'folk:rory');
       else if (tip) toast(tip, 'icon:moon');
       if (!Town.pals.length || Town.pals[0].fest) Town.evening();
-      else Town.owners(); // you were out all day: the shops close now
+      else {
+        const first = Town.pals.length;
+        Town.owners();
+        Life.startRoutines(Town.pals, true, S, first);
+      }
       walk = true;
       save();
       nav();
