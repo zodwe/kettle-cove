@@ -1411,7 +1411,7 @@ const TASKS = [
   { id: 'gather', t: 'Gather things', n: 6, grow: 1.4 },
   { id: 'perfect', t: 'Serve just right', n: 4, grow: 0.55 },
   { id: 'special', t: 'Serve the special', n: 3, grow: 0.25 },
-  { id: 'flow', t: 'Serve just right in a row', n: 3, grow: 0.1, max: 1 },
+  { id: 'flow', t: 'Serve just right in a row', n: 3, grow: 0.1, current: 1 },
 ];
 
 // Festival nights: three captions at most, each with how far Oom has risen

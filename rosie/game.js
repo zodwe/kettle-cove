@@ -808,8 +808,15 @@
     };
   // what guests leave while you are away: most of it in the first hours, a whole night about as much as a good day at the cafe,
   // and with night keepers up to three times that (measured with tools/econ.js)
-  const AWAY = 24, // plates in eight hours
-    awayPay = (h) => Math.round((avg() * AWAY * (1 - Math.exp(-h / 2.5)) * Math.min(3, 1 + 0.35 * onShift('keep').reduce((n, id) => n + S.staff[id], 0))) / (1 - Math.exp(-8 / 2.5)));
+  const AWAY = 24; // plates in eight hours
+  function awayPay(h) {
+    const keep = onShift('keep').reduce((n, id) => n + S.staff[id], 0);
+    // Begin after the first bedtime payout, just like a fresh launch. A
+    // short first shift shouldn't fill the jar faster than serving guests.
+    const full = avg() * AWAY;
+    const jar = S.total < 3 && !keep ? Math.min(full, S.best || 0) : full;
+    return Math.round((jar * (1 - Math.exp(-h / 2.5)) * Math.min(3, 1 + 0.35 * keep)) / (1 - Math.exp(-8 / 2.5)));
+  }
   function earn(n) {
     n = Math.round(n);
     if (phase === 'open') {
@@ -1106,7 +1113,7 @@
       const k = S.task[w],
         x = TASKS.find((x) => x.id === id);
       if (k.id !== id || k.firstDone) continue;
-      k.v = x.max ? Math.max(k.v, n) : k.v + n;
+      k.v = x.current ? n : k.v + n;
       if (k.v < k.n) continue;
       // Leave the first win visible. A second lesson can wait until tomorrow.
       if (w === 'cafe' && !S.total && !S.hints.all && k.i === 0) k.firstDone = 1;
@@ -2870,6 +2877,9 @@ let n = 0;
       day: S.total, opened: T, next: 0.8, rush: 0, shut: 0, last: 0, closing: 0, wait: 0, marks: null,
     };
     pans = Array(12).fill(null);
+    // The current streak belongs to this day, including after a reload.
+    if (goal?.id === 'flow') goal.v = Math.min(goal.n - 1, d.streak || 0);
+    showFlow(d.streak || 0);
     if (!was) Service.empty();
     run.first = Noses.open();
     held = [];
@@ -3292,6 +3302,8 @@ let n = 0;
     }
     const perfect = plate.q === 2,
       quick = c.w < 17 ? 1 : c.w < 34 ? 0.6 : 0.15;
+    // Keep a little of the price bonus after a miss. The consecutive
+    // cooking goal and the five lights use the true streak below.
     if (plate.byYou) flow = perfect ? Math.min(15, flow + 1) : flow >> 1;
     // Keep one itemised example, with the price as it was before mastery
     // increased. Round cumulative amounts so that every line adds up.
@@ -3349,13 +3361,17 @@ let n = 0;
       if (plate.byYou) {
         S.perfect++;
         bump('perfect');
-        bump('flow', flow);
-        run.best = Math.max(run.best, flow);
-        Service.chime(flow);
-        if (S.total && flow % 5 === 0) rush();
+        const row = S.dawn.streak;
+        bump('flow', row);
+        run.best = Math.max(run.best, row);
+        Service.chime(row);
+        if (S.total && row % 5 === 0) rush();
       } else Sound.play('perfect', 1);
       if (S.perfect % 8 === 0 && plate.byYou) heart(1, x, y);
-    } else Sound.play('serve');
+    } else {
+      if (plate.byYou) bump('flow', 0);
+      Sound.play('serve');
+    }
     if (c.reg && c.sad) blame(c, 1); // the food was good, the wait was not
     else if (c.reg) {
       Journal.served(S, c);
@@ -3363,7 +3379,7 @@ let n = 0;
       S.pts[c.reg.id] = (S.pts[c.reg.id] || 0) + n;
       heart(n, x, y);
     }
-    showFlow();
+    showFlow(S.dawn.streak || 0);
     return true;
   }
   /* ---------- your jobs, one after the other ---------- */
@@ -5121,7 +5137,7 @@ let n = 0;
     const p = PROJECTS.find((p) => (S.town[p.id] || 0) < 3 && knows(p));
     return p && { p, n: S.town[p.id] || 0, cost: p.stages[S.town[p.id] || 0] };
   };
-  const JOB = { serve: 'tray', gather: 'fruit', perfect: 'ring', flow: 'flame' };
+  const JOB = { serve: 'tray', gather: 't-basket', perfect: 'ring', flow: 'flame' };
   // always three: a small job, the next thing to buy, a town project. { t: words, i: picture, v: 0..1, r: right-hand words, done, page }
   function goals() {
     const k = taskNow(),
@@ -5147,7 +5163,7 @@ let n = 0;
       ...(gigOn() ? [{ t: 'Rory’s concert', i: 'folk:rory', r: 'Now', v: 0, now: 1, page: 'map' }] : []),
       ...(Gran.at ? [{ t: 'Uncle Zak’s recipe', i: 'folk:gran', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
       ...(S.finlo === 2 && S.here.finlo ? [{ t: 'Meet Finlo by the quay', i: 'folk:finlo', r: 'Quay', v: 0, now: 1, page: 'map' }] : []),
-      { t: TASKS.find((x) => x.id === k.id).t, achieved: k.firstDone, i: k.id === 'special' && plated() ? `food:${S.special}` : `icon:${JOB[k.id] || 'star'}`, v: k.v / k.n, r: `${k.v}/${k.n}` },
+      { t: k.id === 'gather' ? 'Gather nearby' : k.id === 'flow' ? '“Just right” in a row' : TASKS.find((x) => x.id === k.id).t, job: k.id, target: k.n, gather: k.id === 'gather', achieved: k.firstDone, i: k.id === 'special' && plated() ? `food:${S.special}` : `icon:${JOB[k.id] || 'star'}`, v: k.v / k.n, r: `${k.v}/${k.n}` },
       ...((!b && masteryGoal().v >= 1) || (first && b?.id === 'table2') ? [] : [!b ? masteryGoal() : open(b) ? { ...buy(b.t, b.cost, b.page, b.i), shop: b.shop, id: b.id } : lvl(b.lv, b.t, b.i)]), // done is done
       ...(!s && !b && coveLevel() === LEVEL_MAX ? [] : [!s ? (coveLevel() < LEVEL_MAX ? lvl(LEVEL_MAX, 'A cove in full bloom', 'icon:s-2') : masteryGoal()) : open(s.p) ? { ...buy(`${s.p.name} · stage ${s.n + 1}`, s.cost, 'town', `icon:p-${s.p.id}`), id: s.p.id } : lvl(s.p.lv, s.p.name, `icon:p-${s.p.id}`)]), // the same line never twice
     ];
@@ -5171,6 +5187,39 @@ let n = 0;
     if (q.bottom > r.bottom - 8 || q.top < r.top)
       m.scrollTop += Math.max(b.getBoundingClientRect().bottom - r.bottom + 12, q.top - r.top - (r.height - q.height) / 2);
   }
+  // A gathering goal leads to one real pickup. Don't spend a keepsake
+  // or send the player on a long detour because of a nearby fence.
+  function gatherNearby() {
+    const y = Town.you, supplies = l => l.on && l.kind !== 'keep';
+    if (phase === 'morning' && $('card').querySelector('#stroll')) stroll();
+    if (!canWalk() || (Fish.on && !Fish.free)) return toast('Gather fruit and shells on a walk around town.', 'icon:fruit');
+    if (!Town.loot.some(supplies)) return toast('All gathered for today. More tomorrow!', 'icon:fruit');
+    if (inside(y.x)) {
+      const outside = () => {
+        if (Doors.busy) return later(.1, outside);
+        if (!inside(y.x) && canWalk() && !dest && !joy && !homing) gatherNearby();
+      };
+      return doorway(0, Nest.here(y.x) ? 'home' : Shops.id, outside);
+    }
+    const options = Town.loot.filter(supplies).map(l => ({
+      l, d: Math.hypot(l.x - y.x, l.z - y.z) + (l.r === 1 ? 0 : 2)
+    })).sort((a,b) => a.d - b.d);
+    let target = null, cost = Infinity;
+    for (const {l,d} of options) {
+      if (d >= cost) break;
+      const pts = routePast(y, l.x, l.z), end = pts[pts.length - 1];
+      if (!end || Math.hypot(end[0] - l.x, end[1] - l.z) > l.r + .3) continue;
+      let x = y.x, z = y.z, length = l.r === 1 ? 0 : 2;
+      for (const [u,v] of pts) {
+        length += Math.hypot(u-x, v-z);
+        x = u; z = v;
+      }
+      length += Math.hypot(x-l.x, z-l.z);
+      if (length < cost) { target = l; cost = length; }
+    }
+    if (!target) return toast('Look for fruit by the paths or shells on the beach.', 'icon:fruit');
+    reach(target.x, target.z, target.r > 1 ? target.r : .4, () => Town.use(target));
+  }
   // the one goal on the strip: something ready to buy, otherwise the job at hand
   const goalNow = () => {
     const L = goals();
@@ -5190,6 +5239,7 @@ let n = 0;
         const shore = faces().find(q => q.id === 'wake');
         if (shore) return meet(shore);
       }
+      if (id === 'goal' && o.gather) return gatherNearby();
       if (id === 'goal' && o.tend && o.now) return tend();
       if (id === 'goal' && o.call) return void (canWalk() && !homing && (Nest.here(Town.you.x) ? doorway(0, 'home') : inside(Town.you.x) ? goOut() : caller()));
       if (id === 'goal') seek(o.done && o.id);
@@ -5426,12 +5476,12 @@ let n = 0;
     e.querySelector('span').textContent = word;
     e.querySelector('u').style.width = clamp(o.v, 0, 1) * 100 + '%';
   }
-  function showFlow() {
+  function showFlow(row = 0) {
     // five lights to the next happy rush
     const e = $('flow'),
-      n = flow ? ((flow - 1) % 5) + 1 : 0;
-    e.hidden = !S.total || flow < 2;
-    e.setAttribute('aria-label', `${flow} just right in a row`);
+      n = row ? ((row - 1) % 5) + 1 : 0;
+    e.hidden = !S.total || row < 2;
+    e.setAttribute('aria-label', `${row} just right in a row`);
     e.innerHTML = `<i data-i="icon:flame:28"></i>${[1, 2, 3, 4, 5].map((i) => `<b class="${i <= n ? 'on' : ''}${i === n ? ' new' : ''}"></b>`).join('')}`;
     icons(e);
   }
@@ -5626,7 +5676,7 @@ let n = 0;
   const roomBtn = '<button class="go alt" data-decorate><i data-i="icon:sofa:36"></i>Decorate</button>';
   let wearSlot = 'hat'; // the drawer of the wardrobe that is open
   // Pages give [title, html]; pages that sell things show the purse on top.
-  const SELLS = ['shelf', 'town', 'menu', 'staff', 'goals', 'site'];
+  const SELLS = ['shelf', 'town', 'menu', 'staff', 'site'];
   /* ---------- goods ---------- */
   // Things are bought in the shops only. GOODS draws one thing as a tile: on a shelf with its price, on the pages of the menu only what is yours.
   const box = (L, cls = '') => `<div class="tiles ${cls}">${L.join('')}</div>`,
@@ -5960,6 +6010,60 @@ let n = 0;
       s = inside(y.x) && STOPS.find((s) => s.id === (Nest.here(y.x) ? 'home' : Shops.id));
     return s ? { x: s.at[0], z: s.at[1] } : y;
   };
+  // A small sample from one level. Use the same ownership and access
+  // rules as the shops, including things sold directly in Decorate.
+  function comingUp() {
+    if (!S.total && !S.vet) return '';
+    const lv = coveLevel() + 1, list = [], used = new Set();
+    for (const x of UNLOCKS) {
+      if (x.lv !== lv || !knows(x) || x.story || x.of) continue;
+      if (x.page !== 'decor' && !shown2(x.page)) continue;
+      const pic = picOf(x), kind = pic.split(':')[0];
+      if (x.on ? S.things[x.id] || !x.cost :
+          x.page === 'wear' ? S.clothes[x.id] :
+          x.page === 'pets' ? S.pets[x.id] :
+          x.page === 'staff' ? S.staff[x.id] :
+          x.page === 'town' ? S.town[x.id] :
+          x.page === 'house' ? NESTS[S.nest.size + 1]?.id !== x.id :
+          TOOLS[x.id] ? toolStep(x.id)?.lv !== lv :
+          kind === 'icon' ? S.own[x.id] || needs(x) :
+          S[kind + 's']?.[x.id]) continue;
+      const type = x.table || kind === 'seats' ? 'table' : x.kit ? 'kitchen' : x.page === 'decor' ? 'decor'
+        : x.page === 'cafe' ? 'style' : x.page;
+      list.push({x,pic,type});
+    }
+    const choices = [];
+    // Let one useful change, a furnishing and a neighbour share the space.
+    for (const type of ['staff','kitchen','decor','pets','town','style','wear','house','bait','table']) {
+      const entry = list.find(a => a.type === type && !used.has(a.x.name));
+      if (!entry) continue;
+      used.add(entry.x.name);
+      choices.push(entry);
+      if (choices.length === (S.total < 3 ? 2 : 3)) break;
+    }
+    if (!choices.length) return '';
+    return `<h3 class="sec">At level ${lv}</h3><div class="coming">${choices.map(({x,pic}) =>
+      `<button class="tile" data-peek="${UNLOCKS.indexOf(x)}" aria-haspopup="dialog"><i data-i="${pic}:68"></i><b>${esc(x.name)}</b></button>`
+    ).join('')}</div>`;
+  }
+  function taskButton(o) {
+    const gather = o.gather, ready = o.achieved;
+    const action = gather ? 'data-gather' : 'data-job-help aria-controls="taskHelp" aria-expanded="false"';
+    const earn = ready ? 'Level points earned' : (gather ? num(Math.round(avg() * 3)) + ' coins + level points' : 'Earn points');
+    const row = `<button class="aim taskAim" ${action}><i data-i="${o.i}:52"></i>
+      <span><h3>${o.t}</h3>${barOf(o.v)}<small>${earn}</small></span>
+      <b>${o.r}${gather ? '' : '<em aria-hidden="true">›</em>'}</b></button>`;
+    if (gather) return row;
+    const precise = o.job === 'perfect' || o.job === 'flow';
+    const how = precise
+      ? `<div><b class="blue" aria-hidden="true">↻</b>Tap the blue hand or arrow.</div>
+        <div><b class="gold" aria-hidden="true">↑</b>Tap gold to lift the dish.</div>
+        <p>${Town.has('run') ? 'You cook. Your server can deliver.' : o.job === 'flow' ? `Cook ${o.target} in a row.` : 'Only dishes you cook count.'}</p>`
+      : ready ? 'Your first orders are done. Keep serving or close when you like.'
+      : o.job === 'special' ? 'Serve today’s special to guests who order it.'
+      : 'Tap the dish above a guest to start cooking. Each order counts when it reaches the table.';
+    return row + `<div id="taskHelp" hidden>${how}</div>`;
+  }
   function levelBook() {
     const l = coveLevel(), exact = n => Math.floor(n || 0).toLocaleString('en'),
       next = l === LEVEL_MAX ? 'Top level' : `${exact(Math.ceil(XP_TO[l + 1] - S.xp))} points to level ${l + 1}`,
@@ -6045,21 +6149,63 @@ let n = 0;
     panel.inert = false;
     if (focus && target.isConnected) target.focus({ preventScroll: true });
   }
+  function previewBenefit(x) {
+    const before = GuestBook.current(S);
+    const after = GuestBook.read(S, [...S.decor, { id:x.id }]);
+    const wait = after.comfort - before.comfort, meals = after.atmosphere - before.atmosphere;
+    const lines = [];
+    if (wait > 0) lines.push(`Guests wait ${wait} second${wait === 1 ? '' : 's'} longer.`);
+    if (meals > 0) lines.push(before.atmosphere ? `Meal bonus rises from ${before.atmosphere}% to ${after.atmosphere}%.` : `Meals earn ${meals}% more.`);
+    return lines.join(' ') || 'A new look for your café.';
+  }
+  function peekAt(x) {
+    const pic = picOf(x), kind = pic.split(':')[0];
+    const looks = {
+      wall:'New wallpaper for your café.', floor:'A new floor for your café.',
+      cloth:'A tablecloth for your café tables.', bench:'A new finish for the counter.',
+      cset:'Change the chairs at your tables.', tset:'Give your tables a new look.',
+      seats:'Let more guests share one table.'
+    };
+    const tools = {
+      tray:'Carry more plates at once.', axe:'Collect more wood from each log.',
+      rod:'Catch more kinds of fish.', basket:'Bring back more from each pickup.',
+      bait:'Tempt different fish to your line.'
+    };
+    const note = x.page === 'staff' ? ROLES[x.role][1]
+      : x.page === 'town' ? effectOf(x)
+      : x.page === 'pets' ? 'Take this ' + x.kind.toLowerCase() + ' along for a walk. ' + PERK[x.perk] + '.'
+      : x.page === 'wear' ? 'Try it on at the tailor’s shop.'
+      : x.page === 'house' ? x.on ? 'A new piece for your home.' : 'More space to decorate at home.'
+      : x.page === 'decor' ? previewBenefit(x)
+      : x.room ? 'Make space for a new layout in your café.'
+      : x.table ? x.out ? 'A seat out on the terrace.' : 'A spare seat for a guest.'
+      : x.charm ? 'Meal bonus +' + (8*x.charm) + '%.'
+      : looks[kind] || tools[x.id] || x.note || 'A new look for your café.';
+    const detail = x.page === 'staff' ? 'Hire free · ' + exact(wageOf(x)) + ' Cove Coins a day'
+      : x.page === 'decor' ? 'Decorate → Shop'
+      : x.kit ? 'Research recipes separately.' : '';
+    return { title:x.name, pic:pic+':142', note, detail, peek:x.lv };
+  }
   function checkCost(target, info, tap) {
     const e = $('sheet'), panel = e.firstElementChild, box = document.createElement('section');
     box.id = 'checkCost';
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
     box.setAttribute('aria-labelledby', 'billTitle');
-    const price = parts(info.cost).find(([k]) => k === 'coins')?.[1] || 0;
-    box.innerHTML = `<article><h2 id="billTitle">${esc(info.title)}</h2><i data-i="${info.pic}"></i>
+    const price = info.peek ? 0 : parts(info.cost).find(([k]) => k === 'coins')?.[1] || 0;
+    if (info.peek) {
+      box.classList.add('peek');
+      box.innerHTML = `<article><i data-i="${info.pic}"></i><div class="peekText"><small>Level ${info.peek}</small>
+        <h2 id="billTitle">${esc(info.title)}</h2><p>${esc(info.note)}</p>${info.detail ? '<b>'+esc(info.detail)+'</b>' : ''}</div>
+        ${useBtn('data-back', 'Back')}</article>`;
+    } else box.innerHTML = `<article><h2 id="billTitle">${esc(info.title)}</h2><i data-i="${info.pic}"></i>
       <p>${esc(info.note)}</p>${info.detail ? '<b>' + esc(info.detail) + '</b>' : ''}
       <p class="balance">Purse · ${exact(S.coins)} → ${exact(S.coins - price)} coins</p>
       <div>${useBtn('data-back', 'Back')}${buyBtn(info.cost, 'data-accept', info.action + ' ')}</div></article>`;
     panel.inert = true;
     e.append(box);
     icons(box);
-    quote = { target, panel, box, x: tap.clientX, y: tap.clientY, at: performance.now(), key: JSON.stringify([info, parts(info.cost)]) };
+    quote = { target, panel, box, x: tap.clientX, y: tap.clientY, at: performance.now(), key: info.peek ? null : JSON.stringify([info, parts(info.cost)]) };
     box.onkeydown = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); clearQuote(true); } };
     box.querySelector('[data-back]').focus({ preventScroll: true });
     $('guide').hidden = true;
@@ -6136,9 +6282,9 @@ let n = 0;
       `Cove level ${coveLevel()}`,
       barOf(levelPart(), 'big') + levelBook() +
         goals()
-          .map((o) => `<button class="aim ${o.done ? 'done' : ''}" ${o.tend ? 'data-tend' : o.cook && phase === 'morning' ? 'data-cook' : o.shop ? `data-shop="${o.shop}"` : o.page ? `data-page="${o.page}"` : 'data-shut'}${o.id ? ` data-seek="${o.id}"` : ''}><i data-i="${o.i}:52"></i><span><h3>${o.t}</h3>${barOf(o.v)}</span><b>${o.r}</b></button>`)
+          .map((o) => o.job ? taskButton(o) : `<button class="aim ${o.done ? 'done' : ''}" ${o.tend ? 'data-tend' : o.cook && phase === 'morning' ? 'data-cook' : o.shop ? `data-shop="${o.shop}"` : o.page ? `data-page="${o.page}"` : 'data-shut'}${o.id ? ` data-seek="${o.id}"` : ''}><i data-i="${o.i}:52"></i><span><h3>${o.t}</h3>${barOf(o.v)}</span><b>${o.r}</b></button>`)
           .join('') +
-        part('Soon', UNLOCKS.filter((x) => x.lv > coveLevel() && knows(x)).slice(0, 3).map((x) => tile(picOf(x) + ':64', x.name, '', `<span class="lock">Level ${x.lv}</span>`)), 'three'),
+        comingUp(),
     ],
     town: () => {
       const stage = (p) => S.town[p.id] || 0,
@@ -6302,6 +6448,7 @@ let n = 0;
   let page = null,
     sheetAt = 0,
     scrolls = {};
+  let goalsReadyAt = 0;
   function sheet(id, arg) {
     if (id !== 'shelf' && (id !== 'petshop' || arg === 'all')) petFitting = null;
     clearQuote();
@@ -6449,6 +6596,7 @@ let n = 0;
       if (r) m.scrollTop = Math.max(0, r.getBoundingClientRect().top - m.getBoundingClientRect().top - 42);
     }
     showSought(m);
+    if (id === 'goals' && old === null) goalsReadyAt = performance.now();
     if (id === 'shelf' && (!old || arg) && !m.querySelector('.sought') && (shelfOn === 'tables' || shelfOn === 'stoves')) {
       const price = m.querySelector('[data-up],[data-seat]')?.getBoundingClientRect();
       if (price) m.scrollTop += Math.max(0, price.bottom - m.getBoundingClientRect().bottom + 14);
@@ -6533,6 +6681,9 @@ let n = 0;
   addEventListener('pointerdown', () => (downT = performance.now()), true);
   $('sheet').onclick = (e) => {
     if (e.detail && (downT < sheetAt || performance.now() - sheetAt < 350)) return; // the tail of the tap that opened it
+    // The same finger can land on the backdrop on a second tap. Count
+    // from the end of rendering, and leave Close and the rows responsive.
+    if (page === 'goals' && e.detail && e.target === $('sheet') && downT - goalsReadyAt < 700) return;
     if (quote && !e.target.closest('#checkCost')) return;
     if (quote && (e.target === quote.box || e.target.closest('[data-back]'))) {
       // A quick second tap on a price can now land on the backdrop.
@@ -6547,6 +6698,24 @@ let n = 0;
       return closeSheet();
     }
     let b = e.target.closest('button');
+    if (!quote && page === 'goals' && b?.hasAttribute('data-peek')) {
+      const x = UNLOCKS[+b.dataset.peek];
+      if (x) return checkCost(b, peekAt(x), e);
+    }
+    if (!quote && b?.hasAttribute('data-job-help')) {
+      const text = $('taskHelp');
+      Sound.play('tap');
+      text.hidden = !text.hidden;
+      b.setAttribute('aria-expanded', !text.hidden);
+      if (!text.hidden) {
+        const m = $('sheet').querySelector('main'), box = m.getBoundingClientRect();
+        const overflow = text.getBoundingClientRect().bottom - box.bottom + 7;
+        // Big text zooms the sheet. scrollTop uses unscaled units.
+        const room = b.getBoundingClientRect().top - box.top - 8;
+        if (overflow > 0 && room > 0) m.scrollTop += Math.min(overflow, room) * m.offsetHeight / box.height;
+      }
+      return;
+    }
     if (b?.hasAttribute('data-show-pip')) {
       const hire = $('sheet').querySelector('[data-hire="pip"]');
       b.closest('details').open = false;
@@ -6604,6 +6773,7 @@ let n = 0;
       return hitStudy();
     }
     if (d.stand) return toSection(d.stand);
+    if ('gather' in d) return Sound.play('tap'), closeSheet(), gatherNearby();
     if ('tend' in d) return Sound.play('tap'), closeSheet(), tend();
     if (d.jump) {
       const m = $('sheet').querySelector('main');
@@ -7819,7 +7989,13 @@ let n = 0;
       const y = this.you;
       if (!l.on) return;
       y.ry = Math.atan2(l.x - y.x, l.z - y.z);
-      if (l.r > 1) return Gather.work(l);
+      if (l.r > 1) {
+        // Plant your feet before the first shake. Coasting after a run
+        // otherwise looks like walking away and cancels the harvest.
+        dest = onArrive = null;
+        halt(y);
+        return Gather.work(l);
+      }
       Outdoors.pick(y, l.kind);
       Gather.take(l);
     },
@@ -11253,7 +11429,7 @@ let n = 0;
         get run() {
           return run;
         },
-        flow: (n) => ((flow = n), showFlow()), // for pictures
+        flow: (n) => ((flow = n), showFlow(n)), // for pictures
         morning,
         arrived,
         festival,
