@@ -7296,7 +7296,137 @@ body:has(#readLine[open]) #movein div { visibility: hidden; }
 #sheet .staffGuide summary { padding: 12px 0; color: #216157; font-size: 17px; cursor: pointer; }
 #sheet .staffGuide p { margin: 0; padding: 0 0 12px; font-size: 16px; line-height: 1.35; }
 #night .settled { margin: 4px 0; text-align: center; color: #215d53; font-size: 17px; }
-#night .settled small { display: block; }
+#night .settled small { display: block; line-height: 1.35; font-size: 15px; }
+#night .settled b { font-size: 22px; color: #176450; }
+/* Let the receipt scroll without sliding a name behind Good morning. */
+#night .pay.receipt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+  max-height: calc(100% - 28px - var(--st) - var(--sb));
+}
+@media (orientation: portrait) {
+  #night .pay.receipt { max-height: calc(79% - var(--sb) - var(--st)); }
+  #night .pay.receipt.company { max-height: calc(66% - var(--sb) - var(--st)); }
+}
+#night .receipt > button { flex-shrink: 0; position: static; }
+#night .receipt > .go { box-shadow: inset 0 -3px 0 #0000001f; }
+#night .report {
+  display: grid;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+}
+#night .report > * { min-width: 0; }
+#night .report.moreBelow {
+  -webkit-mask-image: linear-gradient(black calc(100% - 18px), transparent);
+  mask-image: linear-gradient(black calc(100% - 18px), transparent);
+}
+#night.done .pals > div:nth-child(n+4) { opacity: 1; transform: none; }
+#night .till > div { min-width: 0; }
+#night .till b { max-width: 100%; }
+#night .line .best { padding: 5px 12px 5px 7px; }
+#night .line .best b { font-weight: 600; text-align: left; }
+#night .best small, #night .pals small { display: block; font-size: 14px; font-weight: 400; }
+#night .line .wage { color: #375770; }
+#night .wage small { color: #176450; }
+#night .pals { gap: 3px; }
+#night .pals > div { grid-template-columns: 44px minmax(0, 1fr) minmax(28px, 1fr) auto; gap: 7px; }
+#night .pals small { color: #20614d; }
+#night .pals .sad small { color: #435970; }
+#night .nightMore { width: 100%; background: #efe6d4; border-radius: 14px; }
+#night .nightMore summary { min-height: 44px; padding: 12px 14px; font-size: 16px; cursor: pointer; }
+#night .nightMore > div { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 12px; padding: 0 8px 8px; }
+#night .nightMore span { opacity: 1; transform: none; font-size: 16px; }
+#night .nightMore .wage { flex-wrap: wrap; }
+#card .shiftTotals small { font-size: 15px; color: #385568; }
+#card .shiftTotals b { font-variant-numeric: tabular-nums; }
+body:has(#card:not([hidden]) .shiftReport) #hud { visibility: hidden; }
+#card:has(.shiftReport) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  overflow: hidden;
+  max-height: calc(100% - 32px - var(--sb) - var(--st));
+}
+#card:has(.shiftReport) > .go {
+  position: static;
+  flex-shrink: 0;
+  box-shadow: inset 0 -3px 0 #0000001f;
+}
+#card .shiftReport {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 2px 1px 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+}
+#card .shiftReport > * { min-width: 0; grid-column: 1 / -1; }
+#card .shiftReport .rate > div { min-width: 0; }
+#card .reopen { margin: 0; font-size: 15px; text-align: center; line-height: 1.2; }
+@media (orientation: landscape) and (max-height: 480px) {
+  #card:has(.shiftReport) {
+    width: min(660px, calc(100% - 24px - var(--sl) - var(--sr)));
+    max-height: calc(100% - 20px - var(--sb) - var(--st));
+    bottom: calc(10px + var(--sb));
+    padding: 10px 16px;
+    gap: 6px;
+  }
+  #card .shiftReport { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
+  #card .shiftReport .rate { grid-row: 1; grid-column: 1; }
+  #card .shiftReport .shiftTotals { grid-row: 1; grid-column: 2; }
+  #card:has(.shiftReport) > .go { min-height: 46px; }
+}
+@media (max-width: 365px), (max-height: 580px) {
+  #card .shiftReport { row-gap: 6px; }
+  #card:has(.shiftReport) { gap: 6px; }
+  #card:has(.shiftReport) > .go { min-height: 48px; }
+  #card .shiftTotals div { padding: 4px 2px; }
+  #card .shiftTotals { gap: 4px; }
+}
+@media (max-height: 690px), (max-width: 365px) {
+  #night .pay.receipt { gap: 5px; padding: 12px; }
+  #night .report { gap: 5px; }
+  #night .report h2 { font-size: 20px; }
+  #night .receipt > .go { min-height: 48px; }
+  #night .pals > div { grid-template-columns: 36px minmax(0, 1.2fr) minmax(28px, .8fr) auto; }
+  #night .pals canvas { width: 36px !important; height: 36px !important; }
+  #night .line { font-size: 16px; gap: 3px 10px; }
+  #night .pals > div { font-size: 16px; gap: 5px; }
+  #night .pals em { min-width: 44px; }
+  #night .pals p { font-size: 15px; }
+  #night .settled b, #card .shiftTotals b { font-size: 20px; }
+  #night .settled { margin: 0; }
+  #night .till svg { height: clamp(52px, 11vh, 84px); }
+  #night .till b { font-size: 24px; }
+  #night .purse b { font-size: 26px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #night .pay.receipt {
+    width: clamp(290px, 49vw, 430px);
+    left: auto;
+    right: calc(10px + var(--sr));
+    max-height: calc(100% - 16px - var(--st) - var(--sb));
+    padding: 9px 12px;
+    transform: translateY(-50%);
+  }
+  #night .report { gap: 4px; }
+  #night .report h2 { font-size: 17px; }
+  #night .till > div { gap: 0; }
+  #night .till svg { height: clamp(46px, 14vh, 67px); }
+  #night .till b { font-size: 22px; }
+  #night .till small { font-size: 14px; }
+}
 /* Mirror controls sit clear of the model and the swipe area. */
 #me .mirrorTools { position: absolute; top: calc(var(--st,0px) + 10px); left: 10px; right: 10px; display: flex; justify-content: space-between; pointer-events: none; }
 #me .mirrorTools button, #me .natural { padding: 0 11px; min-height: 48px; min-width: 48px; background: var(--paper); color: var(--ink); box-shadow: var(--lift); border-radius: 22px; font-size: 15px; pointer-events: auto; }

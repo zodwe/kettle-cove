@@ -4730,8 +4730,8 @@ let n = 0;
     const t = S.dawn.tips;
     if (!t?.all) return '';
     const L = team(Object.keys(t.by).filter((id) => STF[id]));
-    if (!L.length) return `<div class="tips"><i data-i="icon:heart:24"></i><b>Tips ${num(t.all)}, all yours</b></div>`;
-    return `<div class="tips"><i data-i="icon:heart:24"></i><b>Tips ${num(t.all)}</b><span><i data-i="icon:coin:24"></i>You ${num(t.you)}</span>${L.map((g) => `<span><i data-i="staff:${g.id}:30"></i>${g.name} ${num(g.ids.reduce((n, id) => n + t.by[id], 0))}</span>`).join('')}</div>`;
+    if (!L.length) return Number.isFinite(S.dawn.dishSales) ? '' : `<div class="tips"><i data-i="icon:coin:24"></i><b>Tips ${exact(t.all)}, all yours</b></div>`;
+    return `<div class="tips"><i data-i="icon:coin:24"></i><b>Tips ${exact(t.all)}</b><span>You ${exact(t.you)}</span>${L.map((g) => `<span><i data-i="staff:${g.id}:30"></i>${g.name} ${exact(g.ids.reduce((n, id) => n + t.by[id], 0))}</span>`).join('')}</div>`;
   }
   // how it went, when the cafe has shut
   function marks() {
@@ -4772,12 +4772,14 @@ let n = 0;
     row('Café till', amount(run.coins), 'sum');
     if (S.best > 0) row('Previous best', amount(S.best));
     if (due) row('Wages at bedtime', amount(due));
+    if (d.mess > 0) rows.push(`<p>Guests left ${amount(d.mess)} fewer ${d.mess === 1 ? 'coin' : 'coins'} in tips while the café was messy. The clean star is for how you leave it at closing.</p>`);
     return `<details class="bill"><summary>Stars and earnings</summary><p>Serve at least one guest. Earn a star for each goal.</p>
-      <ul><li>Keep guests at least 70% happy on average.</li><li>Get “Just right” on half the dishes or more.</li><li>Leave the tables and floor clean.</li></ul>${rows.join('')}${tipLine()}</details>`;
+      <ul><li>Guest happiness averaged <b>${d.n ? Math.floor(100 * (d.glad / d.n)) : 0}%</b>. Aim for 70%.</li><li>“Just right” on <b>${d.just} of ${fed}</b>. Aim for half.</li><li>Leave the tables and floor clean at closing.</li></ul>${rows.join('')}${tipLine()}</details>`;
   }
   function shutCard() {
     const D1 = S.dawn,
       fed = D1.n - (D1.lost || 0),
+      estimate = payday(D1.crew),
       won3 = run.marks || marks(),
       good = won3.filter(Boolean).length,
       cookingTip = fed > D1.cooked && D1.mine === D1.cooked
@@ -4787,15 +4789,15 @@ let n = 0;
         ? 'Serve a guest to earn stars'
         : good > 2
           ? D1.just === fed && !D1.lost ? 'A perfect day!' : 'Three stars! Well done!'
-          : ['Next time: serve a little sooner', cookingTip, 'Next time: wipe before you close'][won3.indexOf(false)],
+          : ['Try serving a little sooner.', cookingTip, 'A quick wipe before closing earns the clean star.'][won3.indexOf(false)],
       up = coveLevel() > (run.lv || 1),
       from = up ? 0 : clamp((run.xp - XP_TO[coveLevel()]) / LEVEL_XP(coveLevel()), 0, 1);
-    card(`<div class="rate" aria-label="${good} of 3 stars">${['Happy guests', 'Good cooking', 'Clean cafe'].map((t, i) => `<div class="${won3[i] ? 'on' : ''}"><span class="${won3[i] ? 'on' : ''}" style="--i:${i}"><i data-i="icon:star:62"></i></span><b>${t}</b>${i === 1 && fed ? `<small>Just right: ${D1.just} of ${fed}</small>` : ''}</div>`).join('')}</div><p class="justs">${next}</p>
-  <div class="stats"><div><i data-i="icon:coin:34"></i><b data-n="${run.coins}">${num(run.coins)}</b></div><div><i data-i="icon:tray:34"></i><b data-n="${run.served}">${run.served}</b></div><div><i data-i="icon:heart:34"></i><b data-n="${run.hearts}">${run.hearts}</b></div></div>
-  <p class="resumeLine">At bedtime · +${exact(payday(D1.crew).net)} Cove Coins after wages</p>
+    card(`<div class="shiftReport"><div class="rate" aria-label="${good} of 3 stars">${['Happy guests', 'Good cooking', 'Clean café'].map((t, i) => `<div class="${won3[i] ? 'on' : ''}"><span class="${won3[i] ? 'on' : ''}" style="--i:${i}"><i data-i="icon:star:62"></i></span><b>${t}</b>${i === 1 && fed ? `<small>Just right · ${D1.just} of ${fed}</small>` : ''}</div>`).join('')}</div><p class="justs">${next}</p>
+  <div class="stats shiftTotals">${[['coin', run.coins, 'In the till'], ['tray', run.served, 'Served'], ['heart', run.hearts, 'Hearts']].map(([pic, n, word]) => `<div><i data-i="icon:${pic}:28"></i><b data-n="${n}">${exact(n)}</b><small>${word}</small></div>`).join('')}</div>
+  <p class="resumeLine">${estimate.covered ? `The cove covers ${exact(estimate.covered)} in wages. Your savings are safe.` : `At bedtime · +${exact(estimate.net)} Cove Coins${estimate.wages ? ' after wages' : ''}`}</p>
   ${dayDetails(D1, fed)}${run.chats?.length ? '<details class="chats"><summary>Overheard in the cafe</summary>' + run.chats.map(conversation).join('') + '</details>' : ''}${D1.decorTips ? '<p class="decorTips">' + D1.admirers + (D1.admirers === 1 ? ' guest loved' : ' guests loved') + ' your décor · ' + num(D1.decorTips) + ' extra in tips</p>' : ''}<div class="lvl ${up ? 'up' : ''}"><b>${coveLevel()}</b>${`<div class="bar big"><i style="--from:${from * 100}%;width:${levelPart() * 100}%"></i></div>`}</div>
-  ${canReopen() ? '<p class="resumeLine">You can reopen today. Your totals carry over.</p>' : ''}
-  <button class="go" id="next">${canReopen() ? 'Back to town' : 'Done'}</button>`);
+  ${canReopen() ? '<p class="reopen">You can reopen today. Your totals carry over.</p>' : ''}
+  </div><button class="go" id="next">${canReopen() ? 'Back to town' : 'Done'}</button>`);
     if (!calm) countUp($('card').querySelectorAll('[data-n]'));
     $('card').onclick = (e) => {
       if (e.target.closest('#next')) stroll(), Joys.play(Town.you, 'close'); // now that the card is out of the way
@@ -4805,7 +4807,7 @@ let n = 0;
     const t0 = performance.now(),
       go = (now) => {
         const k = clamp((now - t0) / 900, 0, 1);
-        for (const e of L) e.textContent = num(e.dataset.n * (1 - (1 - k) ** 3));
+        for (const e of L) e.textContent = exact(e.dataset.n * (1 - (1 - k) ** 3));
         if (k < 1 && L[0].isConnected) requestAnimationFrame(go);
       };
     requestAnimationFrame(go);
@@ -4910,9 +4912,10 @@ let n = 0;
         had: S.coins,
         served: S.served - served,
         best: till > S.best && S.best > 0,
+        previous: S.best,
+        eclipse: S.ecl.day === S.total,
         got: Object.entries(got).filter(([, n]) => n > 0).map(([k, n]) => ['icon:' + itemPic(k, S.season), n]),
-        pals: L.sort((a, b) => Math.abs(b.n) - Math.abs(a.n)).slice(0, 3).map(({ r, n }) => ({ id: r.id, name: r.name, n, from: part(r.id, pts[r.id] || 0), to: part(r.id, S.pts[r.id] || 0) })),
-        more: Math.max(0, L.length - 3),
+        pals: L.sort((a, b) => Math.abs(b.n) - Math.abs(a.n)).map(({ r, n }) => ({ id: r.id, name: r.name, n, ready: storyDue(r), from: part(r.id, pts[r.id] || 0), to: part(r.id, S.pts[r.id] || 0) })),
       };
     Object.assign(sum, payday(crew));
     S.coins += sum.net;
@@ -4927,7 +4930,7 @@ let n = 0;
     }
     sum.crew = team(sum.crew.map((c) => c.id)).map((g) => {
       const L = sum.crew.filter((c) => g.ids.includes(c.id));
-      return { id: g.id, name: g.ids.length > 1 ? g.name : '', n: L.reduce((n, c) => n + c.n, 0), tip: L.reduce((n, c) => n + (c.tip || 0), 0) };
+      return { id: g.id, name: g.name, n: L.reduce((n, c) => n + c.n, 0), tip: L.reduce((n, c) => n + (c.tip || 0), 0) };
     });
     S.till = 0;
     S.dawn = { pts: { ...S.pts }, got: {}, served: S.served, crew: {}, shone: 0, n: 0, glad: 0, just: 0 };
@@ -10797,7 +10800,7 @@ let n = 0;
     Sights.init({ emote, blocked: eyeBlocked, you: () => Town.you });
     Night.init({
       code: () => (Code.forgets() ? Code.now : ''),
-      calm, buzz, emote, icons, esc, num,
+      calm, buzz, emote, icons, esc, num: exact,
       you: () => Town.you,
       home: nestNow,
       petBed: () => !!S.care.bed,

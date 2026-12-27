@@ -216,19 +216,52 @@ const Night = (() => {
 
   /* ---------- the sum of the day ---------- */
   const heart = (w) => `<span class="track"><u style="width:${w * 100}%"></u></span>`;
+  function account(sum) {
+    const n = G.num;
+    const till = sum.wages || sum.credited
+      ? `<small>Till ${n(sum.till)}${sum.wages ? ` · Wages ${n(sum.wages)}` : ''}</small>` : '';
+    const protection = sum.covered ? `<small>The cove covered ${n(sum.covered)} in wages. Nothing owed.</small>` : '';
+    const paid = sum.credited ? `<small>${n(sum.credited)} already credited today.</small>` : '';
+    const deposit = sum.net ? `<b>+${n(sum.net)} Cove Coins</b>` : '';
+    return till || deposit ? `<p class="settled">${deposit}${till}${paid}${protection}</p>` : '';
+  }
+  function highlights(sum) {
+    const n = G.num;
+    const served = sum.served ? `<span><i data-i="icon:tray:26"></i>${sum.served} served</span>` : '';
+    const event = sum.eclipse ? '<span><i data-i="icon:eclipse:26"></i>Eclipse at noon</span>' :
+      served ? '' : '<span><i data-i="icon:moon:26"></i>A quiet day</span>';
+    const best = sum.best ? `<span class="best"><i data-i="icon:star:26"></i><b>Best day yet!<small>Previous best ${n(sum.previous)}</small></b></span>` : '';
+    const tips = sum.tips ? `<span><i data-i="icon:coin:23"></i>Tips ${n(sum.tips.all)}${sum.tips.you < sum.tips.all ? `, yours ${n(sum.tips.you)}` : ''}</span>` : '';
+    const staff = sum.crew.map(c => `<span class="wage" data-n="${c.n}"><i data-i="staff:${c.id}:36"></i>${G.esc(c.name)} −${n(c.n)}${c.tip ? `<small>+${n(c.tip)} tips</small>` : ''}</span>`).join('');
+    const finds = sum.got.map(([pic, count]) => `<span><i data-i="${pic}:25"></i>+${n(count)}</span>`).join('');
+    // A busy day can have more than a dozen separate entries.
+    const compact = sum.crew.length > 1 || sum.got.length > 2 || (sum.crew.length && sum.got.length);
+    const title = [sum.crew.length && 'Wages', sum.tips && 'tips', finds && 'finds'].filter(Boolean).join(' · ');
+    const extra = compact ? `<details class="nightMore"><summary>${title[0].toUpperCase()+title.slice(1)}</summary><div>${tips}${staff}${finds}</div></details>` : tips+staff+finds;
+    return `<div class="line">${served}${event}${best}${extra}</div>`;
+  }
+  function friends(sum) {
+    if (!sum.pals.length) return '';
+    const rows = sum.pals.map((p, i) => {
+      const loss = p.n < 0;
+      const note = loss ? 'Long wait' : p.ready ? 'Say hi!' : '';
+      return `<div class="${loss ? 'sad' : ''}"><i data-i="folk:${p.id}:44"></i><b>${G.esc(p.name)}${note ? `<small>${note}</small>` : ''}</b>${heart(i < 3 ? p.from : p.to)}<em>${loss ? '−' : '+'}${Math.abs(p.n)} ♥</em></div>`;
+    }).join('');
+    return `<div class="pals">${rows}</div>`;
+  }
   function panel() {
     const { sum } = on,
       e = $('night');
-    e.innerHTML = `<div class="pay"><h2>${G.esc(sum.title)}</h2>
+    e.innerHTML = `<div class="pay receipt"><div class="report"><h2>${G.esc(sum.title)}</h2>
       <div class="till"><div class="jar">${jar}<b>0</b><small>To deposit</small></div><div class="purse">${purse}<b>${G.num(sum.had)}</b><small>Your purse</small></div></div>
-      <p class="settled"><small>Till ${G.num(sum.till)} · Wages ${G.num(sum.wages)}</small><b>+${G.num(sum.net)} Cove Coins</b> after wages${sum.covered ? `<small>The cove covered ${G.num(sum.covered)} in wages. Nothing owed.</small>` : ''}${sum.credited ? `<small>${G.num(sum.credited)} already credited today.</small>` : ''}</p><div class="line">${sum.served ? `<span><i data-i="icon:tray:28"></i>${sum.served} served</span>` : '<span><i data-i="icon:moon:28"></i>A quiet day</span>'}${sum.best ? '<span class="best"><i data-i="icon:star:28"></i>Best day yet!</span>' : ''}${sum.mess ? `<span><i data-i="icon:broom:28"></i>Tips missed from mess · ${G.num(sum.mess)}</span>` : ''}${sum.tips ? `<span><i data-i="icon:heart:28"></i>Tips ${G.num(sum.tips.all)}${sum.tips.you < sum.tips.all ? `, yours ${G.num(sum.tips.you)}` : ''}</span>` : ''}${sum.crew.map((c) => `<span class="wage" data-n="${c.n}"><i data-i="staff:${c.id}:40"></i>${c.name ? c.name + ' ' : ''}−${G.num(c.n)}${c.tip ? `<small>+${G.num(c.tip)} tips</small>` : ''}</span>`).join('')}${sum.got.map(([pic, n]) => `<span><i data-i="${pic}:28"></i>+${n}</span>`).join('')}</div>
-      ${sum.pals.length ? `<div class="pals">${sum.pals.map((p) => `<div class="${p.n < 0 ? 'sad' : ''}"><i data-i="folk:${p.id}:52"></i><b>${G.esc(p.name)}</b>${heart(p.from)}<em>${p.n > 0 ? '+' : '−'}${Math.abs(p.n)} ♥</em></div>`).join('')}${sum.more ? `<p>and ${sum.more} more</p>` : ''}</div>` : ''}
-      ${sum.story ? '' : soon(sum.soon)}<button class="go">${sum.story ? 'A bedtime story' : 'Good morning'}</button>${G.code() ? '<button class="plain" data-code>Copy my save code</button>' : ''}</div>`;
+      ${account(sum)}${highlights(sum)}${friends(sum)}
+      ${sum.story ? '' : soon(sum.soon)}</div><button class="go">${sum.story ? 'A bedtime story' : 'Good morning'}</button>${G.code() ? '<button class="plain" data-code>Copy my save code</button>' : ''}</div>`;
     G.icons(e);
     e.className = 'in';
     e.hidden = false;
     e.onclick = (v) => {
       if (on?.mode !== 'pay' || on.t < 0.4) return;
+      if (v.target.closest('details')) return;
       const k = v.target.closest('[data-code]');
       if (k) {
         const say = (w) => (k.textContent = w);
@@ -243,10 +276,24 @@ const Night = (() => {
       if (v.target.closest('.go') && on.paid) on.sum.story ? tale() : rise();
       else if (!on.paid) hurry();
     };
+    const receipt = e.querySelector('.receipt');
+    receipt.classList.toggle('company', !!on.frame);
+    const report = receipt.querySelector('.report');
+    const more = () => report.classList.toggle('moreBelow', report.scrollHeight - report.scrollTop - report.clientHeight > 4);
+    report.addEventListener('scroll', more, { passive: true });
+    receipt.querySelector('details')?.addEventListener('toggle', ev => {
+      if (!on || !receipt.isConnected) return;
+      on.space = null;
+      if (ev.target.open) ev.target.scrollIntoView({block: 'nearest', behavior: 'instant'});
+      more();
+    });
+    on.more = more;
+    on.receipt = receipt;
     on.jar = e.querySelector('.jar');
     on.purse = e.querySelector('.purse');
     on.heap = e.querySelector('.heap');
-    on.rows = [...e.querySelectorAll('.pals > div')];
+    // A long day still takes at most three friendship beats. Show the rest together.
+    on.rows = [...e.querySelectorAll('.pals > div')].slice(0, 3);
     on.chips = [...e.querySelectorAll('.line > span')];
     on.n = sum.net ? Math.min(sum.net, clamp(Math.round(5 + Math.log2(sum.net) * 1.8), 6, 26)) : 0; // so many coins fly
     on.out = on.back = on.told = on.chip = 0;
@@ -508,6 +555,26 @@ const Night = (() => {
   };
 
   /* ---------- the camera ---------- */
+  // Keep the pillow and sleeping pets in the part of the screen left by the receipt.
+  // Measure only on opening, turning the phone or changing the breakdown.
+  function besideReceipt(a, b, wide) {
+    const w = World.w, h = World.h;
+    if (!on.space || on.space.w !== w || on.space.h !== h) {
+      on.more();
+      const e = on.receipt, r = e.getBoundingClientRect(), style = getComputedStyle(e);
+      const bottom = (parseFloat(style.bottom) || 0) * (parseFloat(style.zoom) || 1);
+      on.space = { w, h, across: clamp(r.left / w, .3, 1), above: clamp(1 - (r.height + bottom) / h, .16, 1) };
+    }
+    const free = wide ? on.space.across : on.space.above;
+    const f = on.frame || { x: b.x, z: b.z, w: 2.3, h: 2.5 };
+    const lens = 2 * Math.tan(World.cam.fov * Math.PI / 360);
+    const dist = Math.max(wide ? 5.15 : 6.25, (f.w + .34) / (lens * a * (wide ? free : 1)),
+      (.72 * f.h + .65) / (lens * (wide ? 1 : free)));
+    const shift = dist * lens * (1 - free) / 2;
+    const X = f.x + (wide ? shift * a : 0), Y = .61 - (wide ? 0 : .70 * shift),
+      Z = Math.max(1.31, f.z) + (wide ? 0 : .72 * shift);
+    return [[X - .24, Y + dist * .72, Z + dist * .7], [X, Y, Z], [Nest.OX, 0, 3]];
+  }
   function view(a) {
     const y = G.you();
     if (on.mode === 'faint' && on.t <= HOME) {
@@ -524,6 +591,7 @@ const Night = (() => {
       tx = clamp(b.x, Nest.OX - Nest.W / 2 + 2, Nest.OX + Nest.W / 2 - 1.55) + (wide ? k * a * 0.14 * d : 0),
       ty = 0.75 - (wide ? 0 : k * d * (0.015 + 155 / World.h)), // the taller the screen, the more room above the card
       z = Math.max(1.2, b.z);
+    if (pay && !on.tale && on.receipt?.isConnected) return besideReceipt(a, b, wide);
     if (on.frame) {
       const f = on.frame, card = pay && wide ? Math.min(0.45, 450 / World.w) : 0,
         dist = Math.max(wide ? 5.1 : 6.3, f.h * 1.04 + 1.72, f.w * 1.19 / (a * (1 - card)) + 0.52),
