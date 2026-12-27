@@ -11,6 +11,7 @@ const Walk = (() => {
     high = new Float32Array(N),
     wade = new Uint8Array(N),
     cost = new Float32Array(N),
+    crowd = new Uint8Array(N),
     from = new Int32Array(N),
     seen = new Uint32Array(N),
     shut = new Uint32Array(N),
@@ -54,19 +55,22 @@ const Walk = (() => {
     return warmed < N;
   }
   // the free square closest to a point
-  function near(x, z) {
+  function near(x, z, leaving = false) {
     const c = cell(x, z),
       cx = c % W,
       cz = (c / W) | 0;
     let best = -1,
       bd = 1e9;
-    for (let r = 0; r < 40 && (best < 0 || r * C < bd + C); r++)
+    for (let r = 0; r < (leaving ? 4 : 40) && (best < 0 || r * C < bd + C); r++)
       for (let j = -r; j <= r; j++)
         for (let i = -r; i <= r; i += Math.abs(j) === r ? 1 : 2 * r || 1) {
           const a = cx + i,
             b = cz + j;
           if (a < 0 || b < 0 || a >= W || b >= H || !ok(b * W + a)) continue;
           const d = Math.hypot(px(b * W + a) - x, pz(b * W + a) - z);
+          // The nearest grid point may be inside your neighbour even though
+          // you're already standing clear. Start on the open side of them.
+          if (leaving && (crowd[b * W + a] || !line(x, z, px(b * W + a), pz(b * W + a)))) continue;
           if (d < bd) {
             bd = d;
             best = b * W + a;
@@ -121,14 +125,43 @@ const Walk = (() => {
     for (let i = 1; i < n; i++) if (!ok(cell(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n))) return false;
     return true;
   }
+  // A tap past a neighbour gets a little breathing room. Keep this separate
+  // from walls: someone can leave while you're approaching a narrow path.
+  function around(people) {
+    crowd.fill(0);
+    for (const b of people) {
+      const c = cell(b.x, b.z), x = c % W, z = (c / W) | 0;
+      for (let j = Math.max(0, z - 2); j <= Math.min(H - 1, z + 2); j++)
+        for (let i = Math.max(0, x - 2); i <= Math.min(W - 1, x + 2); i++) {
+          const q = j * W + i;
+          if ((px(q) - b.x) ** 2 + (pz(q) - b.z) ** 2 < 1.08 ** 2) crowd[q] = 4;
+        }
+    }
+  }
+  function clear(people, ax, az, bx, bz) {
+    const dx = bx - ax, dz = bz - az, sq = dx * dx + dz * dz;
+    for (const b of people) {
+      const x = b.x - ax, z = b.z - az, dot = x * dx + z * dz;
+      if (dot <= 0) continue; // already moving away
+      const k = Math.min(1, dot / sq);
+      if ((x - k * dx) ** 2 + (z - k * dz) ** 2 < 1.035 ** 2) return false;
+    }
+    return true;
+  }
   // corner points of the way from a to b, or as close to b as feet can get
-  function path(ax, az, bx, bz) {
+  function path(ax, az, bx, bz, people) {
     if (Shops.here(ax)) return Shops.path(ax, az, bx, bz);
     if (Nest.here(ax)) return Nest.path(ax, az, bx, bz); // one open floor
     fresh();
-    if (free(bx, bz, 0.36) && line(ax, az, bx, bz)) return [[bx, bz]];
-    const s = near(ax, az),
-      g = near(bx, bz);
+    const pass = people?.length > 0;
+    if (free(bx, bz, 0.36) && (!pass || clear(people, ax, az, bx, bz)) && line(ax, az, bx, bz)) return [[bx, bz]];
+    if (pass) around(people);
+    let s = near(ax, az);
+    const g = near(bx, bz);
+    if (pass && crowd[s]) {
+      const first = near(ax, az, true);
+      if (first >= 0) s = first;
+    }
     if (s < 0 || g < 0) return [];
     run++;
     heap.length = 0;
@@ -158,7 +191,7 @@ const Walk = (() => {
           if ((!a && !b) || x + a < 0 || z + b < 0 || x + a >= W || z + b >= H) continue;
           const j = i + a + b * W;
           if (shut[j] === run || !ok(j) || (a && b && !(ok(i + a) && ok(i + b * W)))) continue;
-          const c = cost[i] + (a && b ? 1.4142 : 1) * C + (Math.abs(high[j] - high[i]) > 0.45 ? 2.5 : 0) + wade[j]; // rather steps and bridges, unless they are far
+          const c = cost[i] + (a && b ? 1.4142 : 1) * C + (Math.abs(high[j] - high[i]) > 0.45 ? 2.5 : 0) + wade[j] + (pass ? crowd[j] : 0); // rather steps and bridges, unless they are far
           if (seen[j] === run && c >= cost[j]) continue;
           seen[j] = run;
           cost[j] = c;
@@ -175,7 +208,7 @@ const Walk = (() => {
       z = az;
     for (let i = 0; i < raw.length; ) {
       let k = Math.min(raw.length - 1, i + 40);
-      while (k > i && !(rough(x, z, raw[k][0], raw[k][1]) && line(x, z, raw[k][0], raw[k][1]))) k--;
+      while (k > i && !(rough(x, z, raw[k][0], raw[k][1]) && (!pass || clear(people, x, z, raw[k][0], raw[k][1])) && line(x, z, raw[k][0], raw[k][1]))) k--;
       out.push(raw[k]);
       [x, z] = raw[k];
       i = k + 1;

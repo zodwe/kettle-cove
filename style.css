@@ -3675,6 +3675,28 @@ body.learning .dial:is(.cue,.gold) { animation-duration: .6s; animation-iteratio
   box-shadow: var(--lift);
   transform: translateX(-50%);
 }
+/* The caption scales its type directly so the paper stays inside the safe area. */
+.bigger #memory.island div { zoom: 1; }
+#memory.island div {
+  max-width: min(480px, calc(100vw - 28px));
+  padding: 12px 19px 10px;
+  bottom: calc(var(--sb) + 14px);
+}
+#memory.island p { font-size: clamp(18px, 5.4vw, 23px); line-height: 1.22; }
+.bigger #memory.island p { font-size: clamp(21px, 5.9vw, 26px); }
+@media (min-aspect-ratio: 119/100) {
+  #memory.island div {
+    left: auto;
+    right: calc(var(--sr, 0px) + 14px);
+    bottom: 50%;
+    width: min(32vw, 328px);
+    max-height: calc(100dvh - var(--sb) - var(--st) - 16px);
+    padding: 12px 15px 9px;
+    transform: translateY(50%);
+  }
+  #memory.island p { font-size: clamp(18px, 2.5vw, 22px); }
+  .bigger #memory.island p { font-size: clamp(20px, 3vw, 25px); }
+}
 #memory div.in p {
   animation: up 0.35s;
 }

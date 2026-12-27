@@ -2786,7 +2786,7 @@ let n = 0;
   ${seasonal()}
   ${firstPlant() ? '<button class="plantLesson" data-plant><i data-i="decor:fern:48"></i><span><b>Place a free fern</b><small>Learn to decorate your café</small></span></button>' : ''}
   ${S.dawn?.openXp != null ? `<p class="resumeLine">Today so far · ${Math.max(0, S.served - S.dawn.served)} served · ${num(S.till)} coins</p>` : ''}
-  ${S.total ? `<div class="desk">${[['menu', 'Recipes', 'icon:book'], ['staff', firstHire() && !S.saw.hiring && !firstPlant() && S.dawn?.openXp == null && S.finlo !== 1 && S.finlo !== 2 && !mover() ? 'Meet Pip' : 'Staff', 'staff:pip']].map(([k, n, i]) => (k === 'staff' && !staffUp() ? '' : `<button data-page="${k}"${navDot[k] && S.total >= 2 && S.finlo !== 1 && !firstPlant() && !mover() ? ' class="dot"' : ''}><i data-i="${i}:34"></i>${n}</button>`)).join('')}<button id="decorate"><i data-i="icon:sofa:34"></i>Decorate</button></div>` : ''}
+  ${S.total ? `<div class="desk">${[['menu', 'Recipes', 'icon:book'], ['staff', firstHire() && !S.saw.hiring && !firstPlant() && S.dawn?.openXp == null && S.finlo !== 1 && S.finlo !== 2 && !mover() ? 'Meet Pip' : 'Staff', 'staff:pip']].map(([k, n, i]) => (k === 'staff' && !staffUp() ? '' : `<button data-page="${k}"${k === 'menu' && Study.done(S.study) && navDot.menu && S.finlo !== 1 && !firstPlant() && !mover() ? ' class="dot"' : ''}><i data-i="${i}:34"></i>${n}</button>`)).join('')}<button id="decorate"><i data-i="icon:sofa:34"></i>Decorate</button></div>` : ''}
   <div class="two"><button class="side" id="stroll" aria-label="Not yet"><i data-i="icon:close:34"></i></button><button class="go" id="open">${S.dawn?.openXp != null ? 'Resume' : 'Open'}</button></div>`);
     nav();
     $('card').onclick = (e) => {
@@ -3859,10 +3859,8 @@ let n = 0;
       } else if (c.st === 'eat' && c.t > Service.STAY + (c.treat || 0) && !c.said && lastWord(c)) {
         c.said = c.t; // stays in the chair until you have read it
       } else if (c.st === 'eat' && c.t > (c.said ? c.said + 4.3 : Service.STAY + (c.treat || 0)) && !Naps.hold(c) && !Together.part(c, about())) {
-        if (c.reg?.id === 'finlo' && S.finlo === 1) {
-          S.finlo = 2;
-          if (S.here.finlo) later(1, () => toast('Meet Finlo by the quay!', 'folk:finlo'));
-        }
+        // The quay becomes the next town goal. Leave service to the current orders.
+        if (c.reg?.id === 'finlo' && S.finlo === 1) S.finlo = 2;
         // what a friend wants to give you waits until you talk to them in town: never in the middle of your work
         if (c.reg && storyDue(c.reg)) emote(b, 'icon:parcel', 2.4);
         c.st = 'leave';
@@ -4987,7 +4985,13 @@ let n = 0;
     const first = payStart[s.role];
     return Math.round(first.wage * 0.5 * 1.25 ** Math.max(0, level - first.skill) / 5) * 5;
   }
-  const newDayToast = () => toast(S.dayIn === DAYS_PER_SEASON - 1 ? `${SEASONS[S.season].fest} tonight!` : `${SEASONS[S.season].name} ${S.dayIn + 1}`, 'icon:' + (S.dayIn ? 'w-' + weather() : 's-' + S.season));
+  function newDayToast() {
+    if (S.dayIn === DAYS_PER_SEASON - 1) return toast(`${SEASONS[S.season].fest} tonight!`, 'icon:s-' + S.season);
+    // The bedside lesson, visitor or appointment already gives this morning a focus.
+    if (tableMorning() || mover() || (S.here.finlo && S.finlo > 0 && S.finlo < 3) ||
+        stirs() || S.letter || contestOn() || eclDay()) return;
+    toast(`${SEASONS[S.season].name} ${S.dayIn + 1}`, 'icon:' + (S.dayIn ? 'w-' + weather() : 's-' + S.season));
+  }
   // the same without the pictures, for tests
   function nextDay() {
     Night.quit();
@@ -5120,7 +5124,7 @@ let n = 0;
       ...(Study.done(S.study) ? [{ t: 'Something’s under the lid', i: 'icon:tray', r: 'Ready', v: 1, now: 1, page: 'menu' }] : []),
       ...(first && !first.done ? [first] : []),
       ...(eclDay() && clock < NOON * DAY_LEN ? [{ t: 'Eclipse', i: 'icon:eclipse', r: 'Noon', v: 0, now: 1, page: 'set' }] : []),
-      ...(stirs() ? [{ t: 'Something stirs in the bay', i: 'icon:shell', r: 'Look!', v: 0, now: 1, page: 'map' }] : []),
+      ...(stirs() ? [{ t: 'Something stirs in the bay', i: 'icon:shell', r: 'Beach', v: 0, now: 1, page: 'map', beach: true }] : []),
       ...(gigOn() ? [{ t: 'Rory’s concert', i: 'folk:rory', r: 'Now', v: 0, now: 1, page: 'map' }] : []),
       ...(Gran.at ? [{ t: 'Gran’s hidden recipe', i: 'folk:gran', r: 'Go!', v: 0, now: 1, page: 'map' }] : []),
       ...(S.finlo === 2 && S.here.finlo ? [{ t: 'Meet Finlo by the quay', i: 'folk:finlo', r: 'Quay', v: 0, now: 1, page: 'map' }] : []),
@@ -5162,6 +5166,10 @@ let n = 0;
       if (id === 'goal' && o.i === 'folk:finlo' && S.finlo === 2 && canWalk()) {
         const q = faces().find(q => q.id === 'finlo');
         if (q) return meet(q);
+      }
+      if (id === 'goal' && o.beach && canWalk()) {
+        const shore = faces().find(q => q.id === 'wake');
+        if (shore) return meet(shore);
       }
       if (id === 'goal' && o.tend && o.now) return tend();
       if (id === 'goal' && o.call) return void (canWalk() && !homing && (Nest.here(Town.you.x) ? doorway(0, 'home') : inside(Town.you.x) ? goOut() : caller()));
@@ -5347,7 +5355,7 @@ let n = 0;
     d.style.setProperty('--sky', '#' + mixc(x, y, (t - a) / (b - a)).getHexString());
     d.style.setProperty('--stars', smooth(0.6, 0.72, t).toFixed(2));
     d.querySelector('span').textContent = say;
-    d.setAttribute('aria-label', `${say}, ${SEASONS[S.paintSeason ?? S.season].name}, day ${S.dayIn + 1}. Settings`);
+    d.setAttribute('aria-label', `${say}, ${SEASONS[S.paintSeason ?? S.season].name}, day ${S.dayIn + 1}. Calendar`);
   }
   let goalWas = '';
   function hud() {
@@ -5450,7 +5458,7 @@ let n = 0;
     if (serviceCard()) return;
     Sound.play('tap');
     if (bench) stand();
-    sheet(lastCafe);
+    sheet(Study.done(S.study) && navDot.menu ? 'menu' : lastCafe);
   };
   const giftDue = () => S.gift.last !== today();
   let navDot = {},
@@ -5477,18 +5485,18 @@ let n = 0;
     for (const k in dot) if (!shown2(k)) dot[k] = false;
     navDot = dot;
     $('nav').hidden = !walk || phase === 'decor' || !!bench || !!Care.game.on || !!Bond.on || Stars.on || phase === 'me' || phase === 'arrive' || (Fish.on && Fish.state !== 'ready' && Fish.state !== 'show') || phase === 'title' || phase === 'fest' || !$('card').hidden;
-    $('menuBtn').classList.toggle('dot', !tableMorning() && (S.total > 0 || S.served > 0) && (dot.town || dot.today));
+    // Browsing notices live on the relevant tabs and map pins. Reserve
+    // the service shortcut for a finished recipe that hasn't been opened.
     const m = $('main'),
       late = phase === 'evening' || (phase === 'morning' && !canReopen()),
       word = late ? tonight() : firstLesson() ? 'Back' : phase === 'open' ? 'Close' : 'Cafe',
-      news = !tableMorning() && (!!dot.menu || (!!dot.staff && staffUp()));
-    m.classList.toggle('dot', word === 'Cafe' && S.total > 0 && news);
+      ready = !tableMorning() && dot.menu && Study.done(S.study);
     $('cafeBtn').hidden = word === 'Cafe' || serviceCard();
     $('cafeBtn').classList.toggle('corner', phase === 'open');
-    $('cafeBtn').classList.toggle('dot', news);
+    $('cafeBtn').classList.toggle('dot', !!ready);
+    $('cafeBtn').setAttribute('aria-label', ready ? 'Your recipe is ready' : 'Café menu');
     m.hidden = Eclipse.on ? true : phase === 'open' ? !!run.closing || serviceCard() : $('nav').hidden;
     $('deco').hidden = $('nav').hidden || phase === 'open' || !Town.you || !Nest.here(Town.you.x);
-    $('deco').classList.toggle('dot', !tableMorning() && !S.saw.deco);
     $('sweep').hidden = !S.metal.got || $('nav').hidden || phase === 'open' || phase === 'decor' || !Town.you || inside(Town.you.x);
     $('sweep').setAttribute('aria-pressed', !!S.metal.on);
     $('snap').hidden = !S.snap.got || $('nav').hidden || phase === 'open' || phase === 'decor';
@@ -5839,7 +5847,7 @@ let n = 0;
     return b ? [b.x, b.z] : KEEPERS.find((k) => k.id === id)?.at.slice(0, 2) || HOMES[id]?.slice(0, 2) || [Town.you.x, Town.you.z];
   };
   // friends a goal sends you to: their face stands out on the map
-  const stirs = () => phase === 'morning' && S.gran.hello && S.moved !== S.total && !S.letter && oomNext() >= 0; // the whale waits at the beach
+  const stirs = () => phase === 'morning' && S.gran.hello && S.moved !== S.total && S.sights.last !== S.total && !S.letter && !mover() && oomNext() >= 0; // the whale waits at the beach
   const wanted = () => Town.pals.filter((q) => q.r && ((q.r.id === 'finlo' && S.finlo === 2) || (q.r.id === 'rory' && gigOn())));
   // every face and every glowing spot on the map: { id, at: where it is now, pic: what glows there, if anything, name, go: what you do there }
   const faces = () => {
@@ -6767,8 +6775,7 @@ let n = 0;
           if (u.id !== 'table2' || !tableMorning() || !canReopen() || !Shops.here(Town.you.x) || Shops.id !== 'work') return;
           if (talkOn || sheetOn || busy() || !$('card').hidden) return;
           // Offer a direct route back to service. Browsing keeps you at the same shelf.
-          card(`<div class="top"><i data-i="icon:u-table2:54"></i><div><h2>Second table ready!</h2>
-            <small class="offerNote">${onMenu().map(d => esc(d.name)).join(' · ')}</small></div></div>
+          card(`<div class="top"><i data-i="icon:u-table2:54"></i><div><h2>Second table ready!</h2></div></div>
             <div class="two tableChoice"><button class="side" id="stroll">Keep shopping</button>
             <button class="go" id="open">Open café</button></div>`);
           nav();
@@ -8102,13 +8109,14 @@ let n = 0;
     }
     if (Oom.on) {
       view.t = 0;
-      return World.aim(...Oom.view(a), snap ? 1 : 1 - Math.exp(-5 * dt));
+      const [eye, look, focus, zoom, offset] = Oom.view(a);
+      return World.aim(eye, look, focus, snap ? 1 : 1 - Math.exp(-5 * dt), zoom, offset);
     }
     if (Oom.greetingOn && walk && !bench && !busy() && !Fish.on && !sheetOn && !talkOn) {
       const picture = Oom.greeting(a);
       if (picture) {
         view.t = 0;
-        return World.aim(...picture, snap ? 1 : 1 - Math.exp(-3.15 * dt));
+        return World.aim(picture[0], picture[1], picture[2], snap ? 1 : 1 - Math.exp(-3.15 * dt), picture[3]);
       }
     }
     if (Gran.on) return World.aim(...Gran.view(a), snap ? 1 : 1 - Math.exp(-5 * dt));
@@ -9058,6 +9066,9 @@ let n = 0;
   const goal = { x: 0, z: 0, r: 0.45, a: 0, t: 0, on: false };
 
   // Walk to a place, round houses, water and fences, then do fn. o: something that may move, such as a person.
+  const walker = b => b.L && !b.mine && !b.sit && !b.L.stop?.wade;
+  const routePast = (y, x, z, o) => Walk.path(y.x, y.z, x, z,
+    !inside(y.x) && !Bond.on ? Town.pals.filter(b => b !== o && walker(b)) : null);
   function reach(x, z, r, fn, o, look) {
     const y = Town.you;
     if (Fish.on) {
@@ -9071,7 +9082,7 @@ let n = 0;
       if (fn) view.close = T + 1.4;
       return fn?.();
     }
-    const pts = Walk.path(y.x, y.z, x, z),
+    const pts = routePast(y, x, z, o),
       end = pts[pts.length - 1];
     if (!end) return;
     // a tap far away that leads almost nowhere: perhaps you are shut in
@@ -9093,8 +9104,9 @@ let n = 0;
       dest.x = goal.x = dest.o.x;
       dest.z = goal.z = dest.o.z;
     }
-    dest.pts = Walk.path(y.x, y.z, dest.x, dest.z);
+    dest.pts = routePast(y, dest.x, dest.z, dest.o);
     dest.i = dest.stuck = 0;
+    dest.best = null;
     return ++dest.again < 6 && dest.pts.length > 0;
   }
   function arrive(y) {
@@ -9211,20 +9223,31 @@ let n = 0;
       return;
     }
     [y.x, y.z] = World.collide(ox + y.vx * dt, oz + y.vz * dt);
-    // Slide round people in the street without changing seated interactions or indoor paths.
+    // Follow the tangent in the direction of travel. In atan2(x, z) the
+    // positive tangent is (z, -x). Turning against it pinned walkers together.
+    let sliding = false;
     if (!inside(ox) && !Bond.on) for (const b of Town.pals) {
-      if (!b.L || b.mine || b.sit || b.L.stop?.wade || Math.abs(y.x - b.x) > 1 || Math.abs(y.z - b.z) > 1) continue;
+      if (!walker(b) || Math.abs(y.x - b.x) > 1 || Math.abs(y.z - b.z) > 1) continue;
       const x = y.x - b.x, z = y.z - b.z, d = Math.hypot(x, z);
       const radius = Math.min(0.96, Math.hypot(ox - b.x, oz - b.z));
       if (d >= radius || d < 0.001) continue;
-      const cross = x * y.vz - z * y.vx;
-      const turn = Math.sign(cross || 1) * Math.min(v * dt * 0.8, 0.24);
-      const a = Math.atan2(x, z) + turn;
+      const rx = ox - b.x, rz = oz - b.z,
+        tangent = (rz * y.vx - rx * y.vz) / radius,
+        speed = Math.max(Math.abs(tangent), v * (dest ? .79 : .48)),
+        turn = Math.sign(tangent || 1) * Math.min(speed * dt / radius, .42),
+        a = Math.atan2(rx, rz) + turn;
+      sliding = true;
       [y.x, y.z] = World.collide(b.x + Math.sin(a) * radius, b.z + Math.cos(a) * radius);
     }
     const went = Math.hypot(y.x - ox, y.z - oz);
     if (dest) {
-      dest.stuck = went < v * dt * 0.3 ? dest.stuck + dt : 0;
+      // Count progress towards the waypoint. Shuffling in place against two
+      // neighbours must not leave a tap active forever.
+      if (dest.lastStep !== dest.i || dest.best == null || L < dest.best - .04) {
+        dest.lastStep = dest.i;
+        dest.best = L;
+        dest.stuck = 0;
+      } else dest.stuck += dt;
       if (dest.stuck > 0.4 && !replan(y)) arrive(y);
     } else if (went < v * dt * 0.6 && dt > 0) {
       // sliding along a wall: keep only the speed we really had, so the camera does not strain ahead
@@ -9234,7 +9257,7 @@ let n = 0;
     }
     y.mv = 1;
     Outdoors.go(y);
-    y.ry = Math.atan2(L ? dx : y.vx, L ? dz : y.vz);
+    y.ry = sliding && went > .005 ? Math.atan2(y.x - ox, y.z - oz) : Math.atan2(L ? dx : y.vx, L ? dz : y.vz);
     y.dust = (y.dust || 0) + dt;
     if (y.dust > 0.29 - 0.08 * y.run) {
       y.dust = 0;

@@ -2185,7 +2185,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     cam.updateProjectionMatrix();
     W.w = w;
     W.h = h;
-    const px = (h * R.getPixelRatio()) / (2 * Math.tan((cam.fov * Math.PI) / 360));
+    const px = (h * R.getPixelRatio() * cam.zoom) / (2 * Math.tan((cam.fov * Math.PI) / 360));
     W.hu.px.value = W.pu.px.value = W.su.uPx.value = px;
   };
   W.focus = new THREE.Vector3();
@@ -2202,7 +2202,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
   // A new scene puts the goal somewhere else all at once. The camera then sets off gently: warm grows from 0 to 1 in about a third of a second.
   const goal = new THREE.Vector3();
   let warm = 1;
-  W.aim = (pos, look, focus, snap) => {
+  W.aim = (pos, look, focus, snap, zoom = 1, offset = 0) => {
     let k = snap === true ? 1 : snap || 0.075; // 1 jumps, less eases
     if (Math.abs(goal.x - pos[0]) + Math.abs(goal.y - pos[1]) + Math.abs(goal.z - pos[2]) > 0.8) {
       warm = 0.04;
@@ -2214,6 +2214,20 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     else if (warm < 1) {
       warm = Math.min(1, warm - Math.log(1 - k) * 0.7);
       k *= warm * warm * (3 - 2 * warm);
+    }
+    // A greeting zooms gently with the walk camera. Framed scenes cut
+    // under the curtain. Only clear our horizontal offset: Photo owns the
+    // vertical shift that centres its viewfinder above the shutter.
+    const across = cam.view?.enabled && cam.view.offsetX;
+    if (k < 1 && !offset && !across && Math.abs(cam.zoom - zoom) > .0008)
+      zoom = cam.zoom + (zoom - cam.zoom) * Math.min(1, k * 1.25);
+    if (cam.zoom !== zoom || (offset ? !cam.view?.enabled || cam.view.fullWidth !== W.w ||
+        cam.view.fullHeight !== W.h || across !== W.w * offset : across)) {
+      cam.zoom = zoom;
+      if (offset) cam.setViewOffset(W.w, W.h, W.w * offset, 0, W.w, W.h);
+      else if (across) cam.clearViewOffset();
+      else cam.updateProjectionMatrix();
+      W.hu.px.value = W.pu.px.value = W.su.uPx.value = W.h * R.getPixelRatio() * zoom / (2 * Math.tan(cam.fov * Math.PI / 360));
     }
     ease(cp, pos, k);
     ease(cl, look, k);

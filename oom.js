@@ -4,15 +4,15 @@ const Oom = (() => {
   const WAKE = [
       { lv: 4, seen: 0, p: 0, eyes: [0, 0], say: ['The bay is very still this morning.', 'Did that rock just blink?'] },
       { lv: 9, seen: 1, p: 0.3, eyes: [0, 0], say: ['The islet gives a long, slow yawn.', 'It sits a little higher now.'] },
-      { lv: 13, seen: 2, p: 0.8, eyes: [0, 0], say: ['The whole islet rises up...', 'There’s a face! Fast asleep, and smiling.'] },
-      { lv: 17, seen: 3, p: 0.8, eyes: [0.62, 0], say: ['One sleepy eye peeps at your cafe.', 'Bram lifts his cap. “Good morning, Oom.”'] },
-      { lv: 22, seen: 3, p: 0.9, eyes: [1, 1], say: ['Both eyes open, as big as doors!', 'Oom looks at the whole town, and smiles.'] },
+      { lv: 13, seen: 2, p: 0.86, eyes: [0, 0], say: ['The whole islet rises up...', 'There’s a face! Fast asleep, and smiling.'] },
+      { lv: 17, seen: 3, p: 0.86, eyes: [0.62, 0], say: ['One sleepy eye peeps at your cafe.', 'Bram lifts his cap. “Good morning, Oom.”'] },
+      { lv: 22, seen: 3, p: 0.94, eyes: [1, 1], say: ['Both eyes open, as big as doors!', 'Oom looks at the whole town, and smiles.'] },
       { lv: 28, seen: 4, p: 1.05, eyes: [1, 1], wave: 1, say: ['A fin comes up out of the water.', 'Oom is waving at you!'] },
       { lv: 35, seen: 4, p: 1.25, eyes: [1, 1], wave: 1, say: ['Oom hums, and every window hums along.', 'You can feel it all the way up through your feet.'] },
     ],
     BEAT = 5.2,
     SHORE = [-8.02, -17.2], // where you stand to say hello
-    HOLD = [-4.6, -14.8]; // and where you stand while it wakes
+    HOLD = [-8.17, -17.3]; // and where you stand while it wakes
   let G = null,
     on = null,
     titled = false,
@@ -27,7 +27,7 @@ const Oom = (() => {
     peeping = false,
     droop = 0,
     height = null,
-    dreamNo = 0, dreaming = 6, helloT = 0, sneezeT = 0;
+    dreamNo = 0, dreaming = 6, helloT = 0, helloFrame = null, sneezeT = 0;
   // somebody to hang a feeling over
   const head = { x: -7, y: 1.4, z: -28.5, look: 'oom', R: { tall: 0 } };
   const el = () => document.getElementById('memory');
@@ -52,7 +52,7 @@ const Oom = (() => {
     y.path = [];
     y.ry = y.R.g.rotation.y = Math.atan2(-7 - y.x, -28 - y.z);
     e.hidden = false;
-    e.className = 'now';
+    e.className = 'now island';
     e.onclick = () => on && on.t > 0.5 && (on.t = Math.max(on.t, BEAT * (on.beat + 1)));
     document.getElementById('catch').hidden = true;
     line();
@@ -153,6 +153,7 @@ const Oom = (() => {
     gesture(y, 'wave', 1.6);
     Sound.play('oom');
     head.y = n > 2 ? p * 6.4 - 2.4 : .6 + (p || 0) * 6;
+    helloFrame = null;
     helloT = !G.calm && n >= 3 ? 3.45 : 0;
     if (n < 1) return emote(head, 'sleep', 2.4);
     if (night > .6 && n >= 3) {
@@ -251,20 +252,54 @@ const Oom = (() => {
     World.oom.asleep = asleep || (w.p > 0.7 && !w.eyes[0]);
     return p;
   }
+  // Stay seaward of the café. Leave room for the tree, both fins and
+  // the player's feet between the top of the view and the controls.
+  function frame(a, level, room, side = false, pane = 1, waving = false) {
+    const size = Math.min(1, level / 1.2), high = clamp((level - .5) / .75, 0, 1),
+      h = (side || (waving && a > 1) ? 4.1 : 4.6) - 1.62 * size,
+      distance = 22.1 - high * 5, low = Math.atan2(.1 - h, waving ? 6.03 : 6.52),
+      top = Math.atan2(5.65 + 6.4 * level - h, distance - .5),
+      crown = waving && a < 1 ? .385 : .428;
+    let span = Math.max(.88, (12.8 + high * 2.84) / ((distance - 1.2) * a * pane));
+    while (span < 2.6 && Math.atan(crown * span) + Math.atan((room - .552) * span) < top - low) span += .015;
+    const pitch = low + Math.atan((room - .552) * span);
+    return { w: World.w, h: World.h, height: h, reach: distance, tilt: Math.tan(pitch),
+      x: -7 + .8 * high, lens: 2 * Math.tan(25 * Math.PI / 180) / span, offset: side ? (1 - pane) * .5 : -.015 * (1 - high) };
+  }
   function view(a) {
     if (on.visit) {
       const k = G.calm ? .5 : smooth(0, 7, on.t);
       const d = a < .62 ? 7.45 : a < 1 ? 6.54 : 5.8;
       return [[-4.92 - k * 2.04, 11.63, -28 + d], [-6.05, 9.81, -27.04], [-6, 9, -28]];
     }
-    const u = G.calm ? 1 : Math.min(1, on.t / (BEAT * 2)),
-      tall = WAKE[on.i].p;
-    return [[-3.85 - u * .82, 3.78 + tall * .72, (a > 1 ? -7.6 : -4.62) - u * .8], [-6.38, 1.33 + tall * 3.36, -25.7], [-5, 0, -16]];
+    if (!on.frame || on.frame.w !== World.w || on.frame.h !== World.h) {
+      const paper = el().querySelector('div'), card = paper.getBoundingClientRect(),
+        side = card.left > innerWidth / 2;
+      let edge = card.top;
+      if (!side) {
+        // Size for both lines at once so a tap never bumps the camera.
+        const other = paper.cloneNode(true);
+        other.setAttribute('aria-hidden', 'true');
+        other.style.visibility = 'hidden';
+        other.querySelector('p').textContent = on.say[1 - on.beat];
+        el().append(other);
+        edge = Math.min(edge, other.getBoundingClientRect().top);
+        other.remove();
+      }
+      on.frame = frame(a, WAKE[on.i].p, side ? .966 : Math.max(.56, edge / innerHeight),
+        side, side ? card.left / innerWidth : 1);
+    }
+    const f = on.frame, u = G.calm ? .5 : smooth(0, BEAT * 2, on.t),
+      z = -10.4 - .38 * u, x = -6.98 + .17 * u;
+    return [[x, f.height, z], [f.x, f.height + f.tilt * f.reach, z - f.reach], [-6.4,0,-21], f.lens, f.offset];
   }
   function greeting(a) {
     const y = G.you();
     if (y?.path?.length || y?.mv || !y || y.z > -12.5 || y.z < -23) { helloT = 0; return null; }
-    return [[-5.85, 3.92, a > 1 ? -6.5 : -4.36], [-6.6, 1.73 + p * 3.45, -26.6], [-6.2, .4, -18.6]];
+    if (!helloFrame || helloFrame.w !== World.w || helloFrame.h !== World.h)
+      helloFrame = frame(a, p, a > 1 ? .871 : 1 - clamp(112 / World.h, .135, .235), false, 1, true);
+    const f = helloFrame;
+    return [[-6.85, f.height, -10.48], [f.x, f.height + f.tilt * f.reach, -10.48 - f.reach], [-6.4,0,-21], f.lens];
   }
   return { WAKE, SHORE, init: (g) => (G = g), next, start, tick, hello, pose, view, visit, leave, greeting, get greetingOn() { return helloT > 0; }, get on() { return on; } };
 })();
