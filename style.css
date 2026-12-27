@@ -3353,6 +3353,16 @@ body:has(#care:not([hidden]) .closePet) :is(#goal, #act, #guide) { visibility: h
   }
 }
 #sheet .refilled small { background: #dcf2d0; color: var(--ink); border-radius: 8px; }
+#sheet .loanNote {
+  text-align: center;
+  margin: 0 auto 10px;
+  padding: 6px 12px;
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 16px;
+  line-height: 1.25;
+}
+#sheet .loanNote small { display: block; color: var(--soft); margin-top: 4px; }
 #sheet .petHelp {
   display: flex;
   align-items: center;

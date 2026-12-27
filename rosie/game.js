@@ -1776,7 +1776,7 @@
   // the lesson: he hands you his own rod and you catch one
   function lesson(b) {
     gesture(b, 'cheer', 1.4);
-    readLine(b, 'Here, borrow my rod. Wait until the float goes under.');
+    readLine(b, 'Here, borrow my rod. When the float goes under, tap once.');
     emote(b, 'icon:t-rod', 2);
     b.wait = 30;
     later(1.5, () => {
@@ -1787,32 +1787,20 @@
   }
   function opened() {
     S.finlo = 3;
-    fishNews(); // taught on the very day of the contest: then you are in it
+    fishNews();
     repaint();
+    nav();
     save();
-    later(2, () => {
-      const b = Town.pals.find((b) => b.r?.id === 'finlo');
-      if (b) gesture(b, 'cheer', 2), readLine(b, 'You’re a natural! Come and see my shop!');
-      Sound.play('star');
-    });
-    later(5.4, () => {
-      if (!S.tool.rod && Fish.on && Fish.free) Fish.leave();
-      toast('The bait shop is open!', 'icon:t-rod');
-      nav();
-    });
-    // and what he catches, you may cook
-    later(8.6, () => {
-      const b = Town.pals.find((b) => b.r?.id === 'finlo');
-      if (b && walk) gesture(b, 'cheer', 1.6), readLine(b, 'My seafood recipes are yours now. Get cooking!');
-      toast('New: seafood recipes!', 'food:fishchips');
-      Sound.play('star');
-      nav();
-    });
-    later(13, () => {
-      const b = Town.pals.find((b) => b.r?.id === 'finlo');
-      if (S.tool.rod) return;
-      if (b && walk) readLine(b, 'Borrow my rod every day! We’ll share what you catch.');
-      toast('Finlo lends you his rod: three casts a day', 'icon:t-rod');
+    // Let the fish have its moment. A second cast, walking away or opening a
+    // menu means the player has moved on. The loan terms stay in Fishing.
+    const spot = Fish.at;
+    later(3.8, () => {
+      if (!walk || sheetOn || talkOn || !Fish.on || Fish.at !== spot || Fish.state !== 'show') return;
+      const b = Town.pals.find(b => b.r?.id === 'finlo');
+      if (b) gesture(b, 'cheer', 1.6);
+      readLine(b, lending()
+        ? 'My first catch was a boot! Borrow my rod for three casts a day. We’ll split the coins at the bait shop.'
+        : 'My first catch was a boot! Come see me at the bait shop sometime.', 'Finlo');
     });
   }
   /* ---------- treasures, and your own house ---------- */
@@ -4570,8 +4558,15 @@ let n = 0;
     reader.scrollTop = 0;
     if (page.voice) Sound.voice?.(page.voice, page.text);
   }
-  nextPage.onclick = () => {
-    if (!reader.open) return;
+  // A touch on the world can open this dialog on pointerup. On a small
+  // screen the browser may then send its click to the newly visible line.
+  // Only advance a pointer tap that began here. Keyboard clicks have no detail.
+  let pressedLine = null;
+  nextPage.onpointerdown = () => { pressedLine = pages[0]; };
+  nextPage.onpointercancel = () => { pressedLine = null; };
+  nextPage.onclick = e => {
+    if (!reader.open || (e.detail && pressedLine !== pages[0])) return;
+    pressedLine = null;
     pages.shift();
     showPage();
   };
@@ -5383,7 +5378,7 @@ let n = 0;
   }
   let goalWas = '';
   function hud() {
-    const k = [S.coins, S.till, S.xp | 0, S.season, S.dayIn, S.year, S.paintSeason, S.special, phase, ...Object.values(S.bag), S.task.cafe?.v, S.task.town?.v, !!S.served, !!S.scrubbed, S.finlo, S.letter?.to, S.study?.id, ...[S.own, S.dish, S.pets, S.staff, S.town, S.tool].map((o) => Object.values(o).join('')), Gran.at, Study.done(S.study), S.contest?.mine, S.pet, fedNow(), sipNow(), gigOn(), eclDay() && clock < NOON * DAY_LEN].join(); // and all that can put a goal on the strip
+    const k = [S.coins, S.till, S.xp | 0, S.season, S.dayIn, S.year, S.paintSeason, S.special, phase, ...Object.values(S.bag), S.task.cafe?.v, S.task.town?.v, !!S.served, !!S.scrubbed, S.finlo, S.letter?.to, S.study?.id, ...[S.own, S.dish, S.pets, S.staff, S.town, S.tool].map((o) => Object.values(o).join('')), Gran.at, Study.done(S.study), S.contest?.mine, S.pet, fedNow(), sipNow(), Fish.on, gigOn(), eclDay() && clock < NOON * DAY_LEN].join(); // and all that can put a goal on the strip
     tellTime();
     if (k === hudWas) return;
     hudWas = k;
@@ -5408,7 +5403,7 @@ let n = 0;
     // One pickup opens the cafe. Don't imply six are required. Bring
     // back the optional goal after cleaning, or if they keep gathering.
     const wasHidden = e.hidden;
-    e.hidden = (tableMorning() && (!o.now || o.call || (o.id === 'table2' && o.done))) ||
+    e.hidden = Fish.on || (tableMorning() && (!o.now || o.call || (o.id === 'table2' && o.done))) ||
       !S.total && !S.hints.all && !S.scrubbed && (phase === 'open'
       ? S.served < 2 : !S.served && !S.task.town?.i && !(S.task.town?.v >= 2));
     if (q === goalWas) return;
@@ -5721,6 +5716,12 @@ let n = 0;
       floor: GOODS.look('floor', 'floor', (id) => `boards="${id}"`),
       bench: GOODS.look('bench', 'bench', (id) => `bench="${id}"`),
     },
+    loanNote = () => {
+      if (!lending()) return '';
+      const n = castsLeft();
+      const count = n ? `${n} cast${n === 1 ? '' : 's'} left today` : 'More casts tomorrow';
+      return `<div class="loanNote"><b>Finlo’s rod · ${count}</b><small>Three casts a day. You each keep half the coins from fish caught with his rod.</small></div>`;
+    },
     creelOf = () => FISH.filter((f) => S.creel[f.id]),
     creelRow = () => (creelOf().length ? `<div class="creel">${creelOf().map((f) => `<span>${swimmer(f, 46)}<b>${S.creel[f.id][0]}</b></span>`).join('')}</div>` : '<p class="none">Your creel is empty.</p>'),
     ranksRow = () => {
@@ -5838,7 +5839,7 @@ let n = 0;
     pics: () => groups(SORTS.pics, newFirst('decor', [...decorFor('wall', (x) => x.window), ...decorFor('wall', (x) => x.board), ...decorFor('shelf'), ...decorFor('wall', (x) => !x.window && !x.board)]), GOODS.thing),
     rugs: () => groups(SORTS.rugs, newFirst('decor', [...decorFor('rug', (x) => !x.mat), ...decorFor('rug', (x) => x.mat)]), GOODS.thing),
     house: () => groups(SORTS.house, newFirst('decor', wares(HOMEWARE.filter((x) => x.lv), 2, (x) => S.things[x.id])), GOODS.thing, '', NESTS.filter((x, i) => i === S.nest.size + 1).map((x) => box([GOODS.nest(x)], 'wide')).join('')),
-    rods: () => box([GOODS.rod()]),
+    rods: () => loanNote() + box([GOODS.rod()]),
     worms: () => box(TOOLS.bait.names.map((n, i) => (i > S.tool.bait ? '' : GOODS.bait(n, i)))),
     sell: () => {
       const sum = creelOf().reduce((a, f) => a + S.creel[f.id][1], 0);
@@ -6196,7 +6197,7 @@ let n = 0;
     // your tackle: the contest while it is on, what you caught, the bait on the hook
     bait: () => [
       'Fishing',
-      `${ranksRow()}${creelRow()}${toShop(creelOf().length ? 'bait.sell' : 'bait', creelOf().length ? 'Sell at the bait shop' : 'Bait shop', 'icon:t-rod')}` + part('Bait', TOOLS.bait.names.map((n, i) => (S.tool.bait > i ? GOODS.bait(n, i) : '')).filter(Boolean)),
+      `${ranksRow()}${loanNote()}${creelRow()}${toShop(creelOf().length ? 'bait.sell' : 'bait', creelOf().length ? 'Sell at the bait shop' : 'Bait shop', 'icon:t-rod')}` + part('Bait', TOOLS.bait.names.map((n, i) => (S.tool.bait > i ? GOODS.bait(n, i) : '')).filter(Boolean)),
     ],
     decor: () => ['Decor', `<div class="row">${roomBtn}${toShop('cot2', 'Décor shop', 'decor:armchair')}</div>` + (DECOR.some((x) => S.things[x.id]) ? groups(SORTS.all, DECOR.filter((x) => S.things[x.id]), GOODS.thing, 'three') : '<p class="none">Nothing yet</p>')],
     // the wardrobe at home, the only place to change: you stand beside the sheet and turn to the camera
@@ -7722,10 +7723,16 @@ let n = 0;
         }
       }
       if (r.id === 'finlo' && S.finlo < 3) {
+        // A conversation about the lesson counts as a hello too.
+        const first = this.recordChat(b);
+        if (first) save();
         if (S.finlo === 2) return lesson(b);
         gesture(b, 'wave');
-        emote(b, 'food:' + r.fav, 2.4);
-        return readLine(b, 'I’ve only just moved here, and I’m starving!');
+        if (!first) return readLine(b, 'Once I’ve eaten, I’ll show you how to fish. I’ve got a spare rod.');
+        const closed = phase === 'evening' || isNight();
+        return readLine(b, closed ? 'Can I come by the café tomorrow? I’ll bring the spare rod.'
+          : S.moved === S.total ? 'I’m starving! I packed two fishing rods and forgot my lunch. Could I eat at your café?'
+          : 'Can I get lunch at your café? Then I’ll show you how to fish.');
       }
       const E = S.errand;
       // Tapping a story starts with that story. Finish an errand first if
@@ -8794,7 +8801,7 @@ let n = 0;
       for (const b of Town.host ? [Town.host] : Town.pals)
         if ((b.r || b.k) && b.R.g.visible && Math.hypot(b.x - you.x, b.z - you.z) < 13) { // Life hides whoever is right before the camera: no heart over bare grass
           const E = S.errand && !S.errand.done && S.errand.who === b.r?.id;
-          const F = b.r?.id === 'finlo' && S.finlo < 3,
+          const F = b.r?.id === 'finlo' && (S.finlo === 2 || (S.finlo === 1 && !S.chatted.includes('finlo'))),
             P = S.letter?.to === (b.r || b.k).id,
             present = Life.gifter === b,
             G = b.r && (present || storyDue(b.r));
@@ -8991,12 +8998,11 @@ let n = 0;
       e = $('tug');
     if (s !== fishWas) {
       fishWas = s;
-      if (s !== 'show' && s !== 'ready') $('catch').hidden = true;
+      if (s !== 'show') $('catch').hidden = true;
       $('act').classList.toggle('now', s === 'bite' || s === 'tug');
       $('act').classList.toggle('calm', s === 'wait' || s === 'nibble' || s === 'wind' || s === 'fly' || s === 'land');
       e.hidden = s !== 'tug';
       if (s === 'tug') e.lastChild.replaceChildren(icon('fish', Fish.what.id, 52));
-      if (!s) $('catch').hidden = true;
     }
     if (s !== 'tug') return;
     e.style.setProperty('--v', Fish.bar.toFixed(3));
@@ -10947,7 +10953,7 @@ let n = 0;
         if (!n) return false;
         S.lent = [S.total, LENT - n + 1];
         saveSoon = 1.2;
-        toast(['Your last cast with Finlo’s rod today', 'One more cast after this one', 'Finlo lends you his rod: three casts'][n - 1], 'icon:t-rod', 1);
+        toast(['Last cast with Finlo’s rod today', 'One more cast after this one', 'Finlo’s rod · You each get half the coins'][n - 1], 'icon:t-rod', 1);
         return true;
       },
       bait: () => S.baitOn || 0,
