@@ -423,10 +423,10 @@ const Shops = (() => {
       lift: 0.34, // on a biscuit box, to see over the counter
       lampAt: [0, 3, 3.6],
       stands: [
-        { id: 'pets', word: 'Pets', pic: 'pet:pup', at: [-2.7, 2.7], x: -3.0, y: 0.5, z: 1.35, r: 96, up: 0.55 },
+        { id: 'pets', word: 'Pets', pic: 'pet:pup', at: [-2.7, 2.7], x: -3.0, y: 0.5, z: 1.35, r: 96, up: 1.98 },
         { id: 'food', word: 'Pet food', pic: 'care:kib', at: [2.7, 2.6], x: 3.2, y: 1.0, z: 0.8, r: 84, up: 1.25 },
         { id: 'toys', word: 'Toys', pic: 'care:ball', at: [2.9, 3.8], x: 4.1, y: 0.7, z: 3.6, r: 62, up: 0.85 },
-        { id: 'hats', word: 'Pet clothes', pic: 'care:pbow', at: [-2.9, 4.1], x: -4.2, y: 1.0, z: 4.1, r: 62, up: 0.75 },
+        { id: 'hats', word: 'Pet clothes', pic: 'care:pbow', at: [-2.9, 4.1], x: -4.2, y: 1.0, z: 4.1, r: 62, up: -0.8 },
         { id: 'beds', word: 'Pet beds', pic: 'care:cushion', at: [2.9, 5.6], x: 4.0, y: 0.5, z: 5.6, r: 72, up: 0.5 },
       ],
       build(P) {
@@ -1113,7 +1113,7 @@ const Shops = (() => {
     if (id === 'cot1')
       o.pets.slice(0, 4).forEach((pet, i) => {
         const p = Pets.make(pet);
-        Object.assign(p, { x: -3.7 + (i % 2) * 1.35, z: 0.95 + ((i / 2) | 0) * 0.85, y: 0.05, ry: 0.3 + i, mv: 0, sit: i % 2, nap: i === 3 ? 1 : 0, hop: 0, look: 0, n: i * 2.1, ph: 0, wait: 1 + i, to: null });
+        Object.assign(p, { pen: true, glad: 0, x: -3.7 + (i % 2) * 1.35, z: 0.95 + ((i / 2) | 0) * 0.85, y: 0.05, ry: 0.3 + i, mv: 0, sit: i % 2, nap: i === 3 ? 1 : 0, hop: 0, look: 0, n: i * 2.1, ph: 0, wait: 1 + i, to: null });
         P.g.add(p.g);
         pets.push(p);
       });
@@ -1125,8 +1125,19 @@ const Shops = (() => {
     World.scene.add(all);
     light();
   }
+  function adopted(id) {
+    const p = pets.find(o => o.id === id);
+    if (!p) return;
+    Bubbles.drop(p);
+    p.g.removeFromParent();
+    p.g.traverse(q => q.skeleton?.dispose());
+    pets = pets.filter(o => o !== p);
+    key = ''; // refill the pen on the next visit, without moving the other animals now
+  }
   function clear() {
     if (!all) return;
+    for (const p of pets) Bubbles.drop(p);
+    pets = [];
     World.scene.remove(all);
     all.traverse((q) => q.geometry && !q.isSkinnedMesh && !q.userData.keep && q.geometry.dispose()); // shared shapes are simply sent again
     all.traverse((q) => q.skeleton?.dispose()); // the pets of the pen
@@ -1139,6 +1150,13 @@ const Shops = (() => {
     fed += dt;
     for (const [m, tick] of live) tick(m, t);
     for (const p of pets) {
+      if (p.glad > 0) {
+        p.glad -= dt;
+        if (!still && !p.nap) {
+          const a = p.face - p.ry;
+          p.ry += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 7);
+        }
+      }
       // little walks in the pen
       p.wait -= dt;
       if (p.wait < 0 && !p.nap) {
@@ -1160,6 +1178,28 @@ const Shops = (() => {
       Pets.pose(p, t);
     }
   }
+  // The pen itself is a shop stand. The little animals inside just say hello.
+  function petAt(px, py, you) {
+    if (!all?.visible || !pets.length) return false;
+    let best = null, gap = Infinity;
+    for (const p of pets) {
+      const x = OX + p.x, y = p.y + p.all.position.y;
+      const [u,v,seen] = World.project(x, y + p.m.tall * (p.nap ? .34 : .49), p.z);
+      if (!seen) continue;
+      const radius = clamp(Math.abs(World.project(x, y, p.z)[1] - v) + 5, 20, 40);
+      const d = Math.hypot(px - u, py - v);
+      if (d < gap && d < radius) { best = p; gap = d; }
+    }
+    if (!best) return false;
+    if (best.glad > 1) return true;
+    best.to = null;
+    best.wait = 2.5;
+    best.glad = 2;
+    best.face = Math.atan2(you.x - OX - best.x, you.z - best.z);
+    if (!still && !best.nap) best.hop = .55;
+    emote(best, 'heart', 1.3);
+    return true;
+  }
   // what is under the finger: a stand, or the owner at the counter
   function at(px, py) {
     let best = null,
@@ -1178,7 +1218,7 @@ const Shops = (() => {
   }
   return {
     feed() { fed = -0.5; },
-    OX, W, D, THEMES, here, collide, path, build, clear, light, move, at,
+    OX, W, D, THEMES, here, collide, path, build, clear, light, move, at, petAt, adopted,
     get id() { return now; },
     set turn(v) { turn = v; },
     get theme() { return THEMES[now]; },

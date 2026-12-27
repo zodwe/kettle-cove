@@ -711,10 +711,15 @@
   const today01 = () => S.total + clamp(clock / DAY_LEN, 0, 1),
     fedNow = () => S.care.full > today01(),
     sipNow = () => S.care.sip === S.total,
+    welcomeMeal = id => {
+      const gift = S.care.welcome?.[id];
+      return gift?.day === S.total ? gift : null;
+    },
+    BED_BONUS = .06,
     LOVE_AT = [4, 12, 28, 55, 95],
     hearts5 = (id) => LOVE_AT.filter((n) => (S.care.love[id] || 0) >= n).length,
     // how much of its perk a pet gives: little when it is hungry or thirsty, more the fonder it is of you and the better it sleeps
-    petPower = () => (S.pet ? (fedNow() && sipNow() ? 1 : 0.4) + 0.1 * hearts5(S.pet) + 0.06 * PET_BEDS.filter((b) => S.care.beds[b.id]).length : 0);
+    petPower = () => (S.pet ? (fedNow() && sipNow() ? 1 : 0.4) + 0.1 * hearts5(S.pet) + BED_BONUS * PET_BEDS.filter((b) => S.care.beds[b.id]).length : 0);
   const bonus = (k) => PROJECTS.reduce((a, p) => a + (p.bonus === k ? p.each * (S.town[p.id] || 0) : 0), pet()?.perk === k ? pet().each * petPower() : 0) + FRIENDS.reduce((a, r) => a + (BONDS[r.id].bonus === k ? BONDS[r.id].each * (S.told[r.id] || 0) : 0), 0); // from the town projects and the pet at your side
   // how dry a plant is: 0 fine, 1 thirsty after three days, 2 wilting, 3 nearly gone
   const dryness = (id) => {
@@ -2310,16 +2315,22 @@
     y.ry = Math.atan2(Shops.OX + s.x - y.x, s.z - y.z);
   }
   // from anywhere (a goal, a page of the menu) straight to the right stand of the right shop
-  function goShop(where) {
+  function goShop(where, forPet) {
     const [id, stand] = where.split('.'),
       s = STOPS.find((s) => s.id === id);
     if (phase === 'decor') leaveDecor();
     if (Fish.free) Fish.leave();
     if (phase === 'open' || !canGo()) return toast('After closing!', 'icon:cup');
     if (!stopUp(s)) return toast('Not open yet', 'icon:cup');
+    const outfit = where === 'cot1.hats' && (forPet || petFitting?.id);
+    petFitting = null;
     closeSheet();
-    if (Shops.here(Town.you.x) && Shops.id === id) return stand && toStand(stand);
-    doorway(1, id, stand && (() => later(0.35, () => toStand(stand))));
+    const browse = () => {
+      if (outfit && S.pets[outfit] && Shops.id === 'cot1' && Shops.here(Town.you.x)) petFitting = {id:outfit};
+      toStand(stand);
+    };
+    if (Shops.here(Town.you.x) && Shops.id === id) return stand && browse();
+    doorway(1, id, stand && (() => later(0.35, browse)));
   }
   // out of your house or a shop, from wherever you stand in it
   const goOut = () => doorway(0, Nest.here(Town.you.x) ? 'home' : Shops.id);
@@ -2341,8 +2352,10 @@
   }
   // a tap inside a shop
   function tapShop(px, py) {
+    if (!Care.game.on && Shops.petAt(px, py, Town.you)) return buzz(8);
     const g = Shops.at(px, py);
     if (!g?.stand && !g?.owner && tapPet(px, py)) return;
+    if (g?.stand?.id === 'pets') return reach(Shops.OX + g.stand.at[0], g.stand.at[1], .25);
     if (g?.stand && standsNow().includes(g.stand)) return Sound.play('tap'), toStand(g.stand.id);
     if (g?.owner) return toHost();
     const q = World.pick(px, py);
@@ -5632,6 +5645,27 @@ let n = 0;
   const ARMS = 3,
     armsRow = () => `<div class="arms">${Array.from({ length: ARMS }, (_, i) => (S.arms[i] ? `<i data-i="gift:${S.arms[i]}:56"></i>` : '<u></u>')).join('')}<small>${S.arms.length ? 'Now take it to a friend' : 'You can carry three'}</small></div>`;
   const SEEN_ON = { wall: 1, floor: 1, bench: 1 }; // what can be seen in your cafe before you pay
+  const petHelp = {
+    ground:'finds more in the wild', guests:'brings guests in sooner', fruit:'finds more fruit',
+    fish:'helps you catch more fish', easy:'keeps dishes golden longer',
+    coins:'earns you more per meal', lucky:'attracts more golden guests',
+  };
+  function bedHelp() {
+    const p = pet();
+    const title = p ? `${p.name} ${petHelp[p.perk]}` : 'A boost for your companion';
+    return `<div class="petHelp">${p ? `<i data-i="pet:${p.id}:46"></i>` : ''}<div><b>${title}</b><small>Each bed adds ${Math.round(BED_BONUS*100)}% of the usual bonus, even in storage.</small></div></div>`;
+  }
+  // Fitting clothes never changes which pet supplies the day's bonus.
+  let petFitting = null;
+  const dressingPet = () => petFitting && S.pets[petFitting.id] ? petFitting.id : S.pet;
+  function outfitPreview(shop) {
+    const id = dressingPet(), p = PETS.find(q => q.id === id);
+    if (!p) return '';
+    const w = S.care.on[id] || {};
+    const clothes = [w.hat, w.neck].map(k => Care.BY[k]?.name).filter(Boolean);
+    const attire = w.hat || w.neck ? `outfit:${id}.${w.hat || ''}.${w.neck || ''}` : `pet:${id}`;
+    return `<div class="outfitPreview"><i data-i="${attire}:88"></i><span><b>For ${p.name}</b>${clothes.length ? `<small>${clothes.join(' · ')}</small>` : ''}</span>${shop ? toShop('cot1.hats', 'Shop', 'care:pbow') : ''}</div>`;
+  }
   const GOODS = {
     present: (g) => tile(`gift:${g.id}:92`, g.name, '', offer(g, `data-present="${g.id}"`), open(g) ? '' : 'locked'),
     tool(id) {
@@ -5661,8 +5695,8 @@ let n = 0;
     care: (k) => (x) => {
       const c = S.care,
         own = k !== 'food' && c[k][x.id],
-        on = k === 'toys' ? c.toy === x.id : k === 'beds' ? c.bed === x.id : k === 'wear' && (c.on[S.pet] || {})[x.on] === x.id,
-        note = { food: `<small>${x.days === 1 ? '1 day' : x.days + ' days'} a meal, ${c.food[x.id] || 0} left</small>`, beds: '<small>Stronger perk</small>', toys: S.pet && own && PET_LOVES[S.pet] === x.id && c.did[S.pet] ? '<small>Favourite!</small>' : '' }[k] || '',
+        on = k === 'toys' ? c.toy === x.id : k === 'beds' ? c.bed === x.id : k === 'wear' && (c.on[dressingPet()] || {})[x.on] === x.id,
+        note = { food: `<small>${x.days} day${x.days === 1 ? '' : 's'} per meal<br>${c.food[x.id] || 0} left</small>`, beds: own && page !== 'shelf' ? '<small>Bonus active</small>' : '', toys: S.pet && own && PET_LOVES[S.pet] === x.id && c.did[S.pet] ? '<small>Favourite!</small>' : '' }[k] || '',
         btn = !own ? offer(x, `data-care="${x.id}"`) : k === 'wear' ? useBtn(`data-care="${x.id}"`, on ? 'Take off' : 'Wear') : on ? onNow(k === 'toys' ? 'In hand' : 'At home') : useBtn(`data-care="${x.id}"`, 'Use');
       return tile(`care:${x.id}:84`, x.name, open(x) ? note : '', btn, on ? 'on' : own || open(x) ? '' : 'locked');
     },
@@ -5794,10 +5828,10 @@ let n = 0;
     },
     ...Object.fromEntries(Object.keys(SLOTS).map((k) => [k, () => box(clothesFor(k).map(GOODS.wear))])),
     pets: () => box(wares(PETS, 2, (p) => S.pets[p.id]).map(GOODS.pet)),
-    food: () => box(careFor(PET_FOOD).map(GOODS.care('food'))),
+    food: () => `<div class="petHelp"><div><b>5 meals per bag</b>${Object.keys(S.pets).length > 1 ? '<small>One meal feeds all your pets.</small>' : ''}</div></div>` + box(careFor(PET_FOOD).map(GOODS.care('food'))),
     toys: () => box(careFor(PET_TOYS).map(GOODS.care('toys'))),
-    hats: () => box(careFor(PET_WEAR).map(GOODS.care('wear'))),
-    beds: () => box(careFor(PET_BEDS).map(GOODS.care('beds'))),
+    hats: () => outfitPreview(false) + box(careFor(PET_WEAR).map(GOODS.care('wear'))),
+    beds: () => bedHelp() + box(careFor(PET_BEDS).map(GOODS.care('beds'))),
     paper: () => tryHint() + box(newFirst('wall', wares(WALLS, 1, (c) => S.walls[c.id])).map(LOOK3.wall), 'three'),
     boards: () => tryHint() + box(newFirst('floor', wares(FLOORS, 1, (c) => S.floors[c.id])).map(LOOK3.floor), 'three'),
     cloth: () => box(newFirst('cloth', wares(CLOTHS, 1, (c) => S.cloths[c.id])).map(LOOK3.cloth)),
@@ -6179,7 +6213,7 @@ let n = 0;
       const c = S.care;
       if (arg === 'dress') return [
         'Pet clothes',
-        `<div data-wardrobe>${toShop('cot1.hats', 'Pet clothes', 'care:pbow')}${part(PETS.find(p => p.id === S.pet)?.name || 'Clothes', PET_WEAR.filter(x => c.wear[x.id]).map(GOODS.care('wear')), 'three')}</div>`,
+        `<div data-wardrobe>${outfitPreview(true)}${box(PET_WEAR.filter(x => c.wear[x.id]).map(GOODS.care('wear')), 'three')}</div>`,
       ];
       return [
         'Pet things',
@@ -6269,6 +6303,7 @@ let n = 0;
     sheetAt = 0,
     scrolls = {};
   function sheet(id, arg) {
+    if (id !== 'shelf' && (id !== 'petshop' || arg === 'all')) petFitting = null;
     clearQuote();
     if (id !== 'staff' || page !== 'staff') staffOrder = null;
     const e = $('sheet'),
@@ -6321,7 +6356,7 @@ let n = 0;
       m = e.querySelector('main');
     top.innerHTML =
       '<u></u>' +
-      (group && !(id === 'pals' && REG[arg]) && !(id === 'menu' && !staffUp() && (phase === 'open' || !S.total))
+      (group && !(id === 'petshop' && arg === 'dress') && !(id === 'pals' && REG[arg]) && !(id === 'menu' && !staffUp() && (phase === 'open' || !S.total))
         ? `<div class="tabs">${Object.entries(group)
             .filter(([k]) => shown2(k) && (k !== 'staff' || id === 'staff' || staffUp()))
             .map(([k, n]) => `<button data-page="${k}" aria-pressed="${k === id}"${k !== id && OWN.includes(k) && navDot[k] ? ' class="dot"' : ''}>${n}</button>`)
@@ -6421,6 +6456,8 @@ let n = 0;
     if (id === 'map') m.scrollLeft = onMap(S.letter ? postTo()[0] : stirs() ? -6.4 : Gran.at && !gigOn() ? Gran.at[0] : (wanted()[0] || (phase === 'open' ? { x: 0 } : mapAt())).x, 0)[0] * $('mapBox').offsetWidth - m.clientWidth / 2;
   }
   function closeSheet() {
+    const back = page === 'petshop' && petFitting?.back;
+    petFitting = null;
     clearQuote();
     if (!$('sheet').hidden) Sound.play('close');
     sheetOn = false;
@@ -6429,6 +6466,7 @@ let n = 0;
     tryNone();
     $('sheet').hidden = true;
     if (glee) hug();
+    if (back && canWalk() && !dest && Pets.all.includes(back) && Math.hypot(Town.you.x-back.x,Town.you.z-back.z) < 2.6) careBar(back);
     nav();
     if (phase === 'morning' && $('card').querySelector('#open')) morningCard(); // only the special: a postcard or the day's numbers stay as they are
   }
@@ -6754,7 +6792,12 @@ let n = 0;
         xpPart(XP_PART.buy);
       }
       S.pets[p.id] = 1;
-      if (!met && S.care.full < today01()) S.care.full = today01() + 0.4;
+      if (!met) {
+        Shops.adopted(p.id);
+        // The first bowls are on the house, even if the others ate earlier.
+        const gift = (S.care.welcome ||= {})[p.id] = {day:S.total, food:true, sip:true};
+        if (!fedNow()) gift.cover = S.care.full = today01() + .4;
+      }
       S.pet = p.id;
       petsNow();
       Pets.greet();
@@ -6887,27 +6930,28 @@ let n = 0;
       S.arms.push(g.id);
       toast(`${g.name}: wrapped!`, 'gift:' + g.id);
     } else if (d.care) {
-      const c = S.care,
+      const c = S.care, id = dressingPet(),
         x = Care.BY[d.care],
         k = PET_FOOD.includes(x) ? 'food' : PET_TOYS.includes(x) ? 'toys' : PET_BEDS.includes(x) ? 'beds' : 'wear';
       if (k === 'food' || !c[k][x.id]) {
         if (!pay(x.cost)) return;
         if (k === 'food') {
           c.food[x.id] = (c.food[x.id] || 0) + 5;
-          toast('Five more meals', 'care:' + x.id);
+          if (page !== 'shelf') toast('Five more meals', 'care:' + x.id);
         } else {
           c[k][x.id] = 1;
           xpPart(XP_PART.buy / 2);
-          toast(`${x.name}!`, 'care:' + x.id);
+          if (k !== 'beds' && k !== 'toys' && !id) toast(`${x.name}!`, 'care:' + x.id);
         }
-        if (k === 'wear' && S.pet) (c.on[S.pet] ||= {})[x.on] = x.id;
-      } else if (k === 'wear' && S.pet) {
-        const w = (c.on[S.pet] ||= {});
+        if (k === 'wear' && id) (c.on[id] ||= {})[x.on] = x.id;
+      } else if (k === 'wear' && id) {
+        const w = (c.on[id] ||= {});
         w[x.on] = w[x.on] === x.id ? null : x.id;
       }
       if (k === 'toys') c.toy = x.id;
       if (k === 'beds') c.bed = x.id;
-      if (Pets.mate) Care.dress(Pets.mate, c.on[S.pet]);
+      const dressed = k === 'wear' && Pets.all.find(o => o.id === id);
+      if (dressed) Care.dress(dressed,c.on[id]);
       if (Nest.group) nestNow();
     } else if (d.nest) {
       const [w, id] = d.nest.split(':');
@@ -7052,6 +7096,10 @@ let n = 0;
     hud();
     save();
     sheet(page, won);
+    // Show the new count where the player tapped, leaving the shelf tabs clear.
+    if (page === 'shelf' && d.care && PET_FOOD.some(f => f.id === d.care)) {
+      $('sheet').querySelector(`[data-care="${d.care}"]`)?.closest('.tile')?.classList.add('refilled');
+    }
   };
   const staffIn = () => {
     if (phase !== 'open') return;
@@ -8717,7 +8765,7 @@ let n = 0;
         }
         // the way out: it stays on the screen, also when the door itself is behind the buttons
         // the big button often says it already, and a pointing hand needs the room
-        if (Math.hypot(you.x - R.OX, you.z - R.D + 0.9) > 1.2 && near?.word !== 'Go out' && !['again', 'open', 'bed'].includes(Guide.on)) {
+        if (!Care.game.on && Math.hypot(you.x - R.OX, you.z - R.D + 0.9) > 1.2 && near?.word !== 'Go out' && !['again', 'open', 'bed'].includes(Guide.on)) {
           const x = clamp(ox + (R === Nest && World.w < 700 ? 46 : 0), 70, World.w - 70);
           const ey = room(x, Math.min(oy, World.h - (World.w < 700 ? 118 : 40)), 56);
           taken.push({ x, y: ey, w: 56, h: 42 });
@@ -8728,7 +8776,9 @@ let n = 0;
           const [x, y, f] = World.project(Shops.OX + s.x, s.y + (s.up ?? 1), s.z);
           const half = 34 + s.word.length * 4.6; // half the label, so that it never leaves the screen
           if (!f) continue;
-          const lx = clamp(x, half, World.w - half);
+          // In a short room, leave a little sky above the animals for their hearts.
+          const byPen = s.id === 'pets' && World.h < 480 && World.w > World.h;
+          const lx = clamp(x - (byPen ? 84 : 0), half, World.w - half);
           const ly = room(lx, y, half);
           if (cared && (!found || Math.abs(ly - y) > 34)) continue; // the owner's tray takes their room: they are back when it closes
           taken.push({ x: lx, y: ly, w: half, h: 42 });
@@ -8776,9 +8826,13 @@ let n = 0;
       careOff();
     }
     if (cared?.r) Greet.listen(cared);
-    if (m && walk && !bench && !cared && !Care.game.on && !Fish.on && canWalk() && !(fedNow() && sipNow()) && !Bubbles.over(m)) {
+    if (m && walk && !bench && !cared && !Shops.here(you.x) && !Care.game.on && !Fish.on && canWalk() && !(fedNow() && sipNow()) && !Bubbles.over(m)) {
       const [x, y, f] = World.project(m.x, m.y + m.m.tall + 0.35, m.z);
-      if (f) tag('pet', x, y, 'say ask', `<span><i data-i="care:${fedNow() ? 'water' : 'kib'}:36"></i></span>`, () => reach(m.x, m.z, 1.1, () => stroke(m), null, [m.x, m.z]));
+      if (f) {
+        tag('pet', x, y, 'say ask petNeed', `<span><i data-i="care:${fedNow() ? 'water' : 'kib'}:36"></i></span>`, () => reach(m.x, m.z, 1.1, () => stroke(m), m, [m.x, m.z]));
+        const btn = tags.get('pet'), label = (fedNow() ? 'Water for ' : 'Feed ') + pet().name;
+        if (btn.title !== label) btn.setAttribute('aria-label', (btn.title = label));
+      }
     }
     for (const [k, e] of tags)
       if (e.seen !== T && joy?.src !== e) {
@@ -9495,9 +9549,14 @@ let n = 0;
       f = bestFood(),
       c = S.care,
       p = PETS.find((p) => p.id === o.id);
+    const gift = welcomeMeal(o.id), many = Object.keys(S.pets).length > 1,
+      full = fedNow() && !gift?.food, fresh = sipNow() && !gift?.sip,
+      shared = !fedNow() || (gift && gift.cover === c.full),
+      meal = full ? (many ? 'All fed' : 'Full') : gift?.food && !shared ? 'Treat' : f || gift?.food ? (many ? 'Feed all' : 'Feed') : 'Buy food',
+      water = fresh ? 'Fresh' : many && !sipNow() ? 'Water all' : 'Water';
     view.careChanged = cared !== o;
     cared = o;
-    e.innerHTML = `<div class="who2"><b>${p.name}</b><span aria-label="${hearts5(o.id)} of 5 hearts">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < hearts5(o.id) ? 'on' : ''}">♥</i>`).join('')}</span><button class="closePet" data-c="away" aria-label="Close pet care"><i data-i="icon:close:24"></i></button></div><div class="row"><button data-c="feed" class="${fedNow() ? 'ok' : ''}"><i data-i="care:${f?.id || 'kib'}:52"></i>${fedNow() ? 'Full' : f ? 'Feed' : 'Buy food'}<em>${f ? c.food[f.id] : 0}</em></button><button data-c="sip" class="${sipNow() ? 'ok' : ''}"><i data-i="care:water:52"></i>${sipNow() ? 'Fresh' : 'Water'}</button><button data-c="play"><i data-i="care:${c.toy || 'ball'}:52"></i>${c.toy ? 'Play' : 'Buy a toy'}</button><button data-c="dress"><i data-i="care:pbow:52"></i>${PET_WEAR.some(x => c.wear[x.id]) ? 'Dress' : 'Clothes'}</button></div>`;
+    e.innerHTML = `<div class="who2"><b>${p.name}</b><span aria-label="${hearts5(o.id)} of 5 hearts">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < hearts5(o.id) ? 'on' : ''}">♥</i>`).join('')}</span><button class="closePet" data-c="away" aria-label="Close pet care"><i data-i="icon:close:24"></i></button></div><div class="row"><button data-c="feed" class="${full ? 'ok' : ''}"><i data-i="care:${gift?.food ? 'kib' : f?.id || 'kib'}:52"></i>${meal}<em>${gift?.food ? 'Free' : f ? c.food[f.id] : 0}</em></button><button data-c="sip" class="${fresh ? 'ok' : ''}"><i data-i="care:water:52"></i>${water}</button><button data-c="play"><i data-i="care:${c.toy || 'ball'}:52"></i>${c.toy ? 'Play' : 'Buy a toy'}</button><button data-c="dress"><i data-i="care:pbow:52"></i>${PET_WEAR.some(x => c.wear[x.id]) ? 'Dress' : 'Buy clothes'}</button></div>`;
     icons(e);
     e.hidden = false;
     fixedT = 0;
@@ -9908,39 +9967,43 @@ let n = 0;
     return what;
   }
   // everybody eats together, whoever you feed
-  function nibble(id) {
-    const y = Town.you,
-      o = cared || Pets.mate;
-    gesture(y, 'pick', 0.8);
+  function nibble(id, sharing) {
+    const o = cared || Pets.mate;
     if (!o) return;
-    const a = Math.atan2(y.x - o.x, y.z - o.z);
-    Care.serve(id, o.x + Math.sin(a) * 0.55, o.z + Math.cos(a) * 0.55);
-    o.ry = a;
-    o.glad = 3;
-    o.awake = 9;
-    for (const s of [0.5, 1.1, 1.7]) later(s, () => (o.hop = 0.3));
-    later(2.2, () => emote(o, 'heart'));
+    gesture(Town.you, 'pick', .8);
+    Pets.dine(o, id, Town.you, sharing);
     Sound.play('serve');
   }
   function feed() {
-    const f = bestFood();
-    if (fedNow()) return emote(cared || Pets.mate, 'note');
-    if (!f) return goShop('cot1.food');
-    S.care.food[f.id]--;
-    S.care.full = today01() + f.days;
-    nibble(f.id);
-    fond();
+    const o = cared || Pets.mate, gift = welcomeMeal(o?.id), f = bestFood();
+    const sharing = !fedNow() || (gift?.food && gift.cover === S.care.full);
+    if (gift?.food) {
+      gift.food = false;
+      if (sharing) S.care.full = today01() + 1;
+      nibble('kib', sharing);
+    } else {
+      if (fedNow()) return emote(o, 'note');
+      if (!f) return goShop('cot1.food');
+      S.care.food[f.id]--;
+      S.care.full = today01() + f.days;
+      nibble(f.id, true);
+    }
+    fond(sharing);
   }
   function water() {
-    if (sipNow()) return emote(cared || Pets.mate, 'note');
+    const o = cared || Pets.mate, gift = welcomeMeal(o?.id), sharing = !sipNow();
+    if (gift?.sip) gift.sip = false;
+    else if (!sharing) return emote(o, 'note');
     S.care.sip = S.total;
-    nibble('water');
-    fond();
+    nibble('water', sharing);
+    fond(sharing);
   }
-  function fond() {
-    const me = S.pets[cared?.id] ? cared.id : S.pet; // whoever you are looking after: the others get their share without a word
-    for (const id in S.pets) love(id, id === me ? 2 : 1, id !== me);
-    addXp(XP.heart);
+  function fond(sharing) {
+    const me = S.pets[cared?.id] ? cared.id : S.pet;
+    if (sharing) {
+      for (const id in S.pets) love(id, id === me ? 2 : 1, id !== me);
+      addXp(XP.heart);
+    } else if (me) love(me, 1); // a welcome treat only, never another household reward
     save();
     hudWas = '';
     if (cared) careBar(cared);
@@ -10029,9 +10092,10 @@ let n = 0;
     if (b === 'sip') water();
     if (b === 'play') playWith(cared);
     if (b === 'dress') {
-      // clothes go on whoever's card this is
-      if (cared && !cared.r && cared !== Pets.mate) (S.pet = cared.id), petsNow(), save();
-      if (!PET_WEAR.some(x => S.care.wear[x.id])) return goShop('cot1.hats');
+      const b = cared && !cared.r ? cared : Pets.mate;
+      if (!b) return;
+      if (!PET_WEAR.some(x => S.care.wear[x.id])) return goShop('cot1.hats',b.id);
+      petFitting = {id:b.id, back:b};
       sheet('petshop', 'dress');
     }
   };
@@ -10042,7 +10106,7 @@ let n = 0;
     if (phase === 'morning' && $('card').querySelector('#stroll')) stroll();
     const m = Pets.mate;
     if (!m || !canWalk() || bench || Fish.on) return sheet('pets');
-    reach(m.x, m.z, 1.1, () => stroke(m), null, [m.x, m.z]);
+    reach(m.x, m.z, 1.1, () => stroke(m), m, [m.x, m.z]);
   }
   function stroke(b) {
     const y = Town.you;

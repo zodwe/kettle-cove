@@ -307,7 +307,10 @@ const Care = (() => {
     const m = mesh(id);
     m.position.set(x, World.y(x, z) + 0.01, z);
     World.scene.add(m);
-    bowls.push({ m, t: 0 });
+    // A quick second tap on Water replaces the food instead of stacking two bowls.
+    for (const b of bowls) World.scene.remove(b.m);
+    m.scale.setScalar(.01);
+    bowls = [{ m, t: 0 }];
   }
 
   /* ---------- the catching game ---------- */

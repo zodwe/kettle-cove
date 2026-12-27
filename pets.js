@@ -397,7 +397,7 @@ const Pets = (() => {
       breath = Math.sin(t * (nap ? 1.5 : 2.6) + o.n) * 0.014,
       run = clamp((o.mv - 2.6) / 2, 0, 1),
       // its own way of doing all this is in N now (petways.js)
-      w = PetWays.now(o, t, Math.min(1, o.mv / 1.2), run, up, !o.mv && !up && !o.act && !o.tied && !o.climb && !o.doze && !o.bowing),
+      w = PetWays.now(o, t, Math.min(1, o.mv / 1.2), run, up, !o.mv && !up && !o.act && !o.meal && !o.tied && !o.climb && !o.doze && !o.bowing),
       rise = Math.max(N.rise, N.pretty),
       sit = Math.max(o.sit, N.seat) * (1 - Math.max(N.stand, rise));
     o.g.position.set(o.x, o.y, o.z);
@@ -441,6 +441,13 @@ const Pets = (() => {
     o.tail.scale.setScalar(1 + N.along);
     o.head.position.y -= flat * (m.float ? 0 : Math.max(0, m.neck[1] - 0.2 - m.hip) * 0.75);
     o.head.rotation.set(Math.sin(t * 0.9 + o.n) * 0.05 + flat * 0.16 - up * 0.25 + s * s * 0.05 * w + N.hx, o.look * (1 - nap) + N.hy, Math.sin(t * 0.55 + o.n * 2) * 0.09 * (1 - w) * (1 - N.flat) + flat * 0.12 + N.hz);
+    if (o.meal?.dip) {
+      const dip = o.meal.dip;
+      o.all.rotation.x += .2 * dip;
+      o.head.rotation.x += .48 * dip;
+      o.head.position.y -= Math.min(.17, m.neck[1] * .34) * dip;
+      o.head.position.z += .035 * dip;
+    }
     if (o.ears) mien(o, t);
     else o.eyes.scale.y = 1 - 0.9 * Math.max(smooth(0.25, 0.65, nap), N.lid);
     const wag = (o.glad > 0 ? 16 : w ? 9 : 2.2) * PetWays.WAG[o.id];
@@ -1041,7 +1048,7 @@ const Pets = (() => {
   };
   let calmFor = 5, // seconds until somebody may do something again
     bigAt = 0; // and until the next bath or climb
-  const idle = (o) => o.g.visible && !o.act && !o.tied && !(o.wait > 0) && o.nap < 0.3 && !o.dress;
+  const idle = (o) => o.g.visible && !o.meal && !o.act && !o.tied && !(o.wait > 0) && o.nap < 0.3 && !o.dress;
   function begin(o, k, e, now) {
     const A = ACTS[k];
     let w = null;
@@ -1153,6 +1160,61 @@ const Pets = (() => {
   // e: you, show (are pets about at all), still (the cafe is open and you stand at the stove), night
   // bed: [x, z] where your own one sleeps at home
   // folk: the guests. hungry: yours has not eaten or drunk today
+  // One bowl feeds the whole household. Only nearby, awake companions join in.
+  // Leave room on both sides of the bowl and never lead a pet through the player.
+  function dine(pet, id, you, sharing) {
+    const a = Math.atan2(you.x - pet.x, you.z - pet.z) + (far(pet, you) < .92 ? 1.35 : 0);
+    const x = pet.x + Math.sin(a) * .56, z = pet.z + Math.cos(a) * .56;
+    Care.serve(id, x, z);
+    const join = (o, tx, tz, n) => {
+      o.goal = o.route = null;
+      o.meal = {id, x, z, tx, tz, t:0, dip:0, n};
+      o.glad = 3;
+      o.awake = 9;
+      o.rest = o.beg = 0;
+    };
+    for (const o of out) o.meal = null;
+    if (pet.act) end(pet);
+    join(pet, pet.x, pet.z, 0);
+    if (!sharing || PetWays.still) return;
+    const spots = [-1.48,1.48].map(k => [x + Math.sin(a+k) * .64, z + Math.cos(a+k) * .64]);
+    let n = 0;
+    for (const o of out) {
+      if (o === pet || !o.along || !idle(o) || o.fetch || o.climb || o.inside || Math.hypot(o.x-x, o.z-z) > 3.1) continue;
+      const dist = q => Math.hypot(o.x-q[0], o.z-q[1]);
+      const i = spots.sort((a,b) => dist(a)-dist(b)).findIndex(([u,v]) => {
+        if (v > front(u) || Math.hypot(o.x-u,o.z-v) > 2.8) return false;
+        for (let j=1; j<=6; j++) {
+          const X = lerp(o.x,u,j/6), Z = lerp(o.z,v,j/6);
+          const [px,pz] = World.collide(X,Z,.24);
+          if (Math.hypot(X-you.x,Z-you.z) < .55 || Math.hypot(X-pet.x,Z-pet.z) < .56 ||
+              Math.hypot(px-X,pz-Z) > .08 || Math.abs(World.y(X,Z)-pet.y) > .4) return false;
+        }
+        return true;
+      });
+      if (i >= 0) join(o, ...spots.splice(i,1)[0], ++n);
+      if (!spots.length) break;
+    }
+  }
+  function eating(o, dt) {
+    const m = o.meal;
+    m.t += dt;
+    o.sit = Math.max(0, o.sit - dt * 5);
+    o.nap = Math.max(0, o.nap - dt * 6);
+    o.look *= Math.max(0,1-dt*9);
+    if (!m.here && m.t < 1.55 && !step(o,m.tx,m.tz,2.45,dt)) return;
+    m.here = true;
+    o.mv = 0;
+    face3(o, Math.atan2(m.x-o.x,m.z-o.z), dt * 10);
+    const s = m.t, done = 2.22 + m.n * .19;
+    const taste = m.id === 'water' ? Math.cos(s * 15) * .08 : Math.cos(s * 8) * .22;
+    m.dip = PetWays.still ? 0 : smooth(.16,.52,s) * (1-smooth(done-.44,done,s)) * (.78 - taste);
+    if (s > done) {
+      o.meal = null;
+      o.pause = 1.4;
+      emote(o,'heart',1.25);
+    }
+  }
   // quiet: nobody starts anything (indoors, at night, while you talk)
   function tick(e, t, dt) {
     ears = e.you;
@@ -1181,7 +1243,10 @@ const Pets = (() => {
       }
       if (o.tied && !o.tied.act) o.tied = null;
       let y = null;
-      if (care) {
+      if (o.meal && (care || bed || e.still || e.portrait || o.act || o.fetch || far(o,e.you)>3.8)) o.meal = null;
+      if (o.meal) {
+        eating(o,dt);
+      } else if (care) {
         // care.js moves it while you play
       } else if (bed) {
         if (o.fetch || far(o, e.you) > 20) (o.fetch = 0), (o.climb = 0), beside(o, e.you); // you have only just come in
@@ -1229,7 +1294,7 @@ const Pets = (() => {
       else if (e.night > 0.5 || (o.spot[3] && !(o.awake > 0)) || o.wait > 0) laze(o, e.you, dt, e.night), (o.wait = Math.max(0, (o.wait || 0) - dt));
       else (o.awake = Math.max(0, (o.awake || 0) - dt)), roam(o, { x: o.spot[0], z: o.spot[1], ry: 0, mv: 0 }, dt, 2.6);
       // hungry, and you stand there
-      if (!e.still) o.beg = !e.portrait && e.hungry && o === mate && !care && !bed && !e.still && !o.act && !o.tied && !o.mv && !o.hop && !e.you.mv && o.nap < 0.2 && far(o, e.you) < 3.4 && (o.wait > 0 || t % 10 < 3.6) ? 1 : 0;
+      if (!e.still) o.beg = !o.meal && !e.portrait && e.hungry && o === mate && !care && !bed && !e.still && !o.act && !o.tied && !o.mv && !o.hop && !e.you.mv && o.nap < 0.2 && far(o, e.you) < 3.4 && (o.wait > 0 || t % 10 < 3.6) ? 1 : 0;
       o.shake = Math.max(0, (o.shake || 0) - dt);
       if (y !== null) o.y = lerp(o.y, y, Math.min(1, dt * 16));
       else o.y += (World.y(o.x, o.z) + (bed ? (bed[2] || 0.22) * (o.lie || 0) : 0) - o.y) * Math.min(1, dt * (o.mv ? 14 : 30));
@@ -1251,17 +1316,20 @@ const Pets = (() => {
     Sound.voice?.(o.id === 'kitten' ? 'cat' : o.id === 'turtle' ? 'thimble' : 'nim', 'happy');
   }
   return {
-    model(id) {
+    model(id, outfit) {
       // for its portrait: standing, looking a little to the side
       const o = model(id);
       Object.assign(o, { x: 0, y: 0, z: 0, ry: 0.35, mv: 0, ph: 0, sit: 0, nap: 0, hop: 0, glad: 0, look: -0.25, n: 0 });
+      if (outfit) Care.dress(o, outfit);
       pose(o, 0.4);
       const h = o.m.tall;
+      if (outfit) return { o: o.g, look: [h * .54 + (outfit.hat ? .05 : 0), h * .31, 2.85 + (h > 1 ? .36 : 0) + (outfit.hat ? .32 : 0)] };
       return { o: o.g, look: [h * (o.m.float ? 0.58 : 0.47), h * 0.35, 2.75 + (h > 1 ? 0.35 : 0)] };
     },
     make: model,
     // A shared scene takes the reins from play, begging and following.
     ready(o) {
+      o.meal = null;
       end(o);
       o.tied = null;
       o.fetch = o.glad = o.sit = o.hop = o.rest = o.look = o.ko = o.ks = o.km = o.kh = o.kb = o.climb = o.lie = 0;
@@ -1273,6 +1341,7 @@ const Pets = (() => {
     // for the tests: let one of them do something now
     act: (id, k, e, t = 0) => begin(out.find((o) => o.id === id), k, e, t),
     tick,
+    dine,
     pat,
     // a plate served just right: a little hop
     cheer() {
@@ -1293,7 +1362,8 @@ const Pets = (() => {
     },
     // the new friend jumps for joy
     greet() {
-      if (mate) setTimeout(() => mate && pat(mate), 500);
+      const newcomer = mate;
+      if (newcomer) setTimeout(() => newcomer === mate && pat(newcomer), 500);
     },
     get all() {
       return out;

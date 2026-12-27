@@ -3352,6 +3352,116 @@ body:has(#care:not([hidden]) .closePet) :is(#goal, #act, #guide) { visibility: h
     translate: -50% 0;
   }
 }
+#sheet .refilled small { background: #dcf2d0; color: var(--ink); border-radius: 8px; }
+#sheet .petHelp {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 5px 9px;
+  margin-bottom: 9px;
+  border-radius: 15px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.25;
+}
+#sheet .petHelp canvas { flex: none; }
+#sheet .petHelp small { display: block; color: var(--soft); font-size: 14px; margin-top: 2px; }
+@media (max-width: 369px), (max-height: 500px) {
+  #sheet .petHelp canvas { display: none; }
+  #sheet .petHelp { padding: 4px 7px; font-size: 15px; }
+}
+@media (orientation: portrait) {
+  #sheet.low[data-p="shelf"]:has(.petHelp) > div { max-height: min(85%,max(54%,475px)); }
+  .bigger #sheet.low[data-p="shelf"]:has(.petHelp) > div { max-height: min(91%,max(60%,520px)); }
+}
+@media (max-height: 660px) and (orientation: portrait) {
+  #sheet main:has(.petHelp) .tile > canvas { max-height: 62px; max-width: 62px; }
+  #sheet main:has(.petHelp) .tile h3 { font-size: 16px; }
+}
+#sheet .outfitPreview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 10px;
+  margin: 0 0 10px;
+  border-radius: 20px;
+  color: var(--ink);
+  background: var(--card);
+}
+#sheet .outfitPreview > canvas {
+  flex: none;
+  max-width: 68px;
+  max-height: 68px;
+  background: #f8eed5;
+  border-radius: 50%;
+}
+#sheet .outfitPreview span { display: grid; min-width: 0; gap: 2px; }
+#sheet .outfitPreview b { font-size: 18px; }
+#sheet .outfitPreview small { color: var(--soft); font-size: 14px; }
+#sheet .outfitPreview .go { flex: none; width: auto; min-width: 68px; margin: 0 0 0 auto; padding: 3px 10px; min-height: 46px; font-size: 16px; }
+#sheet[data-p="shelf"] .outfitPreview > canvas { max-width: 52px; max-height: 52px; }
+@media (max-width: 375px), (max-height: 480px) {
+  #sheet .outfitPreview { padding: 3px 6px; gap: 7px; }
+  #sheet .outfitPreview b { font-size: 16px; }
+  #sheet .outfitPreview .go canvas { display: none; }
+}
+#sheet:has([data-wardrobe]) > div {
+  height: auto;
+  max-height: min(83%, 710px);
+}
+#sheet [data-wardrobe] .outfitPreview > canvas { max-width: 85px; max-height: 85px; }
+@media (min-height: 710px) {
+  #sheet[data-p="shelf"] .outfitPreview { position: sticky; top: 0; z-index: 1; }
+  #sheet[data-p="shelf"] main:has(.outfitPreview) { scroll-padding-top: 72px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #sheet[data-p="shelf"] main:has(.outfitPreview, .petHelp), #sheet [data-wardrobe] {
+    display: grid;
+    grid-template-columns: 114px minmax(0,1fr);
+    align-items: start;
+    gap: 10px;
+  }
+  #sheet.low[data-p="shelf"]:has(.petHelp) > div { max-height: 79%; }
+  .bigger #sheet.low[data-p="shelf"]:has(.petHelp) > div { max-height: 90%; }
+  #sheet .petHelp { margin: 0; text-align: center; position: sticky; top: 0; }
+  #sheet main:has(.petHelp) .tile small { grid-column: 1/-1; }
+  #sheet .outfitPreview {
+    position: sticky;
+    top: 0;
+    flex-direction: column;
+    text-align: center;
+    border-radius: 15px;
+    padding: 5px;
+    gap: 3px;
+  }
+  #sheet .outfitPreview b { font-size: 14px; }
+  #sheet .outfitPreview .go { margin: 0; }
+  #sheet .outfitPreview small { font-size: 12px; }
+  #sheet [data-wardrobe] .outfitPreview > canvas { max-width: 54px; max-height: 54px; }
+  #sheet [data-wardrobe] .outfitPreview small { display: none; }
+  #sheet:has([data-wardrobe]) > div { max-height: 98%; }
+  #sheet main:has(.outfitPreview, .petHelp) .tiles {
+    grid-template-columns: repeat(auto-fit,minmax(min(125px,100%),1fr));
+    gap: 7px;
+  }
+  #sheet main:has(.outfitPreview, .petHelp) .tile {
+    display: grid;
+    grid-template-columns: 48px minmax(0,1fr);
+    align-items: center;
+    padding: 5px;
+    gap: 4px;
+  }
+  #sheet main:has(.outfitPreview, .petHelp) .tile > canvas {
+    max-width: 48px;
+    max-height: 48px;
+  }
+  #sheet main:has(.outfitPreview, .petHelp) .tile h3 { font-size: 15px; }
+  .bigger #sheet main:has(.outfitPreview, .petHelp) .tile { padding: 3px; grid-template-columns: 36px minmax(0,1fr); }
+  .bigger #sheet main:has(.outfitPreview, .petHelp) .tile > canvas { max-width: 36px; max-height: 36px; }
+  #sheet main:has(.outfitPreview, .petHelp) .tile > :last-child:not(canvas,h3) { grid-column: 1/-1; }
+}
 #care button.ok {
   background: #dcefd0;
 }

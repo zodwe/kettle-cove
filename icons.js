@@ -485,6 +485,10 @@ const Pics = {
     let o, look;
     if (kind === 'site') ({ o, look } = Projects.model(id)); // a town project at a stage
     else if (kind === 'pet') ({ o, look } = Pets.model(id));
+    else if (kind === 'outfit') {
+      const [pet, hat, neck] = id.split('.');
+      ({ o, look } = Pets.model(pet, {hat, neck}));
+    }
     else if (kind === 'decor') ({ o, look } = Decor.pic(id));
     else if (kind === 'gift') ({ o, look } = Bond.pic(id));
     else if (kind === 'care') ({ o, look } = Care.pic(id));

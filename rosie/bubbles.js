@@ -96,6 +96,12 @@ const Bubbles = {
   },
   // where the top of somebody's head is: over their feet, or, when they lie, sit or nod, wherever the head has gone
   top(o, k) {
+    // Follow pet height, including pets positioned inside the shop group.
+    if (o.pen || (k === 'feel' && o.m?.tall && o.all && o.g)) {
+      o.g.getWorldPosition(AT3);
+      AT3.y += o.all.position.y + o.m.tall + .08;
+      return AT3;
+    }
     const head = o.R?.head || o.head,
       up = o.R ? Math.max(1.6, o.R.tall + 0.4) : this.tall[o.look] || 2.3; // just clear of the hat
     AT3.set(o.x, o.y + up + (o.sit ? 0.2 : 0), o.z);
