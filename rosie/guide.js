@@ -40,7 +40,7 @@ const Guide = (() => {
     }
     const X = r ? r.x + r.width / 2 : a[0],
       below = r && (s.over || r.bottom > H - 90), // near the bottom edge the hand points down from above, and where a button lies right under it (over)
-      Y = r ? r.y + r.height * (below ? 0.12 : 0.62) : a[1];
+      Y = r ? r.y + r.height * (below ? 0.12 : s.side ? 0.5 : 0.62) : a[1];
     // something out of sight: an arrow waits at the edge of the screen on that side
     const tx = Math.max(34, Math.min(W - 60, X)),
       short = H < 480 || (W > 700 && X > 260 && X < W - 160), // a phone on its side, a wide window: the middle is free from top to bottom
@@ -62,10 +62,24 @@ const Guide = (() => {
     }
     if (far) e.firstChild.style.rotate = Math.atan2(Y - ty, X - tx).toFixed(2) + 'rad';
     e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
-    // the words sit over the hand's target, or under the hand when there is no room above
-    const w = e.lastChild.offsetWidth / 2 + 10;
-    e.lastChild.style.left = Math.max(w - x, Math.min(W - w - x, 0)).toFixed(0) + 'px';
-    const low = !!s.low || y < 210; // low: there is something to see just above
+    // Point in from beside a dish. Leave the guest, cooker and player clear.
+    // Use the other side only when the target moves well past the middle.
+    const side = s.side && !far && !below && W >= 300;
+    const high = side && y < 52;
+    e.classList.toggle('high', !!high);
+    e.classList.toggle('side', !!side);
+    // If either side fits, keep the player's face clear while pointing at the used table.
+    const gap = side && s.avoid && e.lastChild.offsetWidth + 32;
+    const actor = gap && x >= gap && W - x >= gap && s.avoid();
+    const left = actor && Math.abs(actor[1] - y) < 90 && Math.abs(actor[0] - x) > 14
+      ? actor[0] > x : x > W / 2 + (e.classList.contains('fromLeft') ? -6 : 6);
+    e.classList.toggle('fromLeft', !!side && left);
+    const w = e.lastChild.offsetWidth / 2 + 8;
+    const offset = side ? (left ? -1 : 1) * (w + 23) : 0;
+    e.lastChild.style.left = Math.max(w - x, Math.min(W - w - x, offset)).toFixed(0) + 'px';
+    const low = !side && (!!s.low || y < 210);
+    const above = high ? -16 : side ? 2 : below ? 84 : far ? 30 : 46,
+      under = high ? 64 : side ? 52 : 74;
     if ((look -= dt) <= 0) {
       look = 0.15;
       const R = keep();
@@ -77,8 +91,8 @@ const Guide = (() => {
           hw = b.offsetWidth / 2,
           hh = b.offsetHeight,
           hits = (L, T, W, H) => R.some((q) => q.width && L < q.right && L + W > q.left && T < q.bottom && T + H > q.top),
-          words = (under) => !b.hidden && hits(cx - hw, under ? y + 74 : y - (below ? 84 : far ? 30 : 46) - hh, hw * 2, hh),
-          hand = hits(x - 24, below ? y - 62 : y - 4, 56, 62);
+          words = (down) => !b.hidden && hits(cx - hw, down ? y + under : y - above - hh, hw * 2, hh),
+          hand = side ? hits(x + (left ? -88 : 36), y + (high ? 16 : 4), 52, 46) : hits(x - 24, below ? y - 62 : y - 4, 56, 62);
         if (!hand && !words(low !== flip)) cede = 0;
         else if (!hand && !below && !far && !words(low === flip)) flip = !flip;
         else cede = 0.5;

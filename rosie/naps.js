@@ -150,7 +150,6 @@ const Naps = (() => {
     m.frustumCulled = false;
     m.castShadow = m.receiveShadow = true;
     cover.add(m);
-    cover.t = 0;
     hand[0].set(0.45, 0.86, -0.35);
     hand[1].set(0.45, 0.86, 0.35);
     cover.rest = pos.array.slice();
@@ -239,18 +238,22 @@ const Naps = (() => {
     },
     // is this one asleep without a blanket?
     cold: (c) => now?.c === c && now.st === 'sleep' && !now.warm && now.t > 3,
-    tick(dt, folk) {
+    clear() {
+      lift();
+      if (now) now.c.doze = 0;
+      now = null;
+    },
+    // The chance to tuck someone in belongs to service time, even if
+    // the room is redrawn behind a menu or a story.
+    advance(dt, folk) {
       if (!now) return;
       const { c } = now,
         b = c.b;
+      if (!folk.includes(c) || !b.sit) return this.clear();
       now.t += dt;
-      if (!folk.includes(c) || !b.sit) return lift(), (c.doze = 0), (now = null);
       if (now.st === 'sleep') {
         if (now.t > 3.6 && G.z && (!now.warm || now.warm < 0.9 || now.warm > 3.1)) G.z(b);
-        if (now.warm) {
-          now.warm += dt;
-          if (!cover && now.warm > 0.08) lay(b);
-        }
+        if (now.warm) now.warm += dt;
         if (b.act !== 'doze') gesture(b, 'doze', 99), (b.actT = 5);
         if (now.warm > WARM || (!now.warm && now.t > ALONE)) {
           now.st = 'wake';
@@ -258,15 +261,15 @@ const Naps = (() => {
           gesture(b, 'wakeup', WAKE);
           G.woke(c, !!now.warm);
         }
-      } else if (now.t > WAKE) {
-        c.doze = 0;
-        now = null;
-        lift();
-        return;
-      }
+      } else if (now.t > WAKE) this.clear();
+    },
+    // Sample the blanket only after the cook and guest are posed.
+    tick() {
+      if (!now) return;
+      const b = now.c.b;
+      if (!cover && now.st === 'sleep' && now.warm > 0.08) lay(b);
       if (cover) {
-        cover.t += dt;
-        if (cover.rest) unfold(b, cover.t);
+        if (cover.rest) unfold(b, now.warm - 0.08);
         const w = now.st === 'wake' ? smooth(0.27, 0.97, now.t) : 0,
           breath = sin(b.actT * 1.5) * 0.009;
         cover.position.set(0, breath - w * 0.24, -0.16 * w);
