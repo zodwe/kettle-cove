@@ -251,7 +251,7 @@ const STOPS = [
   { id: 'work', name: 'Workshop', note: 'Furniture', at: [-13.6, 5.2, 3.5], page: 'cafe' },
   { id: 'tailor', name: 'Tailor', note: 'Hats and outfits', at: [-16.4, -4.2, 3.4], page: 'wear' },
   { id: 'cot1', name: 'Pet shop', note: 'Food, toys and pets', at: [-19.9, -18.9, 3.3], page: 'petshop' },
-  { id: 'cot2', name: 'Paint shop', note: 'Decor', at: [-26, -11.5, 3.4], page: 'decor' },
+  { id: 'cot2', name: 'Décor shop', note: 'Walls, floors and furniture', at: [-26, -11.5, 3.4], page: 'decor' },
   { id: 'gift', name: 'Gift shop', note: 'Presents for friends', at: [16.5, 10.6, 2.6], page: 'gifts' },
   { id: 'salon', name: 'Salon', note: 'Hair', at: [19.7, 3.0, 3.3], page: 'salon' },
   { id: 'bank', name: 'Bank', note: 'Save and earn interest', at: [33.9, 2.5, 3.1], page: 'bank' },
@@ -276,7 +276,7 @@ const MOVES = {
   finlo: { house: 'bait', stands: 1, line: 'My dad’s old fishing hut! I’m home!', done: 'Moved in!' },
   nutmeg: { house: 'cot1', lv: 3, soon: 1, // the first pet comes in your first week
     line: 'There’s room for everybody here. Even the tortoise.', done: 'The pet shop is open!' },
-  swatch: { house: 'cot2', lv: 3, line: 'I can’t wait to paint this place!', done: 'The paint shop is open!' },
+  swatch: { house: 'cot2', lv: 3, line: 'I can’t wait to paint this place!', done: 'The décor shop is open!' },
   truffle: { house: 'gift', lv: 6, small: 1, line: 'It looks like a present! I have to live here!', done: 'The gift shop is open!' },
   mabel: { house: 'tailor', lv: 5, line: 'I’ll sew right by that window!', done: 'The tailor is open!' },
   curtis: { house: 'salon', lv: 8, small: 1, line: 'A salon by the sea! The wind will bring me customers!', done: 'The salon is open!' },

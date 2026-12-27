@@ -283,7 +283,9 @@ const Photo = (() => {
     E.sound('snap');
     const a = E.ask(),
       won = a && a.ok(v) ? E.paid(a) : 0;
-    show(fresh, won ? `<p class="won"><i data-i="folk:iris:56"></i><span>Iris loves it!</span><b>${won}</b></p>` : kept ? '' : '<p class="won"><span>There’s no room on this device to keep it.</span></p>');
+    const reply = won ? `<div class="won"><i data-i="folk:iris:46"></i><span>Iris loves it!<small>New photo request tomorrow</small></span><b><i data-i="${won.pic}:30"></i>${won.what}</b></div>` : '';
+    const full = kept ? '' : '<p class="noRoom">Album full. Save a copy to keep this photo.</p>';
+    show(fresh, reply + full);
     open = null;
     paint();
     if (won) later(() => E.sound('star'), 250);

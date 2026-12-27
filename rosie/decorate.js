@@ -389,7 +389,7 @@ const Decorate = (() => {
     const q = Fittings.places(R.parts, R, { id }).sort((a, b) => Math.abs(a.at[0] - pan) - Math.abs(b.at[0] - pan) || b.at[1] - a.at[1])[0];
     if (!q) {
       Sound.play('no');
-      G.toast(plan ? 'Every spot is taken. Clear a table or add a shelf.' : R.parts.some((p) => p.id && Fittings.isShelf(p.id)) ? 'Your shelves are full! Put up another one' : G.mine().some((d) => d.board) ? 'Put up your wall shelf first, then this fits on it' : 'It needs a wall shelf. The paint shop sells them', 'decor:' + id);
+      G.toast(plan ? 'Every spot is taken. Clear a table or add a shelf.' : R.parts.some((p) => p.id && Fittings.isShelf(p.id)) ? 'Your shelves are full! Put up another one' : G.mine().some((d) => d.board) ? 'Put up your wall shelf first, then this fits on it' : 'Add a wall shelf first. Look in the décor shop.', 'decor:' + id);
       return keep();
     }
     sel = add(id, { s: q.s, i: q.i });
