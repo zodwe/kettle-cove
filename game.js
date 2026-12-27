@@ -2248,8 +2248,8 @@
     const b = Town.host;
     if (!b || !Shops.here(Town.you.x)) return;
     Greet.play(b, 'ha', 'cheer', 1.4);
-    if (last === 'table2') readLine(b, 'That’s my only table for now. I’d better build another.');
-    else say(b, rnd(SHOPTALK[Shops.theme.who].sold));
+    // The first table goes straight to placement. Leave its handles clear.
+    if (last !== 'table2') say(b, rnd(SHOPTALK[Shops.theme.who].sold));
   }
   // walk up to a stand and look at what is on it
   function toStand(id) {
@@ -2738,13 +2738,13 @@ let n = 0;
     const L = specialsNow();
     if (!L.some(d => S.batch[d.id] || have(d.takes) >= d.n)) return '';
     if (S.total + 1 >= SPECIAL_DAY) S.saw.specials = 1;
-    return `<h3 class="sec">Seasonal specials · optional</h3><div class="extra">${L.map((d) => {
+    return `<details class="specialChoice"><summary>${S.special ? 'Change or remove special' : 'Add a seasonal special'}<small>Optional</small></summary><div class="extra">${L.map((d) => {
       const left = S.batch[d.id] || 0,
         got = have(d.takes),
         ok = left > 0 || got >= d.n,
         pic = `<i data-i="icon:${itemPic(d.takes, S.season)}:24"></i>`;
       return `<button data-sp="${d.id}" aria-pressed="${d.id === S.special}" ${ok ? '' : 'disabled'} aria-label="${d.name}"><i data-i="food:${d.id}:58"></i><span><b>${d.name}</b><small>${left ? `${left} ${left > 1 ? 'plates' : 'plate'} left` : `${pic}${d.n} ${d.n > 1 ? 'make' : 'makes'} ${d.plates} plates`}</small></span><em>${ok ? `<i data-i="icon:coin:20"></i>${num(Math.round(price(d.id)))}` : `${pic}${got}/${d.n}`}</em></button>`;
-    }).join('')}</div>`;
+    }).join('')}</div></details>`;
   }
   // what the chosen special takes comes out of the bag when the door opens
   function cookSpecial() {
@@ -2764,13 +2764,14 @@ let n = 0;
     !GuestBook.current(S).pieces.length && S.finlo !== 1 && S.finlo !== 2 && S.dawn?.openXp == null;
   function morningCard() {
     if (!SP[S.special] || (!plated() && !specialsNow().some(d => d.id === S.special && have(d.takes) >= d.n))) S.special = null;
-    card(`<div class="top"><i data-i="icon:w-${weather()}:52"></i><div><h2>Today’s menu</h2><small class="offerNote">${SP[S.special] ? esc(D[S.special].name) + ' · +40% · Tap again to remove' : onMenu().map(d => esc(d.name)).join(' · ')}</small>${S.dayIn === DAYS_PER_SEASON - 1 ? `<small>${SEASONS[S.season].fest} tonight!</small>` : ''}</div></div>
+    card(`<div class="top"><i data-i="icon:w-${weather()}:52"></i><div><h2>Today’s menu</h2><small class="offerNote">${SP[S.special] ? esc(D[S.special].name) + ' · +40%' : onMenu().map(d => esc(d.name)).join(' · ')}</small>${S.dayIn === DAYS_PER_SEASON - 1 ? `<small>${SEASONS[S.season].fest} tonight!</small>` : ''}</div></div>
   ${S.finlo === 1 ? '<p class="resumeLine">Open the cafe to serve Finlo. After his meal, meet him at the quay.</p>' : ''}
   ${seasonal()}
   ${firstPlant() ? '<button class="plantLesson" data-plant><i data-i="decor:fern:48"></i><span><b>Place a free fern</b><small>Learn to decorate your café</small></span></button>' : ''}
   ${S.dawn?.openXp != null ? `<p class="resumeLine">Today so far · ${Math.max(0, S.served - S.dawn.served)} served · ${num(S.till)} coins</p>` : ''}
-  ${S.total ? `<div class="desk">${[['menu', 'Recipes', 'icon:book'], ['staff', 'Staff', 'staff:pip']].map(([k, n, i]) => (k === 'staff' && !staffUp() ? '' : `<button data-page="${k}"${navDot[k] ? ' class="dot"' : ''}><i data-i="${i}:34"></i>${n}</button>`)).join('')}<button id="decorate"><i data-i="icon:sofa:34"></i>Decorate</button></div>` : ''}
+  ${S.total ? `<div class="desk">${[['menu', 'Recipes', 'icon:book'], ['staff', firstHire() && !S.saw.hiring && !firstPlant() && S.dawn?.openXp == null && S.finlo !== 1 && S.finlo !== 2 && !mover() ? 'Meet Pip' : 'Staff', 'staff:pip']].map(([k, n, i]) => (k === 'staff' && !staffUp() ? '' : `<button data-page="${k}"${navDot[k] && S.total >= 2 && S.finlo !== 1 && !firstPlant() && !mover() ? ' class="dot"' : ''}><i data-i="${i}:34"></i>${n}</button>`)).join('')}<button id="decorate"><i data-i="icon:sofa:34"></i>Decorate</button></div>` : ''}
   <div class="two"><button class="side" id="stroll" aria-label="Not yet"><i data-i="icon:close:34"></i></button><button class="go" id="open">${S.dawn?.openXp != null ? 'Resume' : 'Open'}</button></div>`);
+    nav();
     $('card').onclick = (e) => {
       if (e.target.closest('[data-plant]') && firstPlant()) {
         S.saw.firstPlant = S.things.fern = 1;
@@ -2901,7 +2902,7 @@ let n = 0;
         },
         then,
       });
-      if (phase === 'decor') decorTip('Drag it to where you’d like it!', 'icon:u-table2');
+      if (phase === 'decor') decorTip('Drag to move, or tap Done.', 'icon:u-table2');
     });
   }
   // the same for something for the counter: it stands in the best free place, and you may move it along or paint it
@@ -3849,7 +3850,9 @@ let n = 0;
         // Give hand-played dishes a wider tap window. No extra wait
         // after turning, and no change to the crew's cooking rhythm.
         const extra = Look.easy && !p.chef && (was === 'cue' || was === 'gold' || was === 'brown');
-        p.t += extra ? dt * 0.45 : dt;
+        // Time to read the very first prompt. A tap ends the slowdown immediately.
+        const learning = !S.total && !S.served && !p.chef && was === 'cue';
+        p.t += dt * (learning ? 0.2 : extra ? 0.45 : 1);
         if (p.flip !== undefined) p.flip += dt;
         const now = panState(p);
         if (now === was || p.chef) continue;
@@ -4373,7 +4376,7 @@ let n = 0;
         S.dawn.shone = 1;
         S.dawn.cleanBonus = n;
         earn(n);
-        toast(`Sparkling clean! +${num(n)}`, 'icon:star');
+        // The bonus is itemised in Stars and earnings. Keep the stars unobstructed.
       }
     }
     Curtain.time(t);
@@ -4729,9 +4732,9 @@ let n = 0;
     if (S.best > 0) row('Previous best', amount(S.best));
     if (due) row('Wages at bedtime', amount(due));
     return `<details class="bill"><summary>Stars and earnings</summary><p>Serve at least one guest. Earn a star for each goal.</p>
-      <ul><li>Keep guests at least 70% happy on average.</li><li>Get “Just right” on half the dishes or more.</li><li>Leave the tables and floor clean.</li></ul>${rows.join('')}</details>`;
+      <ul><li>Keep guests at least 70% happy on average.</li><li>Get “Just right” on half the dishes or more.</li><li>Leave the tables and floor clean.</li></ul>${rows.join('')}${tipLine()}</details>`;
   }
-  function shutCard(won) {
+  function shutCard() {
     const D1 = S.dawn,
       fed = D1.n - (D1.lost || 0),
       won3 = run.marks || marks(),
@@ -4749,15 +4752,11 @@ let n = 0;
     card(`<div class="rate" aria-label="${good} of 3 stars">${['Happy guests', 'Good cooking', 'Clean cafe'].map((t, i) => `<div class="${won3[i] ? 'on' : ''}"><span class="${won3[i] ? 'on' : ''}" style="--i:${i}"><i data-i="icon:star:62"></i></span><b>${t}</b>${i === 1 && fed ? `<small>Just right: ${D1.just} of ${fed}</small>` : ''}</div>`).join('')}</div><p class="justs">${next}</p>
   <div class="stats"><div><i data-i="icon:coin:34"></i><b data-n="${run.coins}">${num(run.coins)}</b></div><div><i data-i="icon:tray:34"></i><b data-n="${run.served}">${run.served}</b></div><div><i data-i="icon:heart:34"></i><b data-n="${run.hearts}">${run.hearts}</b></div></div>
   <p class="resumeLine">At bedtime · +${exact(payday(D1.crew).net)} Cove Coins after wages</p>
-  ${dayDetails(D1, fed)}${run.chats?.length ? '<details class="chats"><summary>Overheard in the cafe</summary>' + run.chats.map(conversation).join('') + '</details>' : ''}${tipLine()}${D1.decorTips ? '<p class="decorTips">' + D1.admirers + (D1.admirers === 1 ? ' guest loved' : ' guests loved') + ' your décor · ' + num(D1.decorTips) + ' extra in tips</p>' : ''}<div class="lvl ${up ? 'up' : ''}"><b>${coveLevel()}</b>${`<div class="bar big"><i style="--from:${from * 100}%;width:${levelPart() * 100}%"></i></div>`}</div>
+  ${dayDetails(D1, fed)}${run.chats?.length ? '<details class="chats"><summary>Overheard in the cafe</summary>' + run.chats.map(conversation).join('') + '</details>' : ''}${D1.decorTips ? '<p class="decorTips">' + D1.admirers + (D1.admirers === 1 ? ' guest loved' : ' guests loved') + ' your décor · ' + num(D1.decorTips) + ' extra in tips</p>' : ''}<div class="lvl ${up ? 'up' : ''}"><b>${coveLevel()}</b>${`<div class="bar big"><i style="--from:${from * 100}%;width:${levelPart() * 100}%"></i></div>`}</div>
   ${canReopen() ? '<p class="resumeLine">You can reopen today. Your totals carry over.</p>' : ''}
-  ${winCard(won)}${S.boxes + S.gold ? boxBtn('id="box"') : ''}
   <button class="go" id="next">${canReopen() ? 'Back to town' : 'Done'}</button>`);
-    if (won) $('card').scrollTop = 1e4; // the next parcel lies under what the last one held: both are in sight
-    $('card').classList.toggle('still', !!won);
-    if (!won && !calm) countUp($('card').querySelectorAll('[data-n]'));
+    if (!calm) countUp($('card').querySelectorAll('[data-n]'));
     $('card').onclick = (e) => {
-      if (e.target.closest('#box')) return shutCard(parcel());
       if (e.target.closest('#next')) stroll(), Joys.play(Town.you, 'close'); // now that the card is out of the way
     };
   }
@@ -5151,7 +5150,7 @@ let n = 0;
     first = (st) => folk.find((c) => st.includes(c.st)),
     bagged = () => Object.values(S.bag).reduce((a, b) => a + b, 0),
     bought = () => Object.keys(S.dish).length > 2 || Object.keys(S.own).length > 2 || Object.keys(S.staff).length > 0 || S.tool.basket + S.tool.axe + S.tool.rod > 2 || Object.keys(S.pets).length > 0,
-    bub = (c) => c && around(c.b, c.b.R.tall + 1.1);
+    bub = (c) => c && tags.get('c' + c.id);
   // the big moment of each thing on the counter, in the words of the hand
   const TURN = { kettle: 'Pour it!', jar: 'Pop the lid!', toaster: 'Pop it up!', stove: 'Time to flip!', oven: 'Open the oven!', blender: 'Pour it!', icer: 'Catch it!', coffee: 'Paint the foam!' },
     cueing = () => pans.find((p) => p && panState(p) === 'cue'),
@@ -5159,16 +5158,16 @@ let n = 0;
   Guide.init(
     [
       { id: 'walk', text: 'Tap to walk', when: () => free() && !S.total && phase === 'morning', at: () => { const p = around({ x: -2.5, y: World.y(-2.5, 6.4), z: 6.4 }, 0); return p && p[0] > 60 && p[1] < innerHeight - 60 ? p : null; } /* bare lane beside the fountain, once the camera is there */, done: () => phase === 'morning' && Town.you?.far > 1.6 },
-      { id: 'pick', text: 'Tap to pick up', when: () => free() && !S.total && phase === 'morning' && lie(), at: () => around(lie(), 0.2), secs: 25, done: () => bagged() > 2 },
-      { id: 'open', text: 'Open your cafe', when: () => free() && !S.total && phase === 'morning' && S.hints.pick, at: () => $('main'), done: () => phase === 'open' },
+      { id: 'pick', text: 'Tap to pick up', when: () => free() && !S.total && phase === 'morning' && lie(), at: () => around(lie(), 0.2), secs: 12, done: () => bagged() > 0 },
+      { id: 'open', text: 'Open your cafe', when: () => free() && !S.total && phase === 'morning' && (S.hints.pick || (S.hints.walk && !lie())), at: () => $('main'), done: () => phase === 'open' },
       { id: 'cook', text: 'Tap to cook', when: () => phase === 'open' && first(['order']) && !jobs.length && !pans.some(Boolean), at: () => bub(first(['order'])), done: () => S.served > 0 },
       { id: 'flip', low: 1, text: () => (cueing() ? TURN[kitOf(cueing().dish)] : 'Wait...'), mode: () => (cueing() ? 'tap' : 'wait'), when: () => phase === 'open' && pans.some((p) => p && !p.turned && p.t < p.len), at: () => dial(pans.indexOf(cueing() || pans.find((p) => p && !p.turned && p.t < p.len))), done: () => S.served > 0 || pans.some((p) => p?.turned) },
       { id: 'gold', low: 1, text: () => (!cooked() ? 'Wait for gold' : panState(cooked()) === 'gold' ? 'It’s ready!' : 'Take it off!'), mode: () => (cooked() ? 'tap' : 'wait'), when: () => phase === 'open' && pans.some(Boolean) && !held.length, at: () => dial(pans.indexOf(cooked() || pans.find(Boolean))), done: () => S.served > 0 || held.length > 0 },
       { id: 'carry', text: 'Carry it over', when: () => phase === 'open' && held.length && first(['cook', 'order']), at: () => bub(folk.find((c) => fits(c))), done: () => S.served > 0 },
-      { id: 'bin', text: 'The bin is full!', when: () => phase === 'open' && binFull() && !Town.has('clean') && !bagBy, at: () => World.project(Room.BIN()[0], 1, Room.BIN()[1]), done: () => S.scrubbed > BIN_FULL && S.bin < 2 },
-      { id: 'scrub', text: 'Tap once to clean', when: () => phase === 'open' && soil.length && !Town.has('clean'), at: () => { const d = soil.find((q) => q.px !== undefined) || soil[0]; return World.project(d.x, d.tb === undefined ? 0.1 : 0.9, d.z); }, done: () => S.scrubbed > 0 },
+      { id: 'bin', text: 'The bin is full!', when: () => phase === 'open' && binFull() && !Town.has('clean') && !bagBy, at: () => tags.get('bin'), done: () => S.scrubbed > BIN_FULL && S.bin < 2 },
+      { id: 'scrub', text: 'Tap once to clean', when: () => phase === 'open' && soil.length && !Town.has('clean'), at: () => tags.get('d' + soil.find(q => q.px !== undefined)?.id), done: () => S.scrubbed > 0 },
       { id: 'read', text: 'Quiet? Read your recipe', secs: 8, when: () => phase === 'open' && S.total > 0 && Study.readable(S.study) && !run.shut && !jobs.length && !held.length && !soil.length && !pans.some(Boolean) && !first(['order', 'cook', 'talk']), at: () => World.project(Room.OX + Study.AT[0], Study.AT[1] + 0.9, Study.AT[2]), done: () => S.study?.read > 0 },
-      { id: 'chat', text: 'Say hi!', secs: 8, when: () => phase === 'open' && S.hints.gold && !first(['order', 'cook', 'talk']) && first(['eat'])?.t < Service.STAY - 1.5, at: () => around(first(['eat']).b, 1.1), done: () => S.hints.chat },
+      { id: 'chat', text: 'Say hi!', secs: 8, when: () => phase === 'open' && S.total >= 2 && S.hints.gold && !first(['order', 'cook', 'talk']) && first(['eat'])?.t < Service.STAY - 1.5, at: () => around(first(['eat']).b, 1.1), done: () => S.hints.chat },
       { id: 'out', text: 'Somebody’s outside!', when: () => free() && S.total > 0 && mover() === 'burl' && Nest.here(Town.you.x), at: () => (near?.word === 'Go out' ? $('act') : World.project(Nest.OX, 0.3, Nest.D - 0.2)), done: () => !!S.here.burl },
       { id: 'finloDoor', text: 'Open for Finlo', when: () => S.here.finlo && S.finlo === 1 && free() && phase === 'morning' && !reader.open, at: () => $('main'), done: () => S.finlo > 1 || (S.finlo === 1 && phase === 'open'), secs: 20 },
       { id: 'finloMeal', text: 'Cook for Finlo', when: () => S.finlo === 1 && phase === 'open' && !held.length && !jobs.length && folk.some(c => c.who === 'finlo' && c.st === 'order'), at: () => bub(folk.find(c => c.who === 'finlo' && c.st === 'order')), done: () => S.finlo > 1, secs: 12 },
@@ -5178,10 +5177,10 @@ let n = 0;
       { id: 'table', text: 'Your second table', when: () => sheetOn && !quote && $('sheet').querySelector('[data-up=table2]:not(.no)'), at: () => $('sheet').querySelector('[data-up=table2]'), done: () => !!S.own.table2 },
       { id: 'again', text: 'Open your cafe', when: () => free() && S.total === 1 && phase === 'morning' && S.own.table2, at: () => $('main'), done: () => phase === 'open' && S.total > 0 },
       { id: 'bed', text: 'Time for bed', when: () => free() && phase === 'evening' && !S.total, at: () => $('main'), done: () => !!Night.on || S.total > 0 },
-      { id: 'buy', text: () => (sheetOn ? '' : 'Something new!'), when: () => !quote && (free() || sheetOn) && phase !== 'open' && S.total > 0 && S.own.table2 && goalNow().done && (sheetOn || !$('toast').classList.contains('on')) && (!sheetOn || $('sheet').querySelector('main .buy:not(.no)')), at: () => (sheetOn ? $('sheet').querySelector('main .buy:not(.no)') : $('goal')), done: bought },
-      { id: 'meet', text: 'Say hello', secs: 14, when: () => free() && S.total > 0 && pal(), at: () => around(pal(), 1.2), done: () => S.chatted.length > 0 },
-      { id: 'tree', text: 'Tap to shake', secs: 8, when: () => free() && near?.word === 'Shake', at: () => $('act') },
-      { id: 'log', text: 'Tap to chop', secs: 8, when: () => free() && near?.word === 'Chop', at: () => $('act') },
+      { id: 'buy', text: () => (sheetOn ? '' : 'Something new!'), when: () => !quote && (free() || sheetOn) && phase !== 'open' && S.total >= 2 && S.own.table2 && goalNow().done && (sheetOn || !$('toast').classList.contains('on')) && (!sheetOn || $('sheet').querySelector('main .buy:not(.no)')), at: () => (sheetOn ? $('sheet').querySelector('main .buy:not(.no)') : $('goal')), done: bought },
+      { id: 'meet', text: 'Say hello', secs: 14, when: () => free() && S.total >= 2 && pal(), at: () => around(pal(), 1.2), done: () => S.chatted.length > 0 },
+      { id: 'tree', text: 'Tap to shake', secs: 8, when: () => free() && S.total >= 2 && near?.word === 'Shake', at: () => $('act') },
+      { id: 'log', text: 'Tap to chop', secs: 8, when: () => free() && S.total >= 1 && near?.word === 'Chop', at: () => $('act') },
     ],
     $('guide'),
     // under a card, a talk or somebody's words there is nothing to point at; over a page only what is on that page
@@ -5314,7 +5313,7 @@ let n = 0;
     // five lights to the next happy rush
     const e = $('flow'),
       n = flow ? ((flow - 1) % 5) + 1 : 0;
-    e.hidden = flow < 2;
+    e.hidden = !S.total || flow < 2;
     e.setAttribute('aria-label', `${flow} just right in a row`);
     e.innerHTML = `<i data-i="icon:flame:28"></i>${[1, 2, 3, 4, 5].map((i) => `<b class="${i <= n ? 'on' : ''}${i === n ? ' new' : ''}"></b>`).join('')}`;
     icons(e);
@@ -5443,11 +5442,6 @@ let n = 0;
     onNow = (word) => `<span class="lock on">${word}</span>`,
     winCard = (w) => (w ? `<div class="win">${w.why ? `<u><i data-i="${w.why[0]}:24"></i>${esc(w.why[1])}</u>` : ''}<i data-i="${w.i}"></i><b>${esc(w.t)}</b><small>${esc(w.s)}</small>${w.from ? `<em class="from"><i data-i="folk:${w.from}:34"></i>From ${REG[w.from].name}</em>` : ''}</div>` : '');
   // the parcel to open next: how many there are, and what this one is for
-  function boxBtn(is) {
-    const w = whyNext(),
-      n = S.boxes + S.gold;
-    return `<button class="box" ${is}><span><i data-i="icon:parcel:52:${S.gold ? 'gold' : ''}"></i>${n > 1 ? `<b>${n}</b>` : ''}</span><span><strong>Tap to open</strong>${w ? `<small>${esc(w[1])}</small>` : ''}</span></button>`;
-  }
   // what all of them are for, the same ones on one line
   function whyList() {
     const N = {};
@@ -5913,10 +5907,18 @@ let n = 0;
   }
   const STAFF_HELP = {
     run: 'Finish a dish and leave it on the counter. Your server takes it to the right table. You can carry another plate.',
-    cook: 'Your cook chooses for undecided guests and starts orders. Watch the counter and deliver the food yourself or let a server take it.',
+    cook: 'Your cook starts orders as they come in. Watch the counter and deliver the food yourself or let a server take it.',
     clean: 'Leave a used table for your cleaner. They clear it for the next guest and empty the bin. You can help when it gets busy.',
     keep: 'Keep them on shift to earn more while you’re away. A full day’s wage applies if they’re working at bedtime.',
   };
+  const firstHire = () => !Object.keys(S.staff).length && open(STF.pip);
+  function hiringGuide() {
+    const pay = exact(wageOf(STF.pip));
+    return `<details class="staffGuide hiring" ${S.saw.hiring ? '' : 'open'}><summary>Your first helper</summary>
+      <p>Pip serves while you cook. Tap <b>Hire free</b> to start his shift.</p>
+      <p>A full day costs <b>${pay} Cove Coins</b>. Short shifts cost less. Pay comes from the till at bedtime.</p>
+      <button class="mineLink" style="min-height:44px;margin-bottom:8px" data-show-pip>Show Pip ↓</button></details>`;
+  }
   function staffGuide(first) {
     const roles = Object.keys(STAFF_HELP).filter(k => STAFF.some(s => s.role === k && S.staff[s.id]));
     if (!roles.length) return '';
@@ -6040,7 +6042,7 @@ let n = 0;
     },
     staff: (arg) => [
       'Staff',
-      `${staffUp() ? staffGuide(arg?.role) + shiftLine() + `<p class="none">Hire free · Wages come from the till at bedtime.<br>${Object.keys(S.staff).length ? `Wages so far · <b>${exact(payday(S.dawn.crew).wages)} Cove Coins</b><br>Shorter café shifts cost less. Your savings are safe.` : 'Choose a helper to start their shift.'}</p>` : '<p class="none">Hire for free at level 5. Pay comes out at bedtime.</p>'}<div class="tiles">${staffCards()
+      `${firstHire() ? hiringGuide() : staffUp() ? staffGuide(arg?.role) + shiftLine() + `<p class="none">Hire free · Wages come from the till at bedtime.<br>${Object.keys(S.staff).length ? `Wages so far · <b>${exact(payday(S.dawn.crew).wages)} Cove Coins</b><br>Shorter café shifts cost less. Your savings are safe.` : 'Choose a helper to start their shift.'}</p>` : '<p class="none">Hire for free at level 5. Pay comes out at bedtime.</p>'}<div class="tiles">${staffCards()
         .map((s) => {
           const k = S.staff[s.id],
             on = !!k && working(s.id);
@@ -6153,6 +6155,10 @@ let n = 0;
     // Keep the selected pet's wardrobe open after changing an outfit.
     if (id === 'petshop' && arg == null && old != null && e.querySelector('[data-wardrobe]')) arg = 'dress';
     const [t, h] = PAGES[id](arg);
+    if (id === 'staff' && firstHire() && !S.saw.hiring) {
+      S.saw.hiring = 1;
+      save();
+    }
     if (!trying()) tryNone();
     const bag = inBagNow();
     if (e.hidden || !e.firstChild || e.dataset.n != bag.length) {
@@ -6361,6 +6367,13 @@ let n = 0;
       return closeSheet();
     }
     let b = e.target.closest('button');
+    if (b?.hasAttribute('data-show-pip')) {
+      const hire = $('sheet').querySelector('[data-hire="pip"]');
+      b.closest('details').open = false;
+      hire?.scrollIntoView({ block: 'end' });
+      hire?.focus({ preventScroll: true });
+      return Sound.play('tap');
+    }
     // A picture can open a preview, never spend coins on its own.
     if (!b && !quote) b = e.target.closest('.tile')?.querySelector('[data-up],[data-seat],[data-build]');
     if (!b) return;
@@ -10222,7 +10235,7 @@ let n = 0;
     } else {
       if (!S.total) return openCafe(); // nothing to choose on the first day
       if (caller()) return; // whoever goes straight to work every day meets the newcomers too, and reads the post
-      const go = () => (morningCard(), nav());
+      const go = morningCard;
       inside(Town.you.x) ? veil(go) : go();
     }
   };

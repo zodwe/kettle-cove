@@ -5479,6 +5479,10 @@ body:has(#night:not([hidden])) #toast {
 }
 
 /* ---------- seasonal specials ---------- */
+#card .specialChoice summary { cursor:pointer; padding:14px 10px; border-radius:16px; color:#225b50; background:#e4f2e6; text-align:left; font-size:16px; }
+#card .specialChoice summary small { float:right; font-size:13px; line-height:20px; }
+#card .specialChoice[open] summary { margin-bottom:6px; }
+@media (max-width:360px) { #card .specialChoice summary small { display:none; } }
 .extra {
   display: grid;
   gap: 6px;
