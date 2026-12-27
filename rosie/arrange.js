@@ -22,6 +22,7 @@ const Arrange = (() => {
     down: 'M12 3v18m-7-7 7 7 7-7',
     find: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
     more: 'M12 4v16M4 12h16',
+    options: 'M4 12h1M11.5 12h1M19 12h1',
     check: 'M4 12l5 5L20 6',
   };
   const icon = (key) => '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="' + paths[key] + '"/></svg>';
@@ -276,7 +277,7 @@ const Arrange = (() => {
     $('tray').before(pane);
     const note = pane.querySelector('.editNote'), drawer = pane.querySelector('.pieceList'),
       search = drawer.querySelector('input'), top = pane.querySelector('.editTop'), inner = drawer.querySelector('div');
-    let limit = 12, backAt = 0;
+    let limit = 12, backAt = 0, lesson = G.guidedPiece;
     function heading(title) {
       drawer.classList.toggle('detail', !!title);
       drawer.querySelector('strong').textContent = title;
@@ -374,7 +375,11 @@ const Arrange = (() => {
         return;
       }
       if (!k) return;
-      if (k === 'find') browse('shop');
+      if (k === 'tools') {
+        lesson = '';
+        lastActions = '';
+        toolRow(p);
+      } else if (k === 'find') browse('shop');
       else if (k === 'book') browse(k);
       else if (k === 'close') close();
       else if (k === 'town') { close(); if (focus()) G.more(); }
@@ -436,7 +441,18 @@ const Arrange = (() => {
       e.classList.toggle('folded', collapsed && !p);
       const fold = e.querySelector('[data-plan=fold]');
       fold.innerHTML = icon(collapsed ? 'up' : 'down') + '<span>' + (collapsed ? 'Box' : 'Hide') + '</span>';
+      // A new table or the free fern starts with just the actions needed
+      // to place it. The rest of the same editor is a single tap away.
+      const quick = !!p && lesson === keyOf(p);
+      pane.classList.toggle('quick', quick);
+      e.classList.toggle('quick', quick);
       if (!p) return;
+      if (quick) {
+        const older = index > 0 ? button('undo', 'Undo') : '';
+        tools.innerHTML = '<section>' + button('turn', 'Turn') + older +
+          button('tools', 'More', 'options', true, 'More layout tools') + '</section>';
+        return;
+      }
       const small = Fittings.on(p), wall = Room.onWall(p), [,,w,d] = Room.foot(p),
         info = small ? Fittings.tableTop(p) ? 'Table ' + (+p.s.slice(1) + 1) : 'Shelf' : wall ? 'Wall · ' + fmt(2 * w) : fmt(w * 2) + ' × ' + fmt(d * 2),
         buttons = [];
@@ -496,7 +512,7 @@ const Arrange = (() => {
     }
     function destroy() {
       $('tray').removeEventListener('click', action);
-      $('tray').classList.remove('picking', 'planning', 'folded');
+      $('tray').classList.remove('picking', 'planning', 'folded', 'quick');
       pane.remove();
       for (const o of draw) {
         o.removeFromParent();
