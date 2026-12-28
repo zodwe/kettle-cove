@@ -39,7 +39,7 @@ const FRIENDS = (() => {
       fav: 'pie',
       bond: { way: 'bring', item: 'fruit', n: 3, loves: ['windup', 'cmilk', 'ghostbook'], likes: ['fun', 'sweet'], nope: ['liquorice'], tip: 'Bring fruit for the animals' },
       ch: [
-        { act: 'look', pic: 'cosybed', say: 'I make this tiny bed every night. Nobody sleeps in it.', memo: 'In Nutmeg’s shop there is one tiny bed that is always empty.' },
+        { act: 'look', pic: 'cosybed', say: 'I make this tiny bed every night. Nobody sleeps in it.', memo: 'There’s a little bed in Nutmeg’s shop that’s always empty.' },
         { act: 'shake', pic: 'mouse', say: 'It’s for Nibs, my first pet. He went off exploring!', memo: 'Nibs the dormouse packed a crumb one day and went to see the world.' },
         { act: 'look', pic: 'biscuit', say: 'Something nibbled the biscuit I leave on the step!', memo: 'Every night Nutmeg leaves a biscuit out. Now it has small bites in it.' },
         { act: 'cheer', pic: 'mice', say: 'Nibs is home! And he’s brought eleven children!', memo: 'Nibs came home with a big family. The tiny bed is very full.' },
@@ -71,7 +71,7 @@ const FRIENDS = (() => {
       fav: 'cocoa',
       bond: { way: 'letter', loves: ['bouquet', 'necklace', 'flowercrown'], likes: ['sweet', 'cosy', 'made'], nope: ['cmilk'], tip: 'Take a surprise to somebody' },
       ch: [
-        { act: 'look', pic: 'oneparcel', say: 'I wrap one extra present every night. Don’t ask why!', memo: 'Truffle wraps one extra present every night, and won’t say who it is for.' },
+        { act: 'look', pic: 'oneparcel', say: 'I wrap one extra present every night. Don’t ask why!', memo: 'Truffle wraps an extra gift every night. Who’s it for?' },
         { act: 'shake', pic: 'parcelpile', say: 'Ninety under my bed now. I climb in from the windowsill!', memo: 'There are ninety small presents under Truffle’s bed, and none has a name on it.' },
         { act: 'look', pic: 'namelist', say: 'I made a list of people who get left out.', memo: 'Truffle wants everyone on that list to have something to unwrap.' },
         { act: 'cheer', pic: 'doorstep', say: 'I left one on every doorstep. Did you hear them shout?', memo: 'One foggy morning there was a present on every doorstep in the cove.' },
@@ -108,7 +108,7 @@ const FRIENDS = (() => {
         { act: 'look', pic: 'chest', say: 'There’s a box in my safe with no name on it.', memo: 'There is a box in the bank’s safe that nobody has ever asked for.' },
         { act: 'shake', pic: 'humbox', say: 'I gave it a careful shake. It hummed at me!', memo: 'The box doesn’t rattle like money does. It hums.' },
         { act: 'look', pic: 'umbrella', say: 'The label says: “For a rainy day.” How sensible!', memo: 'On the lid it says: “For a rainy day.” Penny has been watching the sky.' },
-        { act: 'cheer', pic: 'musicbox', say: 'It rained, so I opened it. And I danced!', memo: 'It was a music box. Penny danced in the rain, and forgot to count the steps.' },
+        { act: 'cheer', pic: 'musicbox', say: 'It rained, so I opened it. And I danced!', memo: 'It was a music box. Penny danced in the rain and lost count.' },
       ],
       talk: {
         you: 'Good day, {you}. You look like a million coins!',

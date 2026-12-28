@@ -78,7 +78,7 @@ const SHOPTALK = {
   nutmeg: { hi: ['Come in. Shh, someone’s always napping in here.', 'The little ones heard you coming.', 'Looking for a new friend today?'], sold: ['Come tell me how their first night goes.', 'Good choice. Give them a cuddle from me.', 'Come back and tell me how they like it.'] },
   swatch: { hi: ['Welcome! Careful, some of the paint is still wet.', 'Tell me your favourite colour!', 'Your cafe walls could be any colour you like.'], sold: ['That will look beautiful in your cafe!', 'Ooh, bold! I like it.', 'It’ll be dry by the time you’re home.'] },
   truffle: { hi: ['Come in! Who’s the lucky one today?', 'Shake anything you like. Except the snow globes!', 'Think of a friend, then follow your nose!'], sold: ['Oh, they’re going to love that! I hope!', 'I’ve wrapped it. Now go and see their face!', 'It’s in your arms already. Don’t squash it!'] },
-  curtis: { hi: ['Darling, come in! Take a seat.', 'Oh, I have so many ideas for your hair!', 'A trim, or something daring today?'], sold: ['Look in the mirror. No, look again. There you are!', 'That’s my best work this week!', 'Go on, give it a swish!'] },
+  curtis: { hi: ['Darling, come in! Take a seat.', 'Oh, the things I could do with your hair!', 'A trim, or something daring today?'], sold: ['Look in the mirror. No, look again. There you are!', 'That’s my best work this week!', 'Go on, give it a swish!'] },
   penny: { hi: ['Good day! Your coins have been very well behaved.', 'Come in and wipe your hooves. Feet, I mean!', 'Rested coins grow best. That’s all banking is!'], sold: ['A splendid pig! It suits you.', 'I polished that one myself this morning.', 'It has your name on the bottom. Go on, look!'] },
   finlo: { hi: ['Come in! Yes, it smells of fish.', 'This used to be my dad’s fishing hut.', 'Selling fish or buying bait?'], sold: ['Thanks! Good luck out there!', 'A pleasure doing business! Do I sound like a shopkeeper?', 'Thank you! Careful, the floor is wet. So am I.'] },
 };
@@ -111,11 +111,11 @@ const CHAT = {
   quill: ['...the water is very clear today.', '...I know your footsteps by now.', '...a boat captain waved to me last night.', '...I fold a paper boat for every quiet day.', '...the fish have stopped being afraid of me.', '...somebody left me a biscuit. Was it you?', '...I practised smiling. Did you see it?'],
   finlo: ['The tide’s just right for fishing.', 'I had fish for breakfast. And for lunch.', 'I saved you a good worm!', 'I can hold my breath until the kettle boils.', 'I fell in twice today. Once was on purpose.', 'I keep a lucky pebble under my arm. Always.', 'Never whistle near the nets. The crabs join in.'],
   rory: ['Good evening! Or morning. It’s dark under here.', 'Verse nine. Our hero finally finds the soup.', 'If you hear a twang, that’s me saying hello.', 'I met a worm who hums in tune.', 'I waved to you earlier. You turned out to be a bush.', 'I sang to a carrot. It didn’t want to leave.', 'My guitar has sand in it. Now it goes shhh.'],
-  iris: ['I was that mailbox just now. Did you notice?', 'Good photos need patience, and snacks.', 'Smile! No, a real one. There it is!', 'I took a photo of your shadow. It was lovely.', 'I matched the fence so well that somebody painted me.', 'One of my eyes is watching you. Hello!', 'I once hid so well that I forgot where I was.'],
+  iris: ['I was that mailbox just now. Did you notice?', 'Good photos need patience, and snacks.', 'Smile! No, a real one. There it is!', 'I took a photo of your shadow. It held still.', 'I matched the fence so well that somebody painted me.', 'One of my eyes is watching you. Hello!', 'I once hid so well that I forgot where I was.'],
   rusty: ['I heard a beep! It was my own buttons.', 'Most of it is junk. That’s half the fun.', 'Pirates never came here. I checked.', 'I found nine spoons. Who keeps burying spoons?', 'This hole is for looking. That one’s for falling in.', 'I dug up a bell! Then a cow asked for it.', 'A bent coin is still a coin, I always say.'],
   poppy: ['Watch your feet, I just planted seeds there!', 'I sing to my tulips. They grow better.', 'There’s soil on my nose, isn’t there?', 'Is that a weed? It’s doing better than everything else.', 'Every seed is a present that opens by itself.', 'My watering can is called Maureen. She leaks.', 'A bee fell asleep in my hat. I’m walking very carefully.'],
   tumble: ['I was early once. The door was still locked.', 'There’s no need to hurry on a day like this.', 'I’ve tried every bench in town. Twice, to be fair.', 'I waved to a snail. It overtook me.', 'My shell is bigger inside than you’d think.', 'I’m saving my running for a special day.', 'Somebody asked me the way. We’re both still here.'],
-  basil: ['That rock isn’t grey. Look again. It’s nearly purple.', 'Everything in this town wants to be painted!', 'Stand there a second. The light is wonderful!', 'I sat on my palette. I’m wearing a sunset.', 'Today I’m only painting things that are round.', 'My best brush is my own tail. Please don’t tell anyone.', 'I painted one leaf today. It’s a very good leaf.'],
+  basil: ['That rock isn’t grey. Look again. It’s nearly purple.', 'Everything in this town wants to be painted!', 'Stay there a moment. Look at that light!', 'I sat on my palette. I’m wearing a sunset.', 'Today I’m only painting things that are round.', 'My best brush is my own tail. Please don’t tell anyone.', 'I painted one leaf today. It’s a very good leaf.'],
   olive: ['Did I eat breakfast? I wrote down that I did.', 'Come and see the stars with me some night.', 'I know where Mars is. I can’t find my slippers.', 'I named a star after my slippers.', 'I yawned so wide that I scared a moth.', 'My telescope is great for finding lost kites.', 'I dreamed I was awake. It was exhausting.'],
   hush: ['i saved you a very pretty snowflake', 'it’s nice and quiet here', 'listen. you can hear the sea', 'a beetle sat on my nose. we were both polite', 'i know a very good corner, if you need one', 'i was brave today. i said hello to a crab', 'i keep all the quiet moments in my head'],
 };
@@ -151,13 +151,13 @@ const HOURS = [
   [0, 0.25, ['Good morning. I’m Bram. I used to have a ferry.', 'I was up on the hill before breakfast.']],
   [0, 0.45, ['I have letters for every house today!']],
   [0.12, 0.35, ['I’ve smelled your baking all along my route!']],
-  [0.2, 0.4, ['I have eleven minutes for lunch.', 'I’m starving. I forgot lunch while painting.']],
+  [0.2, 0.4, ['Eleven minutes for lunch. I’ve timed the walk back.', 'I’m starving. I forgot lunch while painting.']],
   [0.25, 1, ['It took me all morning to walk here.', 'I had fish for breakfast. And for lunch.']],
   [0, 0.6, ['I can smell fresh grass. Lunch!']],
   [0.5, 1, ['...good evening. A quiet table, please.']],
   [0, NIGHT_AT, [
     'The wind’s from the west. It’ll be a fine day.', 'There’s no wind at all. It’s a good day to sit.', '...the water is very clear today.', 'There’s no need to hurry on a day like this.',
-    'Stand there a second. The light is wonderful!', 'The sea is so blue today. I must paint it!', 'The sun’s too bright at noon. Wait for evening.', 'It gets hot in a teapot. I’m in the shade today.',
+    'Stay there a moment. Look at that light!', 'The sea is so blue today. I must paint it!', 'The sun’s too bright at noon. Wait for evening.', 'It gets hot in a teapot. I’m in the shade today.',
     'It’s the best kite weather of the whole year!', 'There are so many butterflies by the flowers today!', 'The light here is perfect for sketching.', 'I want to see the whole coast before supper.',
     'I found a warm stone to sit on all day.', 'Your cafe looks tiny from up at the lighthouse!', 'Paint dries in no time in this sun!',
     'Good day! Your coins have been very well behaved.', 'Good day, {you}. Wait. Thirty-nine, forty. Now, hello!', 'Squirrels are the finest savers of all. Watch them now!', 'Come and see the stars with me some night.',
@@ -167,7 +167,7 @@ const HOURS = [
 const DRY = ['sun', 'hot', 'wind'],
   SKIES = [
     [DRY, [0, 1, 2, 3], [
-      'The wind’s from the west. It’ll be a fine day.', 'Stand there a second. The light is wonderful!', 'It’s the best kite weather of the whole year!', 'This dry wind is perfect for my wood.',
+      'The wind’s from the west. It’ll be a fine day.', 'Stay there a moment. Look at that light!', 'It’s the best kite weather of the whole year!', 'This dry wind is perfect for my wood.',
       'It’s so dry. I’ve shrunk a little.', 'The sea is so blue today. I must paint it!', 'The light here is perfect for sketching.', 'The sunrise was all pink. You should see it!', 'I just had the best nap on that bench.',
       'The stars are out, and I’m wide awake at last!', 'The moon is my spotlight. Isn’t it flattering?', 'The sky has gone the colour of ripe plums.', 'I’m trying not to float in front of the moon.',
       'I like to look at the moon through my spout.',
@@ -292,8 +292,8 @@ const MOVES = {
   rory: { house: 'strum', far: 13.5, line: 'If it rains in the hole, I’ll sing underwater!' },
   iris: { house: 'snap', small: 1, line: 'I’ll live behind the lens, where nobody looks!' },
   rusty: { house: 'wagon', small: 1, line: 'My machine says stop here. So I’m stopping!' },
-  poppy: { house: 'poppy', line: 'What wonderful soil! I’ll plant flowers everywhere!' },
+  poppy: { house: 'poppy', line: 'Look at this soil! Where shall I put the flowers?' },
   tumble: { house: 'tumble', line: 'Here at last. It only took me a month!' },
-  basil: { house: 'basil', line: 'What a view! I shall paint it every day!' },
+  basil: { house: 'basil', line: 'I’ll need more blue paint for that view!' },
   olive: { house: 'dome', line: 'It’s so dark here at night. I can’t wait!' },
 };

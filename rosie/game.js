@@ -391,7 +391,7 @@
       saveFail = false;
     } catch {
       if (Scrapbook.thin() || Photo.thin() || Copies.thin()) return save(now); // disposable prints first, then the oldest photo, then the oldest copy
-      if (!saveFail && !cloudReady && phase !== 'title') toast('This browser forgets. Keep the page open.');
+      if (!saveFail && !cloudReady && phase !== 'title') toast('Couldn’t save. Keep this page open and copy your save code.');
       saveFail = true;
     }
     if (cloudReady && S.started) {
@@ -399,7 +399,7 @@
       cloudT = setTimeout(push, now ? 0 : 4000);
     }
   }
-  // Copies to go back to: the first save of each of the last three days, and those kept on purpose: the last two, and the cafe that had come furthest
+  // Saved copies: the first save of each of the last three days, and those kept on purpose: the last two, and the cafe that had come furthest
   const Copies = {
     KEY: KEY + '-copies',
     list() {
@@ -480,7 +480,7 @@
     let coins;
     try { coins = JSON.parse(c.save).coins; } catch {}
     const d = new Date(c.at), time = Number.isFinite(+d) ? d.toTimeString().slice(0, 8) : '';
-    return [c.own ? 'Manual' : 'Auto', ago(c.at), time, Number.isFinite(coins) ? coins.toLocaleString('en') + ' coins' : ''].filter(Boolean).join(' · ');
+    return [c.own ? 'Manual' : 'Auto', ago(c.at), time, Number.isFinite(coins) ? coins.toLocaleString('en') + (coins === 1 ? ' coin' : ' coins') : ''].filter(Boolean).join(' · ');
   }
   const ago = (t) => {
     const h = (Date.now() - t) / 36e5;
@@ -527,8 +527,8 @@
     ).join('')}
       ${toggle('big', 'Bigger text', 'emo-star')}
       ${toggle('plainType', 'Plain letters', 'book')}
-      ${toggle('easy', 'Extra time', 'tray', 'Longer to cook and collect food. Guests wait longer and song cues slow down.')}
-      ${toggle('thrift', 'Save battery', 'moon', 'Up to 30 frames a second, softer detail and smaller shadows.')}
+      ${toggle('easy', 'Extra time', 'tray', 'More time to cook and collect dishes. Guests wait longer. Song cues slow down.')}
+      ${toggle('thrift', 'Save battery', 'moon', 'Up to 30 frames a second, with less detail and smaller shadows.')}
       ${Full.can ? toggle('full', 'Full screen', 'full') : ''}
       ${Sound.apple ? toggle('hush', 'Sound in silent mode', 'sound') : ''}
     </section>`;
@@ -642,7 +642,7 @@
           repaint();
         } else
           ask(
-            'Found your cafe!',
+            'Found your café!',
             `${x.name}, day ${x.total + 1}.`,
             'Use that one',
             () => {
@@ -869,7 +869,7 @@
       if (short[0] === 'coins' && S.bank.in >= short[1]-S.coins)
         return toast('Withdraw '+exact(short[1]-S.coins)+' from your piggy bank first.', 'icon:pig'+S.bank.pig, 1), false;
       Sound.play('no');
-      toast(`${exact(short[1] - have(short[0]))} more${short[0] === 'coins' ? ' Cove Coins' : ''}`, `icon:${short[0] === 'coins' ? 'coin' : itemPic(short[0], S.season)}`, 1);
+      toast(`${exact(short[1] - have(short[0]))} more${short[0] === 'coins' ? (short[1] - have(short[0]) === 1 ? ' Cove Coin' : ' Cove Coins') : ''}`, `icon:${short[0] === 'coins' ? 'coin' : itemPic(short[0], S.season)}`, 1);
       return false;
     }
     for (const [k, n] of parts(cost)) k === 'coins' ? (S.coins -= n) : (S.bag[k] -= n);
@@ -1081,7 +1081,7 @@
       c.querySelector('.lidded').classList.add('off');
       c.querySelector('h2').textContent = d.name + '!';
       full = !r.on && !S.menu.includes(r.id);
-      c.querySelector('small').textContent = full ? 'Your menu is full. This recipe is yours to keep.' : r.word;
+      c.querySelector('small').textContent = full ? 'Your menu’s full. You can keep the recipe and swap later.' : r.word;
       const action = c.querySelector('.go');
       action.textContent = full ? 'Swap a dish' : 'Lovely!';
       if (full) {
@@ -1098,9 +1098,9 @@
   // Tap once to read. Tap again for progress and optional ingredients.
   function readWhy(s) {
     if (!Study.readable(s)) return 'Your recipe is ready.';
-    if (run?.shut) return 'The cafe is closing. You can read again tomorrow.';
-    if (held.length) return 'Serve the food you’re carrying before you read.';
-    if (jobs.length > 5) return 'Finish a job first. Your list is full.';
+    if (run?.shut) return 'The café’s closing. You can keep reading tomorrow.';
+    if (held.length) return 'Serve your dish, then read the recipe.';
+    if (jobs.length > 5) return 'Finish a task to make room for reading.';
     return '';
   }
   function studyRow() {
@@ -1907,7 +1907,7 @@
   // the lesson: he hands you his own rod and you catch one
   function lesson(b) {
     gesture(b, 'cheer', 1.4);
-    readLine(b, 'Here, borrow my rod. When the float goes under, tap once.');
+    readLine(b, 'Here, use my rod. Tap once when the float goes under.');
     emote(b, 'icon:t-rod', 2);
     b.wait = 30;
     later(1.5, () => {
@@ -2967,7 +2967,7 @@ let n = 0;
   function morningCard() {
     if (!SP[S.special] || (!plated() && !specialsNow().some(d => d.id === S.special && have(d.takes) >= d.n))) S.special = null;
     card(`<div class="morningChoices"><div class="top"><i data-i="icon:w-${weather()}:52"></i><div><h2>Today’s menu</h2><small class="offerNote">${menuDescription()}</small>${S.dayIn === DAYS_PER_SEASON - 1 ? `<small>${SEASONS[S.season].fest} tonight!</small>` : ''}</div></div>
-  ${S.finlo === 1 ? '<p class="resumeLine">Open the cafe to serve Finlo. After his meal, meet him at the quay.</p>' : ''}
+  ${S.finlo === 1 ? '<p class="resumeLine">Open the café and serve Finlo. Then meet him at the quay.</p>' : ''}
   ${seasonal()}
   ${firstPlant() ? '<button class="plantLesson" data-plant><i data-i="decor:fern:48"></i><span><b>Place a free fern</b><small>Learn to decorate your café</small></span></button>' : ''}
   ${S.dawn?.openXp != null ? `<p class="resumeLine">Today so far · ${Math.max(0, S.served - S.dawn.served)} served · ${num(S.till)} coins</p>` : ''}
@@ -3293,7 +3293,7 @@ let n = 0;
           const added = GuestBook.complete(S), first = added.length === 1 && added[0][0] === 'first';
           if (fern) {
             const room = GuestBook.current(S);
-            readLine(null, `Guests wait ${room.comfort} seconds longer and meals earn ${room.atmosphere}% more. Find more pieces in Decorate → Shop.`,
+            readLine(null, `Guests wait ${room.comfort} second${room.comfort === 1 ? '' : 's'} longer. Meals earn ${room.atmosphere}% more. Find more in Decorate → Shop.`,
               'Your first plant', first ? { decor: added[0][4] } : null);
           }
           if (added.length) {
@@ -3319,7 +3319,7 @@ let n = 0;
     if (o.plant) {
       Decorate.take(guidedPiece);
       const placed = S.decor.some(p => p.id === guidedPiece);
-      decorTip(placed ? 'Drag the fern to move it. Tap Done to keep it.' : 'Your fern is in Owned. Make space, then tap it.', 'decor:fern');
+      decorTip(placed ? 'Drag the fern to move it. Tap Done to keep it.' : 'Your fern’s in Owned. Clear a spot, then tap the fern.', 'decor:fern');
     } else if (!S.hints.decor && o.table == null && !o.kit) decorTip('Drag to move', 'icon:sofa');
     S.hints.decor = 1;
   }
@@ -4332,7 +4332,7 @@ let n = 0;
     c.sad = 1;
     emote(c.b, 'sad', 4);
     if (c.who) TableTalk.aside(c, rnd(GUESTS[c.who].slow));
-    if (!S.hints.sulk) (S.hints.sulk = 1), toast('A guest could use a little reassurance. Tap them to say hello.', 'icon:emo-sad');
+    if (!S.hints.sulk) (S.hints.sulk = 1), toast('See the sad face? Tap the guest to say hello.', 'icon:emo-sad');
   }
   // you went over and said sorry: they wait a little longer, once
   function soothe(c) {
@@ -4419,7 +4419,7 @@ let n = 0;
         run.moan = clock + 14;
         hush = 5;
         TableTalk.aside(c, c.who ? GUESTS[c.who].mess : GRUMBLES[(run.grumbles = (run.grumbles || 0) + 1) - 1]);
-        if (!S.hints.mess) (S.hints.mess = 1), toast('Guests tip less in a messy cafe', 'icon:broom');
+        if (!S.hints.mess) (S.hints.mess = 1), toast('Guests tip less when the café’s messy', 'icon:broom');
         return;
       }
     }
@@ -5101,11 +5101,11 @@ let n = 0;
       former = Object.keys(S.dawn.crew).some(id => S.dawn.crew[id] > 0 && S.staff[id] && !team.includes(id)),
       keep = onShift('keep').length,
       price = (label,n) => `<span>${label} <b>${exact(n)} Cove Coin${n === 1 ? '' : 's'}</b></span>`;
-    if (!day && !due) return '<p class="none">Everyone’s off duty. Tap Back to work to start a shift.</p>';
+    if (!day && !due) return '<p class="none">Everyone’s off duty. Tap Back to work to bring someone in.</p>';
     return `<div class="rosterPay">
         ${day ? price('Full day', day) : ''}
         ${due ? price(keep ? 'If you finish now' : 'Wages so far', due) : ''}
-        ${keep ? '<small>Night keeper · '+(awayPay(8)>awayPay(8,true)?'up to '+exact(awayPay(8)-awayPay(8,true))+' extra Cove Coins in 8 real hours.':'earn more in the jar after your first shift.')+'</small>' : ''}
+        ${keep ? '<small>Night keeper · '+(awayPay(8)>awayPay(8,true)?'up to '+exact(awayPay(8)-awayPay(8,true))+' extra Cove Coins in 8 real hours.':'your jar earns more after your first shift.')+'</small>' : ''}
         ${former && due ? '<small>Includes earlier shifts today.</small>' : ''}
       </div>
       ${roles ? `<div class="tips team"><b>On shift</b>${roles}</div>` : ''}
@@ -5171,14 +5171,14 @@ let n = 0;
     row('Hearts', amount(run.hearts));
     if (d.decorTips) rows.push('<p>' + d.admirers + (d.admirers === 1 ? ' guest loved' : ' guests loved') + ' your décor · ' + amount(d.decorTips) + ' extra in tips</p>');
     if (canReopen()) rows.push('<p>You can reopen today. Your totals carry over.</p>');
-    if (d.mess > 0) rows.push(`<p>Guests left ${amount(d.mess)} fewer ${d.mess === 1 ? 'coin' : 'coins'} in tips while the café was messy. The clean star is for how you leave it at closing.</p>`);
+    if (d.mess > 0) rows.push(`<p>Guests left ${amount(d.mess)} fewer ${d.mess === 1 ? 'coin' : 'coins'} in tips while the café was messy. It’s how tidy you leave it that counts for the star.</p>`);
     const goals = [
       ['Happy guests', (d.n ? Math.floor(100 * d.glad / d.n) : 0) + '% happy · Aim for 70%'],
       ['Good cooking', d.just + ' of ' + fed + ' just right · Aim for half'],
       ['Clean café', 'Tidy the tables and floor before closing']
     ].map(([name, hint], i) => '<li><b>' + (earned[i] ? '★ ' : '☆ ') + name + '</b><small>' + hint + '</small></li>').join('');
     return `<details class="bill"><summary>View details</summary><ul class="starGoals">${goals}</ul>
-      <p>Stars you earn stay with you until bedtime.</p>${rows.join('')}${tipLine()}</details>`;
+      <p>You keep today’s stars until bedtime.</p>${rows.join('')}${tipLine()}</details>`;
   }
   function shutCard() {
     const D1 = S.dawn,
@@ -5187,7 +5187,7 @@ let n = 0;
       won3 = run.marks || marks(),
       good = won3.filter(Boolean).length,
       title = ['Thanks for today', 'A cosy day', 'What a lovely day!', 'What a lovely day!'][good],
-      tip = ['Try a quick hello while guests wait.', D1.cooked && D1.mine < D1.cooked ? 'For “Just right”, tap blue, then gold.' : 'Aim for “Just right” on half the dishes.', 'A quick tidy before closing earns a star.'][won3.indexOf(false)],
+      tip = ['Say hello while your guests wait.', D1.cooked && D1.mine < D1.cooked ? 'For “Just right”, tap blue, then gold.' : 'Aim for “Just right” on half the dishes.', 'Tidy up before closing to earn a star.'][won3.indexOf(false)],
       level = coveLevel(), up = level > (D1.reportLevel ?? run.lv ?? level);
     D1.reportLevel = level;
     const stars = ['Happy guests', 'Good cooking', 'Clean café'].map((name,i) =>
@@ -5195,7 +5195,7 @@ let n = 0;
     const note = estimate.covered ? 'The cove covers ' + exact(estimate.covered) + ' in wages. Your savings are safe.' :
       (estimate.wages ? 'After wages · ' : '') + 'Paid at bedtime';
     card('<div class="shiftReport"><section class="dayStars"><h2>' + title + '</h2><div class="rate" aria-label="' + good + ' of 3 stars">' + stars + '</div></section>' +
-      '<div class="resumeLine"><b><i data-i="icon:coin:34"></i>+' + exact(estimate.net) + ' Cove Coins</b><small>' + note + '</small></div>' +
+      '<div class="resumeLine"><b><i data-i="icon:coin:34"></i>+' + exact(estimate.net) + (estimate.net === 1 ? ' Cove Coin' : ' Cove Coins') + '</b><small>' + note + '</small></div>' +
       '<p class="servedToday">' + run.served + (run.served === 1 ? ' guest served' : ' guests served') + (up ? ' · Level ' + level + ' reached!' : '') + '</p>' +
       (tip ? '<p class="justs">' + tip + '</p>' : '') + dayDetails(D1, fed, won3) +
       '</div><button class="go" id="next">Continue</button>');
@@ -5567,7 +5567,7 @@ let n = 0;
       length += Math.hypot(x-l.x, z-l.z);
       if (length < cost) { target = l; cost = length; }
     }
-    if (!target) return toast('Look for fruit by the paths or shells on the beach.', 'icon:fruit');
+    if (!target) return toast('Look for fruit along the paths and shells on the beach.', 'icon:fruit');
     reach(target.x, target.z, target.r > 1 ? target.r : .4, () => Town.use(target));
   }
   // the one goal on the strip: something ready to buy, otherwise the job at hand
@@ -5827,7 +5827,7 @@ let n = 0;
     $('till').hidden = true;
     $('level').textContent = coveLevel();
     $('level').style.setProperty('--p', levelPart() * 100 + '%');
-    $('purse').setAttribute('aria-label', `Cove level ${coveLevel()}, ${num(S.coins)} Cove Coins in your purse, ${num(S.till)} in today’s till`);
+    $('purse').setAttribute('aria-label', `Cove level ${coveLevel()}, ${num(S.coins)} Cove Coin${S.coins === 1 ? '' : 's'} in your purse, ${num(S.till)} in today’s till`);
     const se = S.paintSeason ?? S.season,
       d = $('dayBtn');
     if (d.dataset.s !== '' + se) {
@@ -6201,7 +6201,7 @@ let n = 0;
       if (!lending()) return '';
       const n = castsLeft();
       const count = n ? `${n} cast${n === 1 ? '' : 's'} left today` : 'More casts tomorrow';
-      return `<div class="loanNote"><b>Finlo’s rod · ${count}</b><small>Three casts a day. You each keep half the coins from fish caught with his rod.</small></div>`;
+      return `<div class="loanNote"><b>Finlo’s rod · ${count}</b><small>Three casts a day with his rod. You each keep half the coins.</small></div>`;
     },
     creelOf = () => FISH.filter((f) => S.creel[f.id]),
     creelRow = () => (creelOf().length ? `<div class="creel">${creelOf().map((f) => `<span>${swimmer(f, 46)}<b>${S.creel[f.id][0]}</b></span>`).join('')}</div>` : '<p class="none">Your fishing basket is empty.</p>'),
@@ -6355,7 +6355,7 @@ let n = 0;
         L = newFirst('bench', wares(COUNTERS, 2, (c) => S.benchs[c.id]));
       return jumps([['Counters', `bench:${S.bench}`], ['To cook with', 'kit:kettle1']]) + `<h3 class="sec" id="to-Tocookwith">To cook with</h3><p class="fitHint">Tap a machine in Decorate to paint it for free.</p>${box(kits.map(GOODS.up))}<h3 class="sec" id="to-Counters">Counters</h3>` + tryHint() + box(L.map(LOOK3.bench));
     },
-    ...Object.fromEntries(Object.keys(SLOTS).map((k) => [k, () => '<p class="fitHint">Tap a picture to try it on. Tap the price to buy.</p>' + box(clothesFor(k).map(GOODS.wear))])),
+    ...Object.fromEntries(Object.keys(SLOTS).map((k) => [k, () => '<p class="fitHint">Tap a picture to try it on. Tap the price to buy it.</p>' + box(clothesFor(k).map(GOODS.wear))])),
     pets: () => box(wares(PETS, 2, (p) => S.pets[p.id]).map(GOODS.pet)),
     food: () => `<div class="petHelp"><div><b>5 meals per bag</b>${Object.keys(S.pets).length > 1 ? '<small>One meal feeds all your pets.</small>' : ''}</div></div>` + box(careFor(PET_FOOD).map(GOODS.care('food'))),
     toys: () => box(careFor(PET_TOYS).map(GOODS.care('toys'))),
@@ -6561,9 +6561,9 @@ let n = 0;
       ? `<div><b class="blue" aria-hidden="true">↻</b>Tap the blue hand or arrow.</div>
         <div><b class="gold" aria-hidden="true">↑</b>Tap gold to lift the dish.</div>
         <p>${Town.has('run') ? 'You cook. Your server can deliver.' : o.job === 'flow' ? `Cook ${o.target} in a row.` : 'Only dishes you cook count.'}</p>`
-      : ready ? 'Your first orders are done. Keep serving or close when you like.'
+      : ready ? 'First orders served! Keep going or close when you’re ready.'
       : o.job === 'special' ? 'Serve today’s special to guests who order it.'
-      : 'Tap the dish above a guest to start cooking. Each order counts when it reaches the table.';
+      : 'Tap the dish above a guest to cook it. It counts when you serve it.';
     return row + `<div id="taskHelp" hidden>${how}</div>`;
   }
   function levelBook() {
@@ -6739,10 +6739,10 @@ let n = 0;
     Sound.play('tap');
   }
   const STAFF_HELP = {
-    run: 'Leave a dish on the counter. Your server takes it to the right table.',
-    cook: 'Your cook starts each order. Take the dish from the counter or let a server deliver it.',
-    clean: 'Your cleaner wipes tables, cleans the floor and empties the bin. You can help too.',
-    keep: 'Each keeper skill point adds 14% to the away jar, up to 70%. Keepers earn a full day’s pay.',
+    run: 'Leave a dish on the counter. Your server will take it to the table.',
+    cook: 'Your cook starts each order. Pick it up at the counter or let your server take it.',
+    clean: 'Your cleaner wipes tables, mops up spills and empties the bin. You can help too.',
+    keep: 'Each skill point adds 14% to your jar while you’re away, up to 70%. Keepers get a full day’s pay.',
   };
   const firstHire = () => !Object.keys(S.staff).length && open(STF.pip);
   function hiringGuide() {
@@ -6758,8 +6758,8 @@ let n = 0;
     const hire = first && STAFF.find(s => s.role === first && S.staff[s.id]);
     return `<details class="staffGuide" ${first ? 'open' : ''}><summary>${first ? 'Meet your ' + ROLES[first][0].toLowerCase() : 'How staff work'}</summary>
       ${hire ? `<p><b>${hire.name} · ${exact(wageOf(hire))} Cove Coins a day</b></p><p>${STAFF_HELP[first]}</p>` : roles.map(k => `<p><b>${ROLES[k][0]}</b> · ${STAFF_HELP[k]}</p>`).join('')}
-      ${hire ? '' : `<p>Cook or serve alongside your team for an 8% base-price bonus on that dish. Shorter shifts cost less. Your savings are safe. You split tips evenly with up to three café helpers. With a bigger team, you keep a quarter.</p>
-      <p>Rest keeps a helper off duty until you tap Back to work. Train improves skills and raises daily pay.</p>`}</details>`;
+      ${hire ? '' : `<p>When you help cook or serve, you earn an extra 8% of that dish’s base price. Short shifts cost less. Your savings are safe. You and up to three helpers share tips equally. With a larger team, you keep a quarter.</p>
+      <p>Tap Rest to give someone time off, then Back to work when you need them. Training raises their skill and daily pay.</p>`}</details>`;
   }
   function staffPlan(role) {
     const tips = staffGuide(role);
@@ -6897,7 +6897,7 @@ let n = 0;
     },
     staff: (arg) => [
       'Staff',
-      `${firstHire() ? hiringGuide() : staffUp() ? staffPlan(arg?.role) : '<p class="none">Hire for free at level 5. Pay comes out at bedtime.</p>'}<div class="tiles workers">${staffCards().map(staffCard).join('')}</div>`,
+      `${firstHire() ? hiringGuide() : staffUp() ? staffPlan(arg?.role) : '<p class="none">Hiring is free from level 5. Wages come from the till at bedtime.</p>'}<div class="tiles workers">${staffCards().map(staffCard).join('')}</div>`,
     ],
     pals: (id) => {
       const r = REG[id];
@@ -6944,7 +6944,7 @@ let n = 0;
       return [
         'Gifts',
         `<div class="tiles">${tile('icon:parcel:92',
-           'Parcels', '', box ? `<button class="buy" data-box>Open ${box}</button>` : '<span class="lock">No parcels left</span>', S.gold ? 'on' : '')}${tile(face(GIFTS[n]) + ':92', 'Tide gift', '<small>One per real day. Miss a day and keep your place.</small>', due ? '<button class="buy" data-gift>Collect</button>' : '<span class="lock">Next real day</span>')}</div>${winCard(won)}${box && whyList() ? `<h3 class="sec">What you earned them for</h3><ul class="why">${whyList()}</ul>` : ''}
+           'Parcels', '', box ? `<button class="buy" data-box>Open ${box}</button>` : '<span class="lock">No parcels left</span>', S.gold ? 'on' : '')}${tile(face(GIFTS[n]) + ':92', 'Tide gift', '<small>One per real day. Miss a day? You keep your place.</small>', due ? '<button class="buy" data-gift>Collect</button>' : '<span class="lock">Next real day</span>')}</div>${winCard(won)}${box && whyList() ? `<h3 class="sec">What you earned them for</h3><ul class="why">${whyList()}</ul>` : ''}
         <div class="gift">${GIFTS.map((g, i) => `<div class="${i < n ? 'got' : i === n && due ? 'now' : ''}"><i data-i="${face(g)}:${i === 6 ? 32 : 26}"></i>${i + 1}</div>`).join('')}</div>${far()}`,
       ];
     },
@@ -6962,19 +6962,19 @@ let n = 0;
     opt: () => [
       'Settings',
       `<div class="opts"><details class="fieldNotes"><summary>How to play</summary>
-        <p><b>Getting around</b> Tap the ground to walk or tap what you want to reach. Open the map to find your way back.</p>
-        <p><b>Cooking</b> Tap a guest’s dish. Tap the blue arrow to help it cook, then the gold arrow to lift it. Tap the guest to serve. Tap a sponge to tidy up.</p>
-        <p><b>Take your time</b> Switch on Extra time below for a gentler shift. Tap Close to finish up. Sleep at home from 6:40 pm, or tap Bed when it appears. The till goes into your purse at bedtime after wages.</p>
-        <p><b>Out for a walk</b> Pick up things along the paths. You keep them for recipes and building work. Tap the day to see what’s coming up. Open your level in Goals to check your basket.</p>
-        ${S.total>0?'<p><b>Shopping</b> A pink heart means a friend has already lowered the price. Check the coins in your purse before buying.</p><p><b>Decorating</b> Tap a piece to move it. The counter, iron stove and gramophone stay put. Paint machines by tapping them in Decorate. Little ornaments need a shelf or table from your furniture box.</p>':''}
-        ${S.snap.got?'<p><b>Pictures</b> Tap the camera while exploring. Choose a pose and take a picture without the buttons.</p>':''}
-        ${Object.keys(S.staff).length?'<p><b>Helping hands</b> Open Staff to see jobs and wages. Rest a helper to give them time off. You can still serve alongside your team.</p>':''}
+        <p><b>Getting around</b> Tap where you want to go. If you lose your way, open the map.</p>
+        <p><b>Cooking</b> Tap a guest’s dish to start. Tap the blue arrow to cook, then the gold arrow to lift. Tap the guest to serve and the sponge to clean up.</p>
+        <p><b>Take your time</b> Turn on Extra time for a gentler shift. Tap Close to finish. Sleep at home from 6:40 pm or tap Bed when it appears. At bedtime, wages come out first. The rest goes into your purse.</p>
+        <p><b>Out for a walk</b> Pick up supplies for cooking and building along the paths. Tap the day to see what’s coming up. In Goals, tap your level to check your basket.</p>
+        ${S.total>0?'<p><b>Shopping</b> A pink heart means a friend has lowered the price for you.</p><p><b>Decorating</b> Tap furniture to move it or a machine to paint it. The counter, iron stove and gramophone stay put. Set ornaments on a shelf or table from your furniture box.</p>':''}
+        ${S.snap.got?'<p><b>Pictures</b> Tap the camera while exploring. Pick a pose. The buttons won’t show in the photo.</p>':''}
+        ${Object.keys(S.staff).length?'<p><b>Helping hands</b> Open Staff to see jobs and wages. Tap Rest to give someone time off. You can still help out.</p>':''}
       </details>${preferences()}
-      ${Pace.rate() ? `<p class="none">Pictures a second: ${Pace.rate()}${Pace.why() ? `. ${Pace.why()}.` : ''}</p>` : ''}
+      ${Pace.rate() ? `<p class="none">Frames per second: ${Pace.rate()}${Pace.why() ? `. ${Pace.why()}.` : ''}</p>` : ''}
       <h3 class="sec">Your cafe</h3><label for="nm">Cafe name</label><div class="named"><input id="nm" maxlength="20" autocomplete="off" value="${esc(S.name)}"><button class="buy alt" data-name>Save</button></div>
-      <h3 class="sec">Save code</h3><p class="none">Carry your cafe to another phone or browser.</p>
+      <h3 class="sec">Save code</h3><p class="none">Move your café to another phone or browser.</p>
       <button class="buy" data-copy>Copy my save code</button><button class="buy alt" data-paste>Use a save code</button>
-      <h3 class="sec">Copies to go back to</h3><p class="none">${cloudReady ? 'Your game also saves to your Claude account.' : Code.forgets() ? 'This browser can forget your cafe when you close it.' : 'Your game saves on this device.'}</p>
+      <h3 class="sec">Saved copies</h3><p class="none">${cloudReady ? 'Your game also saves to your Claude account.' : Code.forgets() ? 'This browser might not keep your save when you close it.' : 'Your game saves on this device.'}</p>
       ${Copies.list().map((c, i) => `<div class="copy"><span><b>${esc(c.name)}, day ${c.day}</b><small>${copyLabel(c)}</small></span><button class="buy alt" data-back="${i}">Go back</button></div>`).join('')}
       <button class="buy" data-keep>Keep a copy now</button>
       <claude-share></claude-share><button class="plain" data-reset>Start over</button></div>`,
@@ -7036,7 +7036,7 @@ let n = 0;
         e.querySelector('footer .x').before(wallet);
         icons(wallet);
       }
-      wallet.setAttribute('aria-label', S.coins.toLocaleString() + ' Cove Coins');
+      wallet.setAttribute('aria-label', S.coins.toLocaleString() + (S.coins === 1 ? ' Cove Coin' : ' Cove Coins'));
       wallet.querySelector('b').textContent = exact(S.coins);
     } else wallet?.remove();
     e.classList.toggle('bagged', inBag);
@@ -7061,7 +7061,7 @@ let n = 0;
         : REG[arg] ? '<div class="tabs"><button data-page="pals"><b aria-hidden="true">‹</b> Friends</button></div>' 
         : `<h2>${t}</h2>`) +
       (inBag ? '<button class="x" aria-label="Close"><i data-i="icon:close:30"></i></button>' : '') +
-      (SELLS.includes(id) && !(id === 'menu' && swapIn) ? `<div class="bag">${(id === 'menu' ? ['coins', ...Object.keys(FIND_NAMES).filter(k => have(k) > 0)] : ['coins']).map(k => `<span aria-label="${num(have(k))} ${k === 'coins' ? 'Cove Coins' : findName(k, have(k))}"><i data-i="icon:${k === 'coins' ? 'coin' : itemPic(k, S.season)}:24"></i>${num(have(k))}</span>`).join('')}</div>` : '') +
+      (SELLS.includes(id) && !(id === 'menu' && swapIn) ? `<div class="bag">${(id === 'menu' ? ['coins', ...Object.keys(FIND_NAMES).filter(k => have(k) > 0)] : ['coins']).map(k => `<span aria-label="${num(have(k))} ${k === 'coins' ? (have(k) === 1 ? 'Cove Coin' : 'Cove Coins') : findName(k, have(k))}"><i data-i="icon:${k === 'coins' ? 'coin' : itemPic(k, S.season)}:24"></i>${num(have(k))}</span>`).join('')}</div>` : '') +
       (id === 'shelf' && standsNow().length > 1 ? `<div class="stands${standsNow().length > 3 ? ' many' : ''}">${standsNow().map((s) => `<button data-stand="${s.id}" aria-label="${s.word}" aria-pressed="${s.id === shelfOn}"${Shops.deals?.[s.id] && s.id !== shelfOn ? ' class="dot"' : ''}><i data-i="${s.pic}:26"></i><span>${s.word}</span></button>`).join('')}</div>` : '');
     icons(top);
     const L = top.querySelector('.stands');
@@ -7854,13 +7854,13 @@ let n = 0;
     } else if ('paste' in d) {
       return pasteCode();
     } else if ('keep' in d) {
-      toast(Copies.put(1) ? 'A copy is kept!' : 'There is no room for a copy.', 'icon:star', 1);
+      toast(Copies.put(1) ? 'A copy is kept!' : 'There’s no space for another saved copy.', 'icon:star', 1);
     } else if ('back' in d) {
       const c = Copies.list()[d.back];
       if (!c) return;
-      return ask('Go back?', `${c.name}, day ${c.day}. ${copyLabel(c)}. A copy of your current cafe will be kept.`, 'Go back', () => {
+      return ask('Go back?', `${c.name}, day ${c.day}. ${copyLabel(c)}. We’ll keep a copy of your current café.`, 'Go back', () => {
         const x = readSave(c.save);
-        if (!x) return toast('That copy cannot be read.');
+        if (!x) return toast('Couldn’t open that saved copy.');
         Copies.before();
         S = x;
         S.last = Date.now();
@@ -7892,7 +7892,7 @@ let n = 0;
           mirror(() => ashore());
           save(true); // the copy in the cloud starts over too
         },
-        'Keep my cafe',
+        'Keep my café',
       );
     } else return;
     hud();
@@ -7938,11 +7938,11 @@ let n = 0;
   function copyCode(first) {
     const box = (did) => {
       talk(
-        `<p>${did ? 'Your save code is copied. Paste it in Notes, or in a message to yourself.' : first ? 'This browser can forget your cafe when you close it. A save code brings it back.' : 'Hold the code and choose Copy. Keep it in Notes.'}</p>
+        `<p>${did ? 'Save code copied. Paste it in Notes or send it to yourself.' : first ? 'This browser might lose your café when it closes. Keep a save code so you can bring it back.' : 'Press and hold the code, then choose Copy. Keep it in Notes.'}</p>
         ${did || first ? '' : `<input id="code" readonly aria-label="Your save code" value="${Code.now}">`}
         <button class="go" data-y>${first && !did ? 'Copy my save code' : 'Done'}</button>${first && !did ? '<button class="go buy alt" data-n>Later</button>' : ''}`,
         'you',
-        did ? 'Copied!' : first ? 'Keep your cafe' : 'Your save code',
+        did ? 'Copied!' : first ? 'Keep your café' : 'Your save code',
       );
       $('talk').onclick = (e) => {
         if (e.target.id === 'code') return e.target.select();
@@ -7963,7 +7963,7 @@ let n = 0;
   }
   function pasteCode() {
     const look = (bad) => {
-      talk(`<p>${bad ? 'That code is not whole. Copy all of it and try again.' : 'Paste the code you copied earlier.'}</p><input id="code" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Save code"><button class="go" data-y>Bring it back</button><button class="go buy alt" data-n>Cancel</button>`, 'you', 'Your save code');
+      talk(`<p>${bad ? 'That code didn’t work. Copy all of it and try again.' : 'Paste the code you copied earlier.'}</p><input id="code" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Save code"><button class="go" data-y>Bring it back</button><button class="go buy alt" data-n>Cancel</button>`, 'you', 'Your save code');
       $('talk').onclick = async (e) => {
         if (e.target.closest('[data-n]')) return endTalk();
         if (!e.target.closest('[data-y]')) return;
@@ -7989,7 +7989,7 @@ let n = 0;
           if (phase !== 'title') toast('Here you are again!', 'icon:star', 1);
         };
         if (phase === 'title' && !S.started) return use();
-        ask('Use this one?', `${x.name}, day ${x.total + 1}. A copy of the cafe you have here is kept.`, 'Use it', use, 'Stay here');
+        ask('Use this one?', `${x.name}, day ${x.total + 1}. We’ll keep a copy of your current café.`, 'Use it', use, 'Stay here');
       };
     };
     look();
@@ -11119,7 +11119,7 @@ let n = 0;
     BOOK = {},
     openStudy = () => {
       if (!S.study) return sheet('menu');
-      if (run.shut) return toast('The cafe is closing. Research continues overnight.', 'icon:book', 1);
+      if (run.shut) return toast('The café’s closing. Research continues overnight.', 'icon:book', 1);
       if (Study.done(S.study)) return hitStudy();
       if (!readWhy(S.study) && !jobs.some(j => j.k === 'read')) return hitStudy();
       sheet('menu', 'research');
@@ -11554,7 +11554,7 @@ let n = 0;
       const n = !elsewhere && newer();
       if (n) phase === 'title' ? fromTab(n) : S.started && aside();
       if (!elsewhere) Sound.rest(false), away();
-      if (lost) curtain('The view got lost. Your cafe is safe.', 'Look again');
+      if (lost) curtain('The picture froze. Your café is safe.', 'Look again');
     }
     loop();
   });
@@ -11619,7 +11619,7 @@ let n = 0;
     if (n > 0) (S.last = Date.now()), (S.coins += n); // yours at once, seen after the tap
     save();
     talk(
-      `<div class="returnRows">${L.join('')}${n > 0 ? `<p class="jar"><i data-i="icon:coin:34"></i>Guests left you ${exact(n)} Cove Coins.<br><small>The jar fills for up to 8 real hours.</small></p>` : ''}</div><button class="go">${end ? 'Read the letter' : 'Lovely'}</button>`,
+      `<div class="returnRows">${L.join('')}${n > 0 ? `<p class="jar"><i data-i="icon:coin:34"></i>Guests left you ${exact(n)} Cove Coin${n === 1 ? '' : 's'}.<br><small>The jar fills for up to 8 real hours.</small></p>` : ''}</div><button class="go">${end ? 'Read the letter' : 'Lovely'}</button>`,
       onShift('keep')[0] ? 'staff-' + onShift('keep')[0] : 'you',
       'Welcome back!',
     );
@@ -11799,7 +11799,7 @@ let n = 0;
     keepNow();
     loop();
     clearTimeout(lostT);
-    lostT = setTimeout(() => lost && !document.hidden && curtain('The view got lost. Your cafe is safe.', 'Look again'), 2500);
+    lostT = setTimeout(() => lost && !document.hidden && curtain('The picture froze. Your café is safe.', 'Look again'), 2500);
   });
   cv.addEventListener('webglcontextrestored', () => {
     lost = false;
@@ -11824,7 +11824,7 @@ let n = 0;
     Scrapbook.close();
     loop();
     Sound.rest(true);
-    curtain('Your cafe is open in another tab.', 'Play here');
+    curtain('Your café is open in another tab.', 'Play here');
   }
   // two tabs with one cafe: whoever saved last plays on, the other one steps aside instead of writing over it
   addEventListener('storage', (e) => {
@@ -11860,7 +11860,7 @@ let n = 0;
       const gl = /WebGL/i.test(e.message);
       if (!gl) console.error(e);
       if (Start.ready) return; // only something extra failed
-      Start.fail(gl ? 'Needs 3D graphics (WebGL), which are off here.' : 'The cove tripped over something.');
+      Start.fail(gl ? 'This game needs 3D graphics (WebGL) to run.' : 'The cove tripped over something.');
       return;
     }
     if (r.done) return;

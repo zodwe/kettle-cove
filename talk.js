@@ -34,7 +34,7 @@ const TALK = {
     bench: ['I’ll sit here, if you don’t mind a teapot.', 'That was a long climb. Did you see me do it?', 'I want to put a shelf in my spout.', 'It’s a narrow hall, but the light is good.'],
     season: ['A leaf fell down my spout. I’ve kept it as a rug.', 'I put a tiny blanket over my lid at night.', 'It rained in. I had a bath in my own house!', 'It gets hot in a teapot. I’m in the shade today.'],
     you: '{you}! Wait there, I’m coming out of the front door!',
-    again: ['Thank you, I have enough shells for today.', 'I’m still sorting the shells you brought me.'],
+    again: ['No more shells today, thanks. My pockets are full.', 'I’m still sorting the shells you brought me.'],
     letter: 'The letter is bigger than my door!',
     gift: ['Thank you! I’ll find a corner for it.', 'That can go next to my bed! I’ll move the bed!', 'A real opal! It’s the best thing I own!'],
   },
@@ -252,6 +252,6 @@ const GIFTTALK = {
   nutmeg: { taste: 'I giggle at anything that wobbles along by itself.', love: 'I love it! I’ll have to hide it from the puppies.', meh: 'Eek, that taste! It’s... brave! Thank you!' },
   swatch: { taste: 'I love sweets that turn your tongue a new colour!', love: 'So colourful! I want to paint a wall like that!', meh: 'It’s very grey, isn’t it? I’ll cheer up the tin!' },
   curtis: { taste: 'Roses, darling. One can never have too many.', love: 'Darling! I’m blushing right down to my paws!', meh: 'They itch a little. But I’ll treasure the thought.' },
-  penny: { taste: 'One mint a day. I count them out on Mondays.', love: 'A very wise purchase! I’m quite overcome!', meh: 'It popped! Is there a refund? I’m joking. Thank you.' },
+  penny: { taste: 'One mint a day. I count them out on Mondays.', love: 'Oh! I’d put that on my little wish list.', meh: 'It popped! Is there a refund? I’m joking. Thank you.' },
   truffle: { taste: 'I sell presents all day. Nobody ever makes me one.', love: 'You MADE this? Nobody ever makes me anything!', meh: 'I eat six of these a day! But thank you!' },
 };

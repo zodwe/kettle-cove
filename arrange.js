@@ -240,7 +240,7 @@ const Arrange = (() => {
       order.forEach((t,i)=>Object.assign(t,old[i]));
       Room.stand(Room.now.T, Room.now.bin ? [...Room.now.decor, Room.now.bin] : Room.now.decor);
       Room.open();
-      G.toast('Make space around the four tables first', 'icon:sofa');
+      G.toast('Leave room around all four tables', 'icon:sofa');
     }
     function nudge(p, d) {
       const [dx, dz] = delta[d], amount = step === 2 ? 0.02 : 0.05;
@@ -334,7 +334,7 @@ const Arrange = (() => {
       const S = G.book(), s = GuestBook.current(S), fresh = GuestBook.ready(S);
       const count = GuestBook.wishes.filter(([id]) => GuestBook.achieved(S,id)).length;
       const mood = '<section class="comfort"><b>Patience +' + s.comfort + 's</b><b>Meals +' + s.atmosphere + '%</b></section>';
-      inner.innerHTML = mood + '<p>Mix styles for better tips. One large feature adds 10% to meals. A different second one adds 5%. Copies count once.</p>' +
+      inner.innerHTML = mood + '<p>Mix styles for better tips. One large piece adds 10% to meal prices. A different one adds another 5%. Copies count once.</p>' +
         '<h3>Little wishes · ' + count + ' of ' + GuestBook.wishes.length + '</h3>' +
         (trouble ? '<p>Finish your layout to update this page.</p>' : '') +
         [...GuestBook.wishes].sort(([a],[b]) => +GuestBook.achieved(S,a) - GuestBook.achieved(S,b)).map(([id,title,how,,prize]) => {
@@ -368,7 +368,7 @@ const Arrange = (() => {
       const fits = H.fitsHome(d.id), count = move && G.onShelf(d.id).length,
         other = d.kind && room.parts.find(p => Decor.BY[p.id]?.kind === d.kind),
         hint = !fits ? count ? 'The shelf and its ornaments will go into your box.' :
-          d.on === 'shelf' ? 'No free spot. Add a shelf or clear a space first.' : 'No space at home yet. You can keep this in your box.' :
+          d.on === 'shelf' ? 'Clear a spot or add a shelf first.' : 'No room at home yet. It can stay in your box.' :
           count ? (count === 1 ? 'One ornament goes' : count + ' ornaments go') + ' into your box.' :
           other ? Decor.BY[other.id].name + ' goes into your box.' :
           !move && d.id === 'tree' ? 'Changes with the seasons.' :
@@ -396,7 +396,7 @@ const Arrange = (() => {
         (d.id === 'tree' ? 'Changes with the seasons.<br>' : '') +
         (d.copyOf && !bought ? 'You have one ' + firstSpot(d,S) + '.<br>' : '') + GuestBook.describe(S,d) + '</small>' +
         (d.charm ? '<br>+' + Math.round(d.charm * 100) + '% coins for owning it' : '') +
-        '</section></article><p>' + (bought ? 'Ready to place' : trouble ? 'Give guests a clear path before buying.' :
+        '</section></article><p>' + (bought ? 'Ready to place' : trouble ? 'Leave a path for guests before you buy.' :
           G.balance(d.cost)) + '</p>' +
         '<footer>' + previewBack(d, !bought && !trouble) + buy + '</footer>';
       G.icons(inner);

@@ -304,9 +304,9 @@ const TableTalk = (() => {
     rory: ['I need a rhyme for sandwich.', 'Could you make it toast?'],
     juniper: ['It took eight minutes to get my kite down.', 'Does that include finding the ladder?'],
     marlo: ['How many verses can you stay for?', 'Will I need to order breakfast?'],
-    quill: ['...I can see this roof from my lantern.', 'I always look for your light coming home.'],
+    quill: ['...I can see this roof from my lantern.', 'I look for your light on my way home.'],
     hush: ['i can hear your tummy from here', 'I was hoping that was the sea.'],
-    poppy: ['I planted my labels and took the seeds home.', 'What did the labels grow into?'],
+    poppy: ['I planted the labels and took the seeds home.', 'Anything sprouting yet?'],
     rusty: ['I dug up a spoon on the beach.', 'Does it have a little dent?'],
     iris: ['What a smile. Could you do that again?', 'Tell me the joke again.'],
     tumble: ['I once finished my whole route before lunch.', 'Lunch the same day?'],
@@ -318,7 +318,7 @@ const TableTalk = (() => {
     swatch: ['I’ve been trying to mix the colour of tea.', 'How much milk did you use?'],
     truffle: ['I wrapped something yesterday. I forget what.', 'Has anyone seen my hat?'],
     curtis: ['That sea breeze does half my work.', 'Which way should I walk home?'],
-    penny: ['I count the steps here every day.', 'Does it take more going back?'],
+    penny: ['I count the steps here every day.', 'How many on the way back?'],
   };
   const visitors = [
     ['I think that gull remembers me.', 'You still owe it half a sandwich.'],

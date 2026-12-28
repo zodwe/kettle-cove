@@ -223,7 +223,7 @@ const Night = (() => {
       ? `<small>Till ${n(sum.till)}${sum.wages ? ` · Wages ${n(sum.wages)}` : ''}</small>` : '';
     const protection = sum.covered ? `<small>The cove covered ${n(sum.covered)} in wages. Nothing owed.</small>` : '';
     const paid = sum.credited ? `<small>${n(sum.credited)} already credited today.</small>` : '';
-    const deposit = sum.net ? `<b>+${n(sum.net)} Cove Coins</b>` : '';
+    const deposit = sum.net ? `<b>+${n(sum.net)} Cove Coin${sum.net === 1 ? '' : 's'}</b>` : '';
     return till || deposit || outside ? `<p class="settled">${deposit}${till}${paid}${protection}${outside}</p>` : '';
   }
   function highlights(sum) {

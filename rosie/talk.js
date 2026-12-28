@@ -34,7 +34,7 @@ const TALK = {
     bench: ['I’ll sit here, if you don’t mind a teapot.', 'It took me ages to climb up!', 'I used to live in a plain old shell.', 'Then I found this teapot. I never looked back.'],
     season: ['A leaf fell down my spout. I’ve kept it as a rug.', 'I put a tiny blanket over my lid at night.', 'It rained in. I had a bath in my own house!', 'It gets hot in a teapot. I’m in the shade today.'],
     you: '{you}! Come and see my shells!',
-    again: ['Thank you, I have enough shells for today.', 'I’m still sorting the shells you brought me.'],
+    again: ['No more shells today, thanks. My pockets are full.', 'I’m still sorting the shells you brought me.'],
     letter: 'The letter is bigger than my door!',
     gift: ['Thank you! I’ll find a corner for it.', 'That will look lovely next to my bed!', 'A real opal! It’s the best thing I own!'],
   },
@@ -88,7 +88,7 @@ const TALK = {
   },
   rusty: {
     bench: ['Is there room for a muddy one? I’ve dug all day.', 'I once dug up this very bench. Long story.', 'My grandad taught me. He never found a thing.', 'He said the walk was the treasure. He was right.'],
-    season: ['Leaves are a nuisance. Everything rustles.', 'The ground’s like iron. I’ve bent two spades!', 'Soft soil at last. Digging weather!', 'My headphones get ever so sweaty in this heat.'],
+    season: ['Leaves are a nuisance. Everything rustles.', 'The ground’s like iron. I’ve bent two spades!', 'Soft soil at last. Digging weather!', 'My headphones get so sweaty in this heat.'],
     you: '{you}! Come here, listen to this beep!',
     again: ['The stove’s full, thanks to you!', 'My stove’s already snoring. Save that wood for tomorrow.'],
     letter: 'Paper! My machine never finds any of that.',
@@ -117,7 +117,7 @@ const TALK = {
     you: 'Good to see you, {you}! Mind the seedlings!',
     again: ['Everything you brought is planted already!', 'That’s plenty for today. I’ve run out of pots.'],
     letter: 'I hope it’s the seeds I ordered!',
-    gift: ['Just a second. I’ve got soil on my paws.', 'That’s lovely! It can live on my windowsill!', 'Daisies! They’re my favourite flower of all!'],
+    gift: ['Just a second. I’ve got soil on my paws.', 'I’ve got just the spot for it on my windowsill.', 'Daisies! They’re my favourite flower of all!'],
   },
   tumble: {
     bench: ['Room for one more? I walked here slowly.', 'I used to be a courier, you know.', 'I always took the long way round.', 'You meet more people like that.'],
@@ -130,12 +130,12 @@ const TALK = {
     gift: ['Thank you. I’ll enjoy it for years.', 'That’s very kind. Look, I’m smiling!', 'A party just for me? My old heart is racing!'],
   },
   basil: {
-    bench: ['Please don’t move! I’m drawing you.', 'There! You have a very good nose to draw.', 'I moved here for the colours of the sea.', 'I’ve painted it sixty times. It’s never the same.'],
+    bench: ['Please don’t move! I’m drawing you.', 'There! You’ve got a wonderful nose to draw.', 'I moved here for the colours of the sea.', 'I’ve painted it sixty times. It’s never the same.'],
     season: ['I’ve used up all my orange paint!', 'Painting snow is hard. It’s all white!', 'So much pink! I need a bigger brush!', 'The sea is so blue today. I must paint it!'],
     you: '{you}! You’re just in time to see my painting!',
     again: ['Your fruit is in my painting now. Let it dry!', 'One painting a day is enough, my friend!'],
     letter: 'What beautiful handwriting! I’ll frame it!',
-    gift: ['Thank you! What an interesting shape!', 'What a wonderful colour! Thank you!', 'A candle! Now I can paint all night long!'],
+    gift: ['Thank you! What an interesting shape!', 'Oh, I’d love a whole sky that colour!', 'A candle! Now I can paint all night long!'],
   },
   olive: {
     bench: ['I’ll just rest my eyes here a moment.', 'Oh! Sorry. I was up all night again.', 'I found a new star last week.', 'I’m thinking of naming it after your cafe.'],
@@ -252,6 +252,6 @@ const GIFTTALK = {
   nutmeg: { taste: 'I giggle at anything that wobbles along by itself!', love: 'Ha! I love it! All the puppies want one too!', meh: 'Eek, that taste! It’s... brave! Thank you!' },
   swatch: { taste: 'I love sweets that turn your tongue a new colour!', love: 'So colourful! I want to paint a wall like that!', meh: 'It’s very grey, isn’t it? I’ll cheer up the tin!' },
   curtis: { taste: 'Roses, darling. One can never have too many.', love: 'Darling! I’m blushing right down to my paws!', meh: 'Darling, they itch. But I’ll treasure the thought.' },
-  penny: { taste: 'One mint a day. I count them out on Mondays.', love: 'A very wise purchase! I’m quite overcome!', meh: 'It popped! Is there a refund? Only joking. Thank you.' },
+  penny: { taste: 'One mint a day. I count them out on Mondays.', love: 'Oh! I’d put that on my little wish list.', meh: 'It popped! Is there a refund? Only joking. Thank you.' },
   truffle: { taste: 'I sell presents all day. Nobody ever makes me one.', love: 'You MADE this? Nobody ever makes me anything!', meh: 'I eat six of these a day! But thank you!' },
 };

@@ -550,14 +550,14 @@ const UPGRADES = [
 const BREAKS = {
   pip: ['I put my tray somewhere safe. Back in five minutes!', 'Found my tray! It was under the sign that says “tray”.'],
   dot: ['The packet says to let it rest. So I am.', 'Rested as instructed. What burns next?'],
-  otto: ['Tea break. For once, I need both hands.', 'I’m back. Pile the plates on, I have room.'],
+  otto: ['Tea break. For once, I need both hands.', 'I’m back. Room for a few more plates!'],
   saffron: ['Two minutes of sea air. Leave that lid on.', 'Fresh air helps. Now I know what was missing.'],
   august: ['Would you excuse me? Five minutes, no more.', 'Thank you for watching my tables.'],
   mop: ['I think I saw a crumb outside!', 'It was a pebble. Back to the floor!'],
   suds: ['My bubbles have gone flat. So have I.', 'Fresh water, a little lemon. Now the fun part.'],
   basil: ['I’m leaving the soup alone. It needs to think.', 'Did the soup ask about me?'],
   tilly: ['There’s a warm spot by the wall. Excuse me.', 'The warm spot moved, so I came back.'],
-  bristle: ['I have soap in my prickles. I can’t reach it.', 'Got the soap out. Now, where’s that floor?'],
+  bristle: ['I’ve got soap in my prickles. I can’t reach it.', 'Got the soap out. Now, where’s that floor?'],
   marjoram: ['Seventy years of cooking, and I still sit down for tea.', 'Who has been stirring this? Slowly, please.'],
 };
 // Staff: hiring is free; `wage` is paid every day they work, at bedtime. lesson: what training costs is reckoned from this. Skill runs from 1 to 5 stars. role: run = carries orders out, cook = starts orders, keep = minds the cafe while you are away.
@@ -1091,7 +1091,7 @@ const REGULARS = [
     role: 'Postmistress',
     fav: 'shell',
     lv: 1,
-    hi: ['Something quick, please! I still have nine letters left.', 'I’ve smelled your baking all along my route!', 'I have eleven minutes for lunch.'],
+    hi: ['Something quick, please! I still have nine letters left.', 'I’ve smelled your baking all along my route!', 'Eleven minutes for lunch. I’ve timed the walk back.'],
     ch: [
       { act: 'look', pic: 'letter', say: 'I found this lost letter in my mailbag.', memo: 'Pell found a letter without a name on it.' },
       { act: 'shake', pic: 'damp', say: 'My mother couldn’t deliver it either. That was forty years ago!', memo: 'Pell’s mother never found out who the lost letter was for.' },
@@ -1249,7 +1249,7 @@ const REGULARS = [
     hi: ['Anything hot, please. I’ve been digging since six.', 'Is that a coin under the table? No. A crumb.', 'I found a teaspoon today. You can have it.'],
     ch: [
       { act: 'look', pic: 'boot', say: 'Nine boots this week, and not one pair.', memo: 'Rusty keeps every boot he digs up, just in case.' },
-      { act: 'shake', pic: 'map', say: 'You’ve got good eyes. You should try this.', memo: 'Rusty lent you his first detector. Then he said keep it.' },
+      { act: 'shake', pic: 'map', say: 'You’ve got good eyes. You should try this.', memo: 'Rusty lent you his first detector, then let you keep it.' },
       { act: 'look', pic: 'bell', say: 'I’m looking for my grandfather’s bicycle bell.', memo: 'Rusty’s grandfather lost his bell here on his honeymoon.' },
       { act: 'cheer', pic: 'rainbow', say: 'I found the bell! It’s bent, but listen! It still rings!', memo: 'Ding! Rusty’s grandfather heard it over the telephone.' },
     ],
@@ -1277,7 +1277,7 @@ const REGULARS = [
     hi: ['I set off for lunch on Tuesday. Here I am!', 'No rush with the food. I brought a long book.', 'I’ll have something warm, please.'],
     ch: [
       { act: 'look', pic: 'clock', say: 'I won a medal once. It says “Good try”.', memo: 'Tumble was the slowest courier, and the most careful.' },
-      { act: 'shake', pic: 'map', say: 'I have one parcel left. I never found the address.', memo: 'Tumble has kept one undelivered parcel for forty years.' },
+      { act: 'shake', pic: 'map', say: 'One parcel left. I never did find the address.', memo: 'Tumble has kept one undelivered parcel for forty years.' },
       { act: 'bow', pic: 'letter', say: 'The label says: “To whoever is asleep.”', memo: 'It’s the same address as on Pell’s lost letter.' },
       { act: 'cheer', pic: 'rest', say: 'I delivered it to the island. Forty years late!', memo: 'Tumble finally delivered his last parcel.' },
     ],

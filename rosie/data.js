@@ -1093,7 +1093,7 @@ const REGULARS = [
     role: 'Postmistress',
     fav: 'shell',
     lv: 1,
-    hi: ['Something quick, please! I’ve got nine letters left.', 'I’ve smelled your baking on my round all morning!', 'I have eleven minutes for lunch.'],
+    hi: ['Something quick, please! I’ve got nine letters left.', 'I’ve smelled your baking on my round all morning!', 'Eleven minutes for lunch. I’ve timed the walk back.'],
     ch: [
       { act: 'look', pic: 'letter', say: 'I found this lost letter in my mailbag.', memo: 'Pell found a letter without a name on it.' },
       { act: 'shake', pic: 'damp', say: 'My mum couldn’t deliver it either. Forty years ago!', memo: 'Pell’s mum tried to deliver that letter forty years ago.' },
@@ -1251,7 +1251,7 @@ const REGULARS = [
     hi: ['Anything hot, please. I’ve been digging since six.', 'Is that a coin under the table? No. A crumb.', 'I found a teaspoon today. You can have it.'],
     ch: [
       { act: 'look', pic: 'boot', say: 'Nine boots this week, and not one pair.', memo: 'Rusty keeps every boot he digs up, just in case.' },
-      { act: 'shake', pic: 'map', say: 'You’ve got good eyes. You should try this.', memo: 'Rusty lent you his first detector. Then he said keep it.' },
+      { act: 'shake', pic: 'map', say: 'You’ve got good eyes. You should try this.', memo: 'Rusty lent you his first detector, then let you keep it.' },
       { act: 'look', pic: 'bell', say: 'I’m looking for my grandad’s bicycle bell.', memo: 'Rusty’s grandad lost his bell here on his honeymoon.' },
       { act: 'cheer', pic: 'rainbow', say: 'I found the bell! It still rings! Listen!', memo: 'Ding! Rusty’s grandad heard it over the telephone.' },
     ],
@@ -1279,7 +1279,7 @@ const REGULARS = [
     hi: ['I set off for lunch on Tuesday. Here I am!', 'No rush with the food. I’m never in a rush.', 'I’ll have something warm, please.'],
     ch: [
       { act: 'look', pic: 'clock', say: 'I once won a medal. It was for trying hard.', memo: 'Tumble was the slowest courier, and the most careful.' },
-      { act: 'shake', pic: 'map', say: 'I have one parcel left. I never found the address.', memo: 'Tumble has kept one undelivered parcel for forty years.' },
+      { act: 'shake', pic: 'map', say: 'One parcel left. I never did find the address.', memo: 'Tumble has kept one undelivered parcel for forty years.' },
       { act: 'bow', pic: 'letter', say: 'The label says: “To whoever is asleep.”', memo: 'It’s the same address as on Pell’s lost letter.' },
       { act: 'cheer', pic: 'rest', say: 'I delivered it to the island. Forty years late!', memo: 'Tumble finally delivered his last parcel.' },
     ],

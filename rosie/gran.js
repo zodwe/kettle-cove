@@ -17,7 +17,7 @@ const Gran = (() => {
       at: [-6.8, -6],
       where: 'Beside the cafe',
       card: ['It’s snowing here too! Remember when snow blocked every door?', 'Look by the spout on the left of the cafe.'],
-      lines: ['One winter, snow blocked every single door in the cove.', 'So everybody came to us, and I baked all night.', 'You carried the buns round, one by one.', 'Then Benji did a stinky one. Peeeyoooo!'],
+      lines: ['One winter, snow blocked every single door in the cove.', 'We cleared a path to the café, then I baked all night.', 'You handed out warm buns, one by one.', 'Then Benji did a stinky one. Peeeyoooo!'],
       note: 'Always bake two more than you need.',
     },
     {
@@ -25,7 +25,7 @@ const Gran = (() => {
       at: [32, -7.4],
       where: 'Below the lighthouse',
       card: ['Remember your first day as a waiter, and the flying cake?', 'Look on the grass below the lighthouse. Watch your step!'],
-      lines: ['It was your very first day of carrying cakes.', 'You tripped, and the best one flew right over my head.', 'I scooped it into bowls and called it Oops trifle.', 'Benji licked the lawn until it was clean.'],
+      lines: ['It was your first time carrying a tray of cakes.', 'You tripped, and the best one flew right over my head.', 'I scooped it into bowls and called it Oops trifle.', 'Benji licked the lawn until it was clean.'],
       note: 'Mistakes taste lovely with enough cream.',
     },
     {

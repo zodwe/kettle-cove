@@ -439,7 +439,7 @@ const Decorate = (() => {
       Math.abs(a.at[0] - pan) - Math.abs(b.at[0] - pan) || b.at[1] - a.at[1])[0];
     if (!q) {
       Sound.play('no');
-      G.toast(plan ? 'Every spot is taken. Clear a table or add a shelf.' : R.parts.some((p) => p.id && Fittings.isShelf(p.id)) ? 'In your box. Clear a spot or add a shelf.' : G.mine().some((d) => d.board) ? 'Put up your wall shelf first, then this fits on it' : 'Add a wall shelf first. Look in the décor shop.', 'decor:' + id);
+      G.toast(plan ? 'Every spot is taken. Clear a table or add a shelf.' : R.parts.some((p) => p.id && Fittings.isShelf(p.id)) ? 'In your box. Clear a spot or add a shelf.' : G.mine().some((d) => d.board) ? 'Put up your wall shelf, then set this on it.' : 'Add a wall shelf first. Look in the décor shop.', 'decor:' + id);
       return keep();
     }
     sel = add(id, { s: q.s, i: q.i });
@@ -630,7 +630,7 @@ const Decorate = (() => {
           return settled(p);
         }
         Sound.play('no');
-        if (!cancel) G.toast(Fittings.on(p)?'Find an empty shelf or table.':'Make space for the piece and a path to bed.', 'decor:' + p.id, 1);
+        if (!cancel) G.toast(Fittings.on(p)?'Find an empty shelf or table.':'Leave room for this and a path to bed.', 'decor:' + p.id, 1);
       } else Sound.play('close');
       remove(p);
       return keep();
@@ -641,7 +641,7 @@ const Decorate = (() => {
     }
     Object.assign(p, p.id ? at : { x: at.x, z: at.z }); // slides home
     Sound.play('no');
-    if (!cancel) G.toast(Fittings.on(p)?'Try a free shelf or table.':'Keep the way to bed and the door clear.', p.id ? 'decor:' + p.id : 'icon:sofa', 1);
+    if (!cancel) G.toast(Fittings.on(p)?'Try a free shelf or table.':'Leave a path to the bed and the door.', p.id ? 'decor:' + p.id : 'icon:sofa', 1);
     sel = p;
     keep();
   }
