@@ -55,7 +55,7 @@ const RoomLight = (() => {
   const foot = ({ w, d }) => [0, 0, Math.max(0.06, w / 2 - 0.08), Math.max(0.06, d / 2 - 0.08), 0.18, 0.42];
 
   /* ---------- sun and moon through the windows ---------- */
-  const sun = { ...U, tint: { value: new THREE.Color() }, sway: { value: calm ? 0 : 1 } };
+  const sun = { ...U, uSunD: { value: new THREE.Vector3() }, tint: { value: new THREE.Color() }, sway: { value: calm ? 0 : 1 } };
   let sunM = null;
   // L: windows [x, y, z, which way its wall runs (1: along z, 0: along x), half width, half height, which side the light comes from]
   // The card finds the place on the floor by itself, so the light wanders with the hours.
@@ -333,9 +333,20 @@ const RoomLight = (() => {
       return [p.x + x * c + z * s, (p.y || 0) + y, p.z + z * c - x * s, ...q];
     });
   // before every picture in here: what the light is like outside
+  let lastDay, lastFrame;
+  const glass = new THREE.Color();
   function env(W) {
     fire.night.value = Math.max(W.night, W.gold * 0.35, 0.32); // a little by day too
-    sun.tint.value.copy(W.ku.sunC.value).multiplyScalar(W.clear * lerp(lerp(1.05, 1.2, W.gold), 0.24, W.night));
+    // Follow the clock on every frame without repainting the sky or updating shadow maps.
+    const t = W.windowTime ?? .13, { gold, night } = W.lightAt(t),
+      frame = U.uTime.value, dt = frame - lastFrame,
+      fade = W.ecl ? 1 : smooth(0, .25, Math.abs(night - .6));
+    W.lightDirection(sun.uSunD.value, t, gold, !W.ecl && night > .6);
+    if (!(dt >= 0 && dt < .5 && Math.abs(t - lastDay) < .02)) glass.copy(W.ku.sunC.value);
+    else glass.lerp(W.ku.sunC.value, 1 - Math.exp(-dt * 2));
+    sun.tint.value.copy(glass).multiplyScalar((W.windowClear ?? W.clear) * fade * lerp(lerp(1.05, 1.2, gold), .24, W.ecl ? W.night : night));
+    lastDay = t;
+    lastFrame = frame;
     if (halos.px) halos.px.value = W.hu.px.value;
   }
   return { shade, foot, rays, pools, halos, lamps, env, at, corners, room, shining };

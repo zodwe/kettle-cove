@@ -1914,6 +1914,10 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     });
     return now;
   };
+  W.lightDirection = (out, t, gold, moon) => {
+    if (moon) out.set(-0.5, 0.9, 0.5).normalize();
+    else out.set(lerp(-0.85, 1.05, smooth(0.13, 0.52, t)), 0.74 + 0.4 * Math.sin(Math.PI * clamp((t - 0.1) / 0.36, 0, 1)) - 0.1 * gold, 0.5 - 0.2 * gold).normalize();
+  };
   W.lightAt = (t) => ({
     gold: smooth(0.34, 0.47, t) * (1 - smooth(0.52, 0.64, t)),
     night: smooth(0.54, 0.74, t),
@@ -2029,14 +2033,14 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     const change = E ? 1 : Math.abs(night - 0.6) / 0.25;
     sun.color.copy(sunC);
     sun.intensity = kSun * lerp(0.12, 1, clamp(change, 0, 1));
-    W.clear = (1 - wet) ** 2 * clamp(change, 0, 1); // how much sun or moon comes through a window
+    W.windowClear = (1 - wet) ** 2;
+    W.clear = W.windowClear * clamp(change, 0, 1); // how much sun or moon comes through a window
     hemi.color.copy(above);
     skyC.copy(above);
     hemi.groundColor.copy(below);
     hemi.intensity = W.kSky = kSky;
     // low from the left in the morning, high at noon, low from the right at gold
-    if (moon) W.sunDir.set(-0.5, 0.9, 0.5).normalize();
-    else W.sunDir.set(lerp(-0.85, 1.05, smooth(0.13, 0.52, t)), 0.74 + 0.4 * Math.sin(Math.PI * clamp((t - 0.1) / 0.36, 0, 1)) - 0.1 * gold, 0.5 - 0.2 * gold).normalize();
+    W.lightDirection(W.sunDir, t, gold, moon);
     U.uSunD.value.copy(W.sunDir);
     U.uSoft.value.copy(sunC).multiplyScalar(0.05 + 0.03 * kSun);
     U.uFace.value.copy(sunC).lerp(tmpC.set('#ffd2b0'), 0.25 + night * 0.6).multiplyScalar(lerp(0.1, 0.36, night) + gold * 0.06);

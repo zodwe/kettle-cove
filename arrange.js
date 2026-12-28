@@ -252,7 +252,7 @@ const Arrange = (() => {
         p.z += dz * amount;
       }
       p.x = +clamp(p.x, -Room.w / 2, Room.w / 2).toFixed(3);
-      p.z = +clamp(p.z, 0, Math.max(Room.d + 0.7, Room.far || 0)).toFixed(3);
+      p.z = +clamp(p.z, p.id === 'wastebin' ? .4 - Room.BACK : 0, Math.max(Room.d + 0.7, Room.far || 0)).toFixed(3);
       H.keep();
     }
     const snap = (v) => {

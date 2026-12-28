@@ -9173,6 +9173,7 @@ let n = 0;
       t = memory ? (s === 3 ? .674 : .225) : dayT(),
       wt = memory ? (s === 1 ? 'snow' : 'sun') : phase === 'title' && !S.started ? 'sun' : S.paintSeason != null ? 'sun' : weather(),
       key = [s, wt, Math.round(t * 160), World.ecl ? [Math.round(World.ecl.k * 50), World.ecl.on && (World.ecl.x + (World.ecl.gem || 0) + World.ecl.tot).toFixed(2)] : ''].join();
+    World.windowTime = t; // keep the exact clock for moving shafts of light
     sky = wt === 'rain' ? 1 : wt === 'snow' ? 2 : 0;
     const grown = s * 10 + Cafe.stageOf(S.own); // flowers follow the season, the house follows the room inside
     // Replays change the light and leaves, never the saved room or fittings.

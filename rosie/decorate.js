@@ -567,7 +567,7 @@ const Decorate = (() => {
       else q.x = clamp(snap(q.x), w - R.w / 2, R.w / 2 - w);
     } else {
       const f = level(px, py, held.h);
-      q = { r: p.r, x: snap(clamp(f[0] + held.dx, -R.w / 2, R.w / 2)), z: snap(clamp(f[1] + held.dz, 0, Math.max(R.far || R.d, R.STEP && Decor.BY[p.id]?.mat ? R.d + 0.75 : 0))) };
+      q = { r: p.r, x: snap(clamp(f[0] + held.dx, -R.w / 2, R.w / 2)), z: snap(clamp(f[1] + held.dz, p.id === 'wastebin' ? .4 - R.BACK : 0, Math.max(R.far || R.d, R.STEP && Decor.BY[p.id]?.mat ? R.d + 0.75 : 0))) };
     }
     q = hug({ ...q, id: p.id, n: p.n });
     const key = [q.x, q.z, q.r].join();

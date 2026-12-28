@@ -33,6 +33,7 @@ const Room = (() => {
       [...FIRST, [-2.6, 7.4], [2.6, 7.4], [0, 4.7], [-5, 6.2], [5, 6.2], [-5.2, 8.6], [5.2, 8.6], [0, 9.4], [-2.6, 9.8], [2.6, 9.8], [-5.2, 11], [5.2, 11], [-4.7, 4], [4.7, 4], [-3.3, 11.8], [3.3, 11.8], [0, 11.4]],
     ],
     // The kitchen is deeper than the room was once: its back wall stands at z = -BACK, so that everything in front of the counter kept its place.
+    BIN_BAY = .88, // space at the right end even with every cooking slot filled
     BACK = 1.35, // a whole number of cells in feet.js
     SLOTS = [6, 7, 9, 11], // how many things stand on the long bench along the back wall; it grows with the room
     BENCH = { z: 0.46 - BACK, d: 0.42, top: 1.0, n: 6, from: 0, to: 0 },
@@ -300,6 +301,7 @@ const Room = (() => {
     }
     if (p.id === 'wastebin' && p.z > B.d) return why('Keep the bin inside the cafe');
     const f = foot(p), rug = onRug(p);
+    const bay = p.id === 'wastebin' && B.step && p.x - f[2] >= B.w / 2 - BIN_BAY;
     if (onStep(p, B) && B.step) {
       const other = L.find((o) => o !== p && onRug(o) && meet(f, foot(o)));
       return other ? why('Overlaps ' + label(other), other) : null;
@@ -308,10 +310,11 @@ const Room = (() => {
     for (const a of parts) {
       if (B.yard && f[1] > B.d) {
         if (Math.abs(a[0]) + a[2] > YARD.w + 0.001 || a[1] - a[3] < B.d + YARD.from - 0.001 || a[1] + a[3] > B.far + 0.001) return why('Keep it on the terrace boards', null, a);
-      } else if (Math.abs(a[0]) + a[2] > B.w / 2 - 0.049 || a[1] - a[3] < 0.049 || a[1] + a[3] > B.d - 0.119) return why(a === parts[0] ? 'Keep it inside the room' : 'The chair is outside the room', null, a);
+      } else if (Math.abs(a[0]) + a[2] > B.w / 2 - 0.049 || a[1] - a[3] < .049 - (bay ? BACK : 0) || a[1] + a[3] > B.d - 0.119) return why(a === parts[0] ? 'Keep it inside the room' : 'The chair is outside the room', null, a);
     }
     if (rug && f[1] - f[3] <= (B.rugs ?? 2.64)) return why('Move the rug clear of the counter');
     if (!rug) for (let i = 0; i < B.keep.length; i++) {
+      if (bay && i === 1) continue; // clear of the worktop
       const k = B.keep[i];
       for (const a of parts) if (crosses(a, k)) return why(B.step ? ['Keep the kitchen clear', 'Keep the worktop clear', 'Leave the doorway open', 'Leave a path to the door'][i] || 'This spot is already in use' : 'Leave a path to the door or shelf', null, a, k);
     }
@@ -329,6 +332,10 @@ const Room = (() => {
   function nearest(p, L, B = base, good = () => true) {
     if (Fittings.on(p)) return Fittings.nearest(p, L);
     const C = [];
+    if (p.id === 'wastebin' && B.step) {
+      const x = B.w / 2 - BIN_BAY / 2;
+      for (let z = .45 - BACK; z < 1; z += STEP) C.push([Math.hypot(x-p.x,z-p.z), x,z,p.r || 0]);
+    }
     if (p.id && B.step && Decor.BY[p.id].mat) C.push([Math.hypot(p.x, B.d + STEP_Z - p.z), 0, B.d + STEP_Z, 0]);
     for (const r of onWall(p) ? [p.r, 0, 1, 3] : [p.r || 0])
       for (let z = onWall(p) && !r ? 0 : STEP; z < (onWall(p) ? (r ? B.d : STEP) : B.far || B.d); z += STEP)
@@ -412,7 +419,7 @@ const Room = (() => {
   function stretch(big, bar) {
     if (bar) used = Math.max(2, bar.findLastIndex(Boolean) + 1);
     const from = -W / 2 + 1.62, // next to the iron stove
-      step = (W / 2 - 0.12 - from) / SLOTS[big];
+      step = Math.min((W / 2 - .12 - from) / SLOTS[big], (W / 2 - BIN_BAY - from) / Math.min(used, SLOTS[big]));
     BENCH.n = Math.min(used, SLOTS[big]);
     BENCH.from = Math.max(from, (-step * BENCH.n) / 2);
     BENCH.to = BENCH.from + step * BENCH.n;
@@ -429,8 +436,11 @@ const Room = (() => {
   function settle(own, count, places = {}, decor = [], seats = {}) {
     const result = furniture(own, count, places, decor, seats);
     const { T, decor: L } = result, rest = [...T,...L], old = places.bin;
-    const start = { id:'wastebin', x: -W/2 + .55, z: 1.1, r:0 };
-    const saved = Array.isArray(old) && old.length >= 2 && old.slice(0,2).every(Number.isFinite) ? { ...start, x:old[0], z:old[1], r:old[2] || 0 } : start;
+    const start = { id:'wastebin', x: W/2 - BIN_BAY/2, z: .45 - BACK, r:0 };
+    // The editor also saved untouched defaults. Recognise them after room upgrades.
+    const legacy = old?.[1] === 1.1 && !old[2] && SIZES.some(([w]) => Math.abs(old[0] + w/2 - .55) < .001);
+    const anchored = old?.[1] < 0 && SIZES.some(([w]) => w < W && Math.abs(old[0] - w/2 + BIN_BAY/2) < .13);
+    const saved = !legacy && Array.isArray(old) && old.length >= 2 && old.slice(0,2).every(Number.isFinite) ? { ...start, x:anchored ? start.x : old[0], z:old[1], r:old[2] || 0 } : start;
     const accessible = p => { stand(T,[...L,p]); return open(); };
     const q = fits(saved,rest) && accessible(saved) ? saved : nearest(saved,rest,base,accessible);
     result.bin = q || start;
