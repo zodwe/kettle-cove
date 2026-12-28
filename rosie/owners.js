@@ -13,8 +13,8 @@ const FRIENDS = (() => {
       ],
       talk: {
         you: 'Come in, {you}! Mind the wet varnish.',
-        again: ['That’s plenty of wood for one day, neighbour.', 'I’m still sawing the last lot you brought!'],
-        gift: ['For me? I’ll build a shelf for it.', 'That’s well made, that. I can tell.', 'Tea with honey! You know how to treat a bear.'],
+        again: ['That’s enough wood for today. My saw needs a rest.', 'I’m still cutting the wood you brought earlier.'],
+        gift: ['For me? I’ll build a shelf for it.', 'See how neatly that fits together? Lovely work.', 'Tea with honey! You know how to treat a bear.'],
       },
       thanks: 'Lovely straight grain! This will be a good chair.',
     },
@@ -22,15 +22,15 @@ const FRIENDS = (() => {
       fav: 'tea',
       bond: { way: 'sit', night: 1, loves: ['lavender', 'chews', 'necklace'], likes: ['flower', 'tea'], nope: ['toffee'], tip: 'Sit down together after work' },
       ch: [
-        { act: 'look', pic: 'scraps', say: 'I keep a scrap of everything I sew, dear.', memo: 'Mabel saves one small square of everything she sews.' },
+        { act: 'look', pic: 'scraps', say: 'I save a little square of everything I sew.', memo: 'Mabel saves one small square of everything she sews.' },
         { act: 'bow', pic: 'apron', say: 'This red one was your uncle’s apron, dear.', memo: 'One of the squares was cut from Uncle Zak’s apron.' },
-        { act: 'shake', pic: 'gap', say: 'My quilt is nearly done. One square is missing, dear.', memo: 'All the squares are becoming a quilt, with one gap in the middle.' },
+        { act: 'shake', pic: 'gap', say: 'One more square and I can finish my quilt.', memo: 'All the squares are becoming a quilt, with one gap in the middle.' },
         { act: 'cheer', pic: 'quilt', say: 'It was yours, dear! Now the whole cove is in it.', memo: 'A square of your apron finished the quilt. Everybody in the cove is in it.' },
       ],
       talk: {
-        you: '{you}, dear! Stand still, there’s a loose thread.',
-        again: ['My feet feel so much better already, dear.', 'Let’s have another sit tomorrow, dear.'],
-        night: 'Come by after closing, dear. We’ll put our feet up.',
+        you: 'Hold still, {you}. Let me get that loose thread.',
+        again: ['My feet feel so much better already, dear.', 'Save me a seat tomorrow, will you?'],
+        night: 'Come by after closing. We’ll rest our feet.',
         over: 'Thank you, dear. Nobody ever asks a tailor to sit.',
         gift: ['You shouldn’t have, dear! But I’m glad you did.', 'How pretty, dear. I’ll sew it a little bag.', 'Ribbons! Oh, dear, now I’ll be up all night sewing!'],
       },
@@ -58,7 +58,7 @@ const FRIENDS = (() => {
         { act: 'look', pic: 'grey', say: 'I’ll tell you a secret. I can’t see red.', memo: 'Swatch sells every colour there is, but has never seen red.' },
         { act: 'bow', pic: 'jam', say: 'I know my tins by smell. Red smells of jam!', memo: 'Swatch can tell the paints apart by smell. Red smells of jam.' },
         { act: 'look', pic: 'sunset', say: 'What’s a sunset like for you? Tell me slowly.', memo: 'You told Swatch about a sunset, and every word was written down.' },
-        { act: 'cheer', pic: 'painting', say: 'I painted the sunset you gave me! Is it right?', memo: 'Swatch painted your sunset with a nose instead of eyes. It’s perfect.' },
+        { act: 'cheer', pic: 'painting', say: 'I painted the sunset you gave me! Is it right?', memo: 'Swatch used your description to paint the sunset you saw.' },
       ],
       talk: {
         you: '{you}! I spotted you right over the rooftops!',
@@ -72,8 +72,8 @@ const FRIENDS = (() => {
       bond: { way: 'letter', loves: ['bouquet', 'necklace', 'flowercrown'], likes: ['sweet', 'cosy', 'made'], nope: ['cmilk'], tip: 'Take a surprise to somebody' },
       ch: [
         { act: 'look', pic: 'oneparcel', say: 'I wrap one extra present every night. Don’t ask why!', memo: 'Truffle wraps one extra present every night, and won’t say who it is for.' },
-        { act: 'shake', pic: 'parcelpile', say: 'There are ninety under my bed now. I sleep very high!', memo: 'There are ninety small presents under Truffle’s bed, and none has a name on it.' },
-        { act: 'look', pic: 'namelist', say: 'Some people never get a present. I’ve made a list.', memo: 'Truffle keeps a list of everybody who never gets a present.' },
+        { act: 'shake', pic: 'parcelpile', say: 'Ninety under my bed now. I climb in from the windowsill!', memo: 'There are ninety small presents under Truffle’s bed, and none has a name on it.' },
+        { act: 'look', pic: 'namelist', say: 'I made a list of people who get left out.', memo: 'Truffle wants everyone on that list to have something to unwrap.' },
         { act: 'cheer', pic: 'doorstep', say: 'I left one on every doorstep. Did you hear them shout?', memo: 'One foggy morning there was a present on every doorstep in the cove.' },
       ],
       talk: {
@@ -89,15 +89,15 @@ const FRIENDS = (() => {
       bond: { way: 'song', night: 1, loves: ['roses', 'ccherry', 'vanilla'], likes: ['flower', 'choc'], nope: ['socks'], tip: 'Sing a duet after work' },
       ch: [
         { act: 'look', pic: 'comb', say: 'Closer, darling. I have a secret on my head.', memo: 'Curtis has a secret, and it has something to do with that mane.' },
-        { act: 'shake', pic: 'wig', say: 'It’s a wig, darling. Mine never grew back.', memo: 'The famous mane is a wig. The real one is rather short and fluffy.' },
+        { act: 'shake', pic: 'wig', say: 'It’s a wig. My hair never grew back.', memo: 'Curtis told you about the wig.' },
         { act: 'bow', pic: 'mirror', say: 'So I make everybody else feel gorgeous instead.', memo: 'Curtis knows how it feels to hide. Nobody leaves the salon feeling plain.' },
         { act: 'cheer', pic: 'bare', say: 'I went out without it today! Nine compliments, darling!', memo: 'Curtis walked all through town with no wig on, head held high.' },
       ],
       talk: {
         you: '{you}, darling! Turn round. Yes. Fabulous.',
-        again: ['My voice needs its beauty sleep, darling.', 'An encore? Tomorrow, darling. Always leave them wanting more.'],
-        night: 'I only sing by moonlight, darling. Come back later.',
-        over: ['Darling, that was brave. Very brave.', 'Listen to us, darling! We should be on posters!'],
+        again: ['Even my voice needs its beauty sleep.', 'An encore? Tomorrow, darling. Always leave them wanting more.'],
+        night: 'Come back tonight. I like to sing by moonlight.',
+        over: ['A little more practice and we’ll have it, darling.', 'Listen to us, darling! We should be on posters!'],
         gift: ['For little me? Darling, you’re too sweet.', 'Exquisite, darling. It goes with my eyes.', 'Candlelight! Nothing is kinder to a face, darling!'],
       },
     },
@@ -113,9 +113,9 @@ const FRIENDS = (() => {
       talk: {
         you: 'Good day, {you}. You look like a million coins!',
         again: ['That envelope arrived on the minute. Splendid work!', 'No more post today. The books are balanced.'],
-        busy: 'You’re already carrying one letter. One at a time, please!',
+        busy: 'One delivery at a time. Take that letter first, please.',
         run: 'Would you take this envelope to {who}? It’s important.',
-        gift: ['How generous! I’ll put it in the safe.', 'Very fine indeed. I’ll note it under “joys”.', 'Sweets! I’ll save them. Well, I’ll save one.'],
+        gift: ['How generous! I’ll put it in the safe.', 'I have a column for little luxuries. This goes there.', 'Sweets! I’ll save them. Well, I’ll save one.'],
       },
     },
   };

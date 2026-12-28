@@ -8,7 +8,7 @@ const Music = (() => {
     finlo: [0, 'Did you like it? I made it up just now!'],
     thimble: [2, 'Small notes and small feet. That one’s a lullaby.'],
     nim: [0, 'I pressed them all! Which one did you like best?'],
-    juniper: [1, 'Nobody has EVER played it that fast before!'],
+    juniper: [1, 'Did you hear how fast I went?'],
     marlo: [3, 'Thank you, thank you! No flowers, please. Cake is fine.'],
     quill: [3, '...I play when it’s foggy. I didn’t think you’d hear.'],
     hush: [2, 'i played it softly. did it reach your table?'],

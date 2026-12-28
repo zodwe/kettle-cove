@@ -550,15 +550,15 @@ const UPGRADES = [
 ];
 // What helpers say when they go out for a break, and when they come back in. How many breaks a day: by stars, see game.js
 const BREAKS = {
-  pip: ['My little paws need a rest!', 'I am back, and only slightly late!'],
+  pip: ['My little paws need a rest!', 'I’m back! How late am I?'],
   dot: ['The packet says to rest for five minutes.', 'Rested as instructed. What burns next?'],
   otto: ['Even I need two hands for my tea.', 'Right then, pile the plates on me.'],
-  saffron: ['I step out now. Touch nothing on my stove.', 'The sea air has given me an idea.'],
+  saffron: ['I need some air. Leave that pot alone, please.', 'The sea air has given me an idea.'],
   august: ['A short pause keeps a waiter graceful.', 'Thank you for minding my tables.'],
   mop: ['I think I saw a crumb outside!', 'It was a pebble. Back to the floor!'],
-  suds: ['My bubbles are all used up for now.', 'Fresh water, fresh bubbles, here I go!'],
+  suds: ['I’m down to my last bubble.', 'Fresh water, fresh bubbles, here I go!'],
   basil: ['A soup is best left alone a while.', 'Did the soup ask about me?'],
-  tilly: ['I have found a patch of sun. Excuse me.', 'The sun moved, so I came back.'],
+  tilly: ['There’s a sunny spot by the wall. Excuse me.', 'The sun moved, so I came back.'],
   bristle: ['My prickles are full of lather.', 'Combed out and ready to roll!'],
   marjoram: ['Seventy years, and I still sit for my tea.', 'Now then, who has been stirring too fast?'],
 };
@@ -1095,8 +1095,8 @@ const REGULARS = [
     lv: 1,
     hi: ['Something quick, please! I’ve got nine letters left.', 'I’ve smelled your baking on my round all morning!', 'I have eleven minutes for lunch.'],
     ch: [
-      { act: 'look', pic: 'letter', say: 'I found this lost letter in my mailbag.', memo: 'Pell found an old letter with no address.' },
-      { act: 'shake', pic: 'damp', say: 'My mum couldn’t deliver it either. Forty years ago!', memo: 'Pell’s mum was the postie before. She never found who it was for.' },
+      { act: 'look', pic: 'letter', say: 'I found this lost letter in my mailbag.', memo: 'Pell found a letter without a name on it.' },
+      { act: 'shake', pic: 'damp', say: 'My mum couldn’t deliver it either. Forty years ago!', memo: 'Pell’s mum tried to deliver that letter forty years ago.' },
       { act: 'look', pic: 'map', say: 'It must be for that island! It looks asleep.', memo: 'Pell thinks the little island in the bay is alive.' },
       { act: 'cheer', pic: 'daisy', say: 'The island wrote back! It sent me a daisy!', memo: 'Pell delivered the letter at last, and got a flower back.' },
     ],
@@ -1168,7 +1168,7 @@ const REGULARS = [
       { act: 'strum', pic: 'guitar', say: 'This guitar was my grandad’s. He used it as a boat.', memo: 'Rory’s guitar has been to sea. It still smells of salt.' },
       { act: 'look', pic: 'cows', say: 'I’ve only ever sung to sheep. They never clap.', memo: 'Rory used to sing to sheep. One of them hummed.' },
       { act: 'cheer', pic: 'clap', say: 'Somebody clapped! I couldn’t see who. Was it you?', memo: 'You were the first person who ever clapped for Rory.' },
-      { act: 'shy', pic: 'fringe', say: 'I pinned my fringe up. So that’s what you look like!', memo: 'Rory pinned up his fringe, just once, to see his friend.' },
+      { act: 'shy', pic: 'fringe', say: 'I pinned my hair up. So that’s what you look like!', memo: 'Rory pinned his hair back to see you.' },
     ],
   },
   {
@@ -1267,7 +1267,7 @@ const REGULARS = [
       { act: 'look', pic: 'wall', say: 'Don’t mind me. I was being a wall.', memo: 'Iris can blend in with anything, except a queue.' },
       { act: 'frame', pic: 'camera', say: 'You notice things. You ought to have a camera.', memo: 'Iris gave you a camera with a dent in it.' },
       { act: 'shake', pic: 'curtain', say: 'Can you find me in our family photo? Nobody can.', memo: 'Iris is in every family photo. She’s the curtains.' },
-      { act: 'cheer', pic: 'smile', say: 'Look! I forgot to hide, and it’s my best one!', memo: 'At last there is a photo with Iris in it. She’s bright pink!' },
+      { act: 'cheer', pic: 'smile', say: 'Look! I forgot to hide, and it’s my best one!', memo: 'Iris is bright pink in her favourite photo.' },
     ],
   },
   {

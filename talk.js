@@ -4,7 +4,7 @@
 // gift: a present they find kind, like, or love. no: they hand it back.
 const TALK = {
   pell: {
-    bench: ['May I sit? Just for one minute.', 'Please don’t tell the letters that I’m sitting down.', 'My mother delivered the letters here before me.', 'She knew every door by its squeak. I’m learning.'],
+    bench: ['May I sit? Just for one minute.', 'If anyone asks, I’m sorting the mail.', 'My mother delivered the letters here before me.', 'She knew every door by its squeak. I’m learning.'],
     season: ['Half of my mailbag is leaves this week.', 'I nearly slipped on the ice with the parcels.', 'Somebody is writing love letters. I won’t say who.', 'It’s too hot to run. I’ll run anyway.'],
     you: '{you}! I have one minute, and I’m spending it here.',
     again: ['You’ve helped plenty today. See you tomorrow!', 'That was the last letter for today. Thank you!'],
@@ -17,10 +17,10 @@ const TALK = {
     bench: ['May I join you? My knees need a rest.', 'You can see the whole harbour from here.', 'I sailed a ferry for forty years.', 'I still wake up when the tide turns.'],
     season: ['Storm season. I checked the ropes twice today.', 'There’s ice on the ropes this morning.', 'The swallows are back. That means good weather.', 'There’s no wind at all. It’s a good day to sit.'],
     you: 'There you are, {you}. Good to see you.',
-    again: ['I enjoyed our sit today. Come again tomorrow.', 'Same time tomorrow? I’ll save your place.'],
+    again: ['I liked having company today. Same bench tomorrow?', 'Same time tomorrow? I’ll save your place.'],
     letter: 'A real letter. I’ll read it with my tea.',
     gift: ['That’s kind of you. I’ll keep it by the window.', 'Now that’s a good present. Well chosen.', 'My favourite tea! You’ve made an old sailor happy.'],
-    over: 'That was a good sit. Thank you.',
+    over: 'Thanks for staying a while.',
   },
   finlo: {
     bench: ['Is there room for me? Sorry, I’m still a little wet.', 'I’ve been fishing since five this morning.', 'Gran taught me to fish right over there.', 'She always threw the smallest one back. So do I.'],
@@ -42,7 +42,7 @@ const TALK = {
     bench: ['Is it all right if I sit with you?', 'I’m trying hard not to drip on you.', 'People used to run away when I came.', 'You never did. I noticed that.'],
     season: ['Autumn is my busiest time. All that rain!', 'I sneezed, and it came out as snow.', 'The flowers asked me for a drink!', 'It’s so dry. I’ve shrunk a little.'],
     you: 'Oh! {you}! I hoped you’d come!',
-    again: ['I’m all out of rain for today. Sorry!', 'That was so much fun. Tomorrow again?'],
+    again: ['I’m all out of rain for today. Sorry!', 'Can we do that again tomorrow?'],
     letter: 'Oh no, I’ve made the letter wet.',
     gift: ['For me? Are you sure? Thank you!', 'That’s so kind. I might cry. That’s just rain, though.', 'Flowers! Nobody ever gave me flowers before!'],
     start: 'Do you want to jump in puddles with me?',
@@ -59,8 +59,8 @@ const TALK = {
     over: ['I won! You nearly had me, though!', 'You beat me! How are you so fast?'],
   },
   marlo: {
-    bench: ['May a famous musician sit here?', 'I play better with a view of the sea.', 'I’ve written ninety-nine songs about this bay.', 'The next one shall be about your cafe.'],
-    season: ['I’m writing a sad, slow song for autumn.', 'My concertina squeaks in the cold.', 'The birds and I sing together every morning!', 'There’s sand in my concertina. It plays summer songs only.'],
+    bench: ['May a famous musician sit here?', 'I play better with a view of the sea.', 'I’ve written ninety-nine songs about this bay.', 'I think I hear the next one in your café.'],
+    season: ['I’m writing a sad, slow song for autumn.', 'My concertina squeaks in the cold.', 'The birds and I sing together every morning!', 'My concertina’s full of sand. Now it plays summer songs.'],
     you: '{you}! Stand there. The sound is best right there.',
     again: ['My voice needs a rest now. More tomorrow!', 'We sang so well today. Let’s sing again tomorrow!'],
     letter: 'Fan mail! At last!',
@@ -108,7 +108,7 @@ const TALK = {
     you: '{you}! I know your footsteps. They’re in four-four!',
     again: ['Let it rest a night. Songs need sleep too.', 'We’ve hummed it flat! Come back tomorrow.'],
     letter: 'Would you read it to me? My hair is in the way.',
-    gift: ['For me? I’ll hum about it all week.', 'You’re kind, you are. That’s going in verse two.', 'A record! There’s a whole band hiding in there!'],
+    gift: ['For me? I’ll hum about it all week.', 'Hold on. I want to put that in verse two.', 'A record! There’s a whole band hiding in there!'],
     over: ['Nearly! That’s how the best tunes get started.', 'You’ve got it! You should be on the stage!'],
   },
   poppy: {
@@ -147,7 +147,7 @@ const TALK = {
     gift: ['Thank you! How cosy!', 'It reminds me of a comet! A small, polite comet.', 'An opal! It looks like the night sky!'],
   },
   burl: {
-    season: ['This dry wind is perfect for my wood.', 'The glue is frozen. That’s a tea break, then.', 'The wood is swelling. Every drawer in town is stuck.', 'It’s nice and cool in my workshop today.'],
+    season: ['This dry wind is perfect for my wood.', 'The glue’s frozen. Time to put the kettle on.', 'The wood is swelling. Every drawer in town is stuck.', 'It’s nice and cool in my workshop today.'],
     letter: 'My sister sent me a drawing of her house!',
   },
   mabel: {
@@ -159,7 +159,7 @@ const TALK = {
     letter: 'A thank-you note from a dog! With a paw print!',
   },
   swatch: {
-    season: ['I want to paint a wall the colour of these leaves.', 'People say snow is just white. I see blue.', 'I mixed a new green to match the grass.', 'Paint dries in no time in this sun!'],
+    season: ['I want to paint a wall the colour of these leaves.', 'Have you noticed the blue in the snow?', 'I mixed a new green to match the grass.', 'Paint dries in no time in this sun!'],
     letter: 'What nice thick paper. Cream, I’d say.',
   },
   truffle: {
@@ -239,7 +239,7 @@ const GIFTTALK = {
   juniper: { taste: 'Sour lemon sweets make me run even faster!', love: 'YES! This is the best thing in the WORLD!', meh: 'Um, thanks! It’s nice and... calm.' },
   marlo: { taste: 'A star should always have roses after the show.', love: 'Bravo! I’ll thank you from the stage tonight!', meh: 'How unusual! I shall use it as a prop.' },
   poppy: { taste: 'My garden still needs something tall and yellow.', love: 'Oh! If I had a wish list, this was on top!', meh: 'It’s a little prickly. I should talk. Thank you!' },
-  rusty: { taste: 'A day of digging needs a pocket full of toffee.', love: 'Better than gold, that! And I’d know!', meh: 'Aa-choo! Sorry. Lovely. Thanks. Aa-choo!' },
+  rusty: { taste: 'A day of digging needs a pocket full of toffee.', love: 'I’d trade a whole pocket of gold for this!', meh: 'Aa-choo! Sorry. Lovely. Thanks. Aa-choo!' },
   iris: { taste: 'I never throw away a pretty postcard.', love: 'Hold still, present! You’re going in my album!', meh: 'Interesting! It’s hard to match, that colour.' },
   rory: { taste: 'I’m always looking for a good word that rhymes.', love: 'You’ve just written my next chorus for me!', meh: 'Ooh, that’s chilly on the tongue! Kind of you, though.' },
   tumble: { taste: 'One big puzzle keeps me happy for a month.', love: 'I’ll enjoy this slowly. Very, very slowly.', meh: 'My, it’s quick! I’ll watch it from my chair.' },
@@ -252,6 +252,6 @@ const GIFTTALK = {
   nutmeg: { taste: 'I giggle at anything that wobbles along by itself.', love: 'I love it! I’ll have to hide it from the puppies.', meh: 'Eek, that taste! It’s... brave! Thank you!' },
   swatch: { taste: 'I love sweets that turn your tongue a new colour!', love: 'So colourful! I want to paint a wall like that!', meh: 'It’s very grey, isn’t it? I’ll cheer up the tin!' },
   curtis: { taste: 'Roses, darling. One can never have too many.', love: 'Darling! I’m blushing right down to my paws!', meh: 'They itch a little. But I’ll treasure the thought.' },
-  penny: { taste: 'I allow myself exactly one mint humbug a day.', love: 'A very wise purchase! I’m quite overcome!', meh: 'It popped! Is there a refund? I’m joking. Thank you.' },
+  penny: { taste: 'One mint a day. I count them out on Mondays.', love: 'A very wise purchase! I’m quite overcome!', meh: 'It popped! Is there a refund? I’m joking. Thank you.' },
   truffle: { taste: 'I sell presents all day. Nobody ever makes me one.', love: 'You MADE this? Nobody ever makes me anything!', meh: 'I eat six of these a day! But thank you!' },
 };

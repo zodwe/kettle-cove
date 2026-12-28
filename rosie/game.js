@@ -1453,8 +1453,8 @@
           if (who === 'burl') return firstShop();
           if (who === 'finlo' && S.finlo < 3) {
             camera(1);
-            if (S.finlo === 1) readLine(null, 'Could I get something to eat at your café? I’ve been unpacking all morning.', 'Finlo');
-            readLine(null, S.finlo === 1 ? 'Meet me at the quay after work. I’ll show you how to fish.' : 'Come down to the quay. I’ve got a spare rod for you.', 'Finlo');
+            if (S.finlo === 1) readLine(null, 'All that unpacking made me hungry. Got a table for me?', 'Finlo');
+            readLine(null, S.finlo === 1 ? 'Meet me at the quay after work. Let’s go fishing!' : 'Come down to the quay. I’ve got a spare rod for you.', 'Finlo');
             return;
           }
           if (who === 'olive') later(1.6, () => toast('The telescopes are open at night!', 'icon:moon'));
@@ -8544,11 +8544,11 @@ let n = 0;
         if (first) save();
         if (S.finlo === 2) return lesson(b);
         gesture(b, 'wave');
-        if (!first) return readLine(b, 'Once I’ve eaten, I’ll show you how to fish. I’ve got a spare rod.');
+        if (!first) return readLine(b, 'After lunch, I’ll teach you to fish. I’ve got two rods.');
         const closed = phase === 'evening' || isNight();
         return readLine(b, closed ? 'Can I come by the café tomorrow? I’ll bring the spare rod.'
-          : S.moved === S.total ? 'I’m starving! I packed two fishing rods and forgot my lunch. Could I eat at your café?'
-          : 'Can I get lunch at your café? Then I’ll show you how to fish.');
+          : S.moved === S.total ? 'I packed two rods and no lunch! Is your café open?'
+          : 'Lunch at your café? Then I’ll teach you to fish.');
       }
       const E = S.errand;
       // Tapping a story starts with that story. Finish an errand first if

@@ -38,7 +38,7 @@ const Gran = (() => {
     },
   ];
   const HELLO = ['The cafe is yours now! I’m finally sailing around the world.', 'I hid my four best recipes around the cove.', 'I’ll write and tell you where to look.'],
-    HOME = ['I saw the cafe lights from my boat. I forgot to steer!', 'Look at this place. You moved everything, and you were right.', 'And I can smell crumble. Did you save me some?', 'I’m so proud of you, my dear.'];
+    HOME = ['I saw the cafe lights from my boat. I forgot to steer!', 'Oh, look at this place. It feels like you.', 'And I can smell crumble. Did you save me some?', 'I’m so proud of you, my dear.'];
   // teeth chattering, arms round yourself
   Moves.ACTS.shiver = (u) => {
     const s = Math.sin(u * 42) * 0.03;

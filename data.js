@@ -1093,7 +1093,7 @@ const REGULARS = [
     lv: 1,
     hi: ['Something quick, please! I still have nine letters left.', 'I’ve smelled your baking all along my route!', 'I have eleven minutes for lunch.'],
     ch: [
-      { act: 'look', pic: 'letter', say: 'I found this lost letter in my mailbag.', memo: 'Pell found an old letter with no address.' },
+      { act: 'look', pic: 'letter', say: 'I found this lost letter in my mailbag.', memo: 'Pell found a letter without a name on it.' },
       { act: 'shake', pic: 'damp', say: 'My mother couldn’t deliver it either. That was forty years ago!', memo: 'Pell’s mother never found out who the lost letter was for.' },
       { act: 'look', pic: 'map', say: 'It must be for that island! It looks asleep.', memo: 'Pell thinks the little island in the bay is alive.' },
       { act: 'cheer', pic: 'daisy', say: 'The island wrote back! It sent me a daisy!', memo: 'Pell delivered the letter at last, and got a flower back.' },
@@ -1265,7 +1265,7 @@ const REGULARS = [
       { act: 'look', pic: 'wall', say: 'Don’t mind me. I was being a wall.', memo: 'Iris can blend in with anything. Nobody is sure about the sofa.' },
       { act: 'frame', pic: 'camera', say: 'You notice things. You ought to have a camera.', memo: 'Iris gave you a camera with a dent in it.' },
       { act: 'shake', pic: 'curtain', say: 'Can you find me in our family photo? Nobody can.', memo: 'Iris is in every family photo. She’s the curtains.' },
-      { act: 'cheer', pic: 'smile', say: 'Look! I forgot to hide, and it’s my best one!', memo: 'At last there is a photo with Iris in it. She’s bright pink!' },
+      { act: 'cheer', pic: 'smile', say: 'Look! I forgot to hide, and it’s my best one!', memo: 'Iris is bright pink in her favourite photo.' },
     ],
   },
   {

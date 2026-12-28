@@ -16,7 +16,7 @@ const Gran = (() => {
       dish: 'buns',
       at: [-6.8, -6],
       where: 'Beside the cafe',
-      card: ['It is snowing here too! Remember when snow blocked every door?', 'I hid a recipe to the left of the cafe, by the spout!'],
+      card: ['It’s snowing here too! Remember when snow blocked every door?', 'Look by the spout on the left of the cafe.'],
       lines: ['One winter, snow blocked every single door in the cove.', 'So everybody came to us, and I baked all night.', 'You carried the buns round, one by one.', 'Then Benji did a stinky one. Peeeyoooo!'],
       note: 'Always bake two more than you need.',
     },
@@ -24,7 +24,7 @@ const Gran = (() => {
       dish: 'trifle',
       at: [32, -7.4],
       where: 'Below the lighthouse',
-      card: ['Remember your first day as a waiter, and the flying cake?', 'I hid a recipe on the lawn below the lighthouse. Mind your feet!'],
+      card: ['Remember your first day as a waiter, and the flying cake?', 'Look on the grass below the lighthouse. Watch your step!'],
       lines: ['It was your very first day of carrying cakes.', 'You tripped, and the best one flew right over my head.', 'I scooped it into bowls and called it Oops trifle.', 'Benji licked the lawn until it was clean.'],
       note: 'Mistakes taste lovely with enough cream.',
     },
@@ -32,13 +32,13 @@ const Gran = (() => {
       dish: 'float',
       at: [-6.4, -16],
       where: 'Behind the cafe',
-      card: ['The nights are warm here, and I can hear the sea.', 'I hid a recipe behind the cafe, where we used to watch the waves!'],
+      card: ['The nights are warm here, and I can hear the sea.', 'Look behind the cafe, where we used to watch the waves.'],
       lines: ['On hot nights we sat here and watched the sea.', 'You asked me why the little island was snoring.', 'Even islands need their sleep, I said, and made us floats.', 'And Benji chased his ball until the stars came out.'],
       note: 'Serve it under the stars if you can.',
     },
   ];
-  const HELLO = ['Merry Christmas! The cafe is yours now.', 'Benji and I are off to see the world in my boat.', 'I have hidden my four best recipes around the cove.', 'Watch the post, and I will tell you where. Ha ha!'],
-    HOME = ['I saw the lights of our cafe from my boat!', 'It is even lovelier than it was in my day.', 'And everybody says your crumble tastes like mine.', 'Benji missed you too. He even brought his ball!', 'I am so proud of you. Big hug!'];
+  const HELLO = ['Merry Christmas! The cafe is yours now.', 'Benji and I are off to see the world in my boat.', 'I’ve hidden my four best recipes around the cove.', 'Check your mailbox. I’ll send you clues!'],
+    HOME = ['I saw the lights of our cafe from my boat!', 'It’s even lovelier than I remember.', 'And everybody says your crumble tastes like mine.', 'Benji missed you too. He even brought his ball!', 'I’m so proud of you. Come here for a hug!'];
   // teeth chattering, arms round yourself
   Moves.ACTS.shiver = (u) => {
     const s = Math.sin(u * 42) * 0.03;
