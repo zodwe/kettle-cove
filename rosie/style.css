@@ -7666,7 +7666,7 @@ body:has(#sheet:not([hidden]), #card:not([hidden]), #talk:not([hidden]), #arrang
   overscroll-behavior: contain;
 }
 @media (orientation: landscape) and (max-height: 540px) and (min-width: 500px) {
-  #card:has(#decorate) {
+  #card:has(.morningChoices + .desk) {
     display: grid;
     grid-template-columns: minmax(0,1fr) minmax(230px,1.04fr);
     grid-template-rows: auto auto;
@@ -7676,7 +7676,7 @@ body:has(#sheet:not([hidden]), #card:not([hidden]), #talk:not([hidden]), #arrang
     width: min(630px, calc(100% - 20px - var(--sl) - var(--sr)));
     padding-inline: 12px;
   }
-  #card:has(#decorate) > .morningChoices {
+  #card:has(.morningChoices + .desk) > .morningChoices {
     grid-row: 1 / 3;
     align-self: stretch;
     contain: size;
@@ -7684,16 +7684,16 @@ body:has(#sheet:not([hidden]), #card:not([hidden]), #talk:not([hidden]), #arrang
     gap: 6px;
     padding-inline: 2px;
   }
-  #card:has(#decorate) .top > canvas { display: none; }
-  #card:has(#decorate) .top h2 { font-size: 21px; margin-bottom: 3px; }
-  #card:has(#decorate) > .desk, #card:has(#decorate) > .two { grid-column: 2; align-self: stretch; }
-  #card:has(#decorate) .desk { gap: 5px; }
-  #card:has(#decorate) .desk button { min-height: 58px; font-size: 15px; padding: 4px 2px; }
-  #card:has(#decorate) .plantLesson { padding: 5px 8px; margin: 0 auto; gap: 6px; }
-  #card:has(#decorate) .specialChoice summary { padding: 12px 8px; }
-  #card:has(#decorate) .specialChoice summary small { display: none; }
-  #card:has(#decorate) .extra button { padding: 2px 4px; gap: 5px; font-size: 16px; }
-  #card:has(#decorate) .extra button > canvas { max-width: 42px; height: auto !important; }
+  #card:has(.morningChoices + .desk) .top > canvas { display: none; }
+  #card:has(.morningChoices + .desk) .top h2 { font-size: 21px; margin-bottom: 3px; }
+  #card:has(.morningChoices + .desk) > .desk, #card:has(.morningChoices + .desk) > .two { grid-column: 2; align-self: stretch; }
+  #card:has(.morningChoices + .desk) .desk { gap: 5px; }
+  #card:has(.morningChoices + .desk) .desk button { min-height: 58px; font-size: 15px; padding: 4px 2px; }
+  #card:has(.morningChoices + .desk) .plantLesson { padding: 5px 8px; margin: 0 auto; gap: 6px; }
+  #card:has(.morningChoices + .desk) .specialChoice summary { padding: 12px 8px; }
+  #card:has(.morningChoices + .desk) .specialChoice summary small { display: none; }
+  #card:has(.morningChoices + .desk) .extra button { padding: 2px 4px; gap: 5px; font-size: 16px; }
+  #card:has(.morningChoices + .desk) .extra button > canvas { max-width: 42px; height: auto !important; }
 }
 #sheet[data-p='staff'] .dailyPay { color: #124e41; background: #d7efe1; border-radius: 9px; font-size: 16px; padding: 4px 6px; line-height: 1.15; }
 #sheet[data-p='staff'] .none { font-size: 15px; line-height: 1.2; }
@@ -8160,3 +8160,33 @@ body:has(#night:not([hidden]),#readLine[open]) #memo {visibility:hidden}
 .unveil{position:fixed;inset:0;z-index:9000;background:transparent;color:white;font-weight:bold;text-shadow:0 1px 5px #292023;font-size:18px;padding:0 0 max(38px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:center;border:0;width:100%;height:100%}
 
 body:has(.unveil) :is(#nav,#hud,#toast,#over,#act,#main){visibility:hidden!important}.unveil{background:linear-gradient(transparent 86%,#18334566);pointer-events:auto}
+
+
+/* Closing time. Only the optional receipt needs to scroll. */
+#card .shiftReport { text-align:center; align-content:start; gap:12px; }
+#card .shiftReport .dayStars h2 { margin:0 0 6px; font-size:clamp(21px,6vw,26px); line-height:1.2; }
+#card .shiftReport .rate { max-width:215px; margin:auto; align-items:center; }
+#card .shiftReport .rate span { display:flex; }
+#card .shiftReport .resumeLine { border-radius:20px; background:#ffedbd; padding:10px 5px; margin:0; }
+#card .shiftReport .resumeLine b { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:5px; font-size:clamp(19px,5.5vw,24px); font-variant-numeric:tabular-nums; }
+#card .shiftReport .resumeLine small { display:block; color:#674818; font-size:15px; margin-top:3px; }
+#card .shiftReport .servedToday, #card .shiftReport .justs { margin:0; line-height:1.3; }
+#card .shiftReport .servedToday { font-size:17px; }
+#card .shiftReport .justs { font-size:16px; font-weight:400; color:#375d66; }
+#card .shiftReport .bill:not([open]) { background:transparent; text-align:center; }
+#card .shiftReport .bill summary { color:#266662; }
+#card .shiftReport .bill:not([open]) summary { font-weight:400; text-decoration:underline; text-underline-offset:3px; }
+.bigger #card .shiftReport :is(.justs,.servedToday,.resumeLine small) {font-size:19px}
+@media(max-height:620px){ #card .shiftReport {gap:5px} #card .shiftReport .rate canvas {width:46px!important;height:auto!important} }
+@media(orientation:landscape) and (max-height:480px){
+ #card .shiftReport .dayStars {grid-area:1/1} #card .shiftReport .resumeLine {grid-area:1/2}
+ #card .shiftReport .servedToday {grid-area:2/1} #card .shiftReport .justs {grid-area:2/2}
+ #card .shiftReport .dayStars h2 {font-size:20px} #card .shiftReport .resumeLine {padding:4px}
+}
+@media(prefers-reduced-motion:reduce){ #card .shiftReport .rate span.on {animation:none} }
+
+
+#card .bill .starGoals { list-style:none; padding:0; margin:0; }
+#card .starGoals li { padding-block:5px; }
+#card .starGoals small { display:block; font-size:.94em; color:#375d66; }
+#sheet .chats + .tiles { margin-top:12px; }

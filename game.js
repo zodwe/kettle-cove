@@ -2958,6 +2958,9 @@ let n = 0;
   // The first visit to Burl is one task. Keep unrelated recommendations
   // in their normal menus until the next shift.
   const tableMorning = () => S.total === 1 && !S.vet && !S.hints.all && S.dawn?.openXp == null && phase === 'morning';
+  // Only introduce the café editor with something to place or a real first purchase.
+  const cafeDecorReady = () => S.total > 0 && (S.saw.firstPlant || DECOR.some(d => S.things[d.id] ||
+    (d.cost && (!d.of || S.things[d.of]) && open(d) && canPay(d.cost))));
   const lessonPlant = () => !S.things.fern ? 'fern' : !S.things.fern2 && S.nest.put.some(p => p.id === 'fern') ? 'fern2' : '';
   const firstPlant = () => S.total >= 3 && canIntroduce() && S.here.burl && !S.saw.firstPlant && lessonPlant() &&
     // An early picture (and the posy it unlocks) shouldn't cost the player the free fern.
@@ -2969,7 +2972,7 @@ let n = 0;
   ${seasonal()}
   ${firstPlant() ? '<button class="plantLesson" data-plant><i data-i="decor:fern:48"></i><span><b>Place a free fern</b><small>Learn to decorate your café</small></span></button>' : ''}
   ${S.dawn?.openXp != null ? `<p class="resumeLine">Today so far · ${Math.max(0, S.served - S.dawn.served)} served · ${num(S.till)} coins</p>` : ''}
-  </div>${S.total ? `<div class="desk">${[['menu', 'Recipes', 'icon:book'], ['staff', firstHire() && !S.saw.hiring && !firstPlant() && S.dawn?.openXp == null && S.finlo !== 1 && S.finlo !== 2 && !mover() ? 'Meet Pip' : 'Staff', 'staff:pip']].map(([k, n, i]) => (k === 'staff' && !staffUp() ? '' : `<button data-page="${k}"${k === 'menu' && Study.done(S.study) && navDot.menu && S.finlo !== 1 && !firstPlant() && !mover() ? ' class="dot"' : ''}><i data-i="${i}:34"></i>${n}</button>`)).join('')}<button id="decorate"><i data-i="icon:sofa:34"></i>Decorate</button></div>` : ''}
+  </div>${S.total ? `<div class="desk">${[['menu', 'Recipes', 'icon:book'], ['staff', firstHire() && !S.saw.hiring && !firstPlant() && S.dawn?.openXp == null && S.finlo !== 1 && S.finlo !== 2 && !mover() ? 'Meet Pip' : 'Staff', 'staff:pip']].map(([k, n, i]) => (k === 'staff' && !staffUp() ? '' : `<button data-page="${k}"${k === 'menu' && Study.done(S.study) && navDot.menu && S.finlo !== 1 && !firstPlant() && !mover() ? ' class="dot"' : ''}><i data-i="${i}:34"></i>${n}</button>`)).join('')}${cafeDecorReady() && !firstPlant() ? '<button id="decorate"><i data-i="icon:sofa:34"></i>Decorate</button>' : ''}</div>` : ''}
   <div class="two"><button class="side" id="stroll" aria-label="Not yet"><i data-i="icon:close:34"></i></button><button class="go" id="open">${S.dawn?.openXp != null ? 'Resume' : 'Open'}</button></div>`);
     const choices = $('card').querySelector('.morningChoices'), extra = choices.querySelector('details');
     if (extra) extra.ontoggle = () => {
@@ -4384,9 +4387,16 @@ let n = 0;
   function rememberPair(exchange) {
     (run.chats ||= []).push(exchange);
     if (run.chats.length > 4) run.chats.shift();
+    S.overheard = [exchange, ...recentTalk()].slice(0, 4);
   }
   const conversation = lines => '<section class="exchange">' + lines.map(([name, line]) =>
     '<p><strong>' + esc(name) + '</strong> ' + esc(line) + '</p>').join('') + '</section>';
+  const recentTalk = () => Array.isArray(S.overheard) ? S.overheard.slice(0,4).filter(pair =>
+    Array.isArray(pair) && pair.length === 2 && pair.every(line => Array.isArray(line) && line.length === 2 && line.every(word => typeof word === 'string'))) : [];
+  function cafeJournal() {
+    const recent = recentTalk();
+    return recent.length ? '<details class="chats"><summary>Overheard in the café</summary>' + recent.map(conversation).join('') + '</details>' : '';
+  }
   function friendChat(id) {
     const past = S.guest.last[id];
     if (!past || !Object.prototype.hasOwnProperty.call(GUESTS, past.to)) return '';
@@ -5115,7 +5125,7 @@ let n = 0;
     const d = S.dawn, fed = d.n - (d.lost || 0);
     return [fed > 0 && d.glad / d.n >= 0.7, fed > 0 && d.just >= fed * 0.5, fed > 0 && !soil.length];
   }
-  function dayDetails(d, fed) {
+  function dayDetails(d, fed, earned) {
     const b = d.lastBill, rows = [],
       amount = n => Math.round(n).toLocaleString('en'),
       row = (label, n, cls = '') => rows.push(`<div class="${cls}"><span>${label}</span><b>${n}</b></div>`),
@@ -5159,9 +5169,17 @@ let n = 0;
     row('Café till', amount(run.coins), 'sum');
     if (S.best > 0) row('Previous best', amount(S.best));
     if (due) row('Wages at bedtime', amount(due));
+    row('Hearts', amount(run.hearts));
+    if (d.decorTips) rows.push('<p>' + d.admirers + (d.admirers === 1 ? ' guest loved' : ' guests loved') + ' your décor · ' + amount(d.decorTips) + ' extra in tips</p>');
+    if (canReopen()) rows.push('<p>You can reopen today. Your totals carry over.</p>');
     if (d.mess > 0) rows.push(`<p>Guests left ${amount(d.mess)} fewer ${d.mess === 1 ? 'coin' : 'coins'} in tips while the café was messy. The clean star is for how you leave it at closing.</p>`);
-    return `<details class="bill"><summary>Stars and earnings</summary><p>Serve at least one guest. Stars you earn stay with you until bedtime.</p>
-      <ul><li>Guest happiness averaged <b>${d.n ? Math.floor(100 * (d.glad / d.n)) : 0}%</b>. Aim for 70%.</li><li>“Just right” on <b>${d.just} of ${fed}</b>. Aim for half.</li><li>Leave the tables and floor clean at closing.</li></ul>${rows.join('')}${tipLine()}</details>`;
+    const goals = [
+      ['Happy guests', (d.n ? Math.floor(100 * d.glad / d.n) : 0) + '% happy · Aim for 70%'],
+      ['Good cooking', d.just + ' of ' + fed + ' just right · Aim for half'],
+      ['Clean café', 'Tidy the tables and floor before closing']
+    ].map(([name, hint], i) => '<li><b>' + (earned[i] ? '★ ' : '☆ ') + name + '</b><small>' + hint + '</small></li>').join('');
+    return `<details class="bill"><summary>View details</summary><ul class="starGoals">${goals}</ul>
+      <p>Stars you earn stay with you until bedtime.</p>${rows.join('')}${tipLine()}</details>`;
   }
   function shutCard() {
     const D1 = S.dawn,
@@ -5169,35 +5187,26 @@ let n = 0;
       estimate = payday(D1.crew),
       won3 = run.marks || marks(),
       good = won3.filter(Boolean).length,
-      cookingTip = fed > D1.cooked && D1.mine === D1.cooked
-        ? (D1.cooked ? 'You got yours right! The star counts everyone’s dishes.' : 'Your cooks made every dish. The star counts the whole team.')
-        : 'For “Just right”, tap blue, then gold.',
-      next = !fed
-        ? 'Serve a guest to earn stars'
-        : good > 2
-          ? fed >= 6 && D1.just === fed && !D1.lost ? 'A perfect day!' : 'Three stars! Well done!'
-          : ['A warm hello helps while guests wait.', cookingTip, 'A quick wipe before closing earns the clean star.'][won3.indexOf(false)],
-      up = coveLevel() > (run.lv || 1),
-      from = up ? 0 : clamp((run.xp - XP_TO[coveLevel()]) / LEVEL_XP(coveLevel()), 0, 1);
-    card(`<div class="shiftReport"><div class="rate" aria-label="${good} of 3 stars">${['Happy guests', 'Good cooking', 'Clean café'].map((t, i) => `<div class="${won3[i] ? 'on' : ''}"><span class="${won3[i] ? 'on' : ''}" style="--i:${i}"><i data-i="icon:star:62"></i></span><b>${t}</b>${i === 1 && fed ? `<small>Just right · ${D1.just} of ${fed}</small>` : ''}</div>`).join('')}</div><p class="justs">${next}</p>
-  <div class="stats shiftTotals">${[['coin', run.coins, 'In the till'], ['tray', run.served, 'Served'], ['heart', run.hearts, 'Hearts']].map(([pic, n, word]) => `<div><i data-i="icon:${pic}:28"></i><b data-n="${n}">${exact(n)}</b><small>${word}</small></div>`).join('')}</div>
-  <p class="resumeLine">${estimate.covered ? `The cove covers ${exact(estimate.covered)} in wages. Your savings are safe.` : `At bedtime · +${exact(estimate.net)} Cove Coins${estimate.wages ? ' after wages' : ''}`}</p>
-  ${dayDetails(D1, fed)}${run.chats?.length ? '<details class="chats"><summary>Overheard in the cafe</summary>' + run.chats.map(conversation).join('') + '</details>' : ''}${D1.decorTips ? '<p class="decorTips">' + D1.admirers + (D1.admirers === 1 ? ' guest loved' : ' guests loved') + ' your décor · ' + num(D1.decorTips) + ' extra in tips</p>' : ''}<div class="lvl ${up ? 'up' : ''}"><b>${coveLevel()}</b>${`<div class="bar big"><i style="--from:${from * 100}%;width:${levelPart() * 100}%"></i></div>`}</div>
-  ${canReopen() ? '<p class="reopen">You can reopen today. Your totals carry over.</p>' : ''}
-  </div><button class="go" id="next">${canReopen() ? 'Back to town' : 'Done'}</button>`);
-    if (!calm) countUp($('card').querySelectorAll('[data-n]'));
+      title = ['Thanks for today', 'A cosy day', 'What a lovely day!', 'What a lovely day!'][good],
+      tip = ['Try a quick hello while guests wait.', D1.cooked && D1.mine < D1.cooked ? 'For “Just right”, tap blue, then gold.' : 'Aim for “Just right” on half the dishes.', 'A quick tidy before closing earns a star.'][won3.indexOf(false)],
+      level = coveLevel(), up = level > (D1.reportLevel ?? run.lv ?? level);
+    D1.reportLevel = level;
+    const stars = ['Happy guests', 'Good cooking', 'Clean café'].map((name,i) =>
+      '<div class="' + (won3[i] ? 'on' : '') + '" aria-label="' + name + (won3[i] ? ' earned' : ' not earned') + '"><span class="' + (won3[i] ? 'on' : '') + '" style="--i:' + i + '"><i data-i="icon:star:62"></i></span></div>').join('');
+    const note = estimate.covered ? 'The cove covers ' + exact(estimate.covered) + ' in wages. Your savings are safe.' :
+      (estimate.wages ? 'After wages · ' : '') + 'Paid at bedtime';
+    card('<div class="shiftReport"><section class="dayStars"><h2>' + title + '</h2><div class="rate" aria-label="' + good + ' of 3 stars">' + stars + '</div></section>' +
+      '<div class="resumeLine"><b><i data-i="icon:coin:34"></i>+' + exact(estimate.net) + ' Cove Coins</b><small>' + note + '</small></div>' +
+      '<p class="servedToday">' + run.served + (run.served === 1 ? ' guest served' : ' guests served') + (up ? ' · Level ' + level + ' reached!' : '') + '</p>' +
+      (tip ? '<p class="justs">' + tip + '</p>' : '') + dayDetails(D1, fed, won3) +
+      '</div><button class="go" id="next">Continue</button>');
+    const report = $('card').querySelector('.shiftReport');
+    report.querySelector('.bill').ontoggle = ({target}) => {
+      report.scrollTop = target.open ? target.getBoundingClientRect().top - report.getBoundingClientRect().top + report.scrollTop : 0;
+    };
     $('card').onclick = (e) => {
       if (e.target.closest('#next')) stroll(), Joys.play(Town.you, 'close'); // now that the card is out of the way
     };
-  }
-  function countUp(L) {
-    const t0 = performance.now(),
-      go = (now) => {
-        const k = clamp((now - t0) / 900, 0, 1);
-        for (const e of L) e.textContent = exact(e.dataset.n * (1 - (1 - k) ** 3));
-        if (k < 1 && L[0].isConnected) requestAnimationFrame(go);
-      };
-    requestAnimationFrame(go);
   }
   // to bed: night.js shows it. away: you nodded off outside
   function sleep(away) {
@@ -5945,7 +5954,7 @@ let n = 0;
     $('cafeBtn').classList.toggle('dot', !!ready);
     $('cafeBtn').setAttribute('aria-label', ready ? 'Your recipe is ready' : 'Café menu');
     m.hidden = Eclipse.on ? true : phase === 'open' ? !!run.last || !!run.shut || serviceCard() : $('nav').hidden;
-    $('deco').hidden = $('nav').hidden || phase === 'open' || !Town.you || !Nest.here(Town.you.x);
+    $('deco').hidden = $('nav').hidden || phase === 'open' || !Town.you || !Nest.here(Town.you.x) || !homeDecorReady();
     $('sweep').hidden = !S.metal.got || $('nav').hidden || phase === 'open' || phase === 'decor' || !Town.you || inside(Town.you.x);
     $('sweep').setAttribute('aria-pressed', !!S.metal.on);
     $('snap').hidden = !S.snap.got || $('nav').hidden || phase === 'open' || phase === 'decor';
@@ -6053,7 +6062,8 @@ let n = 0;
     repaint();
   }
   const PERK = { coins: 'More coins', ground: 'More wild finds', guests: 'More guests', fruit: 'More fruit', xp: 'Faster levels', fish: 'More fish', easy: 'Longer gold', lucky: 'Golden guests', deal: 'Friend’s prices in the shop', bank: 'Your coins grow faster' };
-  const roomBtn = '<button class="go alt" data-decorate><i data-i="icon:sofa:36"></i>Decorate</button>';
+  const homeDecorReady = () => cafeDecorReady() || (S.total > 0 && HOMEWARE.some(d => d.lv && (S.things[d.id] || (d.cost && open(d) && canPay(d.cost)))));
+  const roomBtn = () => !(Nest.here(Town.you.x) ? homeDecorReady() : cafeDecorReady()) ? '' : '<button class="go alt" data-decorate><i data-i="icon:sofa:36"></i>Decorate</button>';
   let wearSlot = 'hat', wearTurn = 0, wearDrag = null, wearIgnore = 0;
   let fitting = null;
   function fitClothes(item) {
@@ -6845,13 +6855,13 @@ let n = 0;
     // the look of your cafe: everything that is yours already
     cafe: () => [
       'Your cafe',
-      `<div class="row">${roomBtn}${toShop('work', 'Furniture', 'icon:u-table2')}${toShop('cot2', 'Décor', 'wall:rose')}</div>` +
+      `<div class="row">${roomBtn()}${toShop('work', 'Furniture', 'icon:u-table2')}${toShop('cot2', 'Décor', 'wall:rose')}</div>` +
         [['Tables', TABLES, 'tset'], ['Chairs', CHAIRS, 'cset'], ['Tablecloths', CLOTHS, 'cloth'], ['Wallpaper', WALLS, 'wall'], ['Floors', FLOORS, 'floor'], ['Counters', COUNTERS, 'bench']].map(([t, L, k]) => part(t, L.filter((c) => S[k + 's'][c.id]).map(LOOK3[k]), 'three')).join(''),
     ],
     // your own house: what is on the shelves, walls and floors (whatever you own for the cafe is yours here too)
     home: () => [
       'Your home',
-      `${Nest.here(Town.you?.x) ? '' : '<button class="go" data-go="home">Go home</button>'}${S.finlo>2||Object.keys(S.fish).length?'<button class="getParcels" data-page="finds"><i data-i="icon:fish:32"></i>Fish and keepsakes <b>›</b></button>':''}${bookLink()}${postShelf()}${storyShelf()}<h3 class="sec"><i data-i="icon:gem:26"></i>Treasures <em>${Object.keys(S.gems).length}</em></h3>${Nest.here(Town.you?.x) ? `<p class="none">${KEEP}.</p>` : ''}${Object.keys(S.gems).length ? box(Object.keys(S.gems).filter((id) => Treasure.BY[id]).reverse().map((id) => tile(`gem:${id}:84`, Treasure.BY[id].name, `<small class="gemReason">${gemReason(Treasure.BY[id])}</small><button class="gemView" data-keepsake="${id}" aria-label="Look at ${esc(Treasure.BY[id].name)}"></button>`)), 'three') : '<p class="none">Nothing yet. They turn up where you least expect them.</p>'}<h3 class="sec">Places to look</h3>${TREASURE_SETS.map((s) => `<div class="aim set"><i data-i="${s.pic}:40"></i><span><h3>${s.how}</h3></span>${haveOf(s.id) === gemsOf(s.id).length ? '<b>All found!</b>' : ''}</div>`).join('')}${roomBtn}`,
+      `${Nest.here(Town.you?.x) ? '' : '<button class="go" data-go="home">Go home</button>'}${S.finlo>2||Object.keys(S.fish).length?'<button class="getParcels" data-page="finds"><i data-i="icon:fish:32"></i>Fish and keepsakes <b>›</b></button>':''}${bookLink()}${postShelf()}${storyShelf()}<h3 class="sec"><i data-i="icon:gem:26"></i>Treasures <em>${Object.keys(S.gems).length}</em></h3>${Nest.here(Town.you?.x) ? `<p class="none">${KEEP}.</p>` : ''}${Object.keys(S.gems).length ? box(Object.keys(S.gems).filter((id) => Treasure.BY[id]).reverse().map((id) => tile(`gem:${id}:84`, Treasure.BY[id].name, `<small class="gemReason">${gemReason(Treasure.BY[id])}</small><button class="gemView" data-keepsake="${id}" aria-label="Look at ${esc(Treasure.BY[id].name)}"></button>`)), 'three') : '<p class="none">Nothing yet. They turn up where you least expect them.</p>'}<h3 class="sec">Places to look</h3>${TREASURE_SETS.map((s) => `<div class="aim set"><i data-i="${s.pic}:40"></i><span><h3>${s.how}</h3></span>${haveOf(s.id) === gemsOf(s.id).length ? '<b>All found!</b>' : ''}</div>`).join('')}${roomBtn()}`,
     ],
     finishes: () => ['Walls and floors', [['Wallpaper', WALLS, 'wall'], ['Floors', FLOORS, 'floor']].map(([title, items, key]) =>
       part(title, items.filter(x => S[key + 's'][x.id] || open(x)).map(LOOK3[key]), 'three')).join('')],
@@ -6861,7 +6871,7 @@ let n = 0;
       'Fishing',
       `${ranksRow()}${loanNote()}${creelRow()}${toShop(creelOf().length ? 'bait.sell' : 'bait', creelOf().length ? 'Sell at the bait shop' : 'Bait shop', 'icon:t-rod')}` + part('Bait', TOOLS.bait.names.map((n, i) => (S.tool.bait > i ? GOODS.bait(n, i) : '')).filter(Boolean)),
     ],
-    decor: () => ['Decor', `<div class="row">${roomBtn}${toShop('cot2', 'Décor shop', 'decor:armchair')}</div>` + (DECOR.some((x) => S.things[x.id]) ? groups(SORTS.all, DECOR.filter((x) => S.things[x.id]), GOODS.thing, 'three') : '<p class="none">Nothing yet</p>')],
+    decor: () => ['Decor', `<div class="row">${roomBtn()}${toShop('cot2', 'Décor shop', 'decor:armchair')}</div>` + (DECOR.some((x) => S.things[x.id]) ? groups(SORTS.all, DECOR.filter((x) => S.things[x.id]), GOODS.thing, 'three') : '<p class="none">Nothing yet</p>')],
     // the wardrobe at home, the only place to change: you stand beside the sheet and turn to the camera
     wear: () => [
       'Wardrobe',
@@ -6904,7 +6914,7 @@ let n = 0;
       }
       return [
         'Friends',
-        `<div class="tiles">${FRIENDS.filter((r, i) => (r.own ? known(r) : S.met[r.id] || i < REGULARS.filter((q) => S.met[q.id]).length + 2))
+        `${cafeJournal()}<div class="tiles">${FRIENDS.filter((r, i) => (r.own ? known(r) : S.met[r.id] || i < REGULARS.filter((q) => S.met[q.id]).length + 2))
           .sort((a, b) => !!known(b) - !!known(a) || a.lv - b.lv)
           .map((r) => {
             const k = S.told[r.id] || 0;
@@ -7047,7 +7057,7 @@ let n = 0;
         ? `<div class="tabs">${Object.entries(group)
             .filter(([k]) => shown2(k) && (k !== 'staff' || id === 'staff' || staffUp()))
             .map(([k, n]) => `<button data-page="${k}" aria-pressed="${k === id}"${k !== id && OWN.includes(k) && navDot[k] ? ' class="dot"' : ''}>${n}</button>`)
-            .join('')}${id in ROOMS[0] && phase !== 'open' && S.total ? '<button data-decorate="cafe">Decorate</button>' : ''}</div>`
+            .join('')}${id in ROOMS[0] && phase !== 'open' && cafeDecorReady() ? '<button data-decorate="cafe">Decorate</button>' : ''}</div>`
         : id === 'set' ? `<div class="almanacHead"><h2>${t}</h2><button data-page="opt"><i data-i="icon:cog:27"></i>Settings</button></div>`
         : REG[arg] ? '<div class="tabs"><button data-page="pals"><b aria-hidden="true">‹</b> Friends</button></div>' 
         : `<h2>${t}</h2>`) +
