@@ -7076,14 +7076,17 @@ let n = 0;
     icons(top);
     const L = top.querySelector('.stands');
     if (L) {
-      const b = L.querySelector('[aria-pressed=true]');
       // If most shelves have fresh stock, a string of red dots conveys very little.
       if (L.querySelectorAll('.dot').length > 2) L.querySelectorAll('.dot').forEach(x => x.classList.remove('dot'));
-      L.scrollLeft = b.offsetLeft - (L.clientWidth - b.offsetWidth) / 2; // the open one in the middle
     }
     m.className = id + (old === null ? ' fresh' : ''); // fresh: opened now, not only drawn again
     m.innerHTML = h;
     icons(m);
+    // The chosen stand can change the width of the preview. Centre it after layout.
+    if (L) {
+      const active = L.querySelector('[aria-pressed=true]');
+      if (active) L.scrollLeft = active.offsetLeft - (L.clientWidth - active.offsetWidth) / 2;
+    }
     if (id === 'map') {
       const c = $('mapC'),
         r = c.getBoundingClientRect();
