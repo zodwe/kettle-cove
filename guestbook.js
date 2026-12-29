@@ -55,7 +55,7 @@ const GuestBook = (() => {
     },
   });
   function theme(d) {
-    const id = d.id;
+    const id = Decor.design(d.id);
     if (/fern|leaf|tree|plant|palm|monstera|cactus|flower|daisy|dewjar|vase|fruit|olive|pressed|blossom|lemon|chime|garden|green|season/.test(id)) return 'garden';
     if (/sea|fish|boat|gull|ocean|tank|tide|whale|reef|beach|shell|wave|water|pond|glass|ship|pearl|anchor|light|aquarium|barrel|rope|rain|ojar|fountain|chest|lifering/.test(id)) return 'sea';
     if (d.on === 'rug' || /book|chair|sofa|lamp|fire|candle|moon|nook|seat|cushion|clock|slsea|bench|wood/.test(id)) return 'snug';
@@ -73,7 +73,7 @@ const GuestBook = (() => {
   const fixed = new Set(FIXED.map((x) => x.id)), valid = (d) => d && !fixed.has(d.id);
   const effects = (d) => {
     const k = theme(d);
-    return { theme: k, group: d.board || d.id.replace(/\d+$/, ''), soft: k === 'snug' || k === 'garden' || d.on === 'rug' };
+    return { theme: k, group: d.board || Decor.design(d.id).replace(/\d+$/, ''), soft: k === 'snug' || k === 'garden' || d.on === 'rug' };
   };
   function read(S, list = S.decor) {
     const pieces = [], kinds = new Set(), surfaces = new Set(), styles = new Map();

@@ -198,7 +198,7 @@ const Arrange = (() => {
       H.select(p, true);
       H.settle(p);
     }
-    const otherCopy = (p) => p.id && Decor.BY[p.id]?.n && H.boxed().find((d) => d.n && d.name === Decor.BY[p.id].name);
+    const otherCopy = (p) => p.id && Decor.BY[p.id]?.n && H.boxed().find((d) => d.n && Decor.design(d.id) === Decor.design(p.id));
     function swapWith(q) {
       const p = H.selected();
       if (!p || mode !== 'swap') return false;
@@ -360,10 +360,11 @@ const Arrange = (() => {
     }
     // A spare should never look like a new unlock. Tell the owner where
     // theirs went and let them use it without buying the matching piece.
-    const firstSpot = (d, S) => S.nest.put.some(p => p.id === d.copyOf) ? 'at home' :
-      S.decor.some(p => p.id === d.copyOf) ? 'in the café' : 'in your box';
-    const previewBack = (d, canPlace) => canPlace && d.copyOf && H.boxed().some(o => o.id === d.copyOf) ?
-      '<button data-piece="' + d.copyOf + '">Place mine</button>' : '<button data-plan="back">Back</button>';
+    const counts = (d,S) => Decor.quantity(d, S, room.parts, home ? S.decor : S.nest.put);
+    const previewBack = (d, canPlace) => {
+      const spare = canPlace && d.of && H.boxed().find(o => Decor.design(o.id) === Decor.design(d.id));
+      return spare ? '<button data-piece="' + spare.id + '">Place mine</button>' : '<button data-plan="back">Back</button>';
+    };
     function homePreview(d, S, move) {
       const fits = H.fitsHome(d.id), count = move && G.onShelf(d.id).length,
         other = d.kind && room.parts.find(p => Decor.BY[p.id]?.kind === d.kind),
@@ -372,11 +373,11 @@ const Arrange = (() => {
           count ? (count === 1 ? 'One ornament goes' : count + ' ornaments go') + ' into your box.' :
           other ? Decor.BY[other.id].name + ' goes into your box.' :
           !move && d.id === 'tree' ? 'Changes with the seasons.' :
-          !move && d.copyOf ? 'You have one ' + firstSpot(d, S) + '.' :
+          !move && d.of ? counts(d,S) :
           d.on === 'shelf' ? 'Tap Next to try a different spot.' :
           d.mat ? 'By the front door.' : d.on === 'wall' ? 'On a free wall.' : '',
         enough = move || G.canPay(d.cost);
-      heading(move ? 'In your café' : d.copyOf ? 'A second one?' : 'For your home');
+      heading(move ? 'In your café' : d.of ? 'Another one?' : 'For your home');
       inner.innerHTML = '<article class="sample"><i data-i="decor:' + d.id + ':96"></i><section><b>' + Decor.shopName(d,S.season) + '</b><br>' +
         space(d) + (hint ? '<br><small>' + hint + '</small>' : '') +
         '</section></article><p>' + (move ? moving(d, S) : G.balance(d.cost)) +
@@ -388,13 +389,13 @@ const Arrange = (() => {
     function preview(id) {
       const d = Decor.BY[id], S = G.book(), bought = S.things[id];
       if (home) return homePreview(d, S, filter === 'cafe');
-      heading(bought ? 'In your box' : d.copyOf ? 'A second one?' : 'Shop preview');
+      heading(bought ? 'In your box' : d.of ? 'Another one?' : 'Shop preview');
       const buy = bought ? '<button class="order" data-piece="' + id + '">Place in café</button>' :
         '<button class="order" data-order="' + id + '"' + (!G.canPay(d.cost) || trouble ? ' disabled' : '') + '>Buy ' + G.priceTag(d.cost) + '</button>';
       inner.innerHTML = '<article class="sample"><i data-i="decor:' + id + ':96"></i>' +
         '<section><b>' + Decor.shopName(d,S.season) + '</b><br>' + space(d) + '<br><small>' +
         (d.id === 'tree' ? 'Changes with the seasons.<br>' : '') +
-        (d.copyOf && !bought ? 'You have one ' + firstSpot(d,S) + '.<br>' : '') + GuestBook.describe(S,d) + '</small>' +
+        (d.n && (d.of || bought) ? counts(d,S) + '<br>' : '') + GuestBook.describe(S,d) + '</small>' +
         (d.charm ? '<br>+' + Math.round(d.charm * 100) + '% coins for owning it' : '') +
         '</section></article><p>' + (bought ? 'Ready to place' : trouble ? 'Leave a path for guests before you buy.' :
           G.balance(d.cost)) + '</p>' +
@@ -419,7 +420,7 @@ const Arrange = (() => {
       search.placeholder = shop ? 'Search the shop' : 'Find my furniture';
       inner.innerHTML = (shop && !term ? '<button class="shopLink" data-plan="town">Wallpaper and floors ' + icon('right') + '</button>' : '') +
         (shown.length ? shown.slice(0, shop ? limit : undefined).map(({ k, name, placed, p }) => {
-          const d = Decor.BY[k], info = shop && k === 'tree' ? 'Changes with the seasons' : shop && d?.copyOf ? 'You have one ' + firstSpot(d, S) : d ? (placed || home ? space(d) : GuestBook.describe(S,d) || space(d)) : p.n > 1 ? 'Turn 90°' : 'Turn 45° or 90°';
+          const d = Decor.BY[k], info = shop && k === 'tree' ? 'Changes with the seasons' : d?.n && (d.of || S.things[d.id]) ? counts(d,S) : d ? (placed || home ? space(d) : GuestBook.describe(S,d) || space(d)) : p.n > 1 ? 'Turn 90°' : 'Turn 45° or 90°';
           const hint = shop ? G.priceTag(d.cost) : cafe ? 'Move…' : placed ? 'Select' : 'Place';
           // The pet corner is assembled by the house. It has no standalone decor model.
           const picture = k === 'hpet' ? (S.care.bed ? 'care:' + S.care.bed : 'pet:' + S.pet) :

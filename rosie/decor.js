@@ -751,6 +751,34 @@ const Decor = (() => {
   BY.wastebin = { id: 'wastebin', name: 'Bin', on: 'floor', w: 0.62, d: 0.62 };
   // Some models are registered later, e.g. by bigdecor.js.
   for (const d of DECOR) if (d.copyOf) MAKE[d.id] = (...args) => MAKE[d.copyOf](...args);
+  // Each piece has its own save key so shelves, finishes and moves stay independent.
+  // Keep the original numbered stock, then offer just the next copy of each design.
+  const designs = new Map(), next = new Set();
+  for (const d of DECOR) {
+    if (d.of) next.add(d.of);
+    designs.set(d.id, d.of ? designs.get(d.of) || d.copyOf || d.of : d.id);
+  }
+  const design = id => designs.get(id) || id;
+  function restock(things) {
+    if (!things) return;
+    for (const d of DECOR) {
+      if (!things[d.id] || !d.cost || next.has(d.id)) continue;
+      const base = BY[design(d.id)], n = (d.n || 1) + 1, id = base.id + '_copy' + n;
+      const copy = { ...base, id, n, of: d.id, copyOf: base.id, cost: { ...d.cost }, charm: 0 };
+      base.n = 1;
+      next.add(d.id);
+      designs.set(id, base.id);
+      DECOR.push(copy);
+      BY[id] = copy;
+      MAKE[id] = (...args) => MAKE[base.id](...args);
+    }
+  }
+  function quantity(d, S, here = S.decor, away = S.nest.put) {
+    const key = design(d.id), same = p => design(p.id) === key;
+    const owned = DECOR.filter(x => same(x) && S.things[x.id]).length;
+    const placed = here.filter(same).length + away.filter(same).length;
+    return owned + ' owned · ' + placed + ' placed';
+  }
   // the moving bits of a piece, as children of g
   function alive(id, g, list) {
     for (const v of LIVE[BY[id]?.copyOf || id] || []) {
@@ -814,7 +842,7 @@ const Decor = (() => {
       h = b.max.y;
     return { o, look: [h / 2, h * 0.35 + 0.35, Math.max(h, (b.max.x - b.min.x) * 0.95) * 2.85 * (d.back || 1)] };
   }
-  const shopName = (d, season) => d.id === 'tree' && season === 1 ? 'Christmas tree' : d.name;
+  const shopName = (d, season) => design(d.id) === 'tree' && season === 1 ? 'Christmas tree' : d.name;
   const swatches={original:'',sage:'#72b499',peach:'#eb8c76',lagoon:'#569fbf',honey:'#dfaa4a',iris:'#a18ac7'};
   const finishKey=p=>!p?'':p.id==null?'table'+p.table:['armchair','seapic'].includes(BY[p.id]?.copyOf||p.id)||Homeware.BEDS[p.id]?p.id:'';
   function stain(c,from,hue){
@@ -857,5 +885,5 @@ const Decor = (() => {
       c.base??=c.array.slice();c.array.set(c.base);stain(c.array,0,hue);c.needsUpdate=true;
     });
   }
-  return { finishKey, finish, stain, swatches, MAKE, LIVE, BY, shopName, THIRSTY, wilt, alive, model, pic, tools: { dot, ball, flat, ring, lie, pts, star, pot, frond, legs, books, flower, fish } };
+  return { restock, design, quantity, finishKey, finish, stain, swatches, MAKE, LIVE, BY, shopName, THIRSTY, wilt, alive, model, pic, tools: { dot, ball, flat, ring, lie, pts, star, pot, frond, legs, books, flower, fish } };
 })();

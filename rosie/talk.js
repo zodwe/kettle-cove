@@ -9,7 +9,7 @@ const TALK = {
     you: '{you}! I was hoping to see you!',
     again: ['You’ve helped plenty today. See you tomorrow!', 'That was the last letter for today. Thank you!'],
     busy: 'Deliver the letter you’ve got first, please!',
-    run: 'Could you take this letter to {who}?',
+    run: 'Could you take today’s mail to {who}?',
     letter: 'Post for me? I’m usually the one bringing it!',
     gift: ['That’s kind of you. Thank you!', 'A present! You remembered what I like!', 'These are my very favourite! How did you know?'],
   },

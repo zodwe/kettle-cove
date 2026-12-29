@@ -145,7 +145,11 @@ const Room = (() => {
     over = (i) => {
       const { x, z, tx, tz, n, r, end, side } = SEAT[i],
         P = Furnish.PLAN(n);
-      return n < 2 ? [] : [...(end ? [] : [offset(tx, tz, -side * (P.w + 0.42), 0.1, r)]), offset(x, z, 0, -0.72, r), offset(x, z, 0.72, -0.3, r), offset(x, z, -0.72, -0.3, r)];
+      // A wall and the next table can close off every usual serving spot.
+      // Approach beside the chair from the back aisle, within normal reach.
+      // Keep full walking clearance here. sides() also checks the door route.
+      if (n === 1) return [-1, 1].map(k => offset(tx, tz, k * 0.74, -0.78, r)).filter(p => !shut(...p));
+      return [...(end ? [] : [offset(tx, tz, -side * (P.w + 0.42), 0.1, r)]), offset(x, z, 0, -0.72, r), offset(x, z, 0.72, -0.3, r), offset(x, z, -0.72, -0.3, r)];
     },
     sides = (i) => {
       const L = round(i).filter(got);

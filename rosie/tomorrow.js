@@ -35,7 +35,7 @@ const Tomorrow = (() => {
     let h = 7;
     for (const c of day) h = (h * 31 + c.charCodeAt(0)) % 9973;
     const one = (L, own, k) => {
-      const q = L.filter((x) => !own[x.id] && !x.story && x.lv > lv && x.lv <= lv + 5);
+      const q = L.filter((x) => !own[x.id] && !x.of && !x.story && x.lv > lv && x.lv <= lv + 5);
       return q.length ? q[(h + k) % q.length] : null;
     };
     return [['things', one(DECOR, things, 0)], ['clothes', one(CLOTHES, clothes, 3)]].filter((o) => o[1]).map(([kind, x]) => ({ kind, id: x.id, name: x.name, cost: x.cost, pic: (kind === 'things' ? 'decor:' : 'wear:') + x.id }));

@@ -569,7 +569,17 @@ const Decorate = (() => {
       const f = level(px, py, held.h);
       q = { r: p.r, x: snap(clamp(f[0] + held.dx, -R.w / 2, R.w / 2)), z: snap(clamp(f[1] + held.dz, p.id === 'wastebin' ? .4 - R.BACK : 0, Math.max(R.far || R.d, R.STEP && Decor.BY[p.id]?.mat ? R.d + 0.75 : 0))) };
     }
-    q = hug({ ...q, id: p.id, n: p.n });
+    const grid = { ...q, id: p.id, n: p.n };
+    q = hug(grid);
+    // Prefer a matching row to a tiny pull towards the wall.
+    if (plan && !plan.precise && !p.id && p.n === 1) {
+      const mate = R.parts.find(o => o !== p && !o.id && o.n === 1 &&
+        Math.abs(o.z - grid.z) < .03 && Math.abs(Math.abs(o.x - grid.x) - 1.5) < .2);
+      if (mate) {
+        const aligned = { ...grid, x: mate.x + Math.sign(grid.x - mate.x) * 1.5, z: mate.z };
+        if (R.fits(aligned, others(p))) q = aligned;
+      }
+    }
     const key = [q.x, q.z, q.r].join();
     if (key === held.last) return;
     held.last = key;

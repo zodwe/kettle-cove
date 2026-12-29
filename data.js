@@ -1094,8 +1094,8 @@ const REGULARS = [
     hi: ['Something quick, please! I still have nine letters left.', 'I’ve smelled your baking all along my route!', 'Eleven minutes for lunch. I’ve timed the walk back.'],
     ch: [
       { act: 'look', pic: 'letter', say: 'I found this lost letter in my mailbag.', memo: 'Pell found a letter without a name on it.' },
-      { act: 'shake', pic: 'damp', say: 'My mother couldn’t deliver it either. That was forty years ago!', memo: 'Pell’s mother never found out who the lost letter was for.' },
-      { act: 'look', pic: 'map', say: 'It must be for that island! It looks asleep.', memo: 'Pell thinks the little island in the bay is alive.' },
+      { act: 'shake', pic: 'damp', say: 'My mother tried delivering that nameless letter forty years ago!', memo: 'Pell’s mother never found out who the lost letter was for.' },
+      { act: 'look', pic: 'map', say: 'Maybe that old letter’s for the island. Look, it’s asleep!', memo: 'Pell thinks the little island in the bay is alive.' },
       { act: 'cheer', pic: 'daisy', say: 'The island wrote back! It sent me a daisy!', memo: 'Pell delivered the letter at last, and got a flower back.' },
     ],
   },

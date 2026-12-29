@@ -220,6 +220,7 @@
     o.last -= d;
   };
   const merge = (o) => {
+    Decor.restock(o.things);
     const f = fresh();
     // Saves before the wage system held the till. The next version paid instantly.
     if (o.paidTill === undefined) o.paidTill = o.owe === undefined ? 0 : Math.max(0, o.till || 0);
@@ -2984,6 +2985,7 @@ let n = 0;
       if (e.target.closest('[data-plant]') && firstPlant()) {
         const plant = lessonPlant();
         S.saw.firstPlant = S.things[plant] = 1;
+        Decor.restock(S.things);
         S.known['decor:' + plant] = 2;
         save();
         return decorate(false, { plant });
@@ -3206,7 +3208,7 @@ let n = 0;
     if (home) S.saw.deco = 1;
     else Town.toCounter();
     const spot = [Town.you.x, Town.you.z],
-      stock = home ? [...HOMEWARE.filter(d => d.lv), ...DECOR] : DECOR,
+      stock = () => home ? [...HOMEWARE.filter(d => d.lv), ...DECOR] : DECOR,
       // Shared pieces stay in the other room until deliberately moved.
       // Doors, the bin, starter fittings, tables and worktop are not for sale.
       inCafe = () => home ? S.decor.filter(p => S.things[p.id] && !S.nest.put.some(q => q.id === p.id) &&
@@ -3218,7 +3220,7 @@ let n = 0;
       book: () => S,
       portrait: (look) => icon('diner',look,53),
       // The same stock, prerequisites, prices and materials as the town shop.
-      catalogue: () => single(stock).filter((d) => d.cost && !S.things[d.id] && open(d)).sort((a,b) => (S.season === 1 ? (b.id === 'tree') - (a.id === 'tree') : 0) || !!a.copyOf - !!b.copyOf || (a.cost.coins || 0) - (b.cost.coins || 0)),
+      catalogue: () => single(stock()).filter((d) => d.cost && !S.things[d.id] && open(d)).sort((a,b) => (S.season === 1 ? (b.id === 'tree') - (a.id === 'tree') : 0) || !!a.copyOf - !!b.copyOf || (a.cost.coins || 0) - (b.cost.coins || 0)),
       priceTag: costHtml, canPay,
       balance(cost) {
         const missing = parts(cost).filter(([k,n]) => have(k) < n).map(([k,n]) => {
@@ -3228,10 +3230,11 @@ let n = 0;
         return missing.length ? 'You need ' + missing.join(' and ') : 'You have ' + S.coins.toLocaleString() + (S.coins === 1 ? ' coin' : ' coins');
       },
       order(id) {
-        const x = stock.find((d) => id === d.id);
+        const x = stock().find((d) => id === d.id);
         if (phase !== 'decor' || Decorate.home !== home || !x?.cost || !open(x) || S.things[id] || (x.of && !S.things[x.of]) || !pay(x.cost)) return false;
         if (!x.copyOf) xpPart(XP_PART.buy / 2);
         S.things[id] = 1;
+        Decor.restock(S.things);
         S.known['decor:' + id] = 2;
         save();
         Decorate.refreshBox();
@@ -4794,6 +4797,8 @@ let n = 0;
   const known = (r) => (r.own ? S.here[r.id] : S.met[r.id]),
     around1 = (b) => b && (b === Town.host || Town.pals.includes(b)); // still here: in town, or behind the counter
   const storyDue = (r) => {
+    // The handoff has priority even when approached through the journal.
+    if (S.letter && [S.letter.by || 'pell', S.letter.to].includes(r.id)) return false;
     const k = S.told[r.id] || 0;
     return k < 4 && (S.pts[r.id] || 0) >= STEPS[k];
   };
@@ -4874,6 +4879,7 @@ let n = 0;
     });
   }
   // Directed speech waits for its reader. A modal keeps the finishing tap out of the world.
+  let dialogueTurn = 0;
   const pages = [], reader = document.createElement('dialog');
   reader.id = 'readLine';
   reader.setAttribute('aria-label', 'Conversation');
@@ -4921,6 +4927,7 @@ let n = 0;
   reader.oncancel = e => { e.preventDefault(); nextPage.click(); };
   function readLine(b, text, name, request) {
     if (!text) return;
+    dialogueTurn++;
     pages.push({ item: request?.item, decor: request?.decor, n: request?.n, season: S.season, name: name || b?.r?.name || b?.k?.name || (typeof b?.look === 'string' && FRIENDS.find(r => r.id === b.look)?.name) || '', text, voice: b?.look });
     if (pages.length === 1) showPage();
   }
@@ -6136,9 +6143,11 @@ let n = 0;
     if (ready && x.id === 'tree') info.push('<small>Changes with the seasons</small>');
     if (ready && !mine && x.on && !HOMEWARE.includes(x)) info.push('<small class="perk">' + GuestBook.describe(S, x) + '</small>');
     if (!mine) info.push(newTag('decor:' + x.id));
-    if (x.copyOf && !mine) info.push('<small>One ' + pieceHome(x.copyOf).toLowerCase() + '</small>');
-    else if (!x.copyOf && (x.n > 1 || (x.n && mine && !DECOR.some(d => d.copyOf === x.id)))) info.push(`<small>You have ${x.n - !mine}</small>`);
+    if (x.n && (mine || x.of)) info.push('<small>' + Decor.quantity(x, S) + '</small>');
     if (x.charm && ready) info.push(`<small>+${Math.round(x.charm * 100)}% coins</small>`);
+    // Offer the next price deliberately, so a double tap never buys two.
+    if (mine && page === 'shelf' && DECOR.some(d => d.of === x.id && !S.things[d.id]))
+      info.push('<button class="side" data-another="' + x.id + '">Another?</button>');
     const action = mine ? `<span class="lock on" data-owned="${x.id}">${pieceHome(x.id)}</span>` : offer(x, `data-thing="${x.id}"`);
     return tile(`decor:${x.id}:112`, Decor.shopName(x, S.season), info.join(''), action, 'furnitureCard ' + (mine ? 'on' : ready ? '' : 'locked'));
   }
@@ -7669,12 +7678,21 @@ let n = 0;
       }
       toast(`${u.name}: built!`, 'icon:u-' + u.id);
       repaint();
+    } else if (d.another && page === 'shelf' && furnitureDisplay) {
+      const next = DECOR.find(x => x.of === d.another && !S.things[x.id]);
+      if (!next || !S.things[d.another]) return;
+      for (const [, , items] of furnitureDisplay.groups) {
+        const i = items.findIndex(x => x.id === d.another);
+        if (i >= 0) items[i] = next;
+      }
+      return sheet(page);
     } else if (d.thing) {
       if(trying()){tryNone();world()}
       const x = Decor.BY[d.thing];
       if (S.things[x.id] || (x.of && !S.things[x.of]) || !pay(x.cost)) return;
       if (!x.copyOf) xpPart(XP_PART.buy / 2);
       S.things[x.id] = 1;
+      Decor.restock(S.things);
       S.known['decor:' + x.id] = 2;
       if (HOMEWARE.includes(x)) {
         S.saw.deco = 0;
@@ -8565,7 +8583,8 @@ let n = 0;
       const now = nowIs();
       const news = (s) => fitsNow(s, ...now) && !(spoken[r.id] || []).includes(s);
       let line = hint ? own.taste : isNight() && Math.random() < 0.5 && news(EVENING[r.id]) ? EVENING[r.id] : Math.random() < 0.25 && news(own.season[S.season]) ? own.season[S.season] : freshOf(r.id, timely(CHAT[r.id], ...now));
-      if (E && !E.done && E.who === r.id) {
+      const errandTurn = E && !E.done && E.who === r.id;
+      if (errandTurn) {
         if ((S.bag[E.item] || 0) >= E.n) {
           S.bag[E.item] -= E.n;
           E.done = 1;
@@ -8592,14 +8611,14 @@ let n = 0;
       const lamp = !hint && E?.who !== r.id && this.lampline(b);
       if (hint && line === own.taste && !lamp) bondOf(r.id).heard = 1;
       if (!lamp && spoken[r.id]?.at(-1) !== line) (spoken[r.id] ||= []).push(line), spoken[r.id].length > 4 && spoken[r.id].shift();
-      if (E?.who === r.id && !E.done) readLine(b, line, r.name, E);
+      if (errandTurn) readLine(b, line, r.name, E.done ? undefined : E);
       else readLine(b, lamp ? lamp : hint ? line : S.you && !S.chatted.includes(r.id) && fitsNow(own.you, ...now) && Math.random() < 0.4 ? own.you.replace('{you}', S.you) : line);
       if (r.id !== 'finlo' || S.finlo > 2) careBar(b);
       if (this.recordChat(b)) {
         if (!Bubbles.list.some(q => q.body === b && q.kind === 'feel')) emote(b, 'heart');
         Sound.play('heart');
       }
-      tale(r, b, .48, 9);
+      if (!errandTurn) tale(r, b, .48, 9);
       save();
     },
     travel(p) {
@@ -10484,11 +10503,15 @@ let n = 0;
   }
   // The story waits on its speaker if you walk away before it starts.
   function tale(r, b, secs, wait) {
+    // Item errands take ordinary taps. The journal can still request a story explicitly.
+    if (S.errand?.who === r.id && !S.errand.done) return;
     if (!storyDue(r) || b.tale > T || Math.hypot(b.x - Town.you.x, b.z - Town.you.z) > 7) return;
-    const chapter = S.told[r.id] || 0;
+    const chapter = S.told[r.id] || 0, turn = dialogueTurn;
     b.tale = T + secs + 8;
     b.wait = wait;
     later(secs, () => {
+      // A new conversation supersedes this invitation, never the chapter itself.
+      if (turn !== dialogueTurn) return void (b.tale = 0);
       if (!around1(b) || !storyDue(r) || (S.told[r.id] || 0) !== chapter) return;
       if (b.mine || Math.hypot(b.x - Town.you.x, b.z - Town.you.z) > 7) return void (b.tale = 0); // you went in somewhere, or on with something: next time
       moment(r, b);
@@ -10513,7 +10536,8 @@ let n = 0;
       float(x, y, '♥ ' + n, '#ff9fb0', 26);
       burst(x, y, '#ff8fa3', 6 + n * 2);
       if (n > 1) Greet.play(b, 'love', 'cheer', 1.8);
-      tale(r, b, 3.2, 12);
+      // Finishing a delivery earns the points. Let the next visit start the story.
+      if (BONDS[r.id].way !== 'letter' || S.bond[r.id]?.did !== S.total) tale(r, b, 3.2, 12);
     }
     Sound.play('heart');
   }
@@ -10844,6 +10868,7 @@ let n = 0;
         o = L[Math.min(L.length - 1, Math.floor(L.length * [0.12, 0.35, 0.6, 0.85][k]) + (who.length % 3))];
       if (o) {
         (o.thing ? S.things : S.clothes)[o.x.id] = 1;
+        if (o.thing) Decor.restock(S.things);
         pic = (o.thing ? 'decor:' : 'wear:') + o.x.id;
         what = o.x.name;
       }
@@ -11592,6 +11617,7 @@ let n = 0;
         const dup = S[o.kind][o.id];
         N.order = null;
         dup ? (S.coins += o.cost.coins || 0) : (S[o.kind][o.id] = 1);
+        if (o.kind === 'things') Decor.restock(S.things);
         row(o.pic, 'Your order is here!', dup ? 'You have one now, so Pell paid you back.' : esc(o.name));
       }
       if (N.story && N.story.day !== today()) {
