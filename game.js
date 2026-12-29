@@ -487,8 +487,14 @@
   try {
     Object.assign(Look, JSON.parse(localStorage.getItem(KEY + '-look')));
   } catch {}
+  const typeSizes = { small: 'Small', medium: 'Medium', big: 'Large' };
+  // Older devices stored one flag. Keep it in sync for speech bubbles and older builds.
+  if (!Object.hasOwn(typeSizes, Look.textSize)) Look.textSize = Look.big ? 'big' : 'medium';
   function look(k) {
-    if (k) Look[k] = Look[k] ? 0 : 1;
+    if (Object.hasOwn(typeSizes, k)) Look.textSize = k;
+    else if (k) Look[k] = Look[k] ? 0 : 1;
+    Look.big = Number(Look.textSize === 'big');
+    document.body.dataset.typeSize = Look.textSize;
     document.body.classList.toggle('bigger', !!Look.big);
     document.body.classList.toggle('plainType', !!Look.plainType);
     Sound.silent(!Look.hush);
@@ -521,7 +527,9 @@
     return `<section class="prefs">${toggle('mute', 'Mute all', 'sound')}${[['music', 'Music', 'emo-note'], ['fx', 'Sounds', 'sound']].map(([k, n, i]) =>
       `<label class="aim"><i data-i="icon:${i}:40"></i><span><h3>${n}<output>${Math.round(Sound[k] * 100)}%</output></h3><input type="range" data-vol="${k}" min="0" max="10" value="${Math.round(Sound[k] * 10)}" aria-label="How loud: ${n}"></span></label>`,
     ).join('')}
-      ${toggle('big', 'Bigger text', 'emo-star')}
+      <div class="typeSize" role="group" aria-label="Text size"><h3>Text size</h3>
+        ${Object.entries(typeSizes).map(([id,label]) => `<button type="button" data-opt="${id}" aria-pressed="${Look.textSize === id}">${label}</button>`).join('')}
+      </div>
       ${toggle('plainType', 'Plain letters', 'book')}
       ${toggle('easy', 'Extra time', 'tray', 'More time to cook and collect dishes. Guests wait longer. Song cues slow down.')}
       ${toggle('thrift', 'Save battery', 'moon', 'Up to 30 frames a second, with less detail and smaller shadows.')}
@@ -565,6 +573,7 @@
     icons(pane);
     if (!d.open) d.showModal();
     pane.scrollTop = y;
+    if (Object.hasOwn(typeSizes, k)) pane.querySelector('.typeSize').scrollIntoView({block:'nearest',behavior:'instant'});
     if (k) pane.querySelector('[data-opt="' + k + '"]')?.focus({ preventScroll: true });
   }
   $('quickPanel').oninput = volumeInput;
@@ -6717,7 +6726,7 @@ let n = 0;
       : x.table ? x.out ? 'A seat out on the terrace.' : 'A spare seat for a guest.'
       : x.charm ? 'Meal bonus +' + (8*x.charm) + '%.'
       : looks[kind] || tools[x.id] || x.note || 'A new look for your café.';
-    const detail = x.page === 'staff' ? 'Hire free · ' + exact(wageOf(x)) + ' Cove Coins a day'
+    const detail = x.page === 'staff' ? exact(wageOf(x)) + ' Cove Coins a day · No upfront fee'
       : x.page === 'decor' ? 'Decorate → Shop'
       : x.kit ? 'Research recipes separately.' : '';
     return { title:x.name, pic:pic+':142', note, detail, peek:x.lv };
@@ -6758,7 +6767,7 @@ let n = 0;
   function hiringGuide() {
     const pay = exact(wageOf(STF.pip));
     return `<details class="staffGuide hiring" ${S.saw.hiring ? '' : 'open'}><summary>Your first helper</summary>
-      <p>Pip serves while you cook. Tap <b>Hire free</b>.</p>
+      <p>Pip serves while you cook. No upfront fee.</p>
       <p><b>${pay} Cove Coins a day</b> from the till at bedtime. Short shifts cost less.</p>
       <button class="mineLink" style="min-height:44px;margin-bottom:8px" data-show-pip>Show Pip ↓</button></details>`;
   }
@@ -6779,12 +6788,13 @@ let n = 0;
     const k = S.staff[s.id], active = k && working(s.id), locked = !k && !open(s),
       [role, job] = ROLES[s.role], skill = k || s.skill,
       pauses = ['Up to 3 breaks a day', 'Up to 2 breaks a day', 'Up to 2 breaks a day', 'Up to 1 break a day', 'Occasional break'][skill - 1],
-      action = !k ? offer(s, `data-hire="${s.id}"`, Object.keys(s.cost).length ? 'Hire ' : 'Hire free')
+      action = !k ? offer(s, `data-hire="${s.id}"`, Object.keys(s.cost).length ? 'Hire · One-time fee ' : 'Hire · ' + exact(wageOf(s)) + ' coins a day')
         : !active ? useBtn(`data-shift="${s.id}"`, 'Back to work')
         : (k < 5 ? buyBtn(trainCost(s), `data-train="${s.id}"`, 'Train ') : '') + useBtn(`data-rest="${s.id}"`, 'Rest');
     return tile(`staff:${s.id}:104`, s.name,
       `<small class="job">${role}${k ? active ? ' · On shift' : ' · Off duty' : ''}</small>
        <b class="dailyPay">${exact(wageOf(s))} coins a day</b>
+       ${!k && !locked && !Object.keys(s.cost).length ? '<small class="hireNote">No upfront fee.</small>' : ''}
        ${locked ? '' : `<p class="does">${job}</p>
        <div class="staffSkill">${starRow(skill, 'skill')}${s.role === 'keep' ? '' : `<small>${pauses}</small>`}</div>`}`,
       `<div class="staffActions">${action}</div>`, active ? 'on' : locked ? 'locked' : '');
@@ -6907,7 +6917,7 @@ let n = 0;
     },
     staff: (arg) => [
       'Staff',
-      `${firstHire() ? hiringGuide() : staffUp() ? staffPlan(arg?.role) : '<p class="none">Hiring is free from level 5. Wages come from the till at bedtime.</p>'}<div class="tiles workers">${staffCards().map(staffCard).join('')}</div>`,
+      `${firstHire() ? hiringGuide() : staffUp() ? staffPlan(arg?.role) : '<p class="none">Hire staff from level 5. Wages come from the till at bedtime.</p>'}<div class="tiles workers">${staffCards().map(staffCard).join('')}</div>`,
     ],
     pals: (id) => {
       const r = REG[id];
@@ -7871,6 +7881,13 @@ let n = 0;
     } else if ('opt' in d) {
       changePref(d.opt);
       if (d.opt === 'full') return;
+      if (Object.hasOwn(typeSizes, d.opt)) {
+        sheet(page);
+        const choice = $('sheet').querySelector('[data-opt="' + d.opt + '"]');
+        choice?.focus({ preventScroll: true });
+        choice?.closest('.typeSize').scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        return;
+      }
     } else if ('copy' in d) {
       return copyCode();
     } else if ('paste' in d) {
@@ -9735,7 +9752,7 @@ let n = 0;
         e.remove();
         tags.delete(k);
       }
-    if (phase === 'open') TableTalk.place(tags, Look.big, sheetOn || talkOn || !$('card').hidden || !$('memo').hidden || !!run.shut);
+    if (phase === 'open') TableTalk.place(tags, Look.textSize, sheetOn || talkOn || !$('card').hidden || !$('memo').hidden || !!run.shut);
     showNear(you);
     showLit();
     // nothing to draw on top: take the whole layer away, a phone pays for every see-through one

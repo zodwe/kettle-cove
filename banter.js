@@ -496,7 +496,7 @@ const TableTalk = (() => {
     }
     if (!measured || w !== measured.w || h !== measured.h || large !== measured.large || toast !== measured.toast || tray !== measured.tray) {
       const hud = document.getElementById('hud'), top = Math.ceil(Math.max(hud.getBoundingClientRect().bottom, document.getElementById('dayBtn').getBoundingClientRect().bottom)) + 6,
-        bottom = tray ? document.getElementById('crave').offsetTop - 5 : document.getElementById('main').getBoundingClientRect().top - 8;
+        bottom = tray ? document.getElementById('crave').offsetTop - 5 : document.getElementById('main').getBoundingClientRect().top - (h <= 360 && w > h ? 3 : 8);
       measured = { w, h, top, bottom, toast, tray, large, width: box.offsetWidth, height: box.offsetHeight };
       where = null;
     }

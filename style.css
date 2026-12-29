@@ -8098,3 +8098,101 @@ body:has(.unveil) :is(#nav,#hud,#toast,#over,#act,#main){visibility:hidden!impor
     overflow-wrap: anywhere;
   }
 }
+
+/* Device text preferences. Keep controls at least finger-sized at every setting. */
+.prefs .typeSize {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  align-items: center;
+  gap: 5px;
+  background: var(--card);
+  border-radius: var(--cut);
+  padding: 9px;
+}
+.prefs .typeSize h3 { grid-column: 1/-1; text-align: left; }
+.prefs .typeSize button {
+  border-radius: 15px;
+  background: var(--pale);
+  min-height: 48px;
+  font-size: 16px;
+  padding: 3px 1px;
+  line-height: 1.2;
+}
+.prefs .typeSize [data-opt=small] { font-size: 15px; }
+.prefs .typeSize [data-opt=big] { font-size: 20px; }
+.prefs .typeSize [aria-pressed=true] { background: var(--ink); color: white; }
+#sheet .workers .hireNote { grid-column: 1/-1; text-align: left; }
+#sheet .workers [data-hire] { white-space: normal; line-height: 1.2; padding: 6px; }
+body[data-type-size=small] { --reading: 16px; --label: 15px; --detail: 13px; --dialogue-size: 17px; --title: 21px; }
+body[data-type-size=big] { --reading: 22px; --label: 23px; --detail: 19px; --dialogue-size: 29px; --title: 29px; }
+body:is([data-type-size=small],[data-type-size=big]) #readLine button {
+  font-size: var(--dialogue-size); line-height: 1.3; padding: 14px 16px;
+}
+body:is([data-type-size=small],[data-type-size=big]) :is(#readLine small,#readLine strong,#tableTalk strong) { font-size: var(--detail); }
+body:is([data-type-size=small],[data-type-size=big]) :is(#tableTalk,#guide b,#taskHelp p,#arrange .pieceList article) { font-size: var(--reading); }
+body:is([data-type-size=small],[data-type-size=big]) #arrange .pieceList div button { font-size: var(--label); }
+body:is([data-type-size=small],[data-type-size=big]) #arrange .pieceList div button span small { font-size: var(--detail); }
+body:is([data-type-size=small],[data-type-size=big]) :is(#quickPanel,#sheet) .prefs :is(h3,.aim b) { font-size: var(--label); }
+body:is([data-type-size=small],[data-type-size=big]) :is(#quickPanel,#sheet) .prefs small { font-size: var(--detail); }
+body:is([data-type-size=small],[data-type-size=big]) #sheet {
+  font-size: var(--reading);
+  overflow-wrap: anywhere;
+}
+body:is([data-type-size=small],[data-type-size=big]) #sheet :is(h2) { font-size: var(--title); }
+body:is([data-type-size=small],[data-type-size=big]) #sheet :is(.tile h3,h3.sec,.tabs button,.staffGuide summary,.buy,.aim h3,.fieldNotes summary,.stands button) { font-size: var(--label); }
+body:is([data-type-size=small],[data-type-size=big]) #sheet :is(.tile small,.tile p,.staffGuide p,.dailyPay,.fieldNotes p,.cookHelp p,.cookHelp summary,.ledger li,.note,.none,.fitHint) { font-size: var(--detail); }
+body[data-type-size=big] #sheet > div { zoom: 1; }
+body[data-type-size=big] #sheet:not(.bagged) footer .x { font-size: 18px; }
+body[data-type-size=big] #sheet .tile .buy { flex-wrap: wrap; white-space: normal; line-height: 1.2; }
+body[data-type-size=big] #sheet .stands button { min-height: 48px; height: auto; }
+body[data-type-size=big] #sheet .staffActions [data-hire] { font-size: 19px; }
+body[data-type-size=big] #sheet .typeSize { padding-inline: 4px; }
+body[data-type-size=big] #sheet .prefs .aim { gap: 6px; padding-inline: 6px; }
+body[data-type-size=big] #sheet .prefs .aim h3 { overflow-wrap: anywhere; }
+body[data-type-size=big] #sheet .prefs label h3 { display:flex; flex-wrap:wrap; justify-content:space-between; }
+body[data-type-size=big] #sheet .prefs label h3 output { float:none; }
+body[data-type-size=big] #sheet .tile { overflow-wrap:anywhere; }
+body[data-type-size=big] #sheet main:not(.map) { row-gap: 12px; }
+body[data-type-size=big] #sheet .workers .tile { gap: 4px 8px; }
+
+body[data-type-size=big] #tableTalk { max-width:min(490px,100% - 20px - var(--sl) - var(--sr)); }
+body[data-type-size=big] #readLine { width: min(570px,94vw - var(--sl) - var(--sr)); }
+@media (max-width: 480px), (max-height: 500px) {
+  body[data-type-size=big] #sheet .tiles:not(.workers):has(.tile > .buy) {grid-template-columns:repeat(auto-fit,minmax(min(100%,172px),1fr));}
+  body[data-type-size=big] #sheet .tabs button { font-size: 19px; }
+  body[data-type-size=big] #sheet .stands.many button[aria-pressed=true] {font-size:18px}
+  body[data-type-size=big] #sheet :is(.stands,.tabs) { overflow-wrap: normal; }
+  body[data-type-size=big] #sheet .tile .buy { padding-inline: 4px; }
+  body[data-type-size=big] #sheet .staffGuide.hiring p { line-height: 1.16; }
+}
+
+body[data-type-size=big] #sheet.low[data-p=shelf] #to-Tocookwith + .fitHint + .tiles .tile h3 { font-size: 20px; }
+body[data-type-size=big] #sheet.low[data-p=shelf] #to-Tocookwith + .fitHint + .tiles .tile small { font-size: 17px; }
+body[data-type-size=big] #sheet.low[data-p=shelf] #to-Tocookwith + .fitHint { font-size: 17px; }
+body[data-type-size=big] #sheet :is(.payNote,.shopBalance,.cost,.staffSkill small) { font-size: 18px; }
+body[data-type-size=big] #sheet .tile .cost { flex-wrap: wrap; }
+body[data-type-size=big] #sheet footer [data-page] { font-size: 16px; }
+body[data-type-size=small] :is(#card,#hint,#talk,#toast,#memory div) {font-size: 15px;}
+body[data-type-size=small] #card :is(.servedToday,.justs,.resumeLine) {font-size:14px;}
+body[data-type-size=small] :is(#purse,#dayBtn b,#goal) {font-size:15px;}
+@media (max-width: 370px) {
+  body[data-type-size=big] #sheet.bagged footer { grid-auto-columns: minmax(74px,1fr); }
+}
+
+/* Keep buying controls reachable even with a wrapped benefit or a longer item name. */
+#arrange .pieceList.detail footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+  padding-top: 3px;
+}
+@media (orientation:landscape) and (max-height:420px) {
+  body[data-type-size=big] #arrange .pieceList.detail article { padding-block: 3px; font-size:20px; }
+  body[data-type-size=big] #arrange .pieceList.detail article small { font-size:16px; }
+  body[data-type-size=big] #arrange .pieceList.detail article > canvas { width:66px!important; height:auto!important; }
+  body[data-type-size=big] #arrange .pieceList.detail div button {font-size:19px}
+}
+@media (orientation:landscape) and (max-height:360px) {
+  body[data-type-size=big] #tableTalk { font-size:20px; line-height:1.1; padding-block:2px; }
+  body[data-type-size=big] #tableTalk strong { font-size:17px; }
+}
