@@ -952,10 +952,34 @@
     const count = DISHES.filter(d => S.dish[d.id] && !['coffee','biscuit'].includes(d.id)).length;
     return Math.max(S.nextRecipe || 0, 2 + Math.min(count,2) * 3 + Math.max(0,count-2) * 2);
   }
+  // Use the same shortlist for the workshop and the recipe book. Keep a
+  // purchase visible even if its XP unlocks more recipes or the save is reopened.
+  function recipeQueue(skip) {
+    const familiar = new Set(Object.keys(S.dish).filter(id => S.dish[id]).map(kitOf));
+    const priority = d => d.id === S.kitRecipe ? 0 :
+      ['tea','shell'].includes(d.id) ? 1 : hasKit(d.id) && !familiar.has(kitOf(d.id)) ? 2 : 3;
+    return DISHES.filter(d => d.id !== skip && !S.dish[d.id] && open(d) &&
+      (hasKit(d.id) || UPGRADES.some(u => u.kit === kitOf(d.id) && u.make === 1 && open(u))))
+      .sort((a,b) => priority(a) - priority(b));
+  }
   function recipeOffers() {
     if (S.study || S.total < recipeMorning()) return [];
-    return DISHES.filter(d => !S.dish[d.id] && open(d))
-      .sort((a,b) => Number(hasKit(b.id)) - Number(hasKit(a.id))).slice(0,S.total < 11 ? 1 : 2);
+    return recipeQueue().slice(0, S.total < 11 ? 1 : 2);
+  }
+  function firstRecipe(u) {
+    return u.make === 1 && recipeOffers().find(d => kitOf(d.id) === u.kit);
+  }
+  function machineNote(u) {
+    const dish = firstRecipe(u);
+    return dish ? 'Research ' + dish.name + ' for ' + exact(parts(dish.cost)[0][1]) + ' coins' : u.note;
+  }
+  function kitAvailable(u, offers) {
+    if (!u.kit) return true;
+    if (u.make === 1) return (offers || recipeOffers()).some(d => kitOf(d.id) === u.kit);
+    const previous = UPGRADES.find(x => x.kit === u.kit && x.make === u.make - 1);
+    if (!previous || !S.own[previous.id]) return false;
+    // Old saves only recorded dishes served. New purchases start unused.
+    return S.usedKits?.[previous.id] ?? Object.keys(S.made).some(id => S.made[id] > 0 && kitOf(id) === u.kit);
   }
   // everything with a cove level, in the one order it unlocks: { kind, id, name, lv, page }
   const UNLOCKS = [
@@ -981,7 +1005,7 @@
       earn(reward);
       if (phase !== 'open') parcelFor('icon:star', `You reached level ${l}`, 1, l % 10 ? 0 : 1);
       // Don't announce a toaster before the newcomer opens his workshop.
-      const u = S.total ? UNLOCKS.filter((x) => x.lv === l && knows(x)) : [];
+      const u = S.total ? UNLOCKS.filter((x) => x.lv === l && knows(x) && kitAvailable(x)) : [];
       toast(`Level ${l} · +${exact(reward)} coins${u.length ? ` · ${u[0].name}${u.length>1?' +'+(u.length-1):''}` : ''}`, u.length ? picOf(u[0]) : 'icon:star');
       Sound.play('level');
       burst(innerWidth / 2, 90, '#ffd24d', 26);
@@ -1012,6 +1036,7 @@
   function studied() {
     const { id } = S.study;
     S.study = null;
+    if (S.kitRecipe === id) delete S.kitRecipe;
     S.studied++;
     S.nextRecipe = S.total + (S.total < 6 ? 3 : 2);
     const on = learnt(id);
@@ -3493,6 +3518,8 @@ let n = 0;
       Service.pop(Room.OX + x, 1.6, z, ['#ffe27a', '#fffaf0', '#ffc23d'], 7);
     }
     Sound.play(q === 2 ? 'star' : 'tap');
+    const appliance = S.bar[i];
+    if (appliance) (S.usedKits ||= {})[appliance] = true;
     return { dish: p.dish, c: p.c, q, m };
   }
   // is there a plate in these hands that this guest wants?
@@ -5488,9 +5515,10 @@ let n = 0;
   /* ---------- goals ---------- */
   // the next thing to buy, in the order the cove level unlocks them
   function nextBuy() {
+    const kits = nextKits();
     const L = [
       ...recipeOffers().filter(d => hasKit(d.id)).map((d) => ({ id: d.id, t: d.name, lv: d.lv, cost: d.cost, page: 'menu', i: `food:${d.id}` })),
-      ...UPGRADES.filter((u) => !S.own[u.id] && !needs(u) && (!u.kit || nextKits().includes(u))).map((u) => ({ id: u.id, t: u.name, lv: u.lv, cost: u.cost, page: 'cafe', shop: isTable(u) ? 'work.tables' : u.kit ? 'work.stoves' : 'work.build', i: `icon:u-${u.id}` })),
+      ...UPGRADES.filter((u) => !S.own[u.id] && !needs(u) && (!u.kit || kits.includes(u))).map((u) => ({ id: u.id, t: u.name, lv: u.lv, cost: u.cost, page: 'cafe', shop: isTable(u) ? 'work.tables' : u.kit ? 'work.stoves' : 'work.build', i: `icon:u-${u.id}` })),
       ...STAFF.filter((s) => !S.staff[s.id]).map((s) => ({ id: s.id, t: `Hire ${s.name}`, lv: s.lv, cost: s.cost, page: 'staff', i: `staff:${s.id}` })),
       ...Object.keys(TOOLS)
         .filter((id) => toolStep(id) && toolNext(id))
@@ -5940,13 +5968,14 @@ let n = 0;
   const OWN = ['menu', 'staff', 'town'], // these are paid for on their own page; all the rest is waiting in a shop, and the map says which
     seen = (L) => L.forEach((id) => (S.saw[id] = 1));
   function nav() {
+    const kits = nextKits();
     // what could be paid for on every page; a dot stands only for things you have not looked at yet
     const can = (x) => open(x) && canPay(x.cost),
       tools = (shop) => Object.keys(TOOLS).filter((id) => !TOOLS[id].shop === !shop && toolStep(id) && toolNext(id) && can(toolStep(id))),
       ids = (L) => L.map((x) => x.id);
     payable = {
       menu: S.study ? (Study.done(S.study) ? ['study' + S.study.at] : []) : ids(recipeOffers().filter(d => can(d) && hasKit(d.id))),
-      cafe: [...ids(UPGRADES.filter((u) => !S.own[u.id] && can(u) && !needs(u) && (!u.kit || nextKits().includes(u)))), ...tools()],
+      cafe: [...ids(UPGRADES.filter((u) => !S.own[u.id] && can(u) && !needs(u) && (!u.kit || kits.includes(u)))), ...tools()],
       bait: tools(1),
       decor: ids(DECOR.filter((d) => !S.things[d.id] && can(d) && !d.of)), // a second one is no news
       pets: ids(PETS.filter((p) => !S.pets[p.id] && can(p))),
@@ -5998,7 +6027,10 @@ let n = 0;
     },
     pips = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
   // for the counter he sells the next make of every kind
-  const nextKits = () => Object.keys(KIT_NAMES).flatMap((k) => UPGRADES.find((u) => u.kit === k && !S.own[u.id]) || []).sort((a, b) => a.lv - b.lv);
+  const nextKits = () => {
+    const offers = recipeOffers();
+    return Object.keys(KIT_NAMES).flatMap((k) => UPGRADES.find((u) => u.kit === k && !S.own[u.id] && kitAvailable(u, offers)) || []).sort((a, b) => a.lv - b.lv);
+  };
   // a table needs a room it fits in
   const needs = (u) => (u.crew > Object.keys(S.staff).length ? { name: 'Two staff' } : (u.needs && !S.own[u.needs] && UPGRADES.find((x) => x.id === u.needs)) || (crowded(u, true) && { full: 1 }));
   // the picture of anything that can be bought (see UNLOCKS)
@@ -6167,7 +6199,7 @@ let n = 0;
         can = step && toolNext(id) && open(step);
       return tile(`icon:t-${id}:80`, step ? toolName(id, S.tool[id]) : TOOLS[id].name, dots(S.tool[id], toolTop(id)), !step ? onNow('Finest') : offer(step, `data-tool="${id}"`), !step || can ? '' : 'locked');
     },
-    up: (u) => (needs(u) || crowded(u), tile(u.table ? `seats:1.${S.tset}.${S.cset}:112` : `icon:u-${u.id}:92`, u.name, (u.kit&&page==='shelf'?peekButton('machine',u):'') + (u.id === 'table2' && open(u) ? '<small>Seat one more guest</small>' : u.table && open(u) ? `<small>You have ${singlesOf(u)}</small>` : open(u) && (u.charm || u.room || u.kit) ? `<small>${u.kit ? u.note : u.room ? 'Room for more tables' : `+${u.charm * 8}% coins`}</small>` : ''), !needs(u) ? offer(u, `data-up="${u.id}"`) : `<span class="lock">${needs(u).full ? 'Needs more room' : needs(u).name + ' first'}</span>`, open(u) && !needs(u) ? '' : 'locked')),
+    up: (u) => (needs(u) || crowded(u), tile(u.table ? `seats:1.${S.tset}.${S.cset}:112` : `icon:u-${u.id}:92`, u.name, (u.kit&&page==='shelf'?peekButton('machine',u):'') + (u.id === 'table2' && open(u) ? '<small>Seat one more guest</small>' : u.table && open(u) ? `<small>You have ${singlesOf(u)}</small>` : open(u) && (u.charm || u.room || u.kit) ? `<small>${u.kit ? machineNote(u) : u.room ? 'Room for more tables' : `+${u.charm * 8}% coins`}</small>` : ''), !needs(u) ? offer(u, `data-up="${u.id}"`) : `<span class="lock">${needs(u).full ? 'Needs more room' : needs(u).name + ' first'}</span>`, open(u) && !needs(u) ? '' : 'locked')),
     seat(x) {
       const m = biggerNow(x);
       return tile(`seats:${x.n}.${S.tset}.${S.cset}:112`, x.name, open(x) ? `<small>You have ${haveSeats(x.n)}</small>` : '', !open(x) ? offer(x, '') : m ? offer({ ...x, cost: m.cost }, `data-seat="${x.n}" data-nth="${m.i}"`) : `<span class="lock">Needs more room</span>`, open(x) && m ? '' : 'locked');
@@ -6370,9 +6402,9 @@ let n = 0;
     build: () => box(wares(UPGRADES.filter((u) => !isTable(u) && !u.kit && !S.own[u.id]), 2).map(GOODS.up)),
     // kettles, toasters, ovens: what you can have now, and one or two to dream of
     stoves: () => {
-      const kits = wares(nextKits(), 2),
+      const kits = nextKits().filter(open).sort((a,b) => a.make - b.make),
         L = newFirst('bench', wares(COUNTERS, 2, (c) => S.benchs[c.id]));
-      return jumps([['Counters', `bench:${S.bench}`], ['To cook with', 'kit:kettle1']]) + `<h3 class="sec" id="to-Tocookwith">To cook with</h3><p class="fitHint">Tap a machine in Decorate to paint it for free.</p>${box(kits.map(GOODS.up))}<h3 class="sec" id="to-Counters">Counters</h3>` + tryHint() + box(L.map(LOOK3.bench));
+      return jumps([['Counters', `bench:${S.bench}`], ['To cook with', 'kit:kettle1']]) + `<h3 class="sec" id="to-Tocookwith">To cook with</h3><p class="fitHint">${kits.length ? 'Cook with an appliance to unlock its next upgrade.' : 'New appliances arrive with recipes. Cook with one to unlock upgrades.'}</p>${box(kits.map(GOODS.up))}<h3 class="sec" id="to-Counters">Counters</h3>` + tryHint() + box(L.map(LOOK3.bench));
     },
     ...Object.fromEntries(Object.keys(SLOTS).map((k) => [k, () => '<p class="fitHint">Tap a picture to try it on. Tap the price to buy it.</p>' + box(clothesFor(k).map(GOODS.wear))])),
     pets: () => box(wares(PETS, 2, (p) => S.pets[p.id]).map(GOODS.pet)),
@@ -6427,7 +6459,7 @@ let n = 0;
   }
   function learnList() {
     if(S.study){
-      const next=DISHES.filter(d=>d.id!==S.study.id&&!S.dish[d.id]&&open(d)).sort((a,b)=>Number(hasKit(b.id))-Number(hasKit(a.id))).slice(0,2);
+      const next=recipeQueue(S.study.id).slice(0,2);
       return next.length?`<details class="fieldNotes"><summary>Recipes to look forward to</summary>${next.map(d=>`<p>${d.name} · ${costHtml(d.cost)} · ${Study.words(Study.ms(S.studied+1))}</p>`).join('')}</details>`:'';
     }
     const choices = recipeOffers();
@@ -6537,7 +6569,7 @@ let n = 0;
     if (!S.total && !S.vet) return '';
     const lv = coveLevel() + 1, list = [], used = new Set();
     for (const x of UNLOCKS) {
-      if (x.lv !== lv || !knows(x) || x.story || x.of) continue;
+      if (x.lv !== lv || !knows(x) || !kitAvailable(x) || x.story || x.of) continue;
       if (x.page !== 'decor' && !shown2(x.page)) continue;
       const pic = picOf(x), kind = pic.split(':')[0];
       if (x.on ? S.things[x.id] || !x.cost :
@@ -6591,7 +6623,7 @@ let n = 0;
       found = Object.keys(S.finds).length,
       count = S.boxes + S.gold,
       record = (label, n) => `<li><span>${label}</span><b>${n}</b></li>`;
-    const unlocked=[...new Set(UNLOCKS.filter(x=>x.lv===l&&knows(x)).map(x=>x.name).filter(Boolean))];
+    const unlocked=[...new Set(UNLOCKS.filter(x=>x.lv===l&&knows(x)&&kitAvailable(x)).map(x=>x.name).filter(Boolean))];
     const gathered=Object.keys(FIND_NAMES).filter(k=>S.bag[k]>0);
     return `<details class="ledger"><summary><i data-i="icon:coin:24"></i><b>${exact(S.coins)}</b><span>${next}</span></summary>
       <p>Earn ${XP.serve} points per dish, plus ${XP.perfect} for “Just right”. Collecting, making friends and finishing goals all count.</p>
@@ -6683,7 +6715,7 @@ let n = 0;
       if (!u) return;
       return { title: u.name, pic: u.table ? 'seats:1.' + S.tset + '.' + S.cset + ':116' : 'icon:u-' + up + ':104', cost: u.cost, action: 'Buy',
         note: u.table ? (u.out ? 'A table for the terrace' : 'One more table in your cafe') : u.note || 'Cafe upgrade',
-        detail: u.kit ? 'Recipes are researched separately.' : '' };
+        detail: u.kit && u.make === 1 ? machineNote(u) + '.' : '' };
     }
   }
   function clearQuote(focus = false) {
@@ -6728,7 +6760,7 @@ let n = 0;
       : looks[kind] || tools[x.id] || x.note || 'A new look for your café.';
     const detail = x.page === 'staff' ? exact(wageOf(x)) + ' Cove Coins a day · No upfront fee'
       : x.page === 'decor' ? 'Decorate → Shop'
-      : x.kit ? 'Research recipes separately.' : '';
+      : x.kit && x.make === 1 ? machineNote(x) : '';
     return { title:x.name, pic:pic+':142', note, detail, peek:x.lv };
   }
   function checkCost(target, info, tap) {
@@ -7552,7 +7584,7 @@ let n = 0;
       if (!target) {
         if (!DISHES.some(d => !S.dish[d.id])) return toast('All your dishes are on the menu.', 'icon:tray', 1);
         const wait = recipeMorning() - S.total;
-        return toast(!DISHES.some(d => !S.dish[d.id] && open(d)) ? 'More recipes as the cove grows.' :
+        return toast(!recipeQueue().length ? 'More recipes as the cove grows.' :
           wait === 1 ? 'New recipe tomorrow morning.' : `New recipe in ${wait} mornings.`, 'icon:book', 1);
       }
       const t = target.closest('.tile') || target;
@@ -7664,11 +7696,15 @@ let n = 0;
     } else if (d.up) {
       if(trying()){tryNone();world()}
       const u = UPGRADES.find((u) => u.id === d.up);
-      if (S.own[u.id] || !pay(u.cost)) return; // the paper stays up for a moment: a second tap must not pay again
+      if (!u || S.own[u.id] || (u.kit && (!open(u) || !nextKits().includes(u)))) return;
+      const recipe = u.kit && firstRecipe(u);
+      if (!pay(u.cost)) return; // the paper stays up for a moment: a second tap must not pay again
       xpPart(XP_PART.buy);
       if (u.out) S.places[tables()] = Room.YARDS.map(([x, z]) => [x, Room.d + z]).find(([x, z]) => !Room.now.T.some((t) => Math.hypot(t.x - x, t.z - z) < 1)); // it goes straight out onto the terrace
       const i = tables();
       S.own[u.id] = 1;
+      if (u.kit) (S.usedKits ||= {})[u.id] = false;
+      if (recipe) S.kitRecipe = recipe.id;
       if (u.table) {
         save();
         return placeTable(i, () => {
