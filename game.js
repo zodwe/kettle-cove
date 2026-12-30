@@ -7046,7 +7046,7 @@ let n = 0;
         ${Object.keys(S.staff).length?'<p><b>Helping hands</b> Open Staff to see jobs and wages. Tap Rest to give someone time off. You can still help out.</p>':''}
       </details>${preferences()}
       ${!Pace.fire && Pace.rate() ? `<p class="none">Frames per second: ${Pace.rate()}${Pace.why() ? `. ${Pace.why()}.` : ''}</p>` : ''}
-      <h3 class="sec">Your cafe</h3><label for="nm">Cafe name</label><div class="named"><input id="nm" maxlength="20" autocomplete="off" value="${esc(S.name)}"><button class="buy alt" data-name>Save</button></div>
+      <h3 class="sec">Your cafe</h3><label for="nm">Cafe name</label><div class="named"><input id="nm" readonly maxlength="20" autocomplete="off" value="${esc(S.name)}"><button class="buy alt" data-name>Edit</button></div>
       <h3 class="sec">Save code</h3><p class="none">Move your café to another phone or browser.</p>
       <button class="buy" data-copy>Copy my save code</button><button class="buy alt" data-paste>Use a save code</button>
       <h3 class="sec">Saved copies</h3><p class="none">${cloudReady ? 'Your game also saves to your Claude account.' : Code.forgets() ? 'This browser might not keep your save when you close it.' : 'Your game saves on this device.'}</p>
@@ -7934,9 +7934,7 @@ let n = 0;
       }
       if (won) won.from = sender();
     } else if ('name' in d) {
-      S.name = $('nm').value.trim() || S.name;
-      repaint();
-      toast('Fresh paint!');
+      editName($('nm'));
     } else if ('opt' in d) {
       changePref(d.opt);
       if (d.opt === 'full') return;
@@ -11612,6 +11610,7 @@ let n = 0;
     if (reader.open) { if (e.repeat) e.preventDefault(); return; }
     if (e.target.closest?.('#memory, #hint.cap, #movein, #gig, #season') && e.target.tagName === 'BUTTON') { if (e.repeat) e.preventDefault(); return; }
     if (Tides.on) return; // the native dialog handles Escape and keyboard activation
+    if (e.key === 'Escape' && nameBox.open) return endName(false);
     if (e.key === 'Escape' && Oom.on?.visit) return Oom.leave();
     if (e.key === 'Escape' && sheetOn) return closeSheet();
     if (!sheetOn && !e.repeat && e.target.tagName !== 'BUTTON' && (talkOn || !$('card').hidden)) {
@@ -11764,19 +11763,66 @@ let n = 0;
     $('tagName').textContent = $('cafe').value.trim() || 'The Little Kettle';
     $('sub').textContent = S.started ? `${S.name}, day ${S.total + 1}` : '';
   }
-  $('nameTag').onclick = () => {
-    $('nameTag').hidden = true;
-    $('cafe').hidden = false;
-    $('cafe').focus();
-    $('cafe').select();
+  // Some full-screen tablet keyboards overlay the game without resizing the page.
+  // Keep the field at the top even when the browser reports the full screen.
+  const nameBox = document.createElement('dialog');
+  nameBox.id = 'cafeEditor';
+  nameBox.setAttribute('aria-label', 'Cafe name');
+  nameBox.innerHTML = '<div><button type="button" class="buy" data-finish>Done</button></div>';
+  document.body.append(nameBox);
+  const finishName = nameBox.querySelector('[data-finish]');
+  let editing = null;
+  function placeName() {
+    if (!editing) return;
+    const v = window.visualViewport;
+    nameBox.style.setProperty('--nameY', (v?.offsetTop || 0) + 'px');
+  }
+  function editName(field) {
+    if (editing) return;
+    const spot = document.createComment('cafe name');
+    editing = { field, spot, before: field.value };
+    field.replaceWith(spot);
+    finishName.before(field);
+    field.hidden = field.readOnly = false;
+    field.setAttribute('aria-label', 'Cafe name');
+    field.setAttribute('enterkeyhint', 'done');
+    finishName.textContent = field.id === 'nm' ? 'Save' : 'Done';
+    placeName();
+    nameBox.showModal();
+    field.focus({preventScroll:true});
+    field.select();
+  }
+  function endName(keep) {
+    if (!editing) return;
+    const { field, spot, before } = editing;
+    const title = field.id === 'cafe';
+    if (!keep) field.value = before;
+    nameBox.close();
+    field.hidden = title;
+    field.readOnly = !title;
+    spot.replaceWith(field);
+    editing = null;
+    if (title) titleText();
+    else if (keep) {
+      S.name = field.value.trim() || S.name;
+      field.value = S.name;
+      repaint();
+      save(true);
+      toast('Fresh paint!');
+    }
+  }
+  window.visualViewport?.addEventListener('resize', placeName);
+  window.visualViewport?.addEventListener('scroll', placeName);
+  $('nameTag').onclick = () => editName($('cafe'));
+  $('sheet').addEventListener('click', e => { if (e.target.id === 'nm') editName(e.target); });
+  finishName.onclick = () => endName(true);
+  nameBox.oncancel = e => { e.preventDefault(); endName(false); };
+  nameBox.onclick = e => { if (e.target === nameBox) endName(false); };
+  nameBox.onkeydown = e => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); endName(true); }
   };
-  // Done on the keyboard only puts the keyboard away: the new name is there to be seen before you play
-  for (const id of ['cafe', 'me']) $(id).addEventListener('keydown', (e) => e.key === 'Enter' && e.target.tagName === 'INPUT' && (e.preventDefault(), e.target.blur()));
-  $('cafe').onblur = () => {
-    if ($('title').hidden) return;
-    $('cafe').hidden = true;
-    titleText();
-  };
+  $('me').addEventListener('keydown', e => e.key === 'Enter' && !e.isComposing && e.target.tagName === 'INPUT' && (e.preventDefault(), e.target.blur()));
   $('start').onsubmit = (e) => e.preventDefault();
   // a plain tap: some frames do not let a page send forms, and Play would do nothing there
   $('go').onclick = () => {

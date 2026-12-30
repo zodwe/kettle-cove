@@ -8369,3 +8369,22 @@ body[data-type-size=small] :is(#purse,#dayBtn b,#goal) {font-size:15px;}
   body[data-type-size=big] #tableTalk { font-size:20px; line-height:1.1; padding-block:2px; }
   body[data-type-size=big] #tableTalk strong { font-size:17px; }
 }
+
+/* Leave the lower screen to the on-screen keyboard, including overlay-only IMEs. */
+#cafeEditor {
+  position: fixed;
+  inset: calc(var(--nameY, 0px) + var(--st) + 10px) 0 auto;
+  margin: 0 auto;
+  width: min(460px, calc(100% - 20px - var(--sl) - var(--sr)));
+  max-width: none;
+  max-height: none;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--cut);
+  background: var(--grain) var(--paper);
+  box-shadow: var(--lift);
+}
+#cafeEditor::backdrop { background: #14344480; }
+#cafeEditor > div { display: flex; align-items: center; gap: 8px; }
+#cafeEditor input { min-width: 0; flex: 1; font-size: 20px; min-height: 48px; padding: 6px; }
+#cafeEditor button { width: auto; flex: none; min-height: 48px; padding: 6px 14px; font-size: 18px; }
