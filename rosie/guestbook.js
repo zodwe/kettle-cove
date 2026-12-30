@@ -180,7 +180,7 @@ const GuestBook = (() => {
     const f = effects(d), s = current(S);
     if (s.kinds.has(f.group)) return themes[f.theme].title + ' · Already counted';
     const more = read(S,[...S.decor,{id:d.id}]);
-    const delta = [more.comfort>s.comfort ? '+'+(more.comfort-s.comfort)+'s patience' : '',more.atmosphere>s.atmosphere ? '+'+(more.atmosphere-s.atmosphere)+'% meals' : ''].filter(Boolean);
+    const delta = [more.comfort>s.comfort ? '+'+(more.comfort-s.comfort)+'s longer to serve' : '',more.atmosphere>s.atmosphere ? 'Meals earn '+(more.atmosphere-s.atmosphere)+'% more' : ''].filter(Boolean);
     return themes[f.theme].title + ' · ' + (delta.join(' · ') || 'Guest favourite');
   }
   return { gifts, themes, wishes, read, current, ready, complete, achieved, reward, invite, favourite, position, seating, bonus, describe, theme };

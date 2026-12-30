@@ -102,7 +102,7 @@ const Peek = (() => {
     IN = 4.6, // metres from the camera
     OUT = 5.4;
   function dress(g, set) {
-    for (const top of [g, ...(g.userData.parts || [])])
+    for (const top of [g.userData.facade || g, ...(g.userData.parts || [])])
       top.traverse((o) => {
         if (!o.isMesh || !o.material.userData?.mist) return;
         const m = (o.userData.solid = o.material);
@@ -115,7 +115,7 @@ const Peek = (() => {
       });
   }
   function undress(g) {
-    for (const top of [g, ...(g.userData.parts || [])]) top.traverse((o) => o.userData.solid && ((o.material = o.userData.solid), (o.userData.solid = null)));
+    for (const top of [g.userData.facade || g, ...(g.userData.parts || [])]) top.traverse((o) => o.userData.solid && ((o.material = o.userData.solid), (o.userData.solid = null)));
   }
   const all = [], samples = [[0, 0.5], [0, 1.1], [0, 1.6], [-0.35, 1.1], [0.35, 1.1]];
   function houses(c, dt, on, player) {
@@ -133,7 +133,7 @@ const Peek = (() => {
         g.updateMatrixWorld(true);
         u.bounds = new THREE.Box3();
         u.box = [];
-        g.traverse((o) => {
+        (u.facade || g).traverse((o) => {
           if (!o.isMesh) return;
           o.geometry.boundingBox || o.geometry.computeBoundingBox();
           u.box.push(BOX.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).clone());
@@ -153,7 +153,8 @@ const Peek = (() => {
       const deck = World.cafeBlocks?.[0];
       const behindCafe = g === World.cafeHouse && deck && player && player.z < deck[1] && c.z > deck[1] &&
         Math.abs(player.x + (c.x-player.x)*(deck[1]-player.z)/(c.z-player.z)-deck[0]) < deck[2]+(u.mist?.of ? .65 : .35);
-      const want = on && (behind || behindCafe || near);
+      // A terrace railing near the lens is not a reason to fade the café.
+      const want = on && (g === World.cafeHouse ? behindCafe && (hid || near || !map) : behind || near);
       if (!want && !u.gone) continue;
       if (!u.mist) {
         let set = mists.find((q) => !q.of);
@@ -172,7 +173,7 @@ const Peek = (() => {
       if (g === World.cafeHouse) {
         if (!u.masked && u.gone >= .99) {
           u.masked = [];
-          g.traverse(o=>{if(o.isMesh||o.isSprite||o.isPoints){u.masked.push([o,o.layers.mask]);o.layers.mask=0}});
+          (u.facade || g).traverse(o=>{if(o.isMesh||o.isSprite||o.isPoints){u.masked.push([o,o.layers.mask]);o.layers.mask=0}});
         } else if (u.masked && u.gone < .99) {
           for (const [o,mask] of u.masked) o.layers.mask=mask;
           u.masked=null;

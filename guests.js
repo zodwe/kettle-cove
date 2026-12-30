@@ -263,7 +263,7 @@ const GUESTS = {
   },
   burl: {
     hour: 0.14,
-    hint: ['Only one table? Somebody should do something about that.'],
+    hint: ['I like this table. I can see the whole café.'],
     tales: [
       ['I built a chair for a very fussy cat.', 'that fussy cat’s chair', 'She sleeps on the floor next to it.'],
       ['I’m carving a spoon as tall as me.', 'your giant spoon', 'Finished! Now I need a bigger bowl.'],

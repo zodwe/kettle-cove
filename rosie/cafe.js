@@ -275,13 +275,26 @@ const Cafe = (() => {
     season = o.season || 0;
     doormat = mat;
     front = own.terrace ? 0.75 : -1.45; // the deck itself grows
-    deck(k, dry, stage);
+    // Keep the deck and terrace solid even when the roof obscures the player.
+    const base = new Kit(), house = new THREE.Group();
+    deck(base, dry, stage);
+    g.add(house);
+    g.userData.facade = house;
 
     const w = [6.1, 6.7, 7.2, 7.7][i3],
       d = 3.2,
       h = [2.85, 2.95, 3.1, 3.2][i3],
       tall = [1.45, 1.65, 1.85, 2.05][i3],
       roof = ['#d9715c', '#dd6f58', '#dd6f58', '#e0664e'][i3];
+    // Behind the building the roof lifts away, leaving a low stone
+    // foundation and a plank floor instead of its shadow on bare grass.
+    base.push(AT[0], HIGH, AT[1], 0, 1, 0, -0.018);
+    base.lo('#95877c', [0,-.32,0], w-.12,.55,d-.08,.22);
+    for (let j=0; j<12; j++) {
+      const x = (j-5.5)*(w-.32)/12;
+      base.lo(j%2 ? '#bd865b' : '#cc986f', [x,-.045,0], (w-.32)/12-.012,.065,d-.28,.025);
+    }
+    base.pop();
     k.push(AT[0], HIGH, AT[1], 0, 1, 0, -0.018);
     // plump body on a ring of stones
     k.made = 2;
@@ -368,28 +381,29 @@ const Cafe = (() => {
     }
     k.pop();
 
+    house.add(k.mesh('cafe'));
     if (own.boxes) {
       // flower boxes along the step; those under the windows belong to the house
-      for (const s of [-1, 1]) planter(k, s * 2.9, HIGH, -4.6, 1.15, 0, '#d9a066');
+      for (const s of [-1, 1]) planter(base, s * 2.9, HIGH, -4.6, 1.15, 0, '#d9a066');
     }
-    if (own.glass) glasshouse(k, w / 2 + (own.tower ? 4.1 : 2.4));
-    if (own.jetty) jetty(k);
+    if (own.glass) glasshouse(base, w / 2 + (own.tower ? 4.1 : 2.4));
+    if (own.jetty) jetty(base);
     if (own.gram) {
       // at the side, on its own little table
-      k.push(-3.75, HIGH, -6.7, 0.4);
-      low(k, WOOD, [0, 0.3, 0], 0.3, 0.6, 0.8, 9);
-      k.lo('#8c5a44', [0, 0.7, 0], 0.5, 0.2, 0.44, 0.04);
-      low(k, '#3a3440', [0, 0.82, 0], 0.19, 0.03, 1, 14);
-      rod(k, '#e8b04a', [[0.16, 0.8, -0.16], [0.16, 1.2, -0.24], [0.02, 1.36, -0.06], [-0.1, 1.42, 0.2], [-0.2, 1.48, 0.46]], [0.03, 0.04, 0.06, 0.15, 0.36], 12);
-      low(k, '#8a5a34', [-0.2, 1.482, 0.47], 0.28, 0.02, 1, 12, [1.42, -0.3, 0]);
-      k.pop();
+      base.push(-3.75, HIGH, -6.7, 0.4);
+      low(base, WOOD, [0, 0.3, 0], 0.3, 0.6, 0.8, 9);
+      base.lo('#8c5a44', [0, 0.7, 0], 0.5, 0.2, 0.44, 0.04);
+      low(base, '#3a3440', [0, 0.82, 0], 0.19, 0.03, 1, 14);
+      rod(base, '#e8b04a', [[0.16, 0.8, -0.16], [0.16, 1.2, -0.24], [0.02, 1.36, -0.06], [-0.1, 1.42, 0.2], [-0.2, 1.48, 0.46]], [0.03, 0.04, 0.06, 0.15, 0.36], 12);
+      low(base, '#8a5a34', [-0.2, 1.482, 0.47], 0.28, 0.02, 1, 12, [1.42, -0.3, 0]);
+      base.pop();
     }
     if (told.bram >= 4) {
       // Bram's bell
-      k.push(-4, HIGH, -4.95);
-      rod(k, WOOD, [[0, 0, 0], [0, 1.9, 0], [0.45, 1.95, 0]], 0.06, 6);
-      k.lathe('#ffd24d', [[0.22, 0], [0.18, 0.06], [0.13, 0.26], [0.04, 0.33], [0, 0.34]], [0.4, 1.52, 0]);
-      k.pop();
+      base.push(-4, HIGH, -4.95);
+      rod(base, WOOD, [[0, 0, 0], [0, 1.9, 0], [0.45, 1.95, 0]], 0.06, 6);
+      base.lathe('#ffd24d', [[0.22, 0], [0.18, 0.06], [0.13, 0.26], [0.04, 0.33], [0, 0.34]], [0.4, 1.52, 0]);
+      base.pop();
     }
     if (own.lanterns) {
       const C = ['#ff8b7a', '#ffd24d', '#7fd8c8', '#ff9fbd'],
@@ -408,20 +422,20 @@ const Cafe = (() => {
           P.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t) - Math.sin(t * Math.PI) * 0.5, lerp(a[2], b[2], t)]);
           if (i && i < n) {
             const p = P[i];
-            k.add(GEO.sph(8, 6), C[(i + j) % 4], [p[0], p[1] - 0.18, p[2]], [0.14, 0.17, 0.14], [0, 0, 0], 'glow', 0.12);
-            low(k, '#7a4c50', [p[0], p[1] - 0.02, p[2]], 0.07, 0.05, 1, 6);
+            base.add(GEO.sph(8, 6), C[(i + j) % 4], [p[0], p[1] - 0.18, p[2]], [0.14, 0.17, 0.14], [0, 0, 0], 'glow', 0.12);
+            low(base, '#7a4c50', [p[0], p[1] - 0.02, p[2]], 0.07, 0.05, 1, 6);
             halo.push([p[0], p[1] - 0.18, p[2]]);
           }
         }
-        rod(k, '#5c4450', P, 0.016, 4);
+        rod(base, '#5c4450', P, 0.016, 4);
       });
       for (const s of [-1, 1])
         for (const z of [-5.6, F]) {
-          low(k, '#8c5a44', [s * 4.18, 2.4, z], 0.06, 2.7, 0.8, 7);
-          dot(k, '#ffd24d', [s * 4.18, 3.8, z], 0.1);
+          low(base, '#8c5a44', [s * 4.18, 2.4, z], 0.06, 2.7, 0.8, 7);
+          dot(base, '#ffd24d', [s * 4.18, 3.8, z], 0.1);
         }
     }
-    menu(k, 3.75, -5.35, HIGH);
+    menu(base, 3.75, -5.35, HIGH);
     /* what stands on the terrace, the same as in front of the room (room.js) */
     const seats = new Kit(),
       feet = [];
@@ -458,7 +472,7 @@ const Cafe = (() => {
         if (Decor.BY[p.id].on === 'floor') feet.push([x, z, Math.max(Decor.BY[p.id].w, Decor.BY[p.id].d) / 2]);
       }
     }
-    g.add(k.mesh('cafe'), dry.mesh('dry'));
+    g.add(base.mesh('cafe'), dry.mesh('dry'));
     seatAt = null;
     if (chairs.length) {
       const sm = seats.mesh('dry');
@@ -481,12 +495,12 @@ const Cafe = (() => {
     sg.position.set(AT[0], HIGH + h + 0.52, AT[1] + d / 2 + 0.86);
     sg.rotation.set(-0.2, 0, 0.025);
     api.sign = [AT[0], HIGH + h + 0.52, AT[1] + d / 2 + 0.86, 1.42, 0.38]; // middle, half width, half height
-    g.add(sg);
+    house.add(sg);
 
     // winter lights along the lower edge of the awning, one in every dip
     const lw = w - 0.7,
       ln = own.awning ? Math.round(lw / 0.36) | 1 : 12;
-    smokeCloud([at(tip)], g, W, Array.from({ length: ln + 1 }, (_, i) => at([-lw / 2 + (i * lw) / ln, own.awning ? 2.53 : 2.6, d / 2 + (own.awning ? 0.93 : 0.72)])));
+    smokeCloud([at(tip)], house, W, Array.from({ length: ln + 1 }, (_, i) => at([-lw / 2 + (i * lw) / ln, own.awning ? 2.53 : 2.6, d / 2 + (own.awning ? 0.93 : 0.72)])));
     scene.add(g);
     W.lan = halo;
     W.cafeHouse = g;

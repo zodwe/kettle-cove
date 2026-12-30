@@ -1,221 +1,7 @@
 // The island and the faces it makes. The shore, water uniforms and the seasonal tree come from Sea.
 const Isle = (() => {
   let W, su;
-  let casts, G, body, eyes, fins, nap, bub, freck, tree, gull, canopy, waterline;
-  // A soft muzzle runs into the chin. Use the same surface to fit the nostrils,
-  // eyelids and freckles, so the face also holds together when seen in profile.
-  const muzzle = (x, y) => {
-    const dy = y + 5.3;
-    return 0.38 * Math.exp(-0.126 * x * x - 0.27 * dy * dy);
-  };
-  function front(x, y) {
-    const z = 4.3 * Math.sqrt(Math.max(0, 1 - (x / 4.7) ** 2 - ((y + 5.2) / 5.7) ** 2));
-    return z + muzzle(x, y) * smooth(0, 2, z);
-  }
-  const expression = { value: new THREE.Vector2() }; // cheek lift, water draining from the chin
-  function skin() {
-    const ball = GEO.sph(48, 30).clone(), p = ball.attributes.position,
-      t = new Float32Array(p.count * 3), deep = col('#438296'), glass = col('#78c7c4'),
-      light = col('#c6ecdf'), shade = new THREE.Color();
-    for (let i = 0; i < p.count; i++) {
-      const x = 4.7 * p.getX(i), y = -5.2 + 5.7 * p.getY(i), z = 4.3 * p.getZ(i);
-      p.setXYZ(i, x, y, z + muzzle(x, y) * smooth(0, 2, z));
-      const a = smooth(1.05, 4.8, -y) * (0.79 + z * 0.048);
-      const belly = smooth(5.38, 7.24, -y - x * x * 0.142) * smooth(0.1, 2.8, z);
-      shade.copy(deep).lerp(glass, a).lerp(light, belly).toArray(t, i * 3);
-    }
-    ball.computeVertexNormals();
-    ball.setAttribute('color', new THREE.BufferAttribute(t, 3));
-    const m = patch(new THREE.MeshLambertMaterial({ vertexColors: true }), {
-      island: 1, rim: 0.38,
-      extra(s) {
-        s.uniforms.uLift = expression;
-        s.vertexShader = 'varying vec3 vSkin;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSkin=position;');
-        // The smile and blush follow the skin, including when the head rolls.
-        s.fragmentShader = 'varying vec3 vSkin;uniform vec2 uLift;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        if(vSkin.z>1.6) {
-          vec2 f=vec2(abs(vSkin.x),vSkin.y);
-          float joy=uLift.x;
-          vec2 blush=(f-vec2(2.92,-4.86+.21*joy))*vec2(1.45,2.15);
-          float d=dot(blush,blush);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.28,.31),.87*(1.-smoothstep(.03,1.65,d)));
-          float span=f.x/(1.18+.12*joy);
-          float line=f.y+5.39-.12*joy-(.37+.16*joy)*span*span;
-          float edge=length(vec2(max(0.,span-1.),line))-.046-.043*(1.-smoothstep(.22,1.,span));
-          float aa=max(.008,fwidth(edge)*.58);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.026,.093,.14),1.-smoothstep(-aa,aa,edge));
-        }`).replace('#include <opaque_fragment>', `
-        float h=vWP.y;
-        float wet=(1.-smoothstep(.04,.4+uLift.y*.64,h))*smoothstep(-.43,-.05,h);
-        vec3 eye=normalize(cameraPosition-vWP);
-        float rim=1.-clamp(dot(eye,normalize(vWN)),0.,1.);
-        outgoingLight+=vec3(.10,.23,.22)*wet*(.34+rim*rim*1.6);
-        outgoingLight+=vec3(.11,.26,.24)*max(0.,-vWN.y)*.38*(1.-uMoon.w);
-        #include <opaque_fragment>`);
-      },
-    });
-    const g = new THREE.Mesh(ball, m);
-    g.castShadow = g.receiveShadow = true;
-    return g;
-  }
-  // The eye stays round. Two lids turn over it and meet, lashes on the top one.
-  function eyelid(upper, side) {
-    const k = new Kit(), skin = upper ? '#68afaf' : '#72bcb9', ink = '#27475b';
-    const cap = new THREE.SphereGeometry(1.027, 18, 9, 0, TAU, 0, Math.PI / 2);
-    k.add(cap, skin, [0, 0, 0], 1, [0, 0, upper ? 0 : Math.PI], 'lit', 0.05);
-    if (upper) {
-      // A lash line and two little lashes follow the rim as it lifts.
-      const points = [];
-      for (let i = -4; i <= 4; i++) points.push([Math.sin(i * 0.315), 0.015, 1.02 * Math.cos(i * 0.315)]);
-      k.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), 16, 0.093, 6), ink);
-      for (const a of [0.79, 1.08])
-        k.e(ink, [side * (Math.sin(a) + .057), -.085, Math.cos(a) * 1.075], [.048, .195, .065], [0, 0, side * .59]);
-    }
-    return k.mesh('folk', false);
-  }
-  function eye(side) {
-    const socket = new THREE.Group(), round = new THREE.Group(),
-      upper = eyelid(true, side), lower = eyelid(false, side),
-      focus = { value: new THREE.Vector2() };
-    const iris = patch(new THREE.MeshLambertMaterial(), {
-      islandEye: 1, rim: .25,
-      extra(s) {
-        s.uniforms.uGaze = focus;
-        s.vertexShader = 'varying vec3 vEye;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vEye=position;');
-        s.fragmentShader = 'varying vec3 vEye;uniform vec2 uGaze;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-          vec2 p=vEye.xy-uGaze;
-          float l=length(p), aa=max(.01,fwidth(l)*.6);
-          vec3 iris=mix(vec3(.011,.021,.056),vec3(.056,.16,.19),smoothstep(.32,.76,-p.y));
-          diffuseColor.rgb=mix(iris,vec3(1.,.95,.82),smoothstep(.735-aa,.735+aa,l));
-          float glint=min(length(p-vec2(.225,.3))-.202,length(p+vec2(.212,.184))-.09);
-          float shine=1.-smoothstep(-aa,aa,glint);
-        `).replace('#include <opaque_fragment>', 'outgoingLight=mix(outgoingLight,vec3(1.,.995,.91),shine);\n#include <opaque_fragment>');
-      },
-    });
-    const globe = new THREE.Mesh(GEO.sph(24, 16), iris);
-    round.add(globe, upper, lower);
-    round.scale.set(.696, .751, .342);
-    // Once fully closed, let the skin settle flush with the cheek.
-    const lash = new Kit(), arc = [];
-    for (let i = -4; i <= 4; i++) {
-      const f = i / 4;
-      arc.push([.66 * f, .26 * f * f - .144, .104 - .025 * f * f]);
-    }
-    lash.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arc.map(q => new THREE.Vector3(...q))), 16, .062, 6), '#27475b');
-    for (const j of [.46, .6])
-      lash.e('#27475b', [j * side, -.068 + (j - .46) * .84, .098], [.027, .113, .027], [0, 0, side * .64]);
-    const asleep = lash.mesh('folk', false);
-    socket.add(round, asleep);
-    G.add(socket);
-    return {
-      socket, side,
-      open(k, joy, low, x, y) {
-        asleep.visible = k < .125;
-        round.visible = !asleep.visible;
-        if (asleep.visible) {
-          const lift = 1 - 2 * smooth(.32, .94, joy);
-          asleep.scale.y = Math.abs(lift) < .06 ? .06 : lift;
-          asleep.position.z = low ? .182 : 0;
-          return;
-        }
-        const fold = (1 - k) * (.29 - .51 * joy);
-        upper.rotation.x = fold - k * 1.49;
-        lower.rotation.x = fold + k * 1.45;
-        round.position.z = (low ? .08 : 0) - .185 * (1 - k);
-        focus.value.set(-side * .206 + x - (low ? 0 : .071), y);
-      },
-    };
-  }
-
-  // One surface, from the roots over the lip and back underneath. Most of the
-  // weight leans over one temple while the other side has a little clearing.
-  function island(grassy) {
-    const k = new Kit(), geo = new THREE.BufferGeometry(), pos = [], tint = [], idx = [];
-    const around = 88;
-    const section = [
-      [.01, 1], [.22, .97], [.47, .84], [.67, .61], [.8, .33], [.92, .035],
-      [.987, -.28], [1, -.55], [.982, -.78], [.91, -.99], [.775, -1.09],
-      [.63, -.82], [.35, -.5], [.01, -.44],
-    ];
-    for (let i = 0; i < around; i++) {
-      const a = i * TAU / around, ca = Math.cos(a), sa = Math.sin(a);
-      const curl = (u, w) => Math.exp((Math.cos(a - u) - 1) * w);
-      const big = curl(2.43, 14), dip = curl(1.05, 15),
-        roll = Math.sin(5 * a + .4) * .082 + Math.sin(8 * a - .7) * .078 + Math.sin(13 * a - .13) * .06;
-      const width = 1 + .086 * big - .085 * dip + .03 * Math.sin(3 * a) + .41 * roll;
-      const drop = .78 * big + .45 * curl(.36, 36) + .38 * curl(1.63, 33)
-        - .22 * dip + .16 * Math.sin(4 * a) + .12 * Math.cos(11 * a) + .1 * Math.sin(15 * a);
-      for (let j = 0; j < section.length; j++) {
-        const [r, h] = section[j], q = smooth(.12, .93, r),
-          radius = r * (1 + q * (width - 1)),
-          x = ca * radius * 4.34, z = sa * radius * 3.97,
-          y = h + q * (roll - drop * smooth(.96, -.76, h) + .082 * Math.sin(a - h));
-        pos.push(x, y, z);
-        const bright = smooth(-1.3, .72, h + roll * 1.45);
-        const nest = .24 * Math.exp(-.99 * ((x - .64) ** 2 + (z + .28) ** 2))
-          + .18 * Math.exp(-1.95 * ((x + 1.97) ** 2 + (z - 1.09) ** 2));
-        tint.push(.43 + bright * .61 - nest, .65 + bright * .53 - nest, .97 - .08 * bright - nest * .47);
-        if (j) {
-          const n = i * section.length + j, m = ((i + 1) % around) * section.length + j;
-          idx.push(n - 1, m - 1, n, n, m - 1, m);
-        }
-      }
-    }
-    // A single small fan closes each pole. Average their normals around the centre.
-    for (let i = 1; i < around - 1; i++) {
-      const n = i * section.length, m = n + section.length, end = section.length - 1;
-      idx.push(0, m, n, end, n + end, m + end);
-    }
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    k.made = 2;
-    k.add(geo, '#ffffff');
-    k.b.lit.c = tint;
-    // Several rounded trailing ends, with stretches of clean edge between.
-    for (const [a, v, h, r, w] of [
-      [2.76, -.93, .56, .998, .22], [2.48, -1.21, .91, 1.04, .325],
-      [2.355, -1.31, 1.01, 1.046, .158], [1.95, -.79, .56, .962, .175],
-      [1.63, -.89, .65, .985, .24], [1.51, -.87, .36, .95, .14],
-      [.53, -1.02, .83, .979, .16], [.395, -.83, .66, .98, .295],
-      [3.53, -.7, .64, .93, .19], [4.82, -.74, .52, .96, .23], [5.39, -.75, .71, .93, .25],
-    ]) {
-      k.add(GEO.sph(8, 6), new THREE.Color(.84, .98, 1.06), [4.32 * Math.cos(a) * r, v, 3.97 * Math.sin(a) * r],
-        [w, h, .215], [-.1, Math.PI / 2 - a, .11 * Math.sin(3 * a)], 'lit', .29);
-    }
-    return grassy(k);
-  }
-  function garden() {
-    const moss = new Kit(), small = GEO.sph(7, 4);
-    moss.s('#978d90', [-2.12, .646, .94], [.54, .39, .45], [0, .12, .17]);
-    moss.e('#d1b9a9', [-1.79, .66, 1.56], [.285, .208, .242]);
-    moss.e('#b2a8b0', [1.98, .695, .79], [.49, .31, .47]);
-    moss.e('#dfcbb1', [2.54, .571, 1.04], [.247, .174, .206]);
-    for (const [x, y, z, s, angle] of [
-      [-2.65, .74, .87, .92, .94], [-2.57, .76, .98, .82, .36],
-      [-1.48, .88, 1.31, 1.08, .53], [-1.14, .96, 1.32, 1.25, -.69],
-      [-.96, .79, 1.97, .83, .72], [-.57, .77, 2.01, .76, -1],
-      [2.48, .75, .54, 1.05, -.68], [2.27, .77, .68, .72, .45],
-    ]) moss.e(angle > 0 ? '#438768' : '#a1cc56', [x, y, z], [.135 * s, .356 * s, .075], [.48, 0, angle]);
-    for (const [x, y, z, f, size, lean] of [
-      [-1.58, 1.29, 1.28, '#fff4cb', .27, -.25],
-      [-1.14, 1.22, 1.63, '#ff8276', .247, .2],
-      [-.73, .986, 1.96, '#fff5dc', .182, .36],
-      [-2.56, 1.01, 1.04, '#ff9b82', 0, -.2],
-    ]) {
-      moss.c('#60953a', [x + lean * .19, y - .27, z - .08], .033, .58, .69, [.27, 0, lean]);
-      if (!size) { moss.e(f, [x, y, z], [.093, .146, .094], [.14, 0, lean]); continue; }
-      moss.push(x, y, z, lean, size, -.55, lean);
-      for (let i = 0; i < 5; i++) {
-        const a = i / 5 * TAU;
-        moss.add(small, f, [-.57 * Math.sin(a), .57 * Math.cos(a), 0], [.364, .526, .28], [0, 0, a]);
-      }
-      moss.add(small, '#ffb439', [0, 0, .2], [.425, .425, .268]);
-      moss.pop();
-    }
-    G.add(moss.mesh('lit'));
-  }
-
+  let casts, G, body, eyes, fins, nap, bub, freck, tree, gull, waterline;
   function resident() {
     const k = new Kit(), face = new Kit(), lid = new Kit(), wing = new Kit();
     k.e('#fffaf2', [0, 0, 0], [.157, .154, .27]);
@@ -261,7 +47,7 @@ const Isle = (() => {
       const hop = Math.sin(join * Math.PI), nod = join * (W.oom.calm ? 0 : smooth(1.87, 2.13, age) * (1 - smooth(2.2, 2.53, age)));
       b.position.set(1.99 - join * 1.42, 1.15 + .016 * Math.sin(t * 2.06) + .046 * stretch + .63 * hop + join * .012, .836 + .474 * join);
       b.rotation.y = -.96 - .66 * join;
-      feet.visible = rider;
+      b.visible = feet.visible = rider;
       resting.visible = join > .81;
       h.position.set(.068 * (1 - awake), .138 + awake * .074, -.04 + awake * .202);
       h.rotation.y = (1 - awake) * 1.99 + .21 * Math.sin(t * 1.42);
@@ -272,20 +58,20 @@ const Isle = (() => {
     };
   }
 
-  function tide() {
+  function tide(tips) {
     const k = new Kit();
     k.e('#e87832', [0, 0, 0], [.24, .038, .134], [.18, .22, .12]);
     k.e('#ffd26b', [.046, .039, -.017], [.175, .011, .016], [.18, .22, .12]);
     k.e('#965033', [-.225, .016, .048], [.106, .019, .016], [0, .26, -.37]);
     const leaf = k.mesh('folk', false);
     W.scene.add(leaf);
-    const beads = [2.355, .53].map((a, i) => {
+    const beads = tips.map(([x, y, z], i) => {
       const q = new Kit();
       q.e('#a4edeb', [0, 0, 0], [.084, .152, .086]);
       q.e('#f4ffff', [-.024, .029, .069], [.03, .054, .029]);
-      const drop = q.mesh('folk', false), r = i ? .979 : 1.046;
+      const drop = q.mesh('folk', false);
       G.add(drop);
-      return { drop, x: 4.32 * Math.cos(a) * r, z: 3.97 * Math.sin(a) * r, y: i ? -1.74 : -2.24, lag: i ? 1.04 : .53 };
+      return { drop, x, y, z, lag: i ? 1.04 : .53 };
     });
     let age = 99, strength = 0;
     const v = su.uSurge.value;
@@ -330,16 +116,30 @@ const Isle = (() => {
       c = '#6fb3ba',
       l = '#a9ddd6',
       d = '#3f7f92';
-    for (const s of [-1, 1])
-      k.e('#356779', [s * .305, -4.31, front(.305, -4.31)], [.089, .128, .064], [0, .06 * s, -.22 * s]);
+    k.add(GEO.sph(32, 24), c, [0, -5.2, 0], [4.7, 5.7, 4.3], [0, 0, 0], 'lit', 0.3);
+    k.add(GEO.sph(24, 18), l, [0, -8.4, 1.15], [3.5, 4.2, 3.6], [0, 0, 0], 'lit', 0.1);
+    for (const s of [-1, 1]) {
+      k.s('#ff9aa8', [s * 3.05, -4.95, 3.27], [0.74, 0.42, 0.14], [0, s * 0.66, 0], 'lit', 0);
+      k.e(d, [s * 0.3, -4.3, 4.24], [0.1, 0.14, 0.08]);
+    }
+    k.t(d, [0, -4.62, 4.2], 1.2, 0.07, Math.PI * 0.72, [Math.PI, 0, Math.PI * 0.14]);
     for (const [x, y, z, r] of [
       [-4.2, -4.6, 1.6, 0.42],
       [-4.35, -5.5, 1.5, 0.3],
       [4.3, -5.2, 1.4, 0.4],
     ])
       k.c('#e6dccb', [x, y, z], r, r * 0.8, 0.6, [Math.PI / 2, 0, 0]);
+    // moss that has hung there for a hundred years
+    const r = rng(9),
+      moss = new Kit(), tips = [];
+    for (let i = 0; i < 17; i++) {
+      const a = 0.15 + ((i + r() * 0.7) / 17) * (Math.PI - 0.3),
+        L = 0.3 + r() ** 2 * 0.75;
+      if (i === 12 || i === 2) tips.push([Math.cos(a) * 4.05, -1.05 - L * 1.5, Math.sin(a) * 3.74]);
+      moss.e(i % 3 ? '#e8f0dc' : '#c3cfb4', [Math.cos(a) * 4.05, -1.05 - L * 0.5, Math.sin(a) * 3.74], [0.42 - L * 0.16, L, 0.12], [-0.12, Math.PI / 2 - a, 0]);
+    }
     G.add((body = k.mesh('folk')));
-    body.add(skin());
+    body.add(grassy(moss));
     fins = [-1, 1].map((s) => {
       const q = new Kit();
       q.add(GEO.sph(), c, [s * 1.1, -1.5, 0], [1.05, 2.5, 0.75], [0, 0, s * 0.5]);
@@ -351,17 +151,42 @@ const Isle = (() => {
     });
     // freckles that light up when Oom is awake
     const fr = new Kit();
-    for (const [x, y, size] of [
-      [-3.67, -3.45, .16], [-3.26, -2.99, .123], [-3.98, -3.86, .082],
-      [-3.22, -3.55, .076], [-2.89, -2.79, .063],
-      [3.05, -3.06, .108], [3.61, -3.35, .168], [3.82, -3.85, .102], [3.94, -3.43, .063],
-    ]) {
-      const z = front(x, y);
-      fr.e('#ffffff', [x, y, z], [size, size * .92, .034], [-.31, Math.atan2(x * .84, z), 0], 'glow', 0);
-    }
+    for (const s of [-1, 1])
+      for (const [x, y, z] of [
+        [3.5, -3.1, 2.4],
+        [3.95, -3.9, 1.95],
+        [4.35, -4.9, 1.1],
+        [2.75, -2.35, 2.9],
+        [1.1, -2.7, 3.75],
+        [3.95, -6.4, 2.15],
+        [0.45, -2.2, 3.62],
+      ]) {
+        const n = 1 / Math.hypot(x / 4.7, (y + 5.2) / 5.7, z / 4.3);
+        fr.e('#ffffff', [s * x * n, (y + 5.2) * n - 5.2, z * n], 0.1 + ((x * 7) % 1) * 0.09, [0, 0, 0], 'glow', 0);
+      }
     G.add((freck = fr.mesh('folk', false)));
     freck.children[0].material = patch(new THREE.MeshBasicMaterial({ color: '#5fa3ac' }), { rim: 0 });
-    eyes = [-1, 1].map(eye);
+    eyes = [-1, 1].map((s) => {
+      const g = new THREE.Group(),
+        q = new Kit();
+      q.s('#fffbea', [0, 0, 0], [0.68, 0.78, 0.34]);
+      const o = q.mesh('folk', false),
+        u = new Kit();
+      u.s('#26324c', [-s * 0.06, -0.03, 0.17], [0.5, 0.58, 0.26]);
+      const gleam = col('#ffffff').multiplyScalar(1.8); // brighter than white, so it shines at night too, in one mesh with the pupil
+      u.s(gleam, [0.17, 0.24, 0.39], [0.17, 0.19, 0.08], [0, 0, 0], 'lit', 0);
+      u.s(gleam, [-0.15, -0.2, 0.4], [0.08, 0.08, 0.05], [0, 0, 0], 'lit', 0);
+      const pupil = u.mesh('folk', false);
+      o.add(pupil);
+      g.add(o);
+      const z = new Kit();
+      z.t(d, [0, 0.1, 0.16], 0.55, 0.1, Math.PI, [Math.PI, 0, 0]);
+      for (const e of [-1, 1]) z.cap(d, [e * 0.45, -0.2, 0.2], 0.035, 0.2, [0, 0, e * 0.7]);
+      const cl = z.mesh('folk', false);
+      g.add(cl);
+      G.add(g);
+      return [g, o, cl, pupil, s];
+    });
     // what you see on ordinary days: three smooth wet stones, if they are stones
     const z = new Kit();
     for (const s of [-1, 1]) {
@@ -380,13 +205,30 @@ const Isle = (() => {
     );
     bub.renderOrder = 2;
     W.scene.add(bub);
-    G.add((canopy = island(grassy)));
-    garden();
-    gull = resident();
-    waterline = tide();
-    tree = treeOne(0, 1.12);
-    tree.position.set(.48, .832, -.28);
+    const g = new Kit();
+    g.add(GEO.sph(32, 14), '#ffffff', [0, -0.35, 0], [4.2, 1.35, 3.85], [0, 0, 0], 'lit', 0.15);
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * TAU;
+      g.e('#ffffff', [Math.cos(a) * 4.05, -0.5 - r() * 0.35, Math.sin(a) * 3.75], [0.72, 0.3 + r() * 0.3, 0.6]);
+    }
+    const cap = g.mesh('lit');
+    cap.children[0].material = W.capM;
+    G.add(cap);
+    const rk = new Kit();
+    rk.s('#a69da6', [-2.1, 0.62, 1.1], [0.62, 0.42, 0.5]);
+    rk.e('#c4bbbf', [-1.4, 0.72, 1.6], [0.3, 0.22, 0.26]);
+    // a few flowers, and a little lamp somebody rowed out to hang
+    for (const [x, q, f] of [[1.9, 1.7, '#fff3c9'], [2.4, 1.2, '#ffb3c4'], [1.5, 2.2, '#ffffff'], [-0.4, 2.4, '#ffb3c4'], [-2.9, 0.2, '#fff3c9']]) {
+      const y = -0.35 + 1.35 * Math.sqrt(1 - (x / 4.2) ** 2 - (q / 3.85) ** 2);
+      rk.lo('#5f9f50', [x, y + 0.12, q], 0.04, 0.3, 0.04, 0.01);
+      rk.e(f, [x, y + 0.31, q], [0.14, 0.08, 0.14]);
+    }
+    G.add(rk.mesh());
+    tree = treeOne(0, 1.15);
+    tree.position.set(0.7, 0.75, -0.2);
     G.add(tree);
+    gull = resident();
+    waterline = tide(tips);
     W.scene.add(G);
     casts = [];
     G.traverse((o) => o.castShadow && casts.push(o));
@@ -395,9 +237,6 @@ const Isle = (() => {
     was = 0,
     then = 0,
     wake = 0,
-    joy = 0,
-    wet = 0,
-    lastP = null,
     fin = 0; // how far a fin is out to wave
   const pose = (t) => {
     const { p, eyes: ey, wave, peek: wink, often, look, asleep } = W.oom,
@@ -428,21 +267,16 @@ const Isle = (() => {
         .24 * Math.sin(t * .91) + .78 * smooth(.75, 1.68, W.oom.visiting) * (1 - smooth(2.46, 3.68, W.oom.visiting)));
     }
     tree.rotation.x = .107 * blow - .033 * inhale;
-    tree.rotation.z = .019 * Math.sin(t * 1.05 - .43) + sigh * .024 * Math.sin(t * 3) + wet * .029 * Math.sin(t * 3.71);
-    canopy.rotation.z = .004 * breath + .005 * Math.sin(t * 1.72) * sigh;
+    tree.rotation.z = breath * 0.012 + sigh * 0.03 * Math.sin(t * 3);
     gull(t, dt, p > .7 && ey[0] > .5 && ey[1] > .5);
     waterline(t, dt, p);
     W.oom.sigh = sigh;
-    joy += ((W.oom.glad ? 1 : .3 * wake) - joy) * (1 - Math.exp(-dt * 5));
-    wet = Math.min(1, wet * Math.exp(-dt * .64) + 7 * Math.max(0, p - (lastP ?? p)));
-    lastP = p;
-    expression.value.set(joy, wet);
     body.visible = freck.visible = p > 0.02;
     fins.forEach((f, i) => {
       f.visible = body.visible;
       f.rotation.z = (i ? 1 : -1) * (wake * 0.35 + (i ? Math.max(wake, 0.8) * fin * (1.75 + 0.3 * Math.sin(t * 3.4)) : wake * 0.1 * Math.sin(t * 0.9)));
     });
-    freck.children[0].material.color.setRGB(0.24, 0.52, 0.56).lerp(GLOW, wake * (0.61 + 0.21 * Math.sin(t * 1.7)));
+    freck.children[0].material.color.setRGB(0.24, 0.52, 0.56).lerp(GLOW, wake * (0.72 + 0.28 * Math.sin(t * 1.7)));
     su.uOom.value.set(G.position.x, G.position.z, (p > 0.3 ? 4.7 : 4.15 + p) + breath * 0.06, p);
     // its shadow on the sea bed would only look like a hole in the water
     if (casts[0].castShadow !== p > 0.5) for (const o of casts) o.castShadow = p > 0.5;
@@ -453,30 +287,37 @@ const Isle = (() => {
       low = p < 0.12;
     nap.visible = napK > 0.02 && !(fest && p > 0.2);
     nap.position.set(-7, -0.32 + breath * 0.07 - (1 - napK) * 1.4, -28.55);
-    for (const { socket: g, side: s, open } of eyes) {
+    for (const [g, o, cl, pu, s] of eyes) {
       const i = s < 0 ? 0 : 1;
       if (low) {
-        // Two smooth stones sometimes look back.
-        g.position.set(s * 1.5 - (G.position.x + 7), nap.position.y + 0.3 - G.position.y, 4.89 - (G.position.z + 33));
+        // the same eyes, up among the stones
+        g.position.set(s * 1.5 - (G.position.x + 7), nap.position.y + 0.3 - G.position.y, 4.8 - (G.position.z + 33));
         g.rotation.set(-0.25, 0, 0);
-        g.scale.setScalar(0.8);
-        g.visible = nap.visible;
         const k = (wink ? 1 : (c | 0) % 2) === i ? peek * napK : 0;
-        open(k, 0, true, 0.13 * Math.sin(t * 1.4), -0.05);
+        g.scale.setScalar(0.8);
+        o.scale.y = k;
+        o.visible = k > 0.12;
+        g.visible = nap.visible;
+        pu.position.x = 0.1 * Math.sin(t * 1.4);
       } else {
-        g.position.set(s * 2.03, -3.63, front(2.03, -3.63) - .051);
-        g.rotation.set(-.26, s * .48, 0);
-        g.scale.setScalar(1 + wake * .085);
-        g.visible = p > .1;
-        open(ey[i], joy, false, .044 * Math.sin(t * .5) + .155 * (look || 0), -.05 - .086 * wake);
+        g.position.set(s * 2.05, -3.75, 3.42);
+        g.rotation.set(0, s * 0.5, 0);
+        g.scale.setScalar(1 + wake * 0.12);
+        o.scale.y = ey[i];
+        o.visible = ey[i] > 0.12;
+        g.visible = p > 0.1;
+        pu.position.x = 0.08 * Math.sin(t * 0.5) + 0.13 * (look || 0);
+        pu.position.y = -0.1 * wake;
       }
+      cl.visible = !o.visible;
+      cl.position.z = low ? 0 : 0.34; // the closed lids lie on the skin, not in it
+      cl.scale.setScalar(low ? 1 : 1.25);
     }
     // a snore: the bubble grows with each breath out, then pops
     const b = (((t * 1.05 - 1.57) / TAU) % 1 + 1) % 1,
-      sz = b < .72 ? .1 + (low ? .52 : .729) * smooth(.02, .685, b) : 0;
+      sz = b < 0.72 ? 0.1 + 0.5 * smooth(0.02, 0.7, b) : 0;
     bub.visible = (low ? napK > 0.6 && peek < 0.1 : asleep && p > 0.6) && sz > 0.11;
-    const wobble = W.oom.calm ? 0 : .072 * Math.sin(t * 8.3) * smooth(.31, .7, b);
-    bub.scale.set(sz * (1 - wobble), sz * (1 + wobble), sz);
+    bub.scale.setScalar(sz);
     if (low) bub.position.set(-6.72 + sz * 0.3, nap.position.y + 0.22 + sz * 0.95, -27.15);
     else bub.position.set(G.position.x + 0.42 + sz * 0.5, G.position.y - 4.3 + sz * 0.6, G.position.z + 4.5 + sz * 0.6);
   };

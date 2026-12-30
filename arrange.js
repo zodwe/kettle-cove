@@ -327,7 +327,7 @@ const Arrange = (() => {
       if (d.on === 'shelf') return home ? 'Shelf, mantel or table' : 'Table or shelf';
       if (!d.w || !d.d) return d.on === 'wall' ? 'Wall' : 'Floor';
       if (d.on === 'wall') return 'Wall · ' + fmt(d.w) + ' wide';
-      return (d.on === 'rug' ? 'Rug' : 'Floor') + ' · ' + fmt(d.w) + ' × ' + fmt(d.d);
+      return (d.on === 'rug' ? 'Rug' : 'Floor') + ' · ' + fmt(d.w) + ' wide, ' + fmt(d.d) + ' deep';
     };
     function wishList() {
       heading('The café book');

@@ -254,9 +254,9 @@ const Night = (() => {
     const { sum } = on,
       e = $('night');
     e.innerHTML = `<div class="pay receipt"><div class="report"><h2>${G.esc(sum.title)}</h2>
-      <div class="till"><div class="jar">${jar}<b>0</b><small>To deposit</small></div><div class="purse">${purse}<b>${G.num(sum.had)}</b><small>Your purse</small></div></div>
+      <div class="till"><div class="jar">${jar}<b>0</b><small>${sum.net ? 'To deposit' : 'Till'}</small></div><div class="purse">${purse}<b>${G.num(sum.had)}</b><small>Your purse</small></div></div>
       ${account(sum)}${sum.story ? '' : soon(sum.soon)}
-      ${highlights(sum)}${friends(sum)}</div><button class="go">${sum.story ? 'A bedtime story' : 'Good morning'}</button>${G.code() ? '<button class="plain" data-code>Copy my save code</button>' : ''}</div>`;
+      ${highlights(sum)}${friends(sum)}</div><button class="go">Skip counting</button>${G.code() ? '<button class="plain" data-code>Copy my save code</button>' : ''}</div>`;
     G.icons(e);
     e.className = 'in';
     e.hidden = false;
@@ -367,6 +367,9 @@ const Night = (() => {
   function done() {
     if (on.paid) return;
     on.paid = 1;
+    on.jar.querySelector('small').textContent = on.sum.net ? 'Paid in' : 'Till';
+    on.jar.querySelector('b').textContent = G.num(on.sum.net);
+    on.receipt.querySelector('.go').textContent = on.sum.story ? 'A bedtime story' : 'Good morning';
     $('night').classList.add('done');
     if (on.sum.till) G.buzz(20);
   }

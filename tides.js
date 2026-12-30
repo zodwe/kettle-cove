@@ -310,6 +310,8 @@ const Tides = (() => {
     trip.score.textContent = label(trip.high) + ' · ' + count() + '/3';
     for (const a of trip.group) a.button.setAttribute('aria-pressed',String(!!(trip.book.seen & (1<<a.id))));
   }
+  const nextTide = p => p.book.seen === 63 ? 'All six found! Your sun star is in Decor.' :
+    'All three! Come back at ' + (p.high ? 'low' : 'high') + ' tide to meet the others.';
   function spot(a) {
     const p=trip;
     if (!p || p.leaving || !p.landed) return;
@@ -325,7 +327,7 @@ const Tides = (() => {
     const [name,line]=pages[a.id];
     heads();
     const title=name + (shell ? ' · Found 1 shell' : first && !keepsake ? ' · In your calendar' : '');
-    p.line.innerHTML='<strong>'+title+'</strong>'+(keepsake ? 'All six! Find your sun star in Decor.' : line);
+    p.line.innerHTML='<strong>'+title+'</strong>'+(first && count() === 3 ? nextTide(p) : line);
     Sound.play(first?'find':'tap');
   }
   function land() {
@@ -337,7 +339,7 @@ const Tides = (() => {
     p.score.hidden=p.line.hidden=false;
     for (const a of p.group) a.button.hidden=false;
     heads();
-    p.line.innerHTML='<strong>The sea caves</strong>' + (count()===3 ? 'Tap a friend to say hello again.' : 'Tap a little face to say hello.');
+    p.line.innerHTML='<strong>The sea caves</strong>' + (count()===3 ? nextTide(p) : 'Tap a little face to say hello.');
   }
   function leave() {
     const p=trip;

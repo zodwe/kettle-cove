@@ -639,6 +639,15 @@ const Sights = (() => {
   }
   return {
     ALL, start, tick, view, here, clear,
+    // After the dialogue the pod can still be swimming over a fishing spot.
+    dolphinAt(px, py) {
+      if (!now || now.show || now.s.id !== 'dolphins') return false;
+      return now.P.L.some(g => {
+        if (!g.visible || g.position.y < -.28) return false;
+        const {x,y,z} = g.position, [u,v,visible] = World.project(x,y,z);
+        return visible && Math.hypot(px-u, py-v) < 32;
+      });
+    },
     init: (g) => (G = g),
     get on() { return !!now?.show; }, // you are watching
     get busy() { return !!now; },
