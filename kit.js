@@ -194,6 +194,14 @@ const FIRE_LITE = (() => {
     (/\bSilk\//i.test(ua) && (navigator.deviceMemory || 4) <= 4);
   return fire;
 })();
+// Daylight turns the lanterns off. Skip their distance and lighting work on the tablet.
+if (FIRE_LITE) {
+  const chunks = THREE.ShaderChunk;
+  chunks.lights_fragment_begin = chunks.lights_fragment_begin.replace(
+    /(pointLight = pointLights\[ i \];)([\s\S]*?RE_Direct\([^;]*;)/,
+    '$1\n if (any(greaterThan(pointLight.color, vec3(0.)))) { $2\n }'
+  );
+}
 const _geo = {};
 const G3 = (k, f) => (_geo[k] ||= f());
 const GEO = {

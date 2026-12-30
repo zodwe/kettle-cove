@@ -364,7 +364,9 @@ const Slim = (() => {
     const r = (g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere)).radius,
       m = o.material,
       wide = o.userData.lawn || (!o.isSkinnedMesh && r > 15 && r < 200 && o.frustumCulled && !m.transparent && (m === MAT.lit || m === MAT.dry || o === S.ground)); // dry: the garden round a room
-    if (o.castShadow || wide) queue.push({ g, it: make(g, o.castShadow, wide, o.userData.herd, o.userData.lawn) });
+    // Fire does not draw a shadow pass. Retain distant character detail levels and visibility strips.
+    const reduced = o.castShadow && (!FIRE_LITE || o.isSkinnedMesh);
+    if (reduced || wide) queue.push({ g, it: make(g, reduced, wide, o.userData.herd, o.userData.lawn) });
   };
 
   /* ---------- drawing ---------- */

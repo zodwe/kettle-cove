@@ -1367,7 +1367,7 @@ gl_FragColor=vec4(vC*(.9+.12*s)*dim*(1.-.22*smoothstep(.05,.02,abs(p.y))*(1.-max
       was.low = low;
       cam.updateMatrixWorld();
       fr.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-      grass.far = low ? 18 : 29;
+      grass.far = FIRE_LITE ? 12 : low ? 18 : 29;
       banks.forEach(choose);
     }
     W.leanTree = (o, ax, az) => {
