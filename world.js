@@ -2104,21 +2104,21 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
   W.load = function* (cv, o = {}) {
     R = W.R = new THREE.WebGLRenderer({
       canvas: cv,
-      antialias: true,
+      antialias: !Pace.fire,
       powerPreference: 'high-performance',
       preserveDrawingBuffer: !!o.keep,
     });
     // as three.js sorts, but a twin (Whole) keeps the place of its material: of two things in one plane the same one wins
     const kin = (m) => m.asIf ?? m.id;
     R.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || kin(a.material) - kin(b.material) || a.z - b.z || a.id - b.id);
-    R.shadowMap.enabled = true;
+    R.shadowMap.enabled = !Pace.fire;
     R.shadowMap.type = THREE.PCFSoftShadowMap;
     U.uCutS.value = R.capabilities.isWebGL2 && R.getContext().getParameter(R.getContext().SAMPLES) > 1 ? 1 : 0;
     scene = W.scene = new THREE.Scene();
     scene.fog = new THREE.Fog('#fff', 36, 165);
     cam = W.cam = new THREE.PerspectiveCamera(50, 1, 0.3, 420);
     sun = new THREE.DirectionalLight('#fff', 2);
-    sun.castShadow = true;
+    sun.castShadow = !Pace.fire;
     sun.shadow.mapSize.set(768, 768); // coarser means softer edges; render() keeps them from crawling
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.05;
@@ -2184,7 +2184,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
   };
   W.size = (w = innerWidth || 390, h = innerHeight || 800) => {
     // Fire tablets can expose a full HD canvas. Keep the text at native resolution.
-    const q = Math.min(devicePixelRatio || 1, pr, Pace.fire ? Math.min(pr, 1) * Math.sqrt(1024000 / (w * h)) : Infinity);
+    const q = Math.min(devicePixelRatio || 1, pr, Pace.fire ? Math.min(pr, 1) * Math.sqrt(576000 / (w * h)) : Infinity);
     if (R.getPixelRatio() !== q) {
       W.w = 0;
       R.setPixelRatio(q);
@@ -2483,7 +2483,7 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     green.see(cam, W.focus, q, low);
     R.shadowMap.autoUpdate = false;
     if (Slim.look(cam, W.focus, W.sunDir, U.uBend.value)) n = 0;
-    if ((R.shadowMap.needsUpdate = n++ % (low ? 4 : 2) === 0)) {
+    if (!Pace.fire && (R.shadowMap.needsUpdate = n++ % (low ? 4 : 2) === 0)) {
       Slim.made();
       if (!indoors) green.cast();
     }

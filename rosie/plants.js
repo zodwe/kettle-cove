@@ -826,7 +826,7 @@ const Plants = (() => {
       const { L, all, tint, m, sh, at, far } = this,
         A = m.instanceMatrix.array,
         C = tint && m.instanceColor.array,
-        S = sh && sh.instanceMatrix.array,
+        S = !Pace.fire && sh && sh.instanceMatrix.array,
         N = this.on ? Math.floor(L.length * this.keep) : 0;
       // thousands of blades are asked while you walk: plain numbers side by side are read much faster than objects
       for (let j = 0; j < 5; j++) {

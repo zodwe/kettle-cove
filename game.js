@@ -532,7 +532,8 @@
       </div>
       ${toggle('plainType', 'Plain letters', 'book')}
       ${toggle('easy', 'Extra time', 'tray', 'More time to cook and collect dishes. Guests wait longer. Song cues slow down.')}
-      ${toggle('thrift', 'Save battery', 'moon', 'Up to 30 frames a second, with less detail and smaller shadows.')}
+      ${Pace.fire ? '<p class="none">Fire Lite 2 · ' + World.R.domElement.width + ' × ' + World.R.domElement.height + ' · ' + (Pace.rate() ? Pace.rate() + ' FPS' : 'Measuring…') + '</p>' : ''}
+      ${toggle('thrift', 'Save battery', 'moon', Pace.fire ? 'Keep the lighter detail setting on.' : 'Up to 30 frames a second, with less detail and smaller shadows.')}
       ${Full.can ? toggle('full', 'Full screen', 'full') : ''}
       ${Sound.apple ? toggle('hush', 'Sound in silent mode', 'sound') : ''}
     </section>`;
@@ -7044,7 +7045,7 @@ let n = 0;
         ${S.snap.got?'<p><b>Pictures</b> Tap the camera while exploring. Pick a pose. The buttons won’t show in the photo.</p>':''}
         ${Object.keys(S.staff).length?'<p><b>Helping hands</b> Open Staff to see jobs and wages. Tap Rest to give someone time off. You can still help out.</p>':''}
       </details>${preferences()}
-      ${Pace.rate() ? `<p class="none">Frames per second: ${Pace.rate()}${Pace.why() ? `. ${Pace.why()}.` : ''}</p>` : ''}
+      ${!Pace.fire && Pace.rate() ? `<p class="none">Frames per second: ${Pace.rate()}${Pace.why() ? `. ${Pace.why()}.` : ''}</p>` : ''}
       <h3 class="sec">Your cafe</h3><label for="nm">Cafe name</label><div class="named"><input id="nm" maxlength="20" autocomplete="off" value="${esc(S.name)}"><button class="buy alt" data-name>Save</button></div>
       <h3 class="sec">Save code</h3><p class="none">Move your café to another phone or browser.</p>
       <button class="buy" data-copy>Copy my save code</button><button class="buy alt" data-paste>Use a save code</button>

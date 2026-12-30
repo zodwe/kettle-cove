@@ -188,15 +188,21 @@ const inOneGo = (steps) => {
   while (!r.done);
   return r.value;
 };
+const FIRE_LITE = (() => {
+  const ua = navigator.userAgent;
+  const fire = /\b(?:KFTRP?WI\b|CoveFire\/)/i.test(ua) ||
+    (/\bSilk\//i.test(ua) && (navigator.deviceMemory || 4) <= 4);
+  return fire;
+})();
 const _geo = {};
 const G3 = (k, f) => (_geo[k] ||= f());
 const GEO = {
-  sph: (a = 14, b = 10) => G3('s' + a + b, () => new THREE.SphereGeometry(1, a, b)),
-  cyl: (t = 1, n = 16) => G3('c' + t + n, () => new THREE.CylinderGeometry(t, 1, 1, n, 1)),
-  cone: (n = 16) => G3('k' + n, () => new THREE.ConeGeometry(1, 1, n, 1)),
-  tor: (r, a = TAU, n = 18) => G3('t' + r + a + '/' + n, () => new THREE.TorusGeometry(1, r, 7, n, a)),
+  sph: (a = 14, b = 10) => G3('s' + a + b, () => new THREE.SphereGeometry(1, FIRE_LITE && a > 6 ? Math.max(6, Math.round(a * .8)) : a, FIRE_LITE && b > 4 ? Math.max(4, Math.round(b * .8)) : b)),
+  cyl: (t = 1, n = FIRE_LITE ? 10 : 16) => G3('c' + t + n, () => new THREE.CylinderGeometry(t, 1, 1, n, 1)),
+  cone: (n = FIRE_LITE ? 10 : 16) => G3('k' + n, () => new THREE.ConeGeometry(1, 1, n, 1)),
+  tor: (r, a = TAU, n = 18) => G3('t' + r + a + '/' + n, () => new THREE.TorusGeometry(1, r, FIRE_LITE ? 5 : 7, n, a)),
   cap: (r, l) => G3('p' + r + l, () => new THREE.CapsuleGeometry(r, l, 3, 9)),
-  box(w, h, d, r = 0.08, n = 4) {
+  box(w, h, d, r = 0.08, n = FIRE_LITE ? 3 : 4) {
     return G3(['b', w, h, d, r, n].map((x) => +x?.toFixed?.(3) || x).join(), () => {
       const g = new THREE.BoxGeometry(2, 2, 2, n, n, n),
         p = g.attributes.position,
@@ -353,10 +359,10 @@ class Kit {
     return this.add(GEO.sph(), c, p, s, r, b, ao);
   }
   e(c, p, s, r, b, ao) {
-    return this.add(GEO.sph(8, 6), c, p, s, r, b, ao);
+    return this.add(FIRE_LITE ? GEO.sph(6, 4) : GEO.sph(8, 6), c, p, s, r, b, ao);
   } // small sphere, fewer triangles
   c(c, p, rad, h, top = 1, r, b, ao) {
-    return this.add(GEO.cyl(top, 16), c, p, [rad, h, rad], r, b, ao);
+    return this.add(GEO.cyl(top, FIRE_LITE ? 10 : 16), c, p, [rad, h, rad], r, b, ao);
   }
   k(c, p, rad, h, r, b) {
     return this.add(GEO.cone(), c, p, [rad, h, rad], r, b);

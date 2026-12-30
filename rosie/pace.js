@@ -2,9 +2,7 @@
    so it tries a step, looks whether that helped, and goes back when it did not. */
 const Pace = (() => {
   // pixels per CSS pixel, step by step; the last two also draw fewer shadows and less far grass
-  const ua = navigator.userAgent;
-  const fire = /\b(?:KFTRP?WI\b|CoveFire\/)/i.test(ua) ||
-    (/\bSilk\//i.test(ua) && (navigator.deviceMemory || 4) <= 4);
+  const fire = FIRE_LITE;
   const SHARP = [2, 1.75, 1.5, 1.3, 1.15, 1, 0.85, ...(fire ? [0.72] : [])],
     LOW = 5, // from here on: small, seldom shadows
     KEY = 'rosies-cafe-look',
@@ -88,10 +86,10 @@ const Pace = (() => {
       if ((++slow < 2 && avg < 100) || settled > 0) return again();
       slow = 0;
       const last = P.level === SHARP.length - 1;
-      if (trial && (trial.steps > 2 || last) && avg > trial.was * 0.93) {
+      if (!fire && trial && (trial.steps > 2 || last) && avg > trial.was * 0.93) {
         // fuzzier and no quicker: the time goes elsewhere, or the phone itself holds the screen at 30 to save power
         if (quick > 29 && sorted[(m * 0.85) | 0] - quick < 5) refresh = quick;
-        else if (!fire && avg > 26) rest();
+        else if (avg > 26) rest();
         use(trial.from);
         trial = null;
         settled = still;
@@ -159,7 +157,7 @@ const Pace = (() => {
     const every = fire || P.half || idle ? 1000 / 30 : fast && refresh < 11 ? 1000 / 120 : 1000 / 60,
       skip = Math.max(1, Math.round(every / refresh)) * refresh;
     if (ms - drawn < skip - refresh * 0.5) return false;
-    if (drawn && !blank && ms - drawn < 250) mean += (ms - drawn - mean) * (mean ? 0.01 : 1);
+    if (drawn && !blank && ms - drawn < 250) mean += (ms - drawn - mean) * (mean ? (fire ? 0.045 : 0.01) : 1);
     drawn = ms;
     return true;
   };
