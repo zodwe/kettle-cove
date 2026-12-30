@@ -6142,12 +6142,12 @@ let n = 0;
     if((page==='wear'||fitting) && e.isPrimary && e.target===$('sheet')) wearDrag={x:e.clientX,t:wearTurn,id:e.pointerId};
   });
   $('sheet').addEventListener('pointermove',e=>{
-    if((page!=='wear'&&!fitting)||wearDrag?.id!==e.pointerId||Math.abs(e.clientX-wearDrag.x)<6)return;
+    if((page!=='wear'&&!fitting)||!wearDrag||wearDrag.id!==e.pointerId||Math.abs(e.clientX-wearDrag.x)<6)return;
     wearTurn=wearDrag.t+(e.clientX-wearDrag.x)*.018;
     wearIgnore=performance.now()+480;
   });
   for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,e=>{
-    if(wearDrag?.id!==e.pointerId)return;
+    if(!wearDrag||wearDrag.id!==e.pointerId)return;
     if(wearTurn!==wearDrag.t)wearIgnore=performance.now()+480;
     wearDrag=null;
   },true); // the drawer of the wardrobe that is open
@@ -9552,7 +9552,6 @@ let n = 0;
     for (const b of Town.pals) if (b.fest) Town.pose(b, t, dt, { happy: fest?.to > 0.7 });
     Town.live(t, dt);
     if (Decorate.on) phase === 'decor' ? Decorate.tick(dt) : Decorate.close();
-    Gather.draw(t);
     Fish.draw();
     const base = Oom.pose(dt, S.oom.n, { t, night: Eclipse.on ? 0 : World.night || 0, /* wide awake for the eclipse */ still: Gran.on && !Gran.on.now, title: phase === 'title', floor: S.year ? 0.3 : 0 });
     if (fest) {
@@ -9616,7 +9615,7 @@ let n = 0;
       World.you(petShot.focus[0],petShot.focus[2],petShot.eye,true);
     else World.you(you.x, you.z, Photo.on && Photo.me && !inside(you.x) ? Photo.eye : null, !!Photo.company);
     Tides.draw(t,S,tideHour(),onCoast(),!inside(you.x) && !Room.here(you.x),calm,you);
-    World.render(t);
+    World.render(t, Gather.draw);
     if (Tides.on) Tides.place();
     if (Gran.on) Scrapbook.expose(Gran.on);
     Bubbles.place(!!Eclipse.on);
@@ -11415,7 +11414,7 @@ let n = 0;
     if (canWalk() && !fishPress()) hold(e);
   });
   addEventListener('pointermove', (e) => {
-    if (joy?.id !== e.pointerId) return;
+    if (!joy || joy.id !== e.pointerId) return;
     if (joy.mouse && !e.buttons) return void (joy = null); // let go where the page could not see it
     let dx = e.clientX - joy.x,
       dy = e.clientY - joy.y,
@@ -11466,7 +11465,7 @@ let n = 0;
     reeling = canWalk() && fishPress();
   });
   const lift = (e) => {
-    if (joy?.id !== e.pointerId) return;
+    if (!joy || joy.id !== e.pointerId) return;
     const j = joy;
     joy = null;
     if (!canWalk()) return;

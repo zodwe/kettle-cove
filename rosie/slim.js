@@ -42,6 +42,24 @@ const Slim = (() => {
     }
     return true;
   };
+  // The shore stretches hundreds of metres towards the horizon. A sphere
+  // round one long, thin strip touches the view even when the strip cannot.
+  // Use its actual half-widths, allowing for the bend at both extremes.
+  function boxInView(x, y, z, size, i) {
+    const w = size[i], h = size[i + 1], d = size[i + 2];
+    let low = y - h, high = y + h;
+    if (bend) {
+      const dx = Math.abs(x - foot.x), dz = Math.abs(z - foot.z);
+      low -= ((dx + w) ** 2 + (dz + d) ** 2) * bend;
+      high -= (Math.max(0, dx - w) ** 2 + Math.max(0, dz - d) ** 2) * bend;
+    }
+    for (let k = 0; k < 20; k += 4) {
+      const a = plane[k], b = plane[k + 1], c = plane[k + 2];
+      if (a * (a > 0 ? x + w : x - w) + b * (b > 0 ? high : low) +
+          c * (c > 0 ? z + d : z - d) + plane[k + 3] < 0) return false;
+    }
+    return true;
+  }
   // Can the shadow of this ball be seen? It runs from the ball down the light to the lowest ground there is.
   S.casts = (x, y, z, r) => {
     if (!S.on) return true;
@@ -277,13 +295,15 @@ const Slim = (() => {
     const P = g.attributes.position.array,
       count = g.attributes.position.count,
       I = g.index.array,
-      full = I.length,
+      full = g.userData.bodyIndices || I.length,
       G = { full, all: full, coarse: false, strips: 0, herd: null };
     let L = I,
       n = full;
     if (casts) {
-      L = new Uint32Array(full * 2);
-      L.set(I);
+      if (!g.userData.bodyIndices && !(FIRE_LITE && herd)) {
+        L = new Uint32Array(full * 2);
+        L.set(I);
+      }
       if (!(S.rep?.length >= count)) (S.rep = new Int32Array(count)), (S.sum = new Float64Array((count + 2) * 6));
       yield;
       if (herd) {
@@ -298,7 +318,7 @@ const Slim = (() => {
           G.start[i] = k;
           G.cstart[i] = n;
           for (; k < full && s[I[k] * 4] === i; k++) G.size[i] = Math.max(G.size[i], Math.hypot(P[I[k] * 3], P[I[k] * 3 + 1], P[I[k] * 3 + 2]));
-          n = yield* melt(P, I, G.start[i] / 3, k / 3, L, n, ROUND);
+          if (!FIRE_LITE) n = yield* melt(P, I, G.start[i] / 3, k / 3, L, n, ROUND);
         }
         G.start[N] = k;
         G.cstart[N] = n;
@@ -339,12 +359,14 @@ const Slim = (() => {
       if (G.coarse) G.cstart = yield* sort(P, L, full, n, out, G);
       L = out;
       G.ball = new Float32Array(N * 4);
+      if (FIRE_LITE) G.size3 = new Float32Array(N * 3);
       for (let i = 0; i < N; i++) {
         const b = i * 6,
           B = G.box;
         if (B[b] > B[b + 3]) G.ball[i * 4 + 3] = -1; // nothing here
         else {
           for (let k = 0; k < 3; k++) G.ball[i * 4 + k] = (B[b + k] + B[b + 3 + k]) / 2;
+          if (G.size3) for (let k = 0; k < 3; k++) G.size3[i * 3 + k] = (B[b + 3 + k] - B[b + k]) / 2 + .025;
           G.ball[i * 4 + 3] = Math.hypot(B[b + 3] - B[b], B[b + 4] - B[b + 1], B[b + 5] - B[b + 2]) / 2;
         }
       }
@@ -354,13 +376,27 @@ const Slim = (() => {
     yield;
     const small = count < 65536;
     if (!g.boundingSphere) g.computeBoundingSphere();
-    g.setIndex(new THREE.BufferAttribute(small ? new Uint16Array(n === L.length ? L : L.subarray(0, n)) : n === L.length ? L : L.slice(0, n), 1));
+    if (g.userData.bodyIndices) {
+      g.index.clearUpdateRanges();
+      g.index.addUpdateRange(full, n - full);
+      g.index.needsUpdate = true;
+    } else if (n === full) {
+      // Spatial sorting only changes order. Reuse the existing GPU buffer.
+      I.set(L);
+      g.index.needsUpdate = true;
+    } else g.setIndex(new THREE.BufferAttribute(small ? new Uint16Array(n === L.length ? L : L.subarray(0, n)) : n === L.length ? L : L.slice(0, n), 1));
     g.setDrawRange(0, full);
     return G;
   }
   const ask = (g, o) => {
+    // Fire has no shadow pass. Don't build a second copy of every guest
+    // for a distant view until someone actually sees them from that far.
+    if (FIRE_LITE && o.isSkinnedMesh && !o.userData.herd && o.castShadow) {
+      const e = o.matrixWorld.elements;
+      if ((e[12] - eye.x) ** 2 + (e[13] - eye.y) ** 2 + (e[14] - eye.z) ** 2 <= FAR * FAR) return;
+    }
     known.set(g, null);
-    if (!g.index || o.isInstancedMesh || g.isInstancedBufferGeometry || g.index.count < 1500 || g.drawRange.count !== Infinity || g.groups.length || g.morphAttributes.position) return;
+    if (!g.index || o.isInstancedMesh || g.isInstancedBufferGeometry || g.index.count < 1500 || (g.drawRange.count !== Infinity && g.drawRange.count !== g.userData.bodyIndices) || g.groups.length || g.morphAttributes.position) return;
     const r = (g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere)).radius,
       m = o.material,
       wide = o.userData.lawn || (!o.isSkinnedMesh && r > 15 && r < 200 && o.frustumCulled && !m.transparent && (m === MAT.lit || m === MAT.dry || o === S.ground)); // dry: the garden round a room
@@ -442,6 +478,8 @@ const Slim = (() => {
         pen(cam, scene, g, m, o, group);
       } else {
         const { ball, nx } = G,
+          aligned = G.size3 && !shade && e[0] === 1 && e[5] === 1 && e[10] === 1 &&
+            !e[1] && !e[2] && !e[4] && !e[6] && !e[8] && !e[9],
           at = shade && G.coarse ? G.cstart : G.start;
         for (let s = 0; s < G.strips; s++) {
           let first = -1,
@@ -455,7 +493,7 @@ const Slim = (() => {
               X = e[0] * x + e[4] * y + e[8] * z + e[12],
               Y = e[1] * x + e[5] * y + e[9] * z + e[13],
               Z = e[2] * x + e[6] * y + e[10] * z + e[14];
-            if (shade ? inLight(X, Y, Z, r) : inView(X, Y, Z, r)) {
+            if (aligned ? boxInView(X, Y, Z, G.size3, i * 3) : shade ? inLight(X, Y, Z, r) : inView(X, Y, Z, r)) {
               if (first < 0) first = i;
               last = i;
             }

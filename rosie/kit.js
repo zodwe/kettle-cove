@@ -66,7 +66,11 @@ function patch(m, o = {}) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     const lit = !m.isMeshBasicMaterial;
+    // Outdoors in full daylight neither lamps nor moonlight contribute.
+    // Ground still needs the map for wet sand and puddles.
+    const dayOff = FIRE_LITE && lit && !o.ground;
     s.vertexShader =
+      (dayOff ? 'uniform vec3 uLamp;\n' : '') +
       'uniform vec3 uFocus;uniform float uBend,uTime,uWind,uSnow;uniform sampler2D uNear;uniform vec4 uPlace;varying float vPool;varying vec3 vWN,vWP;\n' +
       (o.paint ? 'attribute vec4 aT;varying vec4 vT;\n' : '') +
       s.vertexShader
@@ -96,7 +100,9 @@ function patch(m, o = {}) {
       #ifdef USE_INSTANCING
       wn=mat3(instanceMatrix)*wn;
       #endif
-      vWN=normalize(mat3(modelMatrix)*wn); vec3 nl=texture2D(uNear,(wP.xz-uPlace.xy)*uPlace.zw).rgb; float lh=wP.y-nl.b*16.; vPool=nl.g*exp(-lh*lh*.09)*(.6+.4*vWN.y);`
+      vWN=normalize(mat3(modelMatrix)*wn);
+      ${dayOff ? 'vPool=0.; if(uLamp.r>0.)' : ''} {
+      vec3 nl=texture2D(uNear,(wP.xz-uPlace.xy)*uPlace.zw).rgb; float lh=wP.y-nl.b*16.; vPool=nl.g*exp(-lh*lh*.09)*(.6+.4*vWN.y); }`
           : 'vWN=vec3(0.);'
       }
       vec2 dd=wP.xz-uFocus.xz; wP.y-=dot(dd,dd)*uBend; vec4 mvPosition=viewMatrix*wP; gl_Position=projectionMatrix*mvPosition;`,
@@ -197,6 +203,23 @@ const FIRE_LITE = (() => {
 // Daylight turns the lanterns off. Skip their distance and lighting work on the tablet.
 if (FIRE_LITE) {
   const chunks = THREE.ShaderChunk;
+  // A rigid part needs only one bone. Blend all nonzero influences once,
+  // then use that same transform for both the point and its normal.
+  chunks.skinbase_vertex = `#ifdef USE_SKINNING
+    mat4 pose = getBoneMatrix(skinIndex.x) * skinWeight.x;
+    if (skinWeight.y != 0.) pose += getBoneMatrix(skinIndex.y) * skinWeight.y;
+    if (skinWeight.z != 0.) pose += getBoneMatrix(skinIndex.z) * skinWeight.z;
+    if (skinWeight.w != 0.) pose += getBoneMatrix(skinIndex.w) * skinWeight.w;
+  #endif`;
+  chunks.skinnormal_vertex = `#ifdef USE_SKINNING
+    objectNormal = mat3(bindMatrixInverse) * (mat3(pose) * (mat3(bindMatrix) * objectNormal));
+    #ifdef USE_TANGENT
+      objectTangent = mat3(bindMatrixInverse) * (mat3(pose) * (mat3(bindMatrix) * objectTangent));
+    #endif
+  #endif`;
+  chunks.skinning_vertex = `#ifdef USE_SKINNING
+    transformed = (bindMatrixInverse * (pose * (bindMatrix * vec4(transformed, 1.)))).xyz;
+  #endif`;
   chunks.lights_fragment_begin = chunks.lights_fragment_begin.replace(
     /(pointLight = pointLights\[ i \];)([\s\S]*?RE_Direct\([^;]*;)/,
     '$1\n if (any(greaterThan(pointLight.color, vec3(0.)))) { $2\n }'
@@ -204,15 +227,74 @@ if (FIRE_LITE) {
 }
 const _geo = {};
 const G3 = (k, f) => (_geo[k] ||= f());
+// Kit paints from the vertex position, not UVs. The rounded edges on two
+// neighbouring faces have the same normals too. Build their shared grid once.
+const boxGrids = [];
+function roundGrid(n) {
+  let grid = boxGrids[n];
+  if (!grid) {
+    const box = new THREE.BoxGeometry(2, 2, 2, n, n, n);
+    const p = box.attributes.position, points = [], slots = new Map(), ids = [];
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const key = [x, y, z].join();
+      if (!slots.has(key)) {
+        slots.set(key, points.length / 3);
+        points.push(x, y, z);
+      }
+      ids.push(slots.get(key));
+    }
+    grid = boxGrids[n] = {
+      positions: new THREE.Float32BufferAttribute(points, 3),
+      index: new THREE.BufferAttribute(box.index.array.map((i) => ids[i]), 1),
+    };
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', grid.positions.clone());
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(grid.positions.array.length), 3));
+  g.setIndex(grid.index);
+  return g;
+}
+// Small untextured shapes are painted in local space. Share the seam
+// and poles without changing any triangle, silhouette or joint weight.
+// Keep the full UV grid on the larger spheres used by other effects.
+function kitBall(a, b) {
+  if (!FIRE_LITE) return new THREE.SphereGeometry(1, a, b);
+  const w = a > 6 ? Math.max(6, Math.round(a * .8)) : a;
+  const h = b > 4 ? Math.max(4, Math.round(b * .8)) : b;
+  const g = new THREE.SphereGeometry(1, w, h);
+  if (a > 14 || b > 10 || w < 3 || h < 2) return g;
+  const ids = new Uint16Array((w + 1) * (h + 1)), keep = [];
+  for (let y = 0; y <= h; y++) {
+    const first = keep.length;
+    for (let x = 0; x <= w; x++) {
+      const i = y * (w + 1) + x;
+      if (x === w || (x && (y === 0 || y === h))) ids[i] = first;
+      else {
+        ids[i] = keep.length;
+        keep.push(i);
+      }
+    }
+  }
+  for (const key of ['position', 'normal', 'uv']) {
+    const old = g.attributes[key];
+    const next = new THREE.BufferAttribute(new Float32Array(keep.length * old.itemSize), old.itemSize);
+    for (let i = 0; i < keep.length; i++) next.copyAt(i, old, keep[i]);
+    g.setAttribute(key, next);
+  }
+  const ix = g.index.array;
+  for (let i = 0; i < ix.length; i++) ix[i] = ids[ix[i]];
+  return g;
+}
 const GEO = {
-  sph: (a = 14, b = 10) => G3('s' + a + b, () => new THREE.SphereGeometry(1, FIRE_LITE && a > 6 ? Math.max(6, Math.round(a * .8)) : a, FIRE_LITE && b > 4 ? Math.max(4, Math.round(b * .8)) : b)),
+  sph: (a = 14, b = 10) => G3('s' + a + b, () => kitBall(a, b)),
   cyl: (t = 1, n = FIRE_LITE ? 10 : 16) => G3('c' + t + n, () => new THREE.CylinderGeometry(t, 1, 1, n, 1)),
   cone: (n = FIRE_LITE ? 10 : 16) => G3('k' + n, () => new THREE.ConeGeometry(1, 1, n, 1)),
   tor: (r, a = TAU, n = 18) => G3('t' + r + a + '/' + n, () => new THREE.TorusGeometry(1, r, FIRE_LITE ? 5 : 7, n, a)),
   cap: (r, l) => G3('p' + r + l, () => new THREE.CapsuleGeometry(r, l, 3, 9)),
   box(w, h, d, r = 0.08, n = FIRE_LITE ? 3 : 4) {
     return G3(['b', w, h, d, r, n].map((x) => +x?.toFixed?.(3) || x).join(), () => {
-      const g = new THREE.BoxGeometry(2, 2, 2, n, n, n),
+      const g = FIRE_LITE ? roundGrid(n) : new THREE.BoxGeometry(2, 2, 2, n, n, n),
         p = g.attributes.position,
         nn = g.attributes.normal,
         S = [w / 2, h / 2, d / 2],

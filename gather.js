@@ -231,6 +231,10 @@ const Gather = (() => {
       n = MAX[id],
       gold = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
     g.setAttribute('aGold', gold);
+    g.computeBoundingSphere();
+    // The mesh rotates about its origin. Include the offset to its centre,
+    // plus room for the world's slight curvature at the edge of the view.
+    g.userData.reach = 1.15 * (g.boundingSphere.radius + g.boundingSphere.center.length());
     if (meshes[id]) {
       meshes[id].geometry.dispose();
       meshes[id].geometry = g;
@@ -433,6 +437,7 @@ const Gather = (() => {
       meshes[k].count = 0;
       meshes[k].visible = false;
     }
+    slopes = new WeakMap();
     for (const b of bits) b.l = 0;
   }
 
@@ -633,7 +638,7 @@ const Gather = (() => {
   function put(id, x, y, z, ry, s, gold = 0, rx = 0, rz = 0) {
     const m = meshes[id],
       i = N[id];
-    if (i >= m.instanceMatrix.count) return;
+    if (i >= m.instanceMatrix.count || !World.inView(x, y, z, s * m.geometry.userData.reach + .15)) return;
     N[id]++;
     O.position.set(x, y, z);
     O.rotation.set(rx, ry, rz, 'YXZ');
@@ -643,15 +648,25 @@ const Gather = (() => {
     if (m.gold && m.gold.array[i] !== gold) (m.gold.array[i] = gold), (m.gold.needsUpdate = true);
   }
   const UP = new THREE.Vector3(0, 1, 0);
-  function ring(x, y, z, s, gold, a = 1) {
+  // The ground slope stays the same until an item moves.
+  let slopes = new WeakMap();
+  function ring(x, y, z, s, gold, a = 1, item) {
     const m = meshes.ring,
       i = N.ring;
-    if (i >= 90) return;
+    if (i >= 90 || !World.inView(x, y, z, .85 * s * a + .15)) return;
     N.ring++;
-    const e = 0.3;
-    TIP.set(World.y(x - e, z) - World.y(x + e, z), 2 * e, World.y(x, z - e) - World.y(x, z + e)).normalize();
+    const tilt = item && slopes.get(item);
+    if (tilt && tilt.x === x && tilt.z === z) O.quaternion.copy(tilt.q);
+    else {
+      const e = 0.3;
+      TIP.set(World.y(x - e, z) - World.y(x + e, z), 2 * e, World.y(x, z - e) - World.y(x, z + e)).normalize();
+      O.quaternion.setFromUnitVectors(UP, TIP);
+      if (item) {
+        if (tilt) { tilt.x = x; tilt.z = z; tilt.q.copy(O.quaternion); }
+        else slopes.set(item, { x, z, q: O.quaternion.clone() });
+      }
+    }
     O.position.set(x, y + 0.04, z);
-    O.quaternion.setFromUnitVectors(UP, TIP);
     O.scale.setScalar(s * a);
     O.updateMatrix();
     m.setMatrixAt(i, O.matrix);
@@ -660,7 +675,7 @@ const Gather = (() => {
   function star(x, y, z, s) {
     const m = meshes.star,
       i = N.star;
-    if (i >= 70 || s < 0.02) return;
+    if (i >= 70 || s < 0.02 || !World.inView(x, y, z, s + .15)) return;
     N.star++;
     O.position.set(x, y, z);
     O.quaternion.copy(World.cam.quaternion);
@@ -681,7 +696,9 @@ const Gather = (() => {
   function draw(t) {
     if (!mat) return;
     for (const k in meshes) N[k] = 0;
-    if (shownOn) {
+    // Doorways hide all outdoor pickups. Let a handoff finish, but skip
+    // projecting fruit and leaves into the cafe, home and shops each frame.
+    if (shownOn && (!World.indoors || held)) {
       const u = api.you(),
         still = calm();
       for (const o of items) {
@@ -741,7 +758,7 @@ const Gather = (() => {
             put('log', o.x + c * d, o.y - 0.03 + j, o.z - q * d, o.ry, s, au && i === o.left - 1 ? 1 : 0, 0, j);
           }
           const e = (o.left - 2) * LEN * 0.5 + 0.1;
-          ring(o.x + c * e, o.y, o.z - q * e, 1.5 + o.left * 0.62, au, s);
+          ring(o.x + c * e, o.y, o.z - q * e, 1.5 + o.left * 0.62, au, s, o);
           gleam(o, o.x + c * 0.3, o.y + 0.62, o.z - q * 0.3, 0.6, t);
           continue;
         }
@@ -751,7 +768,7 @@ const Gather = (() => {
           z = o.z - slide,
           y = slide ? Math.max(0.05, World.y(o.x, z)) : o.y,
           lift = still ? 0.03 : 0.05 + 0.04 * Math.sin(t * 2.2 + o.n);
-        ring(o.x, y, z, 1.15, au || o.what === 'keep', s);
+        ring(o.x, y, z, 1.15, au || o.what === 'keep', s, o);
         put(o.m, o.x, y + lift, z, o.ry * 0.3 - 0.3 + (still ? 0 : Math.sin(t * 0.8 + o.n) * 0.35), s * 1.1, au);
         gleam(o, o.x, y + 0.4, z, 0.36, t);
       }
@@ -775,12 +792,15 @@ const Gather = (() => {
       }
       for (let i = 0; i < BITS; i++) {
         const b = bits[i];
+        // Retire each leaf once. Leave its colour slot in place for the next spray.
+        if (b.l <= 0 && b.drawn === false) continue;
+        b.drawn = b.l > 0;
         O.position.set(b.x, b.y, b.z);
         O.rotation.set(b.a, b.a * 1.3, b.a * 0.4);
         O.scale.setScalar(b.l > 0 ? b.s * Math.min(1, b.l * 3) : 0);
         O.updateMatrix();
         meshes.bit.setMatrixAt(i, O.matrix);
-        if (b.l > 0) N.bit = BITS;
+        if (b.l > 0) N.bit = i + 1;
       }
     }
     for (const k in meshes) {
@@ -788,8 +808,15 @@ const Gather = (() => {
       m.count = N[k];
       m.visible = N[k] > 0 && !quiet;
       if (!m.visible) continue;
-      m.instanceMatrix.needsUpdate = true;
-      if (k === 'ring') m.instanceColor.needsUpdate = true;
+      const matrix = m.instanceMatrix;
+      matrix.clearUpdateRanges();
+      matrix.addUpdateRange(0, m.count * 16);
+      matrix.needsUpdate = true;
+      if (k === 'ring') {
+        m.instanceColor.clearUpdateRanges();
+        m.instanceColor.addUpdateRange(0, m.count * 3);
+        m.instanceColor.needsUpdate = true;
+      }
     }
   }
   const calm = () => api.calm,

@@ -170,7 +170,16 @@ class Doll {
     g.setAttribute('aT', new THREE.Int16BufferAttribute(paint, 4));
     g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(si, 4));
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-    g.setIndex(ix);
+    // Slim builds shadow triangles after the first frame. Reserve their space
+    // before upload so the renderer never abandons a live guest index buffer.
+    if (!FIRE_LITE && ix.length >= 1500) {
+      const Index = p.length / 3 < 65535 ? Uint16Array : Uint32Array;
+      const index = new Index(ix.length * 2);
+      index.set(ix);
+      g.setIndex(new THREE.BufferAttribute(index, 1));
+      g.setDrawRange(0, ix.length);
+      g.userData.bodyIndices = ix.length;
+    } else g.setIndex(ix);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.2);
     g.userData.used = new Set(); // skeletons whose bone textures go when the geometry goes
     g.addEventListener('dispose', () => {

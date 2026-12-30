@@ -144,24 +144,29 @@ const World = (() => {
     return o;
   };
   // squared distance to a stretch of line; the root is taken once at the end, because this runs hundreds of thousands of times at start
-  const seg2 = (x, z, ax, az, bx, bz) => {
-    const X = bx - ax,
-      Z = bz - az;
-    let t = ((x - ax) * X + (z - az) * Z) / (X * X + Z * Z);
-    t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const u = x - ax - X * t,
-      v = z - az - Z * t;
-    return u * u + v * v;
-  };
-  const lineD = (L, x, z) => {
-    let d = 1e18;
-    for (let i = 1; i < L.length; i++) {
-      const a = L[i - 1],
-        b = L[i],
-        e = seg2(x, z, a[0], a[1], b[0], b[1]);
-      if (e < d) d = e;
+  // Curves never move. Cache each stretch's direction and length once.
+  const stretches = (points) => {
+    const a = new Float64Array((points.length - 1) * 5);
+    for (let i = 1, j = 0; i < points.length; i++, j += 5) {
+      const [x, z] = points[i - 1], dx = points[i][0] - x, dz = points[i][1] - z;
+      a[j] = x;
+      a[j + 1] = z;
+      a[j + 2] = dx;
+      a[j + 3] = dz;
+      a[j + 4] = dx * dx + dz * dz;
     }
-    return Math.sqrt(d);
+    return a;
+  };
+  const lineD = (a, x, z) => {
+    let best = 1e18;
+    for (let j = 0; j < a.length; j += 5) {
+      const u = x - a[j], v = z - a[j + 1], dx = a[j + 2], dz = a[j + 3];
+      const t = clamp((u * dx + v * dz) / a[j + 4], 0, 1);
+      const X = u - dx * t, Z = v - dz * t;
+      const e = X * X + Z * Z;
+      if (e < best) best = e;
+    }
+    return Math.sqrt(best);
   };
   // the same for a whole picture of the cove at once: only the squares within r of each stretch are touched
   const lineMap = (L, d, N, NZ, X0, Z0, r) => {
@@ -173,11 +178,16 @@ const World = (() => {
         i0 = at(Math.min(ax, bx) - r, X0),
         i1 = at(Math.max(ax, bx) + r, X0),
         j1 = at(Math.max(az, bz) + r, Z0, NZ);
-      for (let j = at(Math.min(az, bz) - r, Z0, NZ); j <= j1; j++)
+      const dx = bx - ax, dz = bz - az, length2 = dx * dx + dz * dz;
+      for (let j = at(Math.min(az, bz) - r, Z0, NZ); j <= j1; j++) {
+        const v = Z0 + (j + 0.5) / sq - az, along = v * dz, row = j * N;
         for (let i = i0; i <= i1; i++) {
-          const e = seg2(X0 + (i + 0.5) / sq, Z0 + (j + 0.5) / sq, ax, az, bx, bz);
-          if (e < d[j * N + i]) d[j * N + i] = e;
+          const u = X0 + (i + 0.5) / sq - ax;
+          const t = clamp((u * dx + along) / length2, 0, 1);
+          const x = u - dx * t, z = v - dz * t, e = x * x + z * z;
+          if (e < d[row + i]) d[row + i] = e;
         }
+      }
     }
   };
   const POND = [-22, 11, 3.6],
@@ -199,7 +209,8 @@ const World = (() => {
     lilyD = (x, z) =>
       Math.sqrt(((x - POND[0]) * 0.85) ** 2 + (z - POND[1]) ** 2) - POND[2] - 0.35 * Math.sin(Math.atan2(z - POND[1], x - POND[0]) * 3),
     // distance to still or running water that is not the sea: pond and stream together
-    pondD = (x, z) => Math.min(lilyD(x, z), x > -22 && x < -5 ? lineD(STREAM, x, z) - 0.62 : 1e9);
+    streamLine = stretches(STREAM),
+    pondD = (x, z) => Math.min(lilyD(x, z), x > -22 && x < -5 ? lineD(streamLine, x, z) - 0.62 : 1e9);
   // Stone walls where the ground steps up towards the north. s is the distance past the wall, gates are the stairs.
   const LIPS = [
     { z: (x) => -2.5 + 0.6 * Math.sin(x * 0.35), h: 1.15, end: -12.8, gates: [-20.8] },
@@ -216,9 +227,8 @@ const World = (() => {
     },
     riseAt = (s, k) => lerp(smooth(0, 0.5, s), clamp((s + 1.2) / 2.6, 0, 1), k); // a wall, or stairs where k is 1
   const QUAY = { x: 15.5, z: -23.6, w: 6.6, d: 6.8, y: 0.95 };
-  const height = (x, z) => {
-    const d = shoreD(x, z),
-      b = beachW(x);
+  const height = (x, z) => groundAt(x, z, shoreD(x, z), beachW(x));
+  const groundAt = (x, z, d, b) => {
     if (d < 0) return Math.max(-3, d * 0.32) - 0.02;
     let h = d < b ? (0.3 * d) / b : 0.3;
     h += SEAWALL.h * riseAt(d - b, gateK(SEAWALL, x));
@@ -485,13 +495,14 @@ const World = (() => {
       [28.8, -25.6],
     ],
   ].map((p) => curve(p, 4));
+  const lanes = PATHS.map(stretches);
   const PATHBOX = PATHS.map((p) => [0, 1].flatMap((k) => [Math.min(...p.map((q) => q[k])), Math.max(...p.map((q) => q[k]))]));
   const squareD = (x, z) => Math.sqrt(x * x + ((z - 5.4) * 1.25) ** 2) - 3.65;
   const pathD = (x, z) => {
     let d = squareD(x, z);
     for (let i = 0; i < PATHS.length; i++) {
       const q = PATHBOX[i];
-      if (q[0] - x < d && x - q[1] < d && q[2] - z < d && z - q[3] < d) d = Math.min(d, lineD(PATHS[i], x, z));
+      if (q[0] - x < d && x - q[1] < d && q[2] - z < d && z - q[3] < d) d = Math.min(d, lineD(lanes[i], x, z));
     }
     return d - 0.95;
   };
@@ -683,11 +694,15 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       g = new THREE.PlaneGeometry(S * 1.44, S, nx * 1.44, nx);
     g.rotateX(-Math.PI / 2);
     g.translate(S * 0.22, 0, -12);
-    const p = g.attributes.position;
+    // Each column meets the same shore. Reuse its slope and beach width.
+    const p = g.attributes.position, gridWidth = nx * 1.44 + 1;
+    const coast = Array.from({ length: gridWidth }, (_, i) => {
+      const x = p.getX(i), s = slope(x);
+      return { z: shoreZ(x), scale: Math.sqrt(1 + s * s), width: beachW(x) };
+    });
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i),
-        z = p.getZ(i);
-      let y = height(x, z);
+      const x = p.getX(i), z = p.getZ(i), col = coast[i % gridWidth];
+      let y = groundAt(x, z, (z - col.z) / col.scale, col.width);
       if (x < -5) {
         const w = pondD(x, z);
         if (w < 0.5) y -= 0.55 * smooth(0.5, -1, w);
@@ -2185,12 +2200,9 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
   W.size = (w = innerWidth || 390, h = innerHeight || 800) => {
     // Fire tablets can expose a full HD canvas. Keep the text at native resolution.
     const q = Math.min(devicePixelRatio || 1, pr, Pace.fire ? Math.min(pr, 1) * Math.sqrt(576000 / (w * h)) : Infinity);
-    if (R.getPixelRatio() !== q) {
-      W.w = 0;
-      R.setPixelRatio(q);
-    }
-    if (W.w === w && W.h === h) return; // giving the canvas a size empties it, even the same size
-    R.setSize(w, h, false);
+    if (W.w === w && W.h === h && R.getPixelRatio() === q) return;
+    // Setting ratio and size separately would allocate a canvas at the old aspect first.
+    R.setDrawingBufferSize(w, h, q);
     cam.aspect = w / h;
     cam.updateProjectionMatrix();
     W.w = w;
@@ -2412,7 +2424,8 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     sy = new THREE.Vector3();
   let n = 0,
     t0 = 0;
-  W.render = (t) => {
+  W.render = (t, drawItems) => {
+    const itemTime = t;
     if (anew) renew();
     // sine waves turn coarse on phones when the time grows large: the clock of the pictures starts again whenever a new day covers the screen
     if (W.newTime) {
@@ -2440,6 +2453,10 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     }
     cam.position.copy(cp);
     cam.lookAt(cl);
+    // Use this frame's camera even on a doorway cut, zoom or turn.
+    cam.updateMatrixWorld();
+    seenBy.setFromProjectionMatrix(seenM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    drawItems?.(itemTime);
     const c = sun.shadow.camera,
       q = W.shadowR || 17;
     if (c.right !== q) {
@@ -2469,9 +2486,11 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     }
     // of the rooms only the one the camera is in: their gardens would be drawn along
     if (indoors) for (const r of [Room, Nest, Shops]) if (r.group) r.group.visible = Math.abs(r.OX - cp.x) < 150;
-    Sea.pose(t);
+    // Rooms have their own coast. Resume the outdoor poses from the
+    // current clock on exit, leaving the weather and game simulation running.
+    if (!indoors || W.oom.rider || W.floats?.visible) Sea.pose(t);
     Drips.move(t, scene);
-    W.moveTown(t);
+    if (!indoors) W.moveTown(t);
     Cafe.move(t);
     Room.move(t);
     Nest.move(t);
@@ -2500,7 +2519,6 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
       gl.clearBufferfv(gl.COLOR, 0, SOLID);
       gl.colorMask(true, true, true, true);
     }
-    seenBy.setFromProjectionMatrix(seenM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   };
   // compile every shader before it is needed, also those of things that are hidden now
   W.ready = () => R.compileAsync(scene, cam);

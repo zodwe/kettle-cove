@@ -803,7 +803,7 @@ const Plants = (() => {
         this.m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3);
         this.m.instanceColor.setUsage(THREE.DynamicDrawUsage);
       }
-      if (shadow) {
+      if (shadow && !FIRE_LITE) {
         // drawn only while the shadow is made: it has nothing to draw in the picture itself
         const q = (this.sh = make(shadow, mat));
         q.castShadow = true;
@@ -915,7 +915,7 @@ const Plants = (() => {
       let c = cells.get(k);
       if (!c) {
         const reach = (b, r) => Math.abs(b[0] - i * 4 - 2) < r + 2 && Math.abs(b[1] - j * 4 - 2) < r + 2;
-        c = { boxes: boxes.filter((b) => reach(b, 7)).map((b) => ({ b, s: Math.sin(b[4] || 0), q: Math.cos(b[4] || 0) })), rounds: rounds.filter((b) => reach(b, 3)) };
+        c = { boxes: boxes.filter((b) => reach(b, 7)).map((b) => ({ b, s: Math.sin(b[4] || 0), q: Math.cos(b[4] || 0) })), rounds: rounds.filter((b) => reach(b, 3)), steps: W.steps.filter((s) => reach(s, 1)) };
         cells.set(k, c);
       }
       return c;
@@ -1073,7 +1073,18 @@ const Plants = (() => {
     });
 
     yield;
-    const floored = (x, z) => [[0, 0.2], [0, -0.2], [0, -0.85], [0.2, 0], [-0.2, 0]].some(([a, b]) => Cafe.floor(x + a, z + b)) || Projects.bare(x, z) || W.steps.some((s) => Math.hypot(x - s[0], z - s[1]) < 0.36);
+    // The stairs and surrounding buildings are fixed during generation.
+    // Only inspect the ones in reach, avoiding a fresh list for every blade.
+    function nearStep(x, z, radius) {
+      const steps = cellAt(x, z).steps;
+      for (let i = 0; i < steps.length; i++) {
+        const dx = x - steps[i][0], dz = z - steps[i][1];
+        if (dx * dx + dz * dz < radius * radius) return true;
+      }
+      return false;
+    }
+    const floored = (x, z) => Cafe.floor(x, z + .2) || Cafe.floor(x, z - .2) || Cafe.floor(x, z - .85) ||
+      Cafe.floor(x + .2, z) || Cafe.floor(x - .2, z) || Projects.bare(x, z) || nearStep(x, z, .36);
     /* grass: thick in the meadow, tufts along lanes, walls and steps, thin elsewhere */
     const G = [],
       land = (x, z) => shoreD(x, z) > beachW(x) + 0.15 && pathD(x, z) > 0.12 && pondD(x, z) > 0.35 && !inGarden(x, z, 0.1),
@@ -1088,14 +1099,17 @@ const Plants = (() => {
         far = i % 3 === 0,
         x = md ? (far ? 50 + r() * 14 : 0.5 + r() * 18) : far ? 36 + r() * 42 : r() * 78 - 39,
         z = md ? (far ? 3.4 + r() * 10 : 6.6 + r() * 11.4) : r() * 63 - 40;
-      if (z > 22.5 || !land(x, z)) continue;
+      if (z > 22.5 || shoreD(x, z) <= beachW(x) + .15) continue;
+      const p = pathD(x, z);
+      if (p <= .12) continue;
+      const pond = pondD(x, z);
+      if (pond <= .35 || inGarden(x, z, .1)) continue;
       const m = W.meadow(x, z),
         b = built(x, z),
         f = foot(x, z);
       if (b < 0.02 || f < 0 || floored(x, z)) continue;
-      const p = pathD(x, z),
-        drift = Math.sin(x * 0.5 + 2) * Math.sin(z * 0.43) * 0.5 + 0.5,
-        w = Math.max(md ? m : 0, 0.1 + 0.32 * drift * drift, z > 14 ? 0.3 : 0, p < 0.5 ? 0.42 : 0, b < 0.4 ? 0.95 : 0, f ? 1 : 0, smooth(1.2, 0.5, pondD(x, z)) * 0.8);
+      const drift = Math.sin(x * 0.5 + 2) * Math.sin(z * 0.43) * 0.5 + 0.5,
+        w = Math.max(md ? m : 0, 0.1 + 0.32 * drift * drift, z > 14 ? 0.3 : 0, p < 0.5 ? 0.42 : 0, b < 0.4 ? 0.95 : 0, f ? 1 : 0, smooth(1.2, 0.5, pond) * 0.8);
       if (r() > w) continue;
       const snug = b < 0.4 || f;
       G.push({ x, z, y: height(x, z) - 0.03, s: 0.85 + r() * 0.4, h: (m > 0.3 ? 1.5 + r() * 0.8 : snug ? 1.15 : p < 0.5 ? 0.75 : 0.8 + drift * 0.6) * (0.85 + r() * 0.3), r: r() * TAU, m });
@@ -1216,7 +1230,7 @@ const Plants = (() => {
     // the way to each front door stays clear: [home, how far the door is from its middle]
     const DOORS = [['tailor', -0.5], ['post', -1], ['bram', 0], ['cot1', -0.42], ['cot2', -0.1], ['light', -0.25], ['bait', -0.72], ['home', -0.75], ['poppy', -1.3], ['tumble', -0.1], ['basil', -0.95], ['dome', -0.75], ['work', -0.7]],
       doorway = (x, z) =>
-        W.steps.some((s) => Math.hypot(x - s[0], z - s[1]) < 1) ||
+        nearStep(x, z, 1) ||
         DOORS.some(([id, dx]) => {
           const [a, b, ry] = E.PLACES[id],
             s = Math.sin(ry),
