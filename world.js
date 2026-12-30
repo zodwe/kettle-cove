@@ -2183,7 +2183,8 @@ vec2 p=vWP.xz;${Paint.groundBody}${Sea.groundBody}
     if (W.w) W.size(W.w, W.h);
   };
   W.size = (w = innerWidth || 390, h = innerHeight || 800) => {
-    const q = Math.min(devicePixelRatio || 1, pr);
+    // Fire tablets can expose a full HD canvas. Keep the text at native resolution.
+    const q = Math.min(devicePixelRatio || 1, pr, Pace.fire ? Math.min(pr, 1) * Math.sqrt(1024000 / (w * h)) : Infinity);
     if (R.getPixelRatio() !== q) {
       W.w = 0;
       R.setPixelRatio(q);

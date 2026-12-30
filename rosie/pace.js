@@ -2,7 +2,10 @@
    so it tries a step, looks whether that helped, and goes back when it did not. */
 const Pace = (() => {
   // pixels per CSS pixel, step by step; the last two also draw fewer shadows and less far grass
-  const SHARP = [2, 1.75, 1.5, 1.3, 1.15, 1, 0.85],
+  const ua = navigator.userAgent;
+  const fire = /\b(?:KFTRP?WI\b|CoveFire\/)/i.test(ua) ||
+    (/\bSilk\//i.test(ua) && (navigator.deviceMemory || 4) <= 4);
+  const SHARP = [2, 1.75, 1.5, 1.3, 1.15, 1, 0.85, ...(fire ? [0.72] : [])],
     LOW = 5, // from here on: small, seldom shadows
     KEY = 'rosies-cafe-look',
     SOON = 10, // seconds of smooth frames before trying a sharper step
@@ -11,7 +14,7 @@ const Pace = (() => {
     FEW = 16, // but one or two late ones prove nothing
     WARM = 3000, // ms after the start that prove nothing: everything is seen for the first time
     LONG = 150000; // so long without a touch, ms: somebody is only looking, and 30 pictures a second will do
-  const P = { level: 1, half: false, saver: false, thrift: false }; // half: 30 pictures a second; thrift: asked for on the settings page
+  const P = { fire, level: 1, half: false, saver: false, thrift: false }; // half: 30 pictures a second; thrift: asked for on the settings page
   const gaps = new Float32Array(N), // between screen refreshes
     sorted = new Float32Array(N);
   let n = 0,
@@ -40,7 +43,7 @@ const Pace = (() => {
     // the sharpest step worth having: one that this screen can show
     let i = 0;
     while (i < SHARP.length - 1 && SHARP[i + 1] >= (window.devicePixelRatio || 1)) i++;
-    return i;
+    return fire ? Math.max(i, LOW) : i;
   };
   function use(l) {
     P.level = clamp(l, top(), SHARP.length - 1);
@@ -73,7 +76,7 @@ const Pace = (() => {
       P.half = false; // cooled down? try full speed again
       return forget();
     }
-    if (avg > (P.half ? 40 : Math.max(20.5, refresh * 1.2))) {
+    if (avg > (fire || P.half ? 40 : Math.max(20.5, refresh * 1.2))) {
       calm = 0;
       if (trial?.up) {
         // the sharper step was too much: back, and wait longer before the next try
@@ -88,7 +91,7 @@ const Pace = (() => {
       if (trial && (trial.steps > 2 || last) && avg > trial.was * 0.93) {
         // fuzzier and no quicker: the time goes elsewhere, or the phone itself holds the screen at 30 to save power
         if (quick > 29 && sorted[(m * 0.85) | 0] - quick < 5) refresh = quick;
-        else if (avg > 26) rest();
+        else if (!fire && avg > 26) rest();
         use(trial.from);
         trial = null;
         settled = still;
@@ -98,7 +101,7 @@ const Pace = (() => {
         trial.steps++;
         use(P.level + (avg > 45 ? 2 : 1));
         if (P.half) restful = Math.max(restful, P.level);
-      } else if (!P.half && avg > 26) {
+      } else if (!fire && !P.half && avg > 26) {
         rest();
         use(restful);
       }
@@ -153,7 +156,7 @@ const Pace = (() => {
       if (++n >= N || (n >= FEW && took > ROUND)) judge();
     }
     held = gap > 250;
-    const every = P.half || idle ? 1000 / 30 : fast && refresh < 11 ? 1000 / 120 : 1000 / 60,
+    const every = fire || P.half || idle ? 1000 / 30 : fast && refresh < 11 ? 1000 / 120 : 1000 / 60,
       skip = Math.max(1, Math.round(every / refresh)) * refresh;
     if (ms - drawn < skip - refresh * 0.5) return false;
     if (drawn && !blank && ms - drawn < 250) mean += (ms - drawn - mean) * (mean ? 0.01 : 1);
