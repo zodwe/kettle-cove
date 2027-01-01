@@ -1576,7 +1576,6 @@ input {
 #mapBox {
   position: relative;
   height: 100%;
-  min-height: 430px;
   overflow: hidden;
 }
 #mapC {
@@ -1584,12 +1583,15 @@ input {
   height: 100%;
   display: block;
 }
+/* one button for each place, as big as its part of the map (--w and --h, from game.js): picture above, name below */
 #mapBox button {
   position: absolute;
-  translate: -50% -52px;
-  width: 84px;
-  height: 84px;
-  padding: 0;
+  translate: -50% -50%;
+  width: var(--w);
+  height: var(--h);
+  min-width: 0;
+  min-height: 0;
+  padding: 0 0 2px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1606,18 +1608,6 @@ input {
 }
 #mapBox .dot {
   position: absolute;
-}
-#mapBox [data-go='board'] {
-  translate: -50% -34px;
-  height: 48px; /* on top of the post office's button, which lay over half its name, and clear of the name below */
-  z-index: 1;
-  align-items: flex-start;
-}
-#mapBox [data-go='board'] span {
-  margin-top: -14px;
-}
-#mapBox [data-go='beach'] {
-  translate: -50% -118px;
 }
 #mapBox .dot::after {
   display: none;
@@ -3291,14 +3281,6 @@ body.learning .dial:is(.cue,.gold) { animation-duration: .6s; animation-iteratio
   background: radial-gradient(#fff3b0, #ffe27a88 60%, #ffe27a00);
   animation: glint 1.5s ease-in-out infinite;
 }
-#mapBox .face.big {
-  width: 64px;
-  height: 64px;
-}
-#mapBox .face.big span {
-  position: absolute;
-  top: 58px;
-}
 @keyframes glint {
   50% {
     scale: 1.14;
@@ -3702,15 +3684,6 @@ body:has(#toast.on) #sheet.roomForNotice > div { max-height: var(--noticeLimit) 
 @keyframes fade {
   from {
     opacity: 0;
-  }
-}
-/* the map is wider than a phone: it slides sideways */
-@media (max-width: 700px) {
-  main.map {
-    overflow-x: auto;
-  }
-  #mapBox {
-    width: 178%;
   }
 }
 @media (min-width: 900px) {
@@ -7100,9 +7073,6 @@ body:has(#sheet:not([hidden]), #card:not([hidden]), #talk:not([hidden]), #arrang
 #card > .two { background: #fbf4e4; box-shadow: 0 10px 0 9px #fbf4e4; }
 #card:has(.rate) .resumeLine { grid-column: 1 / -1; }
 #card .resumeLine { line-height: 1.3; }
-#mapBox [data-water] { width: 46px; height: 46px; translate: -50% -50%; border-radius: 50%; }
-#mapBox [data-water='beach'] { width: 88px; height: 78px; translate: -50% -76%; }
-#mapBox [data-water]:active { background: #fff2b958; }
 #mapBox [data-go] span { position: relative; }
 #goal span { min-width: 0; }
 @media (max-width: 359px) {
@@ -7907,9 +7877,9 @@ body.plainType, body.plainType :is(button,input,select,textarea) {font-family:sy
 @media(orientation:landscape){
   #sheet.low[data-p=wear] > div {height:95%;max-height:95%}
 }
-#mapBox .scopePin {font:24px/1 system-ui;pointer-events:none}
 #mapBox [data-go] span {z-index:3}
-.bigger #mapBox [data-go] span {font-size:15px}
+#mapBox [data-go] span {font-size:min(14px, calc(var(--w) * .158));padding-inline:min(8px, calc(var(--w) * .07))}
+.bigger #mapBox [data-go] span {font-size:min(17px, calc(var(--w) * .16));padding-inline:calc(var(--w) * .04)}
 body:has(#talk:not([hidden]),#readLine[open],#sheet:not([hidden]),#night:not([hidden]),#arrange) #guide {visibility:hidden}
 body:has(#night:not([hidden]),#readLine[open]) #memo {visibility:hidden}
 @media(max-width:390px){body.bigger #main.bed {font-size:0}}
@@ -7975,7 +7945,6 @@ body:has(#night:not([hidden]),#readLine[open]) #memo {visibility:hidden}
 #tray.planning .colours i {display:block;width:34px;height:34px;margin:auto;border-radius:50%;box-shadow:inset 0 0 0 1px #44241330}
 #tray.planning .colours [aria-pressed=true] i {outline:3px solid #174854;outline-offset:2px}
 
-#mapBox :is([data-landmark],[data-resident]) {position:absolute;translate:-50% -50%;height:36px;width:36px;border-radius:50%;z-index:1;min-width:0;padding:0;border:0;background:none;box-shadow:none}
 #tags .raceMark {background:#ffe7a2;color:#52372e;font-weight:800;padding:10px 14px}
 #care .notes button:first-child i {transform:translateY(5px)}
 #care .notes button:last-child i {transform:translateY(-5px)}

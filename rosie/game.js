@@ -6519,7 +6519,7 @@ let n = 0;
   // every face and every glowing spot on the map: { id, at: where it is now, pic: what glows there, if anything, name, go: what you do there }
   const faces = () => {
     if (phase === 'open' || phase === 'decor') return [];
-    const L = Town.pals.filter((b) => b.r).map((b) => ({ id: b.r.id, at: [b.x, b.z], b, name: b.r.name, pic: wanted().includes(b) && `folk:${b.r.id}:34` }));
+    const L = Town.pals.filter((b) => b.r).map((b) => ({ id: b.r.id, at: [b.x, b.z], b, name: b.r.name, pic: (wanted().includes(b) || (S.errand?.who === b.r.id && !S.errand.done)) && `folk:${b.r.id}:34` }));
     scopes().forEach(({x,z},i) => L.push({id:'scope'+i,at:[x,z],pic:'icon:star:26',name:'Telescope',fn:()=>reach(x,z,.65,Stargaze)}));
     if (Dig.at) L.push({ id: 'dig', at: Dig.at, pic: 'icon:spade:26', name: 'Dig here', fn:()=>{const spot=Dig.at;if(spot)reach(...spot,.7,()=>{if(spot===Dig.at && canWalk()) dig()})} });
     if (onCoast()) {
@@ -6581,6 +6581,25 @@ let n = 0;
     const y = Town.you,
       s = inside(y.x) && STOPS.find((s) => s.id === (Nest.here(y.x) ? 'home' : Shops.id));
     return s ? { x: s.at[0], z: s.at[1] } : y;
+  };
+  // the map shows places, not metres: you and whatever waits for you stand beside the closest place that is there
+  const mapNear = ({ x, z }, free = () => true) => {
+    const far = (s) => Math.hypot(s.at[0] - x, s.at[1] - z);
+    return STOPS.filter((s) => stopUp(s) && free(s)).reduce((a, b) => (far(b) < far(a) ? b : a));
+  };
+  // what glows on the map: one each side of a place, and your own face has the right side of yours
+  const mapPins = () => {
+    const taken = new Set(phase === 'open' ? [] : [mapNear(mapAt()).id + 1]),
+      room = (s) => !taken.has(s.id + -1) || !taken.has(s.id + 1);
+    return faces()
+      .filter((q) => q.pic && !q.id.startsWith('scope'))
+      .map((q) => {
+        const own = q.stop && STOPS.find((s) => s.id === q.stop && stopUp(s) && room(s)),
+          at = (own || mapNear({ x: q.at[0], z: q.at[1] }, room)).id,
+          side = taken.has(at + -1) ? 1 : -1;
+        taken.add(at + side);
+        return { q, at, side };
+      });
   };
   // A small sample from one level. Use the same ownership and access
   // rules as the shops, including things sold directly in Decorate.
@@ -6861,19 +6880,14 @@ let n = 0;
     return cards.sort((a,b) => staffOrder.indexOf(a.id) - staffOrder.indexOf(b.id));
   }
   const PAGES = {
+    // One picture of the whole cove, as big as the page: places, you, and whatever is waiting for you. Friends and projects have pages of their own.
     map: () => [
       'Town',
-      `<div id="mapBox"><canvas id="mapC" role="img" aria-label="Map of the cove"></canvas>${Object.entries(MOVES).filter(([id,m])=>S.here[id] && REG[id] && World.PLACES[m.house] && !STOPS.some(t=>t.id===m.house)).map(([id,m])=>{const [x,y]=onMap(...World.PLACES[m.house]);return `<button data-resident="${id}" aria-label="${esc(REG[id].name)}’s home" style="left:${x*100}%;top:${y*100}%"></button>`}).join('')}${PROJECTS.filter(p=>S.town[p.id]||Projects.opened(p.id)).map(p=>{const [x,y]=onMap(...window.projectMapPoint(p));return `<button data-landmark="${p.id}" aria-label="${esc(p.name)}" style="left:${x*100}%;top:${y*100}%"></button>`}).join('')}${STOPS.filter(stopUp).map((p) => {
-        const at = World.PLACES[p.id] || p.at,
-          [x, y] = onMap(at[0], at[1]);
-        return `<button data-go="${p.id}" class="${navDot[p.page] ? 'dot' : ''}" style="left:${x * 100}%;top:${y * 100}%"><span>${{ cafe: 'Cafe', board: 'Notices', post: 'Post', beach: 'Beach', light: 'Lighthouse', bait: 'Bait shop', cot1: 'Pets', cot2: 'Décor', field: 'Flowers', quay: 'Quay' }[p.id] || p.name}</span></button>`;
-      }).join('')}${faces().map((q) => {
-        const [x, y] = onMap(...(q.pin||q.at));
-        return `<button data-face="${q.id}" class="face${q.pic ? ' glint' : ''}${q.big ? ' big' : ''}" aria-label="${q.name}" style="left:${x * 100}%;top:${q.up ? `calc(${y * 100}% - 26px)` : y * 100 + '%'}">${q.id.startsWith('scope') ? '<span aria-hidden="true" class="scopePin">🔭</span>' : q.pic ? `<i data-i="${q.pic}"></i>` : ''}${q.big ? `<span>${q.name}</span>` : ''}</button>`;
-      }).join('')}${[['beach', -7, -33, 'Island · visit the beach'], ['quay', 6, -33.5, 'Boat · visit the quay']].map(([id,x,z,label]) => {
-        const [u, v] = onMap(x,z);
-        return `<button data-water="${id}" aria-label="${label}" style="left:${u * 100}%;top:${v * 100}%"></button>`;
-      }).join('')}</div>`,
+      `<div id="mapBox"><canvas id="mapC" role="img" aria-label="Map of the cove"></canvas>${STOPS.filter(stopUp).map((p) =>
+        `<button data-go="${p.id}" class="${navDot[p.page] ? 'dot' : ''}"><span>${{ cafe: 'Cafe', board: 'Notices', post: 'Post', beach: 'Beach', light: 'Lighthouse', bait: 'Bait shop', cot1: 'Pets', cot2: 'Décor', field: 'Flowers', quay: 'Quay', home: 'Home' }[p.id] || p.name}</span></button>`,
+      ).join('')}${mapPins().map(({ q, at, side }) =>
+        `<button data-face="${q.id}" data-at="${at}" data-side="${side}" class="face glint" aria-label="${esc(q.name)}"><i data-i="${q.pic}"></i></button>`,
+      ).join('')}</div>`,
     ],
     goals: () => [
       `Cove level ${coveLevel()}`,
@@ -6977,7 +6991,7 @@ let n = 0;
         const k = S.told[id] || 0;
         return [
           r.name,
-          `<div class="pal"><i data-i="folk:${id}:128"></i><div><h2>${r.name}</h2><small>${r.role}</small><div class="hearts" aria-label="${k} of 4 hearts">${'♥'.repeat(k)}<s>${'♥'.repeat(4-k)}</s></div></div></div>${Journal.page(S,r,D,esc,tasteOf)}<div class="facts"><p><i data-i="${BONDS[id].item ? 'icon:' + itemPic(BONDS[id].item, S.season) : w0(BONDS[id])}:40"></i>${BONDS[id].tip}</p><p><i data-i="icon:star:40"></i>${BONDS[id].bonus==='deal' ? `Shop discount · ${Math.round(100*BONDS[id].each*(S.told[id]||0))}% off` : PERK[BONDS[id].bonus]}</p>${S.met[id] ? `<p><i data-i="icon:cup:40"></i>Often comes in at about ${hourOf(id)}</p>${friendChat(id)}` : ''}${Object.keys(bondOf(id).knows).length ? `<p class="knows">${PRESENTS.filter((g) => g.id in S.bond[id].knows).map((g) => `<span class="pal-gift"><i data-i="gift:${g.id}:44"></i><b>${g.name}<small>${tasteOf(S.bond[id].knows[g.id])}</small></b></span>`).join('')}</p>` : ''}</div><div class="tiles">${r.ch
+          `<div class="pal"><i data-i="folk:${id}:128"></i><div><h2>${r.name}</h2><small>${r.role}</small><div class="hearts" aria-label="${k} of 4 hearts">${'♥'.repeat(k)}<s>${'♥'.repeat(4-k)}</s></div>${phase !== 'open' && !storyDue(r) && faces().some((q) => q.id === id) ? `<button type="button" class="visitFriend" data-face="${id}" aria-label="Visit ${esc(r.name)}">Visit ›</button>` : ''}</div></div>${Journal.page(S,r,D,esc,tasteOf)}<div class="facts"><p><i data-i="${BONDS[id].item ? 'icon:' + itemPic(BONDS[id].item, S.season) : w0(BONDS[id])}:40"></i>${BONDS[id].tip}</p><p><i data-i="icon:star:40"></i>${BONDS[id].bonus==='deal' ? `Shop discount · ${Math.round(100*BONDS[id].each*(S.told[id]||0))}% off` : PERK[BONDS[id].bonus]}</p>${S.met[id] ? `<p><i data-i="icon:cup:40"></i>Often comes in at about ${hourOf(id)}</p>${friendChat(id)}` : ''}${Object.keys(bondOf(id).knows).length ? `<p class="knows">${PRESENTS.filter((g) => g.id in S.bond[id].knows).map((g) => `<span class="pal-gift"><i data-i="gift:${g.id}:44"></i><b>${g.name}<small>${tasteOf(S.bond[id].knows[g.id])}</small></b></span>`).join('')}</p>` : ''}</div><div class="tiles">${r.ch
             .map((c, i) => (i < k ? `<div class="tile"><i data-i="icon:m-${c.pic}:76"></i><p>${esc(c.memo)}</p></div>` : `<div class="tile empty"><i data-i="icon:heart:34"></i>${i === k ? (storyDue(r) ? '<small>Story ready</small>' : barOf((S.pts[id] || 0) / STEPS[k])) + storyAction(r) : ''}</div>`))
             .join('')}</div>`,
         ];
@@ -7156,67 +7170,16 @@ let n = 0;
         r = c.getBoundingClientRect();
       c.width = Math.round(r.width * 2.2);
       c.height = Math.round(r.height * 2.2);
-      const viewer = phase === 'open' ? null : mapAt();
-      for (const b of m.querySelectorAll('[data-go]')) {
-        // names near the edge move in
-        const q = b.lastChild.getBoundingClientRect(),
-          by = Math.max(0, r.left + 6 - q.left) + Math.min(0, r.right - 6 - q.right);
-        if (by) b.lastChild.style.translate = by + 'px 0';
-      }
-      // Leave space around the visible portraits and quest markers. The
-      // larger invisible hit circles do not get to cover a printed name.
-      const portraits = [...m.querySelectorAll('[data-face]')].map(f => {
-        const q = f.getBoundingClientRect(), x = q.x + q.width / 2, y = q.y + q.height / 2,
-          a = f.classList.contains('glint') ? 18 : 13;
-        return { left: x - a, top: y - a, right: x + a, bottom: y + a };
-      });
-      const laid = [];
-      if (viewer) {
-        const [x,y] = onMap(viewer.x, viewer.z), a = r.left + clamp(x*r.width,16,r.width-16), b = r.top + clamp(y*r.height,16,r.height-16);
-        laid.push({ left: a-14, top: b-14, right: a+14, bottom: b+14 });
-      }
-      for (const e of [...m.querySelectorAll('[data-go] > span')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)) {
-        const q = e.getBoundingClientRect(),
-          x0 = parseFloat(e.style.translate) || 0,
-          hits = (set, x, y) => set.some(o => q.left + x < o.right + 3 && q.right + x > o.left - 3 && q.top + y < o.bottom + 2 && q.bottom + y > o.top - 2);
-        let dx = 0, dy = 0, score = Infinity;
-        for (const x of [0, 12, -12, 24, -24, 36, -36]) {
-          if (q.left + x < r.left || q.right + x > r.right) continue;
-          for (const y of [0, 8, -8, 16, -16, 24, -24, 32, 40, -32, 48]) {
-            if (q.top + y < r.top || q.bottom + y > r.bottom) continue;
-            const cost = x*x + y*y + (y < -12 ? 80 : 0) + (hits(portraits,x,y) ? 2600 : 0) + (hits(laid,x,y) ? 10000 : 0);
-            if (cost < score) { score = cost; dx = x; dy = y; }
-          }
-          if (!score) break;
-        }
-        if (dx || dy) e.style.translate = `${x0 + dx}px ${dy}px`;
-        laid.push({ left: q.left + dx, right: q.right + dx, top: q.top + dy, bottom: q.bottom + dy });
-      }
-      // At a busy stop even a careful tap used to find two faces. Move
-      // their painted pictures and their touch centres together by a few pixels.
-      const markers = [...m.querySelectorAll('[data-face]')].map(f => [f, f.getBoundingClientRect()]);
-      const points = new Map(), centres = [];
-      for (const [f, q] of markers) {
-        const x = q.left + q.width / 2, y = q.top + q.height / 2;
-        const radius = f.classList.contains('glint') ? 17 : 13;
-        let at = [x,y], best = Infinity;
-        for (let d=0; d<=54 && best>=d*d; d+=6) {
-          const n = d ? Math.max(8, d/2) : 1;
-          for (let j=0;j<n;j++) {
-            const a=x+d*Math.cos(j*TAU/n), b=y+d*Math.sin(j*TAU/n);
-            if (a-radius<r.left || a+radius>r.right || b-radius<r.top || b+radius>r.bottom) continue;
-            let cost=d*d;
-            if (laid.some(o=>a+radius>o.left && a-radius<o.right && b+radius>o.top && b-radius<o.bottom)) cost+=7000;
-            for (const [i,k,t] of centres) cost+=Math.max(0,radius+t+1-Math.hypot(a-i,b-k))*550;
-            if (cost < best) { best=cost; at=[a,b]; }
-          }
-        }
-        centres.push([...at,radius]);
-        const u=(at[0]-r.left)/r.width, v=(at[1]-r.top)/r.height;
-        f.style.left = u*100+'%'; f.style.top = v*100+'%';
-        points.set(f.dataset.face,[u,v]);
-      }
-      drawMap(c, S, Town.pals, viewer, points);
+      const box = $('mapBox'),
+        { cols, rows, at } = mapLayout(r.width, r.height),
+        put = (b, x, y) => ((b.style.left = (x / cols) * 100 + '%'), (b.style.top = (y / rows) * 100 + '%')),
+        cw = c.offsetWidth / cols; // in the page's own pixels: with large text the page is zoomed
+      box.style.setProperty('--w', cw + 'px');
+      box.style.setProperty('--h', c.offsetHeight / rows + 'px');
+      const beside = (id, side) => [at[id][0] + 0.5 + (side * Math.max(0.2, Math.min(0.34, 0.5 - 19 / cw))), at[id][1] + 0.3];
+      for (const b of m.querySelectorAll('[data-go]')) put(b, at[b.dataset.go][0] + 0.5, at[b.dataset.go][1] + 0.5);
+      for (const b of m.querySelectorAll('[data-face]')) put(b, ...beside(b.dataset.at, +b.dataset.side));
+      drawMap(c, S, STOPS.filter(stopUp).map((s) => s.id), phase === 'open' ? null : beside(mapNear(mapAt()).id, 1));
     }
     fitPageNotice();
     m.scrollTop = (id === 'shelf' && typeof arg === 'string') || typeof arg === 'object' || (id === 'pals' && REG[arg]) ? 0 : (old ?? 0);
@@ -7235,7 +7198,6 @@ let n = 0;
       const price = m.querySelector('[data-up],[data-seat]')?.getBoundingClientRect();
       if (price) m.scrollTop += Math.max(0, price.bottom - m.getBoundingClientRect().bottom + 14);
     }
-    if (id === 'map') m.scrollLeft = onMap(S.letter ? postTo()[0] : stirs() ? -6.4 : Gran.at && !gigOn() ? Gran.at[0] : (wanted()[0] || (phase === 'open' ? { x: 0 } : mapAt())).x, 0)[0] * $('mapBox').offsetWidth - m.clientWidth / 2;
   }
   let unveiling;
   function finishRoom(){
@@ -7430,18 +7392,18 @@ let n = 0;
       const info = previewOf(b);
       if (info) return checkCost(b, info, e);
     }
-    if (e.detail && b.parentNode.id === 'mapBox' && !b.dataset.water) {
+    if (e.detail && b.parentNode.id === 'mapBox') {
       // the places on the map lie over each other: the name under the finger counts, or else the nearest picture
       const far = (q) => {
         const r = q.getBoundingClientRect(),
-          f = (q.dataset.face !== undefined||q.dataset.landmark||q.dataset.resident) ? Math.hypot((r.left + r.right) / 2 - e.clientX, (r.top + r.bottom) / 2 - e.clientY) : false;
+          f = q.dataset.face !== undefined ? Math.hypot((r.left + r.right) / 2 - e.clientX, (r.top + r.bottom) / 2 - e.clientY) : false;
         if (f !== false) return f < 24 ? f - 100 : 1e4 + f; // a visible face before an unlabelled building
         const
           n = q.lastElementChild.getBoundingClientRect(),
           on = e.clientX >= n.left && e.clientX <= n.right && e.clientY >= n.top && e.clientY <= n.bottom;
         return on ? -200 : Math.hypot((r.left + r.right) / 2 - e.clientX, (r.top + r.bottom) / 2 - e.clientY);
       };
-      if (!e.target.closest('.big')) b = [...b.parentNode.querySelectorAll('[data-go], [data-face], [data-landmark], [data-resident]')].reduce((p, q) => (far(q) < far(p) ? q : p), b);
+      b = [...b.parentNode.querySelectorAll('[data-go], [data-face]')].reduce((p, q) => (far(q) < far(p) ? q : p), b);
     }
     const d = b.dataset;
     if (d.book !== undefined) return readBook();
@@ -7524,14 +7486,12 @@ let n = 0;
       return meet(q);
     }
     if(d.keepsake && S.gems[d.keepsake]){Sound.play('tap');return sheet('keepsake',d.keepsake)}
-    if(d.resident){const r=REG[d.resident];if(r)return toast(r.name+'’s home','folk:'+r.id,1);return}
-    if(d.landmark){Sound.play('tap');return sheet('site',d.landmark)}
-    if (d.go || d.water) {
+    if (d.go) {
       if (phase === 'open' || phase === 'decor') return toast('After closing!', 'icon:cup');
       closeSheet();
       if (d.go === 'home') return doorway(1);
       if (Shops.THEMES[d.go]) return goShop(d.go);
-      return Town.travel(STOPS.find((p) => p.id === (d.go || d.water)));
+      return Town.travel(STOPS.find((p) => p.id === d.go));
     }
     if (d.putin || d.takeout) {
       const B = S.bank,

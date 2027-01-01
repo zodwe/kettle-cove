@@ -331,23 +331,53 @@
   });
 
   /* ---------- the map ---------- */
-  const X0 = -35,
-    X1 = 78,
-    Z0 = -41,
-    Z1 = 21;
-  // projects whose picture stands a little aside on the map, clear of houses and names
-  const MAPPED = { lamps: [-4, 1.4], lens: [32, -22.5], harbour: [18.6, -24.6], bridge: [-9.2, 8], garden: [19, -5.2], bandstand: [6.6, 11.6], stage: [38.4, 6.4] };
-  // where a place in the world is on the map, 0..1 each way
-  window.projectMapPoint=p=>MAPPED[p.id]||Projects.SITES[p.id].mid;
-  window.onMap = (x, z) => [(x - X0) / (X1 - X0), (z - Z0) / (Z1 - Z0)];
-  window.drawMap = (c, S, folk, you, points) => {
+  // The whole cove on one screen. Every place has its own spot in a loose grid, [column, row], so that names never lie over
+  // each other on a small phone; the order is that of the town: sea at the top, hill to the left, lighthouse to the right.
+  const UPRIGHT = {
+      cols: 4,
+      rows: 6,
+      at: {
+        hill: [0, 0], cot1: [0, 1], cot2: [0, 2], tailor: [0, 3], work: [0, 4], pond: [0, 5],
+        beach: [1, 2], cafe: [1, 3], board: [1, 4],
+        quay: [2, 1], bait: [2, 2], salon: [2, 3], post: [2, 4], gift: [2, 5],
+        light: [3, 0], eastCove: [3, 1], dome: [3, 2], bank: [3, 3], home: [3, 4], field: [3, 5],
+      },
+      sea: [[0.62, -1], [0.6, 0.5], [0.72, 1.15], [1.2, 1.42], [1.8, 1.4], [2.3, 1.3], [2.46, 0.7], [2.42, -1]],
+      oom: [1.3, 0.35],
+      lanes: [[[0, 0], [0, 5]], [[0, 3], [1, 3], [2, 3], [3, 3]], [[1, 2], [1, 4]], [[2, 1], [2, 5]], [[3, 0], [3, 5]], [[0, 4], [3, 4]], [[0, 5], [3, 5]]],
+      trees: [[0.84, 5.0], [1.16, 5.12]],
+    },
+    ACROSS = {
+      cols: 6,
+      rows: 4,
+      at: {
+        hill: [0, 0], cot2: [0, 1], tailor: [0, 2], pond: [0, 3],
+        cot1: [1, 0], work: [1, 2],
+        beach: [2, 1], cafe: [2, 2], board: [2, 3],
+        quay: [3, 1], post: [3, 2], gift: [3, 3],
+        light: [4, 0], bait: [4, 1], salon: [4, 2], home: [4, 3],
+        eastCove: [5, 0], dome: [5, 1], bank: [5, 2], field: [5, 3],
+      },
+      sea: [[1.6, -1], [1.62, 0.1], [1.95, 0.42], [2.5, 0.5], [2.75, 1.25], [3.25, 1.25], [3.5, 0.5], [3.5, -1]],
+      oom: [2.5, 0.1],
+      lanes: [[[0, 0], [0, 3]], [[1, 0], [1, 2]], [[0, 2], [5, 2]], [[2, 1], [2, 3]], [[3, 1], [3, 3]], [[4, 0], [4, 3]], [[5, 0], [5, 3]], [[0, 3], [5, 3]]],
+      trees: [[0.8, 1.05], [1.2, 0.95], [0.85, 2.95], [1.25, 3.1]],
+    };
+  window.mapLayout = (w, h) => (w > h * 1.15 ? ACROSS : UPRIGHT);
+  // up: the places that are there now. you: where your face goes, in columns and rows, or null
+  window.drawMap = (c, S, up, you) => {
     const g = c.getContext('2d'),
       w = c.width,
       h = c.height,
-      X = (x) => ((x - X0) / (X1 - X0)) * w,
-      Y = (z) => ((z - Z0) / (Z1 - Z0)) * h,
+      M = mapLayout(w, h),
+      cw = w / M.cols,
+      ch = h / M.rows,
+      X = (x) => (x + 0.5) * cw,
+      Y = (y) => (y + 0.5) * ch,
+      px = w / c.offsetWidth, // how much finer the picture is than the page
+      name = 25 * px, // room for the name under each picture
+      k = Math.min((cw * 0.66) / 56, (ch - name) / 62), // size of a house
       sc = SEASONS[S.season],
-      q = rng(7),
       ink = '#5b4a3c';
     g.lineJoin = g.lineCap = 'round';
     // cut paper: every layer throws a small shadow on the one below
@@ -357,176 +387,94 @@
       g.shadowBlur = b;
     };
     const flat = () => (g.shadowColor = 'transparent');
-    const band = (o, f, wob = 0) => {
-      g.beginPath();
-      g.moveTo(-60, h + 60);
-      for (let x = X0 - 3; x <= X1 + 3; x += 0.7) {
-        let z = -52;
-        while (World.shoreD(x, z) < o) z += 0.25;
-        g.lineTo(X(x), Y(z) + Math.sin(x * 1.7) * wob);
-      }
-      g.lineTo(w + 60, h + 60);
-      g.fillStyle = f;
-      g.fill();
-    };
-    g.fillStyle = sc.sea[1];
+    g.fillStyle = sc.grass[0];
     g.fillRect(0, 0, w, h);
-    lift(-3, 8, 0.2);
-    band(-7, mix(sc.sea[1], sc.sea[0], 0.45), 5);
-    band(-3.4, sc.sea[0], 4);
-    band(-0.9, '#ffffffc0', 2);
-    lift(-4, 10);
-    band(0.2, sc.sand);
-    band(4.6, sc.grass[0], 3);
-    band(12, mix(sc.grass[0], sc.grass[1], 0.35), 7);
+    // the bay: sand, foam and water are the same shape, each a little smaller
+    const bay = () => {
+      const P = M.sea.map(([x, y]) => [X(x), Y(y)]);
+      g.beginPath();
+      g.moveTo(...P[0]);
+      for (let i = 1; i < P.length - 1; i++) {
+        const [a, b] = [P[i], P[i + 1]],
+          last = i === P.length - 2;
+        g.quadraticCurveTo(a[0], a[1], last ? b[0] : (a[0] + b[0]) / 2, last ? b[1] : (a[1] + b[1]) / 2);
+      }
+      g.closePath();
+    };
+    const rim = (d, col) => {
+      bay();
+      g.strokeStyle = col;
+      g.lineWidth = d;
+      g.stroke();
+    };
+    lift(4, 8);
+    rim(Math.min(cw, ch) * 0.62, sc.sand);
     flat();
-    // little waves
-    g.strokeStyle = '#ffffff90';
+    rim(16, '#ffffffd0');
+    bay();
+    g.fillStyle = sc.sea[0];
+    g.fill();
+    g.save();
+    bay();
+    g.clip();
+    g.strokeStyle = '#ffffff80';
     g.lineWidth = 3.5;
-    for (let i = 0; i < 100; i++) {
-      const x = X0 + q() * 113,
-        z = Z0 + q() * 22;
-      if (World.shoreD(x, z) > -3.5) continue;
+    for (const [x, y] of [[0.3, -0.25], [0.86, -0.15], [0.3, 0.62], [0.62, 0.3], [0.8, 0.8], [0.48, 0.95]]) {
+      const a = X(M.sea[0][0]) + x * (X(M.sea[M.sea.length - 1][0]) - X(M.sea[0][0])),
+        b = Y(y);
       g.beginPath();
-      g.moveTo(X(x) - 13, Y(z));
-      g.quadraticCurveTo(X(x) - 6, Y(z) - 9, X(x), Y(z));
-      g.quadraticCurveTo(X(x) + 6, Y(z) - 9, X(x) + 13, Y(z));
+      g.moveTo(a - 13, b);
+      g.quadraticCurveTo(a - 6, b - 9, a, b);
+      g.quadraticCurveTo(a + 6, b - 9, a + 13, b);
       g.stroke();
     }
-    // hills
-    lift(-2, 10, 0.2);
-    for (const [x, z, r] of [[30, -30, 5.6], [-30.5, -25, 5.4], [71, -17, 4.6]]) el(g, X(x), Y(z + 1), (r * w) / 113, (r * 0.62 * h) / 62, mix(sc.grass[0], '#ffffff', 0.22));
-    flat();
-    // water
-    const wet = (d, a) => {
-      g.strokeStyle = a;
+    g.restore();
+    // lanes, from door to door
+    for (const [d, col] of [[17, mix(sc.grass[1], '#8c6a4a', 0.35)], [12, '#f6e6c4']]) {
+      g.strokeStyle = col;
       g.lineWidth = d;
-      g.beginPath();
-      for (const [x, z] of World.STREAM) g.lineTo(X(x), Y(z));
-      g.stroke();
-      el(g, X(World.POND[0]), Y(World.POND[1]), 38 + d, 28 + d, a);
-    };
-    wet(17, '#ffffffa0');
-    wet(11, sc.sea[0]);
-    // lanes
-    for (const [d, col] of [[19, mix(sc.grass[1], '#8c6a4a', 0.35)], [14, '#f6e6c4']]) {
-      g.strokeStyle = g.fillStyle = col;
-      g.lineWidth = d;
-      for (const p of World.PATHS) {
+      for (const p of M.lanes) {
         g.beginPath();
-        p.forEach(([x, z]) => g.lineTo(X(x), Y(z)));
+        p.forEach(([x, y]) => g.lineTo(X(x), Y(y) + ch / 2 - name));
         g.stroke();
       }
-      el(g, X(0), Y(5.4), 38 + d * 0.5, 31 + d * 0.5, col);
     }
-    const Q = World.QUAY;
-    if (Q) {
-      lift(4, 6);
-      const x0 = X(Q.x - Q.w / 2),
-        y0 = Y(Q.z - Q.d / 2),
-        qw = (Q.w * w) / 113,
-        qh = (Q.d * h) / 62;
-      // a wooden pier: planks, posts along both sides, a rod with its line in the water and a small boat
-      for (let i = 0; i < 4; i++) for (const s of [0, 1]) rr(g, x0 + s * qw - 5, y0 - 9 + (i * (qh - 12)) / 3, 10, 18, 5, '#8a5f3c');
-      rr(g, x0, y0, qw, qh, 5, '#d8a566', '#8a5f3c', 3);
+    const tree = (x, y, r, col) => {
+      line(g, `M${x} ${y}V${y - r}`, W, 5);
+      lift(3, 5);
+      el(g, x, y - r * 1.5, r * 0.9, r, col);
       flat();
-      g.strokeStyle = '#b57f48';
-      g.lineWidth = 2.5;
-      g.beginPath();
-      for (let y = y0 + 11; y < y0 + qh - 4; y += 11) g.moveTo(x0 + 3, y), g.lineTo(x0 + qw - 3, y);
-      g.stroke();
-      at(g, x0 + qw * 0.62, y0 + 16, 1.5, () => {
-        line(g, 'M-9 14L9-14', '#7a4c30', 2.6);
-        line(g, 'M9-14Q15-13 15-2V3', '#fffdf6', 1.3);
-        el(g, 15, 4, 2.6, 2.6, '#e8566f', '#fffdf6', 1.2);
-      });
-      at(g, x0 - 24, y0 + 28, 1.2, () => {
-        lift(2, 4);
-        pa(g, 'M-14-3H14L9 7H-9Z', '#4aa3a8');
-        flat();
-      });
-    }
-    // grass tufts and flowers, thickest in the meadow
-    for (let i = 0; i < 660; i++) {
-      const x = X0 + q() * 113,
-        z = -24 + q() * 45,
-        m = World.meadow?.(x, z) || 0;
-      if (World.shoreD(x, z) < 6 || World.PATHS.some((p) => p.some((a) => Math.hypot(a[0] - x, a[1] - z) < 1.7)) || Math.hypot(x, z - 5.4) < 5) continue;
-      if (m > 0.3 || q() < 0.1) {
-        el(g, X(x), Y(z), 5, 5, ['#fffdf6', '#e8566f', '#ffcf4a', '#ffb7c6'][i % 4]);
-        el(g, X(x), Y(z), 2, 2, '#b9822e');
-      } else {
-        g.strokeStyle = sc.grass[2] + '90';
-        g.lineWidth = 3;
-        g.beginPath();
-        g.moveTo(X(x) - 6, Y(z) - 7);
-        g.quadraticCurveTo(X(x) - 1, Y(z) - 5, X(x), Y(z));
-        g.quadraticCurveTo(X(x) + 1, Y(z) - 7, X(x) + 6, Y(z) - 9);
-        g.stroke();
-      }
-    }
-    const list = []; // drawn from the back to the front
-    const add = (z, fn) => list.push([z, fn]);
-    for (const t of World.trees)
-      add(t.z, () => {
-        const x = X(t.x),
-          y = Y(t.z),
-          col = sc.tree[(t.v * 3) | 0] || sc.tree[0],
-          r = 17 + (t.s || 1) * 6;
-        g.strokeStyle = W;
-        g.lineWidth = 5;
-        g.beginPath();
-        g.moveTo(x, y);
-        g.lineTo(x, y - 14);
-        g.stroke();
-        lift(3, 5);
-        el(g, x, y - 16 - r * 0.5, r * 0.9, r, col);
-        flat();
-        el(g, x - r * 0.25, y - 20 - r * 0.6, r * 0.42, r * 0.36, '#ffffff38');
-      });
-    // houses: each with its own outline and colour, like the real ones
-    const home = (k, s, wall, roof, door, tall = 0, extra) => {
-      s *= 1.22;
-      const p = World.PLACES[k];
-      if (!p || (World.homes[k] && !World.homes[k].on)) return;
-      add(p[1] + 1, () =>
-        at(g, X(p[0]), Y(p[1]), s, () => {
-          lift(4, 7);
-          rr(g, -20, -22 - tall, 40, 28 + tall, 4, wall);
-          pa(g, `M-28 ${-18 - tall}Q-12 ${-26 - tall} 0 ${-48 - tall}Q12 ${-26 - tall} 28 ${-18 - tall}Q0 ${-10 - tall}-28 ${-18 - tall}Z`, roof);
-          flat();
-          rr(g, -6, -10, 12, 16, 6, door);
-          for (const x of [-13, 13]) rr(g, x - 3.500, -12, 7, 8, 2, '#ffe9a8', ink, 1.5);
-          extra?.();
-        }),
-      );
+      el(g, x - r * 0.25, y - r * 1.8, r * 0.4, r * 0.34, '#ffffff38');
     };
-    home('teapot', 0.6, '#f3a3ad', '#e98592', '#4aa3a8');
-    home('shroom', 0.6, '#fff2dc', '#7fa8d6', '#f2b84b');
-    home('hull', 0.6, '#fff4e6', '#3f8fa8', '#e8566f');
-    home('lamp', 0.55, '#f4e6cf', '#5f7199', '#4c5a78', 6);
-    home('cocoon', 0.55, '#efe4fa', '#ffffff', '#b79ad6', 6);
-    home('cot1', 0.95, '#fff4dc', '#7aa860', '#c98a55');
-    home('strum', 0.62, '#e0a05a', '#c47a3c', '#7a4c30');
-    home('snap', 0.62, '#fff4e0', '#4f9a94', '#e8705f');
-    home('wagon', 0.62, '#fff3dc', '#5fa39a', '#d9604c');
-    home('bank', 0.75, '#fbf6ee', '#f3a9a0', '#3f5486', 4);
-    home('gift', 0.7, '#fff3df', '#8fd0bd', '#f0708c', 4);
-    home('salon', 0.85, '#ffe3e8', '#b4583a', '#4aa3a8', 4);
-    home('cot2', 0.95, '#fff4dc', '#d98a4a', '#5f8fae');
-    home('home', 1.15, '#fff1d8', '#3f8f95', '#e0604f');
-    home('poppy', 1.05, '#fff0cf', '#e0a052', '#6fae72');
-    home('tumble', 1.05, '#f3e3bd', '#7c9a5c', '#c9705a');
-    home('basil', 1.05, '#fdf3e2', '#c96a8a', '#4f8fae');
-    home('dome', 1.15, '#e9e2f4', '#4c5f9f', '#4c5f9f', 2, () => at(g, 0, -34, 0.42, () => ICON.star(g)));
-    home('bram', 1.05, '#eef3f5', '#3f6f94', '#ffcf4a');
-    home('work', 1.2, '#e9c795', '#5f8fae', '#7a4c30', 0, () => at(g, 0, -30, 0.5, () => ICON['t-axe'](g)));
-    home('tailor', 1.2, '#f3dcec', '#9a6ab8', '#c8506a', 8, () => at(g, 0, -34, 0.5, () => ICON.shirt(g)));
-    home('post', 1.2, '#fffaf0', '#e0705a', '#3f78a8', 12, () => at(g, 0, -34, 0.44, () => ICON['m-letter'](g)));
-    // the cafe is a kettle, here as in the town
-    const K = World.PLACES.cafe;
-    add(K[1] + 1, () =>
-      at(g, X(K[0]), Y(K[1]), 1.9, () => {
+    M.trees.forEach(([x, y], i) => tree(X(x), Y(y) + ch * 0.2, 22 * Math.max(0.7, k), sc.tree[i % sc.tree.length]));
+    // houses: each with its own outline and colour, like the real ones
+    const home = (wall, roof, door, tall = 0, extra) => () => {
+      const s = 62 / (62 + tall);
+      g.scale(s, s);
+      lift(4, 7);
+      rr(g, -20, -22 - tall, 40, 28 + tall, 4, wall);
+      pa(g, `M-28 ${-18 - tall}Q-12 ${-26 - tall} 0 ${-48 - tall}Q12 ${-26 - tall} 28 ${-18 - tall}Q0 ${-10 - tall}-28 ${-18 - tall}Z`, roof);
+      flat();
+      rr(g, -6, -10, 12, 16, 6, door);
+      for (const x of [-13, 13]) rr(g, x - 3.5, -12, 7, 8, 2, '#ffe9a8', ink, 1.5);
+      extra?.();
+    };
+    const sign = (pic, y, s) => () => at(g, 0, y, s, () => ICON[pic](g));
+    const LOOK = {
+      cot1: home('#fff4dc', '#7aa860', '#c98a55'),
+      cot2: home('#fff4dc', '#d98a4a', '#5f8fae'),
+      bank: home('#fbf6ee', '#f3a9a0', '#3f5486', 4),
+      gift: home('#fff3df', '#8fd0bd', '#f0708c', 4),
+      salon: home('#ffe3e8', '#b4583a', '#4aa3a8', 4),
+      bait: home('#eef3f5', '#3f6f94', '#ffcf4a', 0, sign('t-rod', -30, 0.5)),
+      home: home('#fff1d8', '#3f8f95', '#e0604f', 0, sign('heart', -30, 0.42)),
+      dome: home('#e9e2f4', '#4c5f9f', '#4c5f9f', 2, sign('star', -34, 0.42)),
+      work: home('#e9c795', '#5f8fae', '#7a4c30', 0, sign('t-axe', -30, 0.5)),
+      tailor: home('#f3dcec', '#9a6ab8', '#c8506a', 8, sign('shirt', -34, 0.5)),
+      post: home('#fffaf0', '#e0705a', '#3f78a8', 12, sign('m-letter', -34, 0.44)),
+      // the cafe is a kettle, here as in the town, and the biggest of them all
+      cafe() {
+        g.scale(1.12, 1.12);
         line(g, 'M20-20C38-26 38 0 21-3', '#26838b', 5);
         lift(4, 7);
         pa(g, 'M-18-4L-35-25L-29-28L-14-16Z', '#fffaf0');
@@ -536,11 +484,9 @@
         el(g, 0, -46, 4, 4, '#ffcf4a', '#b9822e', 1.6);
         rr(g, 3, -11, 11, 17, 5.5, '#26838b');
         rr(g, -16, -10, 14, 10, 2, '#ffe9a8', ink, 1.5);
-      }),
-    );
-    const L = World.PLACES.light;
-    add(L[1] + 1, () =>
-      at(g, X(L[0]) - 4, Y(L[1]), 1.8, () => {
+      },
+      light() {
+        g.scale(0.66, 0.66);
         glow(g, 0, -62, 34, '#ffe27a', 0.8);
         lift(4, 7);
         pa(g, 'M-12 4L-8-52H8L12 4Z', '#fffaf0');
@@ -548,27 +494,69 @@
         pa(g, 'M-9.400-34H9.400L10.400-20H-10.400ZM-11.200-8H11.200L12 4H-12Z', '#e8566f');
         rr(g, -7, -66, 14, 14, 3, '#ffe58f', ink, 2);
         pa(g, 'M-10-65Q0-80 10-65Z', '#e8566f');
-      }),
-    );
-    const B = World.PLACES.board;
-    add(B[1], () =>
-      at(g, X(B[0]), Y(B[1]), 1.4, () => {
+      },
+      board() {
+        g.scale(1.3, 1.3);
         line(g, 'M-9 4V-12M9 4V-12', W, 4);
         lift(3, 5);
         rr(g, -15, -26, 30, 19, 3, '#d99a55', W, 2);
         flat();
         rr(g, -10, -22, 8, 10, 1, '#fffdf6');
         rr(g, 1, -22, 9, 7, 1, '#ffd9e0');
-      }),
-    );
-    // the fountain
-    add(5.4, () => {
-      el(g, X(0), Y(5.4), 19, 14, '#d9d2c6', '#8f8a90', 2.5);
-      el(g, X(0), Y(5.4), 12, 8, sc.sea[0]);
-    });
-    list.sort((a, b) => a[0] - b[0]).forEach((l) => l[1]());
+      },
+      beach() {
+        line(g, 'M2 4L-4-34', W, 3.5);
+        lift(3, 5);
+        pa(g, 'M-30-20Q-26-44-5-42Q18-40 24-27Q-4-32-30-20Z', '#e8566f');
+        pa(g, 'M-17-25Q-14-40-5-42Q5-40 9-29Q-4-31-17-25Z', '#fffdf6');
+        flat();
+        rr(g, 8, -3, 20, 7, 3, '#4aa3a8');
+      },
+      quay() {
+        for (const x of [-15, 15]) for (const y of [-38, -18, 0]) rr(g, x - 3, y - 5, 6, 12, 3, '#8a5f3c');
+        lift(4, 6);
+        rr(g, -15, -42, 30, 48, 3, '#d8a566', '#8a5f3c', 2);
+        flat();
+        line(g, 'M-13-32H13M-13-22H13M-13-12H13M-13-2H13', '#b57f48', 1.8);
+        line(g, 'M-4-12L8-40M8-40Q16-42 20-30V-20', '#7a4c30', 2);
+        el(g, 20, -18, 3, 3, '#e8566f', '#fffdf6', 1.4);
+      },
+      eastCove() {
+        for (const [x, a, b] of [[-19, '#e8566f', '#fff4e0'], [0, '#4aa3a8', '#fffdf6'], [19, '#ffcf4a', '#fff4e0']]) {
+          lift(3, 5);
+          rr(g, x - 8, -18, 16, 22, 2, b);
+          pa(g, `M${x - 11}-16L${x}-32L${x + 11}-16Z`, a);
+          flat();
+          rr(g, x - 4, -9, 8, 13, 2, a);
+        }
+      },
+      hill() {
+        lift(3, 6);
+        pa(g, 'M-32 5Q-20-32 2-32Q22-32 32 5Z', mix(sc.grass[0], '#ffffff', 0.3));
+        flat();
+        line(g, 'M-4 5Q8-4-2-12Q-8-20 2-28', '#f6e6c4', 4);
+      },
+      pond() {
+        el(g, 0, -10, 30, 16, '#ffffffc0');
+        el(g, 0, -10, 27, 13, sc.sea[0]);
+        for (const [x, y] of [[-12, -8], [10, -13], [4, -4]]) el(g, x, y, 6, 3.4, '#6fae72', '#3f7a4a', 1.2);
+        flower(g, 10, -16, 3.4, '#ff9fb8', '#b0607c');
+      },
+      field() {
+        for (const [x, y, a] of [[-20, -4, '#e8566f'], [-8, -18, '#ffcf4a'], [4, -5, '#fffdf6'], [14, -21, '#ffb7c6'], [22, -5, '#b48ad8']]) {
+          line(g, `M${x} ${y + 9}V${y}`, '#3f8a4a', 2.6);
+          flower(g, x, y - 3, 5, a, ink);
+        }
+      },
+    };
+    // from the back to the front; what has not been built yet is still a small wood
+    for (const [id, [x, y]] of Object.entries(M.at).sort((a, b) => a[1][1] - b[1][1])) {
+      const foot = Y(y) + ch / 2 - name - 7 * k;
+      if (up.includes(id)) at(g, X(x), foot, k, LOOK[id]);
+      else for (const [d, i] of [[-0.16, 0], [0.15, 1]]) tree(X(x + d), foot + i * 8, 20 * Math.max(0.7, k), sc.tree[(x + y + i) % sc.tree.length]);
+    }
     // Oom, who looks like an islet
-    at(g, X(-7), Y(-33), 1.25, () => {
+    at(g, X(M.oom[0]), Y(M.oom[1]), Math.min(cw / 150, ch / (M === ACROSS ? 165 : 110)), () => {
       pa(g, 'M-78 6Q0 28 78 6Q60 24 0 24Q-60 24-78 6Z', '#ffffffa0');
       lift(4, 8);
       pa(g, 'M-68 8C-52-22-26-34 0-34C28-34 54-20 68 8Q0 22-68 8Z', sc.grass[0]);
@@ -577,58 +565,26 @@
       lift(3, 5);
       for (const [x, y, r] of [[-12, -62, 17], [20, -62, 16], [4, -76, 20]]) el(g, x, y, r, r * 0.92, sc.tree[1]);
       flat();
-      el(g, -2, -80, 9, 7, '#ffffff38');
       line(g, 'M-34-6Q-26 0-18-6M12-6Q20 0 28-6', mix(sc.grass[1], '#1f4657', 0.45), 3);
     });
-    // a small boat, gulls
-    at(g, X(6), Y(-33.5), 1.5, () => {
-      lift(2, 4);
-      pa(g, 'M2-15L13 0H2ZM-1-12L-9 0H-1Z', '#fffdf6');
-      pa(g, 'M-14 3H15L9 11H-9Z', '#e0705a');
+    if (you) {
+      const x = you[0] * cw,
+        y = you[1] * ch,
+        r = 16 * px;
+      lift(3, 6);
+      el(g, x, y, r, r, '#d93b56');
       flat();
-    });
-    gull(g, X(16), Y(-37));
-    gull(g, X(19), Y(-35.6));
-    gull(g, X(-22), Y(-37));
-    // town projects: a small round picture with three marks that fill, one for each stage
-    for (const p of PROJECTS) {
-      const n = S.town[p.id] || 0,
-        [x, z] = MAPPED[p.id] || Projects.SITES[p.id].mid;
-      if (!n && !Projects.opened(p.id)) continue;
-      lift(3, 5);
-      el(g, X(x), Y(z), 31, 31, n > 2 ? '#ffcf4a' : '#fffdf6');
-      flat();
-      at(g, X(x), Y(z), 1.06, () => ICON['p-' + p.id](g));
-      g.lineWidth = 6;
-      for (let i = 0; i < 3; i++) {
-        g.strokeStyle = i < n ? (n > 2 ? '#e08a1c' : '#3f9f6a') : '#d9ceb4';
+      el(g, x, y, r - 4, r - 4, '#fffdf6');
+      // the portrait may come a moment later
+      Pics.when('folk', 'you', c, (pic) => {
+        g.save();
+        g.setTransform(1, 0, 0, 1, 0, 0);
         g.beginPath();
-        g.arc(X(x), Y(z), 28, -Math.PI / 2 + 0.16 + (i * TAU) / 3, -Math.PI / 2 - 0.16 + ((i + 1) * TAU) / 3);
-        g.stroke();
-      }
+        g.arc(x, y, r - 4, 0, TAU);
+        g.clip();
+        g.drawImage(pic, x - r * 1.15, y - r * 1.1, r * 2.3, r * 2.3);
+        g.restore();
+      });
     }
-    // faces: who is where today
-    const head = (id, x, z, r, col) => {
-      const point = points?.get(id), cx = Math.max(r+2,Math.min(w-r-2,point ? point[0]*w : X(x))), cy = Math.max(r+2,Math.min(h-r-2,point ? point[1]*h : Y(z))),
-        M = g.getTransform(),
-        face = (pic, late) => {
-          g.save();
-          g.setTransform(M);
-          late || lift(3, 6);
-          el(g, cx, cy, r, r, col);
-          flat();
-          g.beginPath();
-          g.arc(cx, cy, r - 4, 0, TAU);
-          g.fillStyle = '#fffdf6';
-          g.fill();
-          g.clip();
-          if (pic) g.drawImage(pic, cx - r * 1.15, cy - r * 1.1, r * 2.3, r * 2.3);
-          g.restore();
-        };
-      face(null); // the portrait may come a moment later
-      Pics.when('folk', id, c, (pic) => face(pic, true));
-    };
-    for (const b of folk) if (b.r) head(b.r.id, b.x, b.z, 27, S.errand?.who === b.r.id && !S.errand.done ? '#ffcf4a' : '#fffdf6');
-    if (you) head('you', you.x, you.z, 31, '#d93b56');
   };
 }
